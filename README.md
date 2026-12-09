@@ -1,0 +1,13 @@
+# MotionGaming
+
+Browser games you play with your phone as a motion controller. One device is the **Screen** (laptop, TV or projector); each phone that joins is a **Controller**, aimed by tilting it.
+
+## Games
+
+| Folder | Game | Players |
+|---|---|---|
+| [`dead-signal/`](dead-signal/) | **The Cure Signal**: your phone is the cure gun that turns the Hollow back into people | 1–2 |
+
+## Adding a game
+
+Put each game in its own folder at the top level, with its own `index.html`, and add a row to the table above and a card to the home page (`index.html`).
