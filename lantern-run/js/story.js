@@ -1,72 +1,72 @@
-// The story: Mira crosses the old mine under the hill on a storm night, carrying her grandfather's candle.
-// Each cave opens with a short scene and closes with a line. Relics are pages of Dadu's diary from 1974,
-// the night he was trapped in the same mine and a candle led him out.
+// The story: a Class 8 school trip to the Kalapahar caves. The cave lights fail. Everyone gets out except your best
+// friend Kabir, who ran ahead to "win". You take the candle from the little shrine at the gate and go in after him,
+// following the chalk arrows and notes he leaves on the walls. The notes are the collectibles.
 export const STORY = [
   {
     intro: [
-      'The storm has taken the bridge, and Ma went into labour an hour ago.',
-      'The hospital is on the other side of the hill. The only way across is the old mine Dadu used to work in.',
-      'He lit his candle and put it in my hands. "Keep it alive, Mira, and it will keep you alive."',
+      'Class 8 trip to the Kalapahar caves. The guide said, "Stay together." Kabir said, "Race you to the end."',
+      'Then every light in the cave went out.',
+      'Everyone came back out the way we came in. Everyone except Kabir. So I took the candle from the little shrine at the gate, and I went in after him.',
     ],
-    outro: 'Daylight through a crack. Not out yet, just the first air shaft. Dadu said there would be five.',
+    outro: 'A chalk arrow on the wall, in Kabir\'s terrible handwriting: "THIS WAY, SLOWPOKE."',
     pages: [
-      'Diary, 12 June 1974. The roof came down behind us at the fourth level. Seven of us. One candle.',
-      'Raghu wanted to run. I told him the flame knows the way. Wind comes from where the air is.',
-      'We sat still for an hour so the candle would grow. Hardest hour of my life.',
+      'If you\'re reading this, I\'m ahead of you. Obviously. — K',
+      'The wind keeps blowing my match out. If you stand still, the flame grows back. Science! — K',
+      'Found a pile of glowing red coals on the floor. Free fire. Remember that. — K',
     ],
   },
   {
     intro: [
-      'The cracks in this part of the mine whistle like the pressure cooker at home.',
-      'Dadu told me once: "Count the whistles. The wind always comes back on the same beat."',
+      'The walls here have cracks that whistle, like Ma\'s pressure cooker.',
+      'Kabir\'s arrows go straight on. At least he picked one route and stuck to it.',
     ],
-    outro: 'I counted every gust. Somewhere above me, Ma is counting too.',
+    outro: 'Behind the stone door, a sweet wrapper. Kabir\'s favourite. He\'s close.',
     pages: [
-      'Diary. Day two. The wind came every few breaths. We learned to walk between them.',
-      'Biren lit the old braziers the British left down here. The doors still listen to fire.',
-      'I wrote a letter to Kamala in case. I did not give it to anyone. I will give it to her myself.',
+      'The wind comes in a rhythm. Count it: one, two, three, GO. Works every time. — K',
+      'A stone door that opens with fire?! This place is literally a video game. — K',
+      'Phone at 4%. Saving it for a selfie at the exit. — K',
     ],
   },
   {
     intro: [
-      'The floor falls away here. Narrow ledges, and nothing below but the sound of water.',
-      'My phone has no signal. Just the candle, my feet, and my breath.',
+      'Narrow ledges over a drop I can\'t see the bottom of. I can hear water far below.',
+      'Kabir wrote on the wall: "KEEP TO THE STOAN." He means stone. He can\'t spell, but he\'s right.',
     ],
-    outro: 'Behind me, the tunnel is gone. There is only forward now.',
+    outro: 'The tunnel behind me is gone. Good thing I wasn\'t planning to go back.',
     pages: [
-      'Diary. Day three. Raghu slipped on the ledge. We pulled him up by his collar. Nobody spoke for a long time.',
-      'The roof is moving. You can hear it groan before it falls. You do not stop to listen twice.',
-      'We are out of food. But the candle has wax for a day, if we do not waste it.',
+      'Do NOT look down. I looked down. Big mistake. — K',
+      'The roof made a noise like my dad\'s scooter. Then it fell. If you hear that, keep walking. — K',
+      'Phone at 1%. Took the selfie anyway. Hair is a disaster. — K',
     ],
   },
   {
     intro: [
-      'Water drips from the roof in this hall. Every drop that finds the flame makes it hiss.',
-      'Dadu said this is where they found the spring that kept them alive.',
+      'Water drips from the roof of this hall, and bats sleep in the cracks.',
+      'Somewhere ahead, very faint, someone is singing the school song. Badly. It\'s him.',
     ],
-    outro: 'One more cave. I can smell rain through the rock.',
+    outro: 'I shout his name. Far away, a voice shouts back: "FINALLY!"',
     pages: [
-      'Diary. Day four. Fresh water from the roof. We drank like children at a tap.',
-      'Mohan found a bat colony. Where bats fly out, there is a way out.',
-      'Kamala, if you read this, the baby should be named after the light. Whatever it is.',
+      'Drops from the roof hit my match. Watch for shiny bits on the ceiling. — K',
+      'Bats! They fly in a line, like the school bus. Just step out of the way. — K',
+      'I can hear you calling. I\'m in the cave with the moths. I\'m okay. Kind of. — K',
     ],
   },
   {
     intro: [
-      'Moths. Hundreds of them, drawn to the only light in the mountain.',
-      'Dadu walked out of here on the fifth morning with the same candle I am carrying now.',
+      'Moths everywhere, all chasing the only light in the mountain. Mine.',
+      'And there, at the very end, a voice: "Is that a candle? Is that YOU?"',
     ],
-    outro: 'The hospital lights are on below the hill. I run.',
+    outro: 'Daylight. And Kabir, sitting on a rock by the exit, hugging his knees.',
     pages: [
-      'Diary. Day five. Moths everywhere. That means flowers. That means outside.',
-      'We saw the sky. Pale blue, like a new sari. Seven of us walked out. Seven.',
-      'Kamala named our son Deepak. "Lamp." He would become Mira\'s father.',
+      'Moths love light. Keep walking and they get bored. — K',
+      'I can see your light behind me. Don\'t you dare let it go out. — K',
+      'Okay. I\'m a bit scared. Hurry up. Please. — K',
     ],
   },
 ];
 
 export const EPILOGUE = [
-  'Ma is asleep. My baby sister is not.',
-  'The nurses let me bring the candle to the window. She stares at it like it is the whole world.',
-  'Dadu says we should name her Roshni. Light.',
+  '"You took your time," Kabir said. "You took the wrong turn," I said.',
+  'Outside, Ma\'am was counting heads for the twentieth time. "Twenty-nine… thirty." The whole class cheered.',
+  'Kabir looked at the candle, still burning. "Next trip," he said, "I\'m holding that."',
 ];

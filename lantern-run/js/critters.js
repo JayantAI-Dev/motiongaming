@@ -39,8 +39,8 @@ export function makeCritters(x) {
   const eyeMat = new THREE.SpriteMaterial({ map: dotTexture(32), color: 0xd8ff7a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const fr = {};
   const evs = [
-    ...(L.bats || []).map(b => ({ kind: 'bat', ...b, n: b.n || 18, speed: 6.5, range: 15, w: 0.8 })),
-    ...(L.rats || []).map(r => ({ kind: 'rat', ...r, n: r.n || 4, speed: 3.6, range: 11, w: 0.6 })),
+    ...(L.bats || []).map(b => ({ kind: 'bat', ...b, n: b.n || 18, speed: 5.5, range: 19, w: 0.7 })),
+    ...(L.rats || []).map(r => ({ kind: 'rat', ...r, n: r.n || 4, speed: 3.2, range: 14, w: 0.5 })),
   ].map(e => ({ ...e, state: 'wait', z: 0, mobs: [] }));
   for (const e of evs) for (let i = 0; i < e.n; i++) {
     const m = e.kind === 'bat' ? batMesh(batMat) : ratMesh(fur, eyeMat); m.visible = false; root.add(m);
@@ -50,7 +50,7 @@ export function makeCritters(x) {
     hint: '',
     reset(fromS, fresh) { for (const e of evs) if (fresh || e.s > fromS - 1) { e.state = 'wait'; e.mobs.forEach(o => o.m.visible = false) } },
     update(dt, T, playing) {
-      api.hint = '';
+      api.hint = ''; api.dir = 0;
       for (const e of evs) {
         if (e.state === 'wait' && playing && G.s > e.s - e.range && G.s < e.s) {
           e.state = 'go'; e.z = e.s; e.hit = false;
@@ -62,14 +62,14 @@ export function makeCritters(x) {
         const meet = G.s + 0.4;
         if (e.z > meet) {
           const side = e.lat > 0.2 ? 'left' : e.lat < -0.2 ? 'right' : (G.lat >= 0 ? 'right' : 'left');
-          if (e.z - meet < e.speed * 2.2) api.hint = `${e.kind === 'bat' ? 'Bats' : 'Rats'}! Step ${side}`;
+          if (e.z - meet < e.speed * 3) { const inLane = Math.abs(G.lat - e.lat) < e.w; api.hint = inLane ? `${e.kind === 'bat' ? 'Bats' : 'Rats'} coming · step ${side}` : `${e.kind === 'bat' ? 'Bats' : 'Rats'} coming · you're clear, stay there`; api.dir = inLane ? (side === 'left' ? -1 : 1) : 0; api.safe = !inLane }
           api.lane = e.lat;
         }
         if (!e.hit && e.z <= meet && e.z > meet - e.speed * dt * 1.5 - 0.3) {
           e.hit = true;
           if (playing && Math.abs(G.lat - e.lat) < e.w) {
-            if (e.kind === 'bat') { G.f = Math.max(0, G.f - 0.55); sfx.gutter(); msg('Bats!', 'They tore past the flame. Step out of their path next time.', 1800) }
-            else { G.f = Math.max(0, G.f - 0.4); x.stumble(); msg('Rats!', 'They ran over your feet and you stumbled.', 1800) }
+            if (e.kind === 'bat') { G.f = Math.max(0.05, G.f - 0.35); sfx.gutter(); msg('Bats hit the flame', 'Next time, step the way the arrow shows.', 2200) }
+            else { G.f = Math.max(0.05, G.f - 0.25); x.stumble(); msg('Rats ran over your feet', 'Next time, step the way the arrow shows.', 2200) }
             buzz(0, [120, 40, 120]);
           } else { sfx.whoosh() }
         }

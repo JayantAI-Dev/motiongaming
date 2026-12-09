@@ -32,6 +32,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #menu h1{font-size:clamp(44px,8vw,84px);font-weight:400;letter-spacing:.02em;margin:0 0 8px;text-shadow:0 0 40px rgba(255,150,60,.35)}
 #menu p.tag{color:var(--dim);font-size:clamp(16px,2.2vw,20px);margin:0 0 36px}
 .roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+body:not(.touch) #pickPhone{display:none}
+body.touch #pickSolo{display:none}
 .role{background:rgba(255,240,220,.04);border:1px solid rgba(255,200,140,.18);border-radius:16px;padding:20px 18px;text-align:left;transition:border-color .2s,background .2s}
 .role:hover,.role:focus-visible{border-color:var(--ember);background:rgba(255,170,90,.08);outline:none}
 .role b{display:block;font-size:20px;margin-bottom:6px}
@@ -60,7 +62,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
 #hud .tl{position:absolute;left:28px;top:22px;font-size:18px;font-family:"Iowan Old Style",Palatino,Georgia,serif;color:var(--dim);text-shadow:0 1px 6px #000}
 #hRel{font-size:14px;color:#b49cff;margin-top:4px;font-family:ui-sans-serif,system-ui,sans-serif}
-#pw{position:absolute;right:28px;bottom:26px;font-size:16px;color:#ffd9a0;text-shadow:0 1px 8px #000;text-align:right}
+#pw{position:absolute;right:28px;bottom:58px;font-size:16px;color:#ffd9a0;text-shadow:0 1px 8px #000;text-align:right}
 #lvStars{display:block;text-align:center;color:#ffcf5a;font-size:16px;letter-spacing:.2em;min-height:20px;margin:-6px 0 10px}
 #hud .tr{position:absolute;right:28px;top:22px;font-size:14px;color:#8c7f6c}
 #hud .meters{position:absolute;left:28px;bottom:26px;width:min(320px,40vw)}
@@ -105,6 +107,61 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mark.edge{opacity:.8}
 #msg.page #msgS{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-style:italic;color:#f2e6cc;font-size:clamp(19px,2.2vw,26px);max-width:760px;margin:10px auto 0}
 #msg.page{background:rgba(10,7,5,.55);border-radius:18px;padding:18px 26px;width:auto;max-width:86vw}
+
+/* in-play messages: toasts at the bottom, warnings in a strip at the top */
+#toasts{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:7;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:min(620px,80vw)}
+.toast{background:rgba(12,9,7,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,200,140,.16);border-radius:14px;padding:9px 16px;text-align:center;opacity:0;transform:translateY(10px);transition:opacity .3s,transform .3s;max-width:100%}
+.toast.on{opacity:1;transform:none}
+.toast b{display:block;font-size:15px;color:#ffd9a0;font-weight:600}
+.toast span{display:block;font-size:14px;color:#e6dccb;margin-top:2px}
+.toast span:empty{display:none}
+.toast.note b{color:#c9b4ff}
+.toast.note span{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-style:italic;font-size:17px}
+#hint{position:absolute;left:50%;top:64px;transform:translateX(-50%);font-size:clamp(17px,2vw,24px);opacity:0;transition:opacity .25s;white-space:nowrap;background:rgba(12,9,7,.55);border-radius:12px;padding:8px 18px;border:1px solid transparent}
+#hint.on{opacity:1}
+#hint.warn{color:#ffd27a;border-color:rgba(255,170,60,.55);background:rgba(40,18,4,.7);animation:pulse 1s ease-in-out infinite}
+#hint.ok{color:#c8f08a}
+@keyframes pulse{50%{box-shadow:0 0 22px rgba(255,150,40,.45)}}
+.edge{position:fixed;top:0;bottom:0;width:18vw;pointer-events:none;opacity:0;transition:opacity .25s;z-index:4}
+.edge.on{opacity:1;animation:edgeP .8s ease-in-out infinite}
+#edgeL{left:0;background:linear-gradient(90deg,rgba(140,255,120,.28),transparent)}
+#edgeR{right:0;background:linear-gradient(270deg,rgba(140,255,120,.28),transparent)}
+@keyframes edgeP{50%{opacity:.4}}
+#msgS{white-space:pre-line}
+#how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;text-align:left;margin:3vh auto 0;max-width:760px;font-family:ui-sans-serif,system-ui,sans-serif}
+#how div{background:rgba(255,240,220,.05);border:1px solid rgba(255,200,140,.16);border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.4;color:#e6dccb}
+#how b{display:block;color:#ffcf8a;font-size:14px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+/* single-phone play */
+#mobCtl{display:none}
+body.mobile #mobCtl{display:block}
+#stick{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:22px;width:128px;height:128px;border-radius:50%;border:1px solid rgba(255,200,140,.3);background:rgba(0,0,0,.25);z-index:9;touch-action:none;display:grid;place-items:center}
+#knob{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 50% 40%,rgba(255,240,200,.5),rgba(255,160,80,.25));border:1px solid rgba(255,220,170,.5);pointer-events:none}
+#stick small{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:11px;color:#a89a86}
+#cenM{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:20px;z-index:9;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.18);border-radius:12px;color:#e6dccb;font-size:13px;padding:10px 12px}
+#rotate{position:fixed;inset:0;z-index:40;background:#080605;display:none;place-items:center;text-align:center;padding:30px;color:#e6dccb;font-size:20px}
+@media (orientation:portrait){body.mobile #rotate{display:grid}}
+body.mobile #hud .meters{left:auto;right:max(16px,env(safe-area-inset-right));bottom:70px;width:150px}
+body.mobile #hud .tl{left:max(16px,env(safe-area-inset-left));top:10px;font-size:14px}
+body.mobile #hud .tr,body.mobile #qB{display:none}
+body.mobile #prog{top:10px;width:38vw}
+body.mobile #progT{font-size:12px;margin-top:4px}
+body.mobile #hint{top:44px;font-size:15px;padding:6px 12px}
+body.mobile #pw{right:max(16px,env(safe-area-inset-right));bottom:150px;font-size:13px}
+body.mobile #toasts{bottom:12px;width:min(460px,52vw)}
+body.mobile .toast b{font-size:13px}body.mobile .toast span{font-size:12px}
+body.mobile .toast.note span{font-size:14px}
+body.mobile .ml{font-size:10px;margin-top:6px}
+body.mobile #story{padding:4vh 6vw;overflow:auto}
+body.mobile #stL p{font-size:16px;margin-bottom:1vh}
+body.mobile #stT{font-size:24px;margin-bottom:1.5vh}
+body.mobile #how{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:1.5vh}
+body.mobile #how div{font-size:12px;padding:6px 10px}
+body.mobile #msgT{font-size:26px}body.mobile #msgS{font-size:14px}
+body.mobile .mark{font-size:11px}
+body.mobile #lobby{bottom:12px;padding:12px 16px;gap:10px}
+body.mobile #lobby .keys,body.mobile #lobby .pls{display:none}
+body.mobile #lvName{font-size:17px;min-width:160px}
+@media (max-width:700px){#how{grid-template-columns:1fr}}
 /* phone pad */
 #padWrap{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#2a1608,#070504 70%);z-index:30;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));overflow:auto}
 #joinCard{margin:auto 0;text-align:center}
@@ -147,6 +204,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="roles">
       <button class="role" id="pickScreen"><svg class="flameIc" viewBox="0 0 28 40"><path d="M14 2c4 8 11 12 11 22a11 11 0 0 1-22 0C3 16 10 12 14 2z" fill="#ffb15a"/><path d="M14 18c2 4 5 6 5 10a5 5 0 0 1-10 0c0-4 3-6 5-10z" fill="#fff2c8"/></svg><b>Big screen</b><span>Shows the cave and a room code. Put this on a TV or laptop.</span></button>
       <button class="role" id="pickPad"><svg class="flameIc" viewBox="0 0 28 40"><rect x="5" y="2" width="18" height="36" rx="4" fill="none" stroke="#ffb15a" stroke-width="2.5"/><circle cx="14" cy="20" r="4" fill="#fff2c8"/></svg><b>Phone controller</b><span>Join the big screen with its 4-letter code, then tilt to walk.</span></button>
+      <button class="role" id="pickPhone"><svg class="flameIc" viewBox="0 0 28 40"><rect x="2" y="9" width="24" height="22" rx="4" fill="none" stroke="#ffb15a" stroke-width="2.5"/><path d="M14 13c2 4 4 5 4 8a4 4 0 0 1-8 0c0-3 2-4 4-8z" fill="#fff2c8"/></svg><b>Play on this phone</b><span>No TV needed. Hold the phone sideways and tilt it to walk.</span></button>
       <button class="role" id="pickSolo"><svg class="flameIc" viewBox="0 0 28 40"><rect x="2" y="12" width="24" height="16" rx="3" fill="none" stroke="#ffb15a" stroke-width="2.5"/><path d="M7 18h2M12 18h2M17 18h2M8 23h12" stroke="#fff2c8" stroke-width="2"/></svg><b>Just this computer</b><span>Play with the keyboard. W/S walk, A/D step, J jolts, Space cups.</span></button>
     </div>
     <p class="foot">Part of <a href="../">MotionGaming</a> · Sound on for the full cave</p>
@@ -180,7 +238,12 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="marks"></div>
   <div class="meters"><div class="ml">Flame</div><div class="meter"><i id="fBar"></i></div><div class="ml">Wax</div><div class="meter"><i id="wBar"></i></div></div>
 </section>
-<section id="story" class="hide"><div class="in"><h2 id="stT" class="serif"></h2><div id="stL" class="serif"></div><div id="stF"></div><button class="big" id="stB">Begin</button></div></section>
+<section id="story" class="hide"><div class="in"><h2 id="stT" class="serif"></h2><div id="stL" class="serif"></div><div id="stF"></div>
+<div id="how" class="hide"><div><b>Walk</b><span id="howMove"></span></div><div><b>Wind</b>Stop and hold still until it passes. The flame grows back when you're still.</div><div><b>Bats and rats</b>Step the way the arrow at the top shows.</div><div><b>Help</b>Glowing items float to you. Red embers relight a dead flame. Wall candles save your progress.</div></div><button class="big" id="stB">Begin</button></div></section>
+<div id="toasts"></div>
+<div class="edge" id="edgeL"></div><div class="edge" id="edgeR"></div>
+<div id="mobCtl"><div id="stick"><div id="knob"></div><small>or tilt the phone</small></div><button id="cenM">Re-centre tilt</button></div>
+<div id="rotate"><div><svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffb15a" stroke-width="3"><rect x="20" y="6" width="24" height="44" rx="4"/><path d="M10 40a24 24 0 0 0 30 18M8 52l2-12 12 2"/></svg><p>Turn your phone sideways to play.</p></div></div>
 <div id="msg" class="hide"><div id="msgT" class="serif"></div><div id="msgS"></div></div>
 <button id="qB" class="hide">Quality</button>
 
@@ -214,21 +277,30 @@ button{font:inherit;color:inherit;cursor:pointer}
 const $ = id => document.getElementById(id);
 const hash = location.hash || '';
 const jm = hash.match(/^#join-([A-Za-z]{4})/);
-async function screen(solo) {
+async function startScreen(solo) { return screen2(solo, false) }
+async function screen2(solo, mobile) {
   $('menu').classList.add('hide'); $('loading').classList.remove('hide'); $('qB').classList.remove('hide');
-  try { const m = await import('./js/game.js'); await m.runScreen({ solo }); if (solo) document.getElementById('lobby').querySelector('div').classList.add('hide') }
+  try { const m = await import('./js/game.js'); await m.runScreen({ solo, mobile }); if (solo) document.getElementById('lobby').querySelector('div').classList.add('hide') }
   catch (e) { console.error(e); $('loadTxt').textContent = 'This browser could not start the 3D cave (' + (e.message || e) + ').' }
 }
 async function pad(code) {
   $('menu').classList.add('hide'); $('padWrap').classList.remove('hide');
   const m = await import('./js/pad.js'); m.wirePad(); m.initPad(code || '');
 }
-$('pickScreen').onclick = () => screen(false);
-$('pickSolo').onclick = () => screen(true);
+$('pickScreen').onclick = () => startScreen(false);
+$('pickSolo').onclick = () => startScreen(true);
+$('pickPhone').onclick = async () => {
+  const m = await import('./js/mobile.js'); await m.askMotion();
+  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) } catch (e) {}
+  try { await screen.orientation?.lock?.('landscape') } catch (e) {}
+  screen2(true, true);
+};
 $('pickPad').onclick = () => pad('');
 if (jm) pad(jm[1].toUpperCase());
-else if (hash === '#screen') screen(false);
-else if (hash === '#solo') screen(true);
+else if (hash === '#screen') startScreen(false);
+else if (hash === '#solo') startScreen(true);
+else if (hash === '#mobile') screen2(true, true);
+if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 </script>
 </body>
 </html>
