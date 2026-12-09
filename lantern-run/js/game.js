@@ -186,7 +186,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   view.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; md = { x: e.clientX, y: e.clientY }; try { view.setPointerCapture(e.pointerId) } catch (er) {} });
   view.addEventListener('pointermove', e => { if (!md) return; mdx += e.clientX - md.x; mdy += e.clientY - md.y; md.x = e.clientX; md.y = e.clientY });
   ['pointerup', 'pointercancel'].forEach(t => view.addEventListener(t, () => { md = null }));
-  resize(); addEventListener('resize', resize);
+  resize(); addEventListener('resize', resize); setTimeout(clipWarm, 1500);
 
   // ---------- state
   let save = { max: 0 }; try { save = JSON.parse(localStorage.getItem('lr_save')) || save } catch (e) {}
@@ -322,15 +322,23 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     $('how').classList.toggle('hide', !G.showHow); G.showHow = false;
     $('stDots').innerHTML = lines.map(() => '<i></i>').join('');
     subLine(); $('story').classList.remove('hide'); G.storyT = now();
-    cineStart(pose); clipPlay(pose);
+    if (!clipPlay(pose)) cineStart(pose);
   }
-  // a film clip, when one exists for this scene, plays over the 3D scene; if it fails the 3D scene simply stays
+  // A film clip, when one exists for the scene, IS the scene: the stage is black from the first frame (no 3D first),
+  // the subtitles move along with the clip, and when it ends the cave fades straight in and play starts.
+  // If the clip can't play, the in-cave 3D scene runs instead.
+  function clipWarm() { const v = $('stV'), src = CLIPS[STORY[0] && STORY[0].pose]; if (src && !v.getAttribute('src')) { v.preload = 'auto'; v.src = src; v.load() } }
   function clipPlay(pose) {
-    const v = $('stV'), src = CLIPS[pose]; clipStop(); if (!src) return;
-    v.onplaying = () => v.classList.add('on'); v.onerror = clipStop;
-    v.src = src; v.load(); const p = v.play(); if (p && p.catch) p.catch(clipStop);
+    const v = $('stV'), src = CLIPS[pose]; clipStop(); if (!src) return false;
+    v.classList.add('on'); G.clip = { pose };
+    v.onerror = () => { clipStop(); if (G.phase === 'story') cineStart(pose) };
+    v.ontimeupdate = () => { const S = G.sub; if (!S || !v.duration) return; const want = Math.min(S.lines.length - 1, Math.floor(v.currentTime / v.duration * S.lines.length * 1.15)); if (want > S.i) { S.i = want; subLine() } };
+    v.onended = () => { if (G.phase === 'story' && G.clip) { $('story').classList.add('fadeout'); setTimeout(() => { $('story').classList.remove('fadeout'); if (G.phase === 'story') endStory() }, 700) } };
+    if (!v.src.endsWith(src)) { v.src = src; v.load() } else { try { v.currentTime = 0 } catch (e) {} }
+    const p = v.play(); if (p && p.catch) p.catch(() => { clipStop(); if (G.phase === 'story') cineStart(pose) });
+    return true;
   }
-  function clipStop() { const v = $('stV'); v.classList.remove('on'); v.onplaying = v.onerror = null; try { v.pause() } catch (e) {} if (v.getAttribute('src')) { v.removeAttribute('src'); v.load() } }
+  function clipStop() { const v = $('stV'); G.clip = null; v.classList.remove('on'); v.onerror = v.ontimeupdate = v.onended = null; try { v.pause() } catch (e) {} }
   $('story').addEventListener('click', e => { if (e.target.closest('#how') || e.target.closest('button')) return; act() });
   $('stSkip').addEventListener('click', e => { e.stopPropagation(); if (G.phase === 'story') endStory() });
   function tell(i) {
