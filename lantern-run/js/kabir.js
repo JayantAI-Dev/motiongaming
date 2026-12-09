@@ -6,5 +6,5 @@ export function preloadKabir() { FACES.forEach(f => { const i = new Image(); i.s
 
 export function kabirFace(mood = 'grin') {
   const m = FACES.includes(mood) ? mood : 'grin';
-  return `<img class="kface" src="${base}f-${m}.jpg" width="192" height="192" alt="">`;
+  return `<img class="kface" src="${base}f-${m}.jpg" width="48" height="48" alt="">`;
 }

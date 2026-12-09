@@ -76,3 +76,8 @@ export const EPILOGUE = [
   'Outside, Ma\'am was counting heads for the twentieth time. "Twenty-nine… thirty." The whole class cheered.',
   'Kabir looked at the candle, still burning. "Next trip," he said, "I\'m holding that."',
 ];
+
+// Optional film clips for the story scenes (e.g. made with Gemini / Veo), keyed by scene pose.
+// Put the file in lantern-run/vid/ and list it here, e.g. run: 'vid/kabir-run.mp4'.
+// A scene with a clip plays it between the film bars; one without falls back to the in-cave 3D scene.
+export const CLIPS = {};
