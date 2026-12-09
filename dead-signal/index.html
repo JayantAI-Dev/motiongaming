@@ -9,15 +9,15 @@
 <meta property="og:site_name" content="The Cure Signal">
 <meta property="og:title" content="The Cure Signal: your phone is the cure gun">
 <meta property="og:description" content="Put the game on a TV or projector, use your phone to aim and shoot. Free, 1–2 players.">
-<meta property="og:url" content="https://jayantai-dev.github.io/dead-signal/">
-<meta property="og:image" content="https://jayantai-dev.github.io/dead-signal/og-cover.jpg">
-<meta property="og:image:secure_url" content="https://jayantai-dev.github.io/dead-signal/og-cover.jpg">
+<meta property="og:url" content="https://jayantai-dev.github.io/motiongaming/dead-signal/">
+<meta property="og:image" content="https://jayantai-dev.github.io/motiongaming/dead-signal/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://jayantai-dev.github.io/motiongaming/dead-signal/og-cover.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Cure Signal: a hero fires a gold cure beam into a crowd, turning grey Hollow people back into smiling neighbours">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://jayantai-dev.github.io/dead-signal/og-cover.jpg">
+<meta name="twitter:image" content="https://jayantai-dev.github.io/motiongaming/dead-signal/og-cover.jpg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -770,9 +770,9 @@ async function makeCard(){const E=G.end,waves=Math.max(0,G.wave),c=document.crea
  const st=[[G.score.toLocaleString(),'Score'],[G.kills,'Saved'],[G.heads,'Clean cures'],[E.golds||0,'Golden'],[E.elk||0,'Elites'],[E.muts||0,'Twists beaten']];
  st.forEach(([v,l],i)=>{const x=110+(i%3)*300,y=880+Math.floor(i/3)*150;g.fillStyle='rgba(255,255,255,.06)';g.beginPath();g.roundRect(x,y,260,124,22);g.fill();g.fillStyle=i?'#ffffff':'#9be15d';g.font='800 50px "Chakra Petch"';g.fillText(v,x+130,y+62);g.fillStyle='#9aa8a0';g.font='600 26px "Chakra Petch"';g.fillText(l,x+130,y+100)});
  if(E.daily){const ds=dailyState();if(ds.streak>1){g.font='700 32px "Chakra Petch"';g.fillStyle='#ffb38a';g.fillText(`🔥 ${ds.streak}-day streak`,540,1210)}}
- g.font='800 46px "Chakra Petch"';g.fillStyle='#ffffff';g.fillText('Can you beat me?',540,E.daily?1268:1230);g.font='600 28px "Chakra Petch"';g.fillStyle='#9be15d';g.fillText('jayantai-dev.github.io/dead-signal',540,E.daily?1312:1280);
+ g.font='800 46px "Chakra Petch"';g.fillStyle='#ffffff';g.fillText('Can you beat me?',540,E.daily?1268:1230);g.font='600 28px "Chakra Petch"';g.fillStyle='#9be15d';g.fillText('jayantai-dev.github.io/motiongaming/dead-signal',540,E.daily?1312:1280);
  return new Promise(r=>c.toBlob(r,'image/png'))}
-function shareText(){const E=G.end,w=Math.max(0,G.wave),u='https://jayantai-dev.github.io/dead-signal/'+(E.daily?'?play=daily':'?play=endless');return(E.daily?`📅 The Cure Signal daily challenge (${dayNice(E.daily.key)}, ${E.daily.rule.n}): I held the line for ${w} waves, ${G.score.toLocaleString()} points, rank ${rankOf(w)}.`:`∞ The Cure Signal, Endless Outbreak: I held the line for ${w} waves, ${G.score.toLocaleString()} points, rank ${rankOf(w)}.`)+` Can you beat me? ${u}`}
+function shareText(){const E=G.end,w=Math.max(0,G.wave),u='https://jayantai-dev.github.io/motiongaming/dead-signal/'+(E.daily?'?play=daily':'?play=endless');return(E.daily?`📅 The Cure Signal daily challenge (${dayNice(E.daily.key)}, ${E.daily.rule.n}): I held the line for ${w} waves, ${G.score.toLocaleString()} points, rank ${rankOf(w)}.`:`∞ The Cure Signal, Endless Outbreak: I held the line for ${w} waves, ${G.score.toLocaleString()} points, rank ${rankOf(w)}.`)+` Can you beat me? ${u}`}
 async function shareScore(btn){const old=btn.textContent;btn.disabled=true;btn.textContent='Making your card…';gaEv('share_card',{mode:G.end.daily?'daily':'endless',waves:Math.max(0,G.wave)});
  try{const blob=await makeCard(),file=new File([blob],'cure-signal-score.png',{type:'image/png'}),text=shareText();
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text});btn.textContent='Shared ✓'}catch(e){btn.textContent=old}}
