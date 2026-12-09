@@ -58,3 +58,12 @@ export const sfx = {
   warn: () => burst(1.4, 250, 'bandpass', 0.18, 3),
   win: () => { if (!ac) return; [392, 523, 659, 784].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.18; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 1.6); o.connect(g); g.connect(verb); g.connect(master); o.start(t); o.stop(t + 1.7) }) },
 };
+let rumbleG = null;
+sfx.pickup = () => { if (!ac) return; [880, 1320, 1760].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.07; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6); o.connect(g); g.connect(verb); g.connect(master); o.start(t); o.stop(t + 0.7) }) };
+sfx.relic = () => { if (!ac) return; [1046, 1568, 2093, 2637].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.09; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2); o.connect(g); g.connect(verb); o.start(t); o.stop(t + 1.3) }) };
+sfx.door = () => burst(3.2, 90, 'lowpass', 0.6, 0.7);
+sfx.rumble = on => {
+  if (!ac) return;
+  if (!rumbleG) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 120; rumbleG = loop(noiseBuf, 0, f); rumbleG.connect(master); rumbleG.connect(verb) }
+  rumbleG.gain.setTargetAtTime(on ? 0.9 : 0, ac.currentTime, on ? 0.3 : 1.2);
+};

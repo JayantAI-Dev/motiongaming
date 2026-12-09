@@ -6,11 +6,16 @@ Carry one small flame through five caves full of wind. The big screen shows the 
 - **Player 2 (hands, optional):** hold the phone flat and still to cup the flame. Cupping blocks most of the wind and scares moths away.
 - **No phone:** W/S walk, A/D step, J jolt, Space cup, Enter start, Q switches quality.
 
+Power-ups lie on the cave floor: **glass chimney** (wind can't touch the flame for 18s), **beeswax** (fresh candle and brighter light), **flint** (relights the flame once if it dies), **firefly jar** (moths keep away for 25s). Each cave hides **3 relics** off to the sides. Clearing a cave gives up to 3 stars: one for finishing, one if the flame never died, one for all relics.
+
+Challenges: **brazier doors** (caves 1, 2, 4, 5) stay shut until you stand by each brazier and hold the flame still to light it; **cave-ins** (caves 3, 5) bring the roof down behind you, so keep walking, but steadily, as the shaking hurts the flame.
+
 Hazards, one new per cave: drafts (1–2), ledges (3), roof drips (4), moths (5). Wall candles are checkpoints and give a fresh candle; glowing embers relight a flame that has gone out.
 
 ## How it is built
 
 - `js/game.js` big screen: Three.js scene, game rules, HUD, room host.
+- `js/extras.js` power-ups, relics, brazier doors and cave-ins.
 - `js/world.js` cave generation from `js/levels.js`; `js/textures.js` makes the rock textures in code; `js/fx.js` flame shader, dust, moths, drops, final screen pass; `js/audio.js` sound made in code.
 - `js/pad.js` phone controller; `js/net.js` PeerJS room link (same approach as The Cure Signal, prefix `lanternrun-v1-`).
 - `vendor/` Three.js r170 and PeerJS 1.5.4 (MIT), served locally.

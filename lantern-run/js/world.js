@@ -46,8 +46,9 @@ export function buildCave(L, mats, quality) {
     for (const g of L.ledges) { const b = smooth(g.s0 - 1.2, g.s0, s) * (1 - smooth(g.s1, g.s1 + 1.2, s)); if (b > 0) return { b, g } }
     return null;
   };
-  const halfW = s => 1.85 + 0.55 * noise(s * 0.07, 3.3, 0.5) + 0.35 * noise(s * 0.21, 7.7, 1.5) + (s > L.len ? (s - L.len) * 0.25 : 0);
-  const ceilH = s => 2.95 + 0.8 * noise(s * 0.06, 9.1, 4.5) + 0.3 * noise(s * 0.3, 1.1, 8.5) + (s > L.len ? (s - L.len) * 0.3 : 0);
+  const chamberAt = s => { let b = 0; for (const c of (L.chambers || [])) b = Math.max(b, smooth(c.s0 - 4, c.s0, s) * (1 - smooth(c.s1, c.s1 + 1.5, s))); return b };
+  const halfW = s => 1.3 * chamberAt(s) + 1.85 + 0.55 * noise(s * 0.07, 3.3, 0.5) + 0.35 * noise(s * 0.21, 7.7, 1.5) + (s > L.len ? (s - L.len) * 0.25 : 0);
+  const ceilH = s => 1.1 * chamberAt(s) + 2.95 + 0.8 * noise(s * 0.06, 9.1, 4.5) + 0.3 * noise(s * 0.3, 1.1, 8.5) + (s > L.len ? (s - L.len) * 0.3 : 0);
 
   const rings = Math.floor((S1 - S0) / RING) + 1;
   const pos = new Float32Array(rings * (SEG + 1) * 3), uv = new Float32Array(rings * (SEG + 1) * 2), col = new Float32Array(rings * (SEG + 1) * 3);
@@ -221,5 +222,5 @@ export function buildCave(L, mats, quality) {
   const exitLight = new THREE.PointLight(0xbfd6ff, 0, 26, 1.3); exitLight.position.z = 1.5; exitG.add(exitLight);
   group.add(exitG);
 
-  return { group, frame, ceilingAt, floorAt, halfW, ledgeAt, checkpoints, embers, exitLight, exitGlow: glow, S0, S1 };
+  return { group, frame, ceilingAt, floorAt, wallAt, halfW, ledgeAt, chamberAt, pebble, checkpoints, embers, exitLight, exitGlow: glow, S0, S1 };
 }

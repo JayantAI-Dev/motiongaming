@@ -93,7 +93,7 @@ function onState(m) {
   $('padUI').classList.toggle('p2', p2);
   $('role').textContent = st.slot < 0 ? 'Waiting for a place…' : p2 ? 'P2 · Cupped hands' : 'P1 · Candle bearer';
   $('lvT').textContent = `${(m.lv | 0) + 1}. ${m.name || ''}`;
-  $('fM').style.width = (m.f * 100) + '%'; $('wM').style.width = (m.wax * 100) + '%';
+  $('fM').style.width = (m.f * 100) + '%'; $('relT').textContent = m.nrel ? `Relics ${m.rel}/${m.nrel}` : ''; $('pwT').textContent = (m.pw || []).join(' · '); $('wM').style.width = (m.wax * 100) + '%';
   const lab = { lobby: 'Start', clear: 'Next cave', win: 'Play again' }[m.phase];
   $('actB').classList.toggle('hide', !lab || p2); if (lab) $('actB').textContent = lab;
   $('lvRow').classList.toggle('hide', m.phase !== 'lobby' || p2);
