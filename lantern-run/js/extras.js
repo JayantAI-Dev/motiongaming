@@ -105,20 +105,20 @@ export function makeExtras(x) {
     targets() {
       const out = [];
       for (const p of pickups) if (!p.taken && !p.pull && p.s - G.s > 2 && p.s - G.s < 16) out.push({ pos: p.m.position, label: PW[p.type].name, col: '#' + PW[p.type].col.toString(16).padStart(6, '0'), lat: p.lat });
-      for (const r of relics) if (!r.taken && !r.pull && r.s - G.s > 2 && r.s - G.s < 14) out.push({ pos: r.g.position, label: 'Diary page', col: '#b49cff', lat: r.lat });
+      for (const r of relics) if (!r.taken && !r.pull && r.s - G.s > 2 && r.s - G.s < 14) out.push({ pos: r.g.position, label: "Kabir's note", col: '#b49cff', lat: r.lat });
       return out;
     },
     marks() { return [...(door ? [{ s: door.s, kind: 'door' }] : []), ...(ci ? [{ s: ci.s0, s1: ci.s1, kind: 'cavein' }] : [])] },
     blockS() { return door && door.open < 0.6 ? door.s - 0.75 : Infinity },
     reset(fromS, fresh) {
-      api.glass = api.bright = api.flies = 0; api.shake = 0; if (fresh) { api.flint = 0; G.relics = 0; relics.forEach(r => { r.taken = false; r.pull = 0; r.g.visible = true; r.g.scale.setScalar(1); r.g.position.copy(at(r.s, r.lat, 0.3)) }) }
+      api.glass = api.bright = api.flies = 0; api.shake = 0; if (fresh) { api.flint = 1; G.relics = 0; relics.forEach(r => { r.taken = false; r.pull = 0; r.g.visible = true; r.g.scale.setScalar(1); r.g.position.copy(at(r.s, r.lat, 0.3)) }) }
       pickups.forEach(p => { if (fresh || (p.s > fromS && p.taken)) { p.taken = false; p.pull = 0; p.m.visible = true; p.m.scale.setScalar(1); p.m.position.copy(at(p.s, p.lat, 0.55)) } });
       if (door && fresh) { door.open = 0; door.braziers.forEach(b => { b.lit = false; b.prog = 0; b.fl.visible = false; b.light.intensity = 0; b.coal.material.emissiveIntensity = 0 }) }
       if (ci) { if (fresh || !ci.done) { ci.active = false; ci.done = fresh ? false : ci.done; ci.t = 0 } rockPool.forEach(r => { r.on = false; r.m.visible = false }) }
     },
     // returns extra jolt from a shaking roof
     update(dt, T, inp, playing) {
-      api.hint = '';
+      api.hint = ''; api.dir = 0; api.lvl = 'info';
       api.glass = Math.max(0, api.glass - dt); api.bright = Math.max(0, api.bright - dt); api.flies = Math.max(0, api.flies - dt);
       if (!playing) return 0;
       // pick things up
@@ -147,22 +147,26 @@ export function makeExtras(x) {
           if (near) {
             const ok = G.f > 0.25 && inp.jolt < 0.6 && Math.abs(inp.fwd) < 0.25;
             b.prog = Math.min(1, b.prog + (ok ? dt / 1.4 : -dt * 0.5)); b.prog = Math.max(0, b.prog);
-            api.hint = G.f <= 0.25 ? 'Your flame is too weak to light it' : `Hold the flame still to light the brazier · ${Math.round(b.prog * 100)}%`;
+            api.hint = G.f <= 0.25 ? 'Flame too weak · hold still a moment first' : `Hold still to light the brazier · ${Math.round(b.prog * 100)}%`;
             b.coal.material.emissiveIntensity = b.prog * 0.8;
             if (b.prog >= 1) { b.lit = true; b.fl.visible = true; sfx.light(); buzz(0, [30, 30, 60]); const n = lit + 1; msg(n === door.braziers.length ? 'The door is opening' : 'Brazier lit', n === door.braziers.length ? 'Stone grinds against stone…' : `${n} of ${door.braziers.length}`, 2000); if (n === door.braziers.length) sfx.door() }
           } else if (b.prog > 0 && b.prog < 1) b.prog = Math.max(0, b.prog - dt * 0.3);
         }
-        if (!api.hint && door.open < 0.6 && G.s > door.s - 3.5) api.hint = `Sealed door · light the ${door.braziers.length} braziers (${lit}/${door.braziers.length})`;
+        if (!api.hint && door.open < 0.6 && G.s > door.s - 9) {
+          const nb = door.braziers.filter(b => !b.lit).sort((a, b) => Math.abs(a.s - G.s) - Math.abs(b.s - G.s))[0];
+          api.hint = nb ? `Sealed door · walk up to each fire bowl and hold still (${lit}/${door.braziers.length} lit)` : 'The door is opening…';
+          if (nb) api.dir = nb.lat > G.lat + 0.3 ? 1 : nb.lat < G.lat - 0.3 ? -1 : 0;
+        }
         if (lit === door.braziers.length) door.open = Math.min(1, door.open + dt / 3);
       }
       // cave-in
       if (ci && !ci.done) {
         if (!ci.active && G.s > ci.s0) { ci.active = true; ci.front = ci.s0 - 6; ci.t = 0; sfx.rumble(1); msg('The roof is giving way!', 'Keep moving, but keep the flame steady.', 2400); buzz(0, [300, 80, 300]); buzz(1, [300, 80, 300]) }
         if (ci.active) {
-          ci.t += dt; ci.front += ci.speed * dt * Math.min(1, 0.4 + ci.t * 0.3);
+          ci.t += dt; ci.front += ci.speed * 0.8 * dt * Math.min(1, 0.4 + ci.t * 0.25);
           const gap = G.s - ci.front; api.shake = Math.max(0, Math.min(1, 1 - gap / 7));
-          extra = api.shake > 0.3 ? 0.5 + api.shake * 0.9 : 0.4;
-          if (!api.hint) api.hint = gap < 3 ? 'Faster! It is right behind you' : 'Run!';
+          extra = api.shake > 0.45 ? 0.6 + api.shake * 0.7 : 0.3;
+          api.hint = gap < 3 ? 'Keep walking! The roof is right behind you' : 'Cave-in! Keep walking forward'; api.lvl = 'warn';
           if (Math.random() < dt * 18) dropRock(ci.front + Math.random() * 2.5 - 0.5);
           if (Math.random() < dt * 3) dropRock(G.s + 1 + Math.random() * 4, true);
           if (G.s >= ci.s1) { ci.active = false; ci.done = true; api.shake = 0; sfx.rumble(0); msg('Out of the collapse', 'The tunnel behind you is gone.', 2000) }
