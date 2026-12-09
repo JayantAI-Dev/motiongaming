@@ -13,7 +13,7 @@ import { host, newCode } from './net.js';
 import { makeNoise3 } from './noise.js';
 import { makeExtras } from './extras.js';
 import { makeCritters } from './critters.js';
-import { STORY, EPILOGUE, EPILOGUE_POSE } from './story.js';
+import { STORY, EPILOGUE, EPILOGUE_POSE, CLIPS } from './story.js';
 import { makeMobileInput } from './mobile.js';
 import { kabirFace, preloadKabir } from './kabir.js';
 import { makeKabir } from './kabir3d.js';
@@ -119,23 +119,30 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   function kabirReset() {
     if (!cave) return;
     const last = G.lv === LEVELS.length - 1; K.sit = last; K.gone = false; K.seen = last;
-    if (last) { K.s = L.len - 2.2; K.lat = -cave.halfW(L.len - 2.2) * 0.42 } else { K.s = Math.min(G.s + 16, L.len - 1); K.lat = 0 }
+    if (last) { K.s = L.len - 2.2; K.lat = -cave.halfW(L.len - 2.2) * 0.42 } else { K.s = Math.min(G.s + 20, L.len + 2); K.lat = 0 }
+    K.near = false;
     placeKabir(K.s, K.lat, null, 0);
   }
-  // in the cave he stays out ahead, a little light to follow; in the last cave he waits at the exit
+  // in the cave he stays far out ahead: a moving light to follow, never a close-up. He slips past sealed doors
+  // (a gap only a kid fits through) instead of waiting there. In the last cave only his candle glow shows by the exit;
+  // the reunion itself belongs to the ending scene.
   function kabirStep(dt) {
     if (G.phase === 'story' || !cave) return;
     let pose = 'idle', face = null;
     if (K.sit) { pose = G.phase === 'clear' || G.phase === 'win' ? 'cheer' : 'sit'; face = camera.position }
     else if (!K.gone) {
-      const gap = K.s - G.s, lim = Math.min(ex.blockS() - 1.4, L.len + 5);
-      let v = G.phase === 'clear' ? 3.4 : gap < 10 ? 3.4 : gap < 17 ? 1.5 : 0; if (G.phase === 'lobby') v = 0;
-      K.s = Math.min(K.s + v * dt, lim); if (K.s > L.len + 4) K.gone = true;
+      const gap = K.s - G.s;
+      let v = G.phase === 'clear' ? 3.6 : gap < 15 ? 3.6 : gap < 23 ? 1.6 : 0; if (G.phase === 'lobby') v = 0;
+      K.s += v * dt; if (K.s > L.len + 4) K.gone = true;
       const led = cave.ledgeAt(K.s); K.lat = lerp(K.lat, led ? led.g.shift : 0, 1 - Math.exp(-dt * 2));
-      pose = v > 2.5 ? 'run' : v > 0.4 ? 'walk' : (lim < L.len && K.s >= lim - 0.05 ? 'wave' : 'idle'); face = v > 0.4 ? null : camera.position;
-      if (!K.seen && G.phase === 'play' && gap < 24) { K.seen = true; if (G.lv === 0) toast('A match light, far ahead', "That's Kabir! Follow his light.", 3800) }
+      pose = v > 2.5 ? 'run' : v > 0.4 ? 'walk' : 'idle'; face = v > 0.4 ? null : camera.position;
+      if (!K.seen && G.phase === 'play' && gap < 26) { K.seen = true; if (G.lv === 0) toast('A match light, far ahead', "That's Kabir! Follow his light.", 3800) }
     }
-    kab.glow = 1; kab.show(!K.gone); kab.setPose(pose); placeKabir(K.s, K.lat, face, dt); kab.update(dt, T);
+    // body only from a distance (with a little hysteresis); up close you just see his light
+    const d = kab.group.position.distanceTo(camera.position);
+    K.near = K.near ? d < 11 : d < 9.5;
+    const body = !K.gone && !K.sit && !K.near;
+    kab.glow = 1; kab.show(body, !K.gone); kab.setPose(pose); placeKabir(K.s, K.lat, face, dt); kab.update(dt, T);
   }
 
   // ---------- short scenes: Kabir acts out each cave's opening, seen in the cave itself
@@ -299,7 +306,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     if (G.phase === 'clear') { hideMsg(); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'story'; G.storyNext = null; showStory('Out into the light', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again', EPILOGUE_POSE) } return }
   }
   function endStory() {
-    $('story').classList.add('hide'); cineEnd();
+    $('story').classList.add('hide'); cineEnd(); clipStop();
     if (G.storyNext != null) startLevel(G.storyNext); else { G.phase = 'lobby'; lvSel = 0; loadLevel(0); updLobby() }
   }
   function subLine() {
@@ -315,8 +322,15 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     $('how').classList.toggle('hide', !G.showHow); G.showHow = false;
     $('stDots').innerHTML = lines.map(() => '<i></i>').join('');
     subLine(); $('story').classList.remove('hide'); G.storyT = now();
-    cineStart(pose);
+    cineStart(pose); clipPlay(pose);
   }
+  // a film clip, when one exists for this scene, plays over the 3D scene; if it fails the 3D scene simply stays
+  function clipPlay(pose) {
+    const v = $('stV'), src = CLIPS[pose]; clipStop(); if (!src) return;
+    v.onplaying = () => v.classList.add('on'); v.onerror = clipStop;
+    v.src = src; v.load(); const p = v.play(); if (p && p.catch) p.catch(clipStop);
+  }
+  function clipStop() { const v = $('stV'); v.classList.remove('on'); v.onplaying = v.onerror = null; try { v.pause() } catch (e) {} if (v.getAttribute('src')) { v.removeAttribute('src'); v.load() } }
   $('story').addEventListener('click', e => { if (e.target.closest('#how') || e.target.closest('button')) return; act() });
   $('stSkip').addEventListener('click', e => { e.stopPropagation(); if (G.phase === 'story') endStory() });
   function tell(i) {
@@ -562,7 +576,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   loadLevel(lvSel); updLobby();
   $('loading') && $('loading').classList.add('hide');
   G.fade = 1;
-  window.__lr = { G, pads, act, keys, get cave() { return cave }, clear: () => { G.s = L.len; clearLevel() } }; // for automated checks
+  window.__lr = { G, pads, act, keys, kab, K, get cave() { return cave }, clear: () => { G.s = L.len; clearLevel() } }; // for automated checks
   function frame() {
     const t = now(), dt = Math.min(window.__lrDt || 0.05, (t - lastT) / 1000); lastT = t;
     const inp = step(dt); render(dt, inp);

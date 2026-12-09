@@ -85,26 +85,33 @@ export function makeKabir() {
   const set = (g, x = 0, y = 0, z = 0, k = 1) => { g.rotation.x = lerp(g.rotation.x, x, k); g.rotation.y = lerp(g.rotation.y, y, k); g.rotation.z = lerp(g.rotation.z, z, k) };
   let ph = 0;
   const api = {
-    group: root, light, pose: 'idle', speed: 0, glow: 1, shown: true,
+    group: root, light, pose: 'idle', speed: 0, glow: 1, shown: true, lit: true,
     // never hide the group itself: the light must stay in the scene or every material recompiles
-    show(v) { api.shown = v; body.visible = v; if (!v) candle.visible = false },
+    // lit: keep his flame's light on while the body is hidden (seen from far, only his light shows)
+    show(v, lit = v) { api.shown = v; api.lit = lit; body.visible = v; if (!lit) candle.visible = false },
     setPose(p) { api.pose = p },
     update(dt, T) {
       const p = api.pose, k = 1 - Math.exp(-dt * 10), sp = api.speed;
-      ph += dt * (p === 'run' ? 11 : p === 'walk' ? 7 : 0);
+      ph += dt * (p === 'run' ? 9.5 : p === 'walk' ? 6.2 : 0);
       const s = Math.sin(ph), c = Math.cos(ph);
       match.visible = p !== 'selfie' && p !== 'sit' && p !== 'shout' && p !== 'cheer';
-      phone.visible = p === 'selfie'; chalk.visible = p === 'chalk'; candle.visible = (p === 'sit' || p === 'shout' || p === 'selfie') && api.shown;
+      phone.visible = p === 'selfie'; chalk.visible = p === 'chalk'; candle.visible = (p === 'sit' || p === 'shout' || p === 'selfie') && api.lit;
       flame.visible = match.visible; cFlame.visible = candle.visible;
-      body.position.y = 0; hips.position.y = 0.78; body.rotation.set(0, 0, 0); head.userData.mouth.scale.set(1, 1, 1);
+      body.position.y = 0; hips.position.y = 0.78; hips.rotation.y = 0; hips.rotation.z = 0; body.rotation.set(0, 0, 0); head.userData.mouth.scale.set(1, 1, 1);
       if (p === 'run' || p === 'walk') {
-        const a = p === 'run' ? 0.85 : 0.5;
-        set(LL.hp, -s * a, 0, 0, k); set(RL.hp, s * a, 0, 0, k);
-        set(LL.kn, Math.max(0, -c) * a * 1.4 + 0.1, 0, 0, k); set(RL.kn, Math.max(0, c) * a * 1.4 + 0.1, 0, 0, k);
-        set(torso, p === 'run' ? 0.22 : 0.06, s * 0.1, 0, k); set(head, p === 'run' ? -0.2 : -0.05, -s * 0.08, 0, k);
-        set(Lf.sh, s * a * 0.9, 0, 0.08, k); set(Lf.el, -0.5 - Math.max(0, s) * 0.5, 0, 0, k);
-        set(R.sh, -1.25 + c * 0.08, 0, -0.12, k); set(R.el, -0.55, 0, 0, k); // match held up ahead
-        body.position.y = Math.abs(s) * (p === 'run' ? 0.05 : 0.025);
+        // a proper stride: the leg swinging forward folds at the knee, the planted leg stays nearly straight,
+        // two bounces per stride, hips and shoulders counter-twist, arms swing against the legs
+        const run = p === 'run', a = run ? 0.75 : 0.42, kf = 1 - Math.exp(-dt * 18);
+        const sL = Math.sin(ph), sR = Math.sin(ph + Math.PI);
+        const knee = q => (run ? 1.5 : 0.75) * Math.max(0, Math.cos(q - 0.35)) ** 1.5 + 0.12; // most bend while the leg swings through
+        set(LL.hp, -sL * a + (run ? -0.12 : 0), 0, 0.03, kf); set(RL.hp, -sR * a + (run ? -0.12 : 0), 0, -0.03, kf);
+        set(LL.kn, knee(ph), 0, 0, kf); set(RL.kn, knee(ph + Math.PI), 0, 0, kf);
+        hips.rotation.y = sL * 0.12; hips.rotation.z = Math.cos(ph * 2) * 0.03;
+        set(torso, run ? 0.18 : 0.05, -sL * 0.16, 0, kf); set(head, run ? -0.14 : -0.04, sL * 0.12, 0, kf);
+        set(Lf.sh, sR * a * 1.1 - 0.1, 0, 0.1, kf); set(Lf.el, run ? -1.35 : -0.45 - Math.max(0, -sR) * 0.3, 0, 0, kf);
+        set(R.sh, -1.1 + Math.sin(ph * 2) * 0.05, 0, -0.14, kf); set(R.el, -0.7, 0, 0, kf); // match held up ahead, cupped steady
+        body.position.y = (Math.abs(Math.cos(ph)) - 0.5) * (run ? 0.07 : 0.03);
+        body.rotation.z = sL * 0.025;
       } else if (p === 'sit') {
         hips.position.y = 0.26;
         set(LL.hp, -1.75, 0, 0.12, k); set(RL.hp, -1.75, 0, -0.12, k); set(LL.kn, 2.3, 0, 0, k); set(RL.kn, 2.3, 0, 0, k);
@@ -145,7 +152,7 @@ export function makeKabir() {
       if (src) { src.getWorldPosition(light.position); root.worldToLocal(light.position); light.position.y += 0.05 }
       const fl = 0.85 + 0.15 * Math.sin(T * 23) * Math.sin(T * 7.3);
       pLight.intensity = phone.visible && api.shown ? 0.35 : 0; if (phone.visible) { phone.getWorldPosition(pLight.position); root.worldToLocal(pLight.position) }
-      light.intensity = api.shown && src ? (candle.visible ? 1.4 : 1.1) * fl * api.glow : 0;
+      light.intensity = api.lit && src ? (candle.visible ? 1.4 : 1.1) * fl * api.glow : 0;
     },
   };
   return api;

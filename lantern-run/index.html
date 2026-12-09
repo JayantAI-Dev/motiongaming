@@ -82,7 +82,11 @@ body.touch #pickSolo{display:none}
 
 /* story: a short scene played in the cave, with film bars and one subtitle at a time */
 #story{position:fixed;inset:0;z-index:12;cursor:pointer;-webkit-user-select:none;user-select:none}
-#story .bar{position:absolute;left:0;right:0;background:#000}
+#story .bar{position:absolute;left:0;right:0;background:#000;z-index:1}
+#stV{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;background:#000;opacity:0;transition:opacity .6s}
+#stV.on{opacity:1}
+.toast.pic{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;text-align:left;align-items:center}
+.toast.pic .kface{grid-row:1/3;width:48px;height:48px;max-width:48px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,180,255,.6);box-shadow:0 0 12px rgba(150,120,255,.25)}
 #story .top{top:0;height:12vh;display:flex;align-items:flex-end;justify-content:space-between;padding:0 5vw 1.6vh}
 #stT{font-size:clamp(13px,1.3vw,16px);letter-spacing:.32em;text-transform:uppercase;color:#a8977f;font-family:ui-sans-serif,system-ui,sans-serif}
 #stSkip{background:none;border:0;color:#7d705f;font-size:13px;letter-spacing:.08em;padding:6px 0}
@@ -170,6 +174,7 @@ body.mobile .toast b{font-size:13px}body.mobile .toast span{font-size:12px}
 body.mobile .toast.note span{font-size:14px}
 body.mobile .ml{font-size:10px;margin-top:6px}
 body.mobile .toast.pic .kface{width:38px;height:38px}
+body.mobile .toast.pic{column-gap:9px}
 body.mobile #stF{font-size:12px}
 body.mobile #stL p{font-size:16px}
 body.mobile #how{top:13vh;bottom:auto;gap:5px 8px;width:min(820px,92vw)}
@@ -257,7 +262,7 @@ body.mobile #lvName{font-size:17px;min-width:160px}
   <div id="marks"></div>
   <div class="meters"><div class="ml">Flame</div><div class="meter"><i id="fBar"></i></div><div class="ml">Wax</div><div class="meter"><i id="wBar"></i></div></div>
 </section>
-<section id="story" class="hide"><div class="bar top"><div id="stT"></div><button id="stSkip">Skip ›</button></div>
+<section id="story" class="hide"><video id="stV" muted playsinline loop preload="none"></video><div class="bar top"><div id="stT"></div><button id="stSkip">Skip ›</button></div>
 <div id="how" class="hide"><div><b>Walk</b><span id="howMove"></span></div><div><b>Look around</b><span id="howLook"></span></div><div><b>Wind</b><span id="howWind">Stop and hold still until it passes. The flame grows back when you're still.</span></div><div><b>Danger and help</b>Step the way the top arrow shows. Glowing items float to you; Kabir's notes are the purple pages. Red embers relight the flame.</div></div>
 <div class="bar bot"><div id="stL" class="serif"></div><div id="stDots"></div><div id="stF"></div><button id="stB">Begin</button></div></section>
 <div id="toasts"></div>
