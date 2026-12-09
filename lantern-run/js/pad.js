@@ -93,10 +93,10 @@ function onState(m) {
   $('padUI').classList.toggle('p2', p2);
   $('role').textContent = st.slot < 0 ? 'Waiting for a place…' : p2 ? 'P2 · Cupped hands' : 'P1 · Candle bearer';
   $('lvT').textContent = `${(m.lv | 0) + 1}. ${m.name || ''}`;
-  $('fM').style.width = (m.f * 100) + '%'; $('relT').textContent = m.nrel ? `Relics ${m.rel}/${m.nrel}` : ''; $('pwT').textContent = (m.pw || []).join(' · '); $('wM').style.width = (m.wax * 100) + '%';
-  const lab = { lobby: 'Start', clear: 'Next cave', win: 'Play again' }[m.phase];
+  $('fM').style.width = (m.f * 100) + '%'; $('relT').textContent = m.nrel ? `Pages ${m.rel}/${m.nrel}` : ''; $('leftT').textContent = m.phase === 'play' && m.left != null ? `${m.left} m left` : ''; $('pwT').textContent = (m.pw || []).join(' · '); $('wM').style.width = (m.wax * 100) + '%';
+  const lab = { lobby: 'Start', story: 'Continue', clear: 'Next cave', win: 'Play again' }[m.phase];
   $('actB').classList.toggle('hide', !lab || p2); if (lab) $('actB').textContent = lab;
-  $('lvRow').classList.toggle('hide', m.phase !== 'lobby' || p2);
+  $('lvP').classList.toggle('hide', m.phase !== 'lobby' || p2); $('lvN').classList.toggle('hide', m.phase !== 'lobby' || p2); $('lvRow').classList.toggle('hide', !lab || p2);
   $('warnT').classList.toggle('on', !!m.warn);
   if (m.phase === 'out' && lastPhase !== 'out') buzz([160, 60, 160]);
   lastPhase = m.phase;

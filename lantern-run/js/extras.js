@@ -10,6 +10,13 @@ export const PW = {
   fireflies: { name: 'Fireflies', tip: 'Moths keep away, the way ahead glows', secs: 25, col: 0xb8ff6a },
 };
 
+function pageTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 166; const g = c.getContext('2d');
+  g.fillStyle = '#e9dcbc'; g.fillRect(0, 0, 128, 166); g.fillStyle = 'rgba(120,90,50,.25)'; g.fillRect(0, 0, 128, 6);
+  g.strokeStyle = 'rgba(40,40,90,.65)'; g.lineWidth = 1.4;
+  for (let y = 22; y < 156; y += 11) { g.beginPath(); let x = 10; g.moveTo(x, y); while (x < 116) { x += 4 + Math.random() * 6; g.lineTo(x, y + (Math.random() - .5) * 2.5) } g.stroke() }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 let _dot; const dot = () => _dot || (_dot = dotTexture(64));
 const halo = (col, size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(), color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); s.scale.setScalar(size); return s };
 const glassMat = () => new THREE.MeshPhysicalMaterial({ color: 0xe6f6ff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.28, side: THREE.DoubleSide, emissive: 0x2a5a80, emissiveIntensity: 0.25, depthWrite: false });
@@ -46,8 +53,9 @@ export function makeExtras(x) {
   // pickups
   const pickups = (L.pickups || []).map(p => { const lat = reach(p.s, p.lat), m = pickupMesh(p.type, mats); m.position.copy(at(p.s, lat, 0.55)); root.add(m); return { ...p, lat, m, taken: false, y0: m.position.y } });
   // relics
-  const relicGeo = new THREE.OctahedronGeometry(0.055, 0), relicMat = new THREE.MeshStandardMaterial({ color: 0x9a7cff, emissive: 0x6a3cff, emissiveIntensity: 1.6, roughness: 0.15, metalness: 0.2 });
-  const relics = (L.relics || []).map(r => { const lat = reach(r.s, r.lat), g = new THREE.Group(); const m = new THREE.Mesh(relicGeo, relicMat); m.scale.set(1, 1.6, 1); g.add(m); g.add(halo(0x9a7cff, 0.35)); g.position.copy(at(r.s, lat, 0.3)); root.add(g); return { ...r, lat, g, y0: g.position.y } });
+  const relicGeo = new THREE.PlaneGeometry(0.1, 0.13, 6, 1); { const a = relicGeo.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * 22) * 0.008) } relicGeo.computeVertexNormals();
+  const relicMat = new THREE.MeshStandardMaterial({ map: pageTex(), color: 0xffffff, emissive: 0xb89a6a, emissiveIntensity: 0.55, roughness: 0.9, side: THREE.DoubleSide });
+  const relics = (L.relics || []).map(r => { const lat = reach(r.s, r.lat), g = new THREE.Group(); const m = new THREE.Mesh(relicGeo, relicMat); m.rotation.x = -0.3; g.add(m); g.add(halo(0xc9a8ff, 0.4)); g.position.copy(at(r.s, lat, 0.3)); root.add(g); return { ...r, lat, g, y0: g.position.y } });
   G.relics = G.relics || 0;
 
   // brazier door
@@ -94,10 +102,17 @@ export function makeExtras(x) {
   const api = {
     flint: 0, glass: 0, bright: 0, flies: 0, shake: 0, hint: '',
     pwList() { const a = []; if (api.glass > 0) a.push(`${PW.glass.name} ${Math.ceil(api.glass)}s`); if (api.bright > 0) a.push(`${PW.wax.name} ${Math.ceil(api.bright)}s`); if (api.flies > 0) a.push(`${PW.fireflies.name} ${Math.ceil(api.flies)}s`); if (api.flint > 0) a.push(`${PW.flint.name} ×${api.flint}`); return a },
+    targets() {
+      const out = [];
+      for (const p of pickups) if (!p.taken && !p.pull && p.s - G.s > 2 && p.s - G.s < 16) out.push({ pos: p.m.position, label: PW[p.type].name, col: '#' + PW[p.type].col.toString(16).padStart(6, '0'), lat: p.lat });
+      for (const r of relics) if (!r.taken && !r.pull && r.s - G.s > 2 && r.s - G.s < 14) out.push({ pos: r.g.position, label: 'Diary page', col: '#b49cff', lat: r.lat });
+      return out;
+    },
+    marks() { return [...(door ? [{ s: door.s, kind: 'door' }] : []), ...(ci ? [{ s: ci.s0, s1: ci.s1, kind: 'cavein' }] : [])] },
     blockS() { return door && door.open < 0.6 ? door.s - 0.75 : Infinity },
     reset(fromS, fresh) {
-      api.glass = api.bright = api.flies = 0; api.shake = 0; if (fresh) { api.flint = 0; G.relics = 0; relics.forEach(r => { r.taken = false; r.g.visible = true }) }
-      pickups.forEach(p => { if (fresh || p.s > fromS) { p.taken = false; p.m.visible = true } });
+      api.glass = api.bright = api.flies = 0; api.shake = 0; if (fresh) { api.flint = 0; G.relics = 0; relics.forEach(r => { r.taken = false; r.pull = 0; r.g.visible = true; r.g.scale.setScalar(1); r.g.position.copy(at(r.s, r.lat, 0.3)) }) }
+      pickups.forEach(p => { if (fresh || (p.s > fromS && p.taken)) { p.taken = false; p.pull = 0; p.m.visible = true; p.m.scale.setScalar(1); p.m.position.copy(at(p.s, p.lat, 0.55)) } });
       if (door && fresh) { door.open = 0; door.braziers.forEach(b => { b.lit = false; b.prog = 0; b.fl.visible = false; b.light.intensity = 0; b.coal.material.emissiveIntensity = 0 }) }
       if (ci) { if (fresh || !ci.done) { ci.active = false; ci.done = fresh ? false : ci.done; ci.t = 0 } rockPool.forEach(r => { r.on = false; r.m.visible = false }) }
     },
@@ -107,12 +122,21 @@ export function makeExtras(x) {
       api.glass = Math.max(0, api.glass - dt); api.bright = Math.max(0, api.bright - dt); api.flies = Math.max(0, api.flies - dt);
       if (!playing) return 0;
       // pick things up
-      for (const p of pickups) if (!p.taken && Math.abs(p.s - G.s - 0.5) < 0.8 && Math.abs(p.lat - G.lat) < 0.75) {
-        p.taken = true; p.m.visible = false; sfx.pickup(); buzz(0, [20, 30, 40]);
+      for (const p of pickups) {
+        if (p.taken) continue;
+        // anything you pass within a couple of metres floats to your candle
+        if (!p.pull && p.s - G.s > -0.5 && p.s - G.s < 3 && Math.abs(p.lat - G.lat) < 2.2) { p.pull = 0.001; sfx.whoosh && sfx.whoosh() }
+        if (!p.pull || p.pull < 1) continue;
+        p.taken = true; p.m.visible = false; sfx.pickup(); buzz(0, [20, 30, 40]); x.flare && x.flare();
         if (p.type === 'glass') api.glass = PW.glass.secs; else if (p.type === 'wax') { api.bright = PW.wax.secs; G.wax = G.waxMax; G.f = 1 } else if (p.type === 'flint') api.flint = Math.min(2, api.flint + 1); else api.flies = PW.fireflies.secs;
         msg(PW[p.type].name, PW[p.type].tip, 2200);
       }
-      for (const r of relics) if (!r.taken && Math.abs(r.s - G.s - 0.4) < 0.8 && Math.abs(r.lat - G.lat) < 0.7) { r.taken = true; r.g.visible = false; G.relics++; sfx.relic(); buzz(0, [15, 20, 15]); msg('Relic found', `${G.relics} of ${relics.length} in this cave`, 1800) }
+      relics.forEach((r, i) => {
+        if (r.taken) return;
+        if (!r.pull && r.s - G.s > -0.5 && r.s - G.s < 2.5 && Math.abs(r.lat - G.lat) < 1.7) r.pull = 0.001;
+        if (!r.pull || r.pull < 1) return;
+        r.taken = true; r.g.visible = false; G.relics++; sfx.relic(); buzz(0, [15, 20, 15]); x.onRelic ? x.onRelic(i, G.relics, relics.length) : msg('Relic found', `${G.relics} of ${relics.length}`, 1800);
+      });
       // braziers & door
       let extra = 0;
       if (door) {
@@ -148,8 +172,9 @@ export function makeExtras(x) {
       return extra;
     },
     visual(dt, T, flameW) {
-      for (const p of pickups) if (!p.taken) { p.m.position.y = p.y0 + Math.sin(T * 2 + p.s) * 0.04; p.m.rotation.y += dt * 0.8; p.m.children.forEach(c => { if (c.userData.spark != null) { c.position.set(Math.sin(T * 13 + c.userData.spark * 2) * 0.06, 0.05 + Math.abs(Math.sin(T * 9 + c.userData.spark)) * 0.06, Math.cos(T * 11 + c.userData.spark) * 0.06); c.material.opacity = Math.random() } if (c.userData.fly != null) { const k = c.userData.fly; c.position.set(Math.sin(T * 2 + k) * 0.03, Math.sin(T * 3 + k * 2) * 0.05, Math.cos(T * 2.5 + k) * 0.03); c.material.opacity = 0.5 + 0.5 * Math.sin(T * 6 + k) } }) }
-      for (const r of relics) if (!r.taken) { r.g.rotation.y += dt * 1.2; r.g.position.y = r.y0 + Math.sin(T * 1.6 + r.s) * 0.03 }
+      for (const it of [...pickups, ...relics]) if (!it.taken && it.pull) { it.pull = Math.min(1, it.pull + dt * 2.2); const o = it.m || it.g; o.position.lerp(flameW, it.pull * it.pull * 0.6 + 0.05); o.scale.setScalar(Math.max(0.3, 1 - it.pull * 0.6)) }
+      for (const p of pickups) if (!p.taken && !p.pull) { p.m.position.y = p.y0 + Math.sin(T * 2 + p.s) * 0.04; p.m.rotation.y += dt * 0.8; p.m.children.forEach(c => { if (c.userData.spark != null) { c.position.set(Math.sin(T * 13 + c.userData.spark * 2) * 0.06, 0.05 + Math.abs(Math.sin(T * 9 + c.userData.spark)) * 0.06, Math.cos(T * 11 + c.userData.spark) * 0.06); c.material.opacity = Math.random() } if (c.userData.fly != null) { const k = c.userData.fly; c.position.set(Math.sin(T * 2 + k) * 0.03, Math.sin(T * 3 + k * 2) * 0.05, Math.cos(T * 2.5 + k) * 0.03); c.material.opacity = 0.5 + 0.5 * Math.sin(T * 6 + k) } }) }
+      for (const r of relics) if (!r.taken && !r.pull) { r.g.rotation.y += dt * 1.2; r.g.position.y = r.y0 + Math.sin(T * 1.6 + r.s) * 0.03 }
       if (door) {
         const lit = door.braziers.filter(b => b.lit).length;
         door.rune.material.opacity = door.runeR.material.opacity = 0.12 + 0.88 * (lit / door.braziers.length);

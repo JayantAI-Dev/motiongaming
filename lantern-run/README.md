@@ -1,21 +1,26 @@
 # Lantern Run
 
+**Story:** on a storm night the bridge is gone and Mira's mother has gone into labour on the other side of the hill. Mira carries her grandfather Dadu's candle through the old mine he was once trapped in. The hidden pages are from Dadu's 1974 diary.
+
 Carry one small flame through five caves full of wind. The big screen shows the cave in first-person 3D; your phone is the candle.
 
 - **Player 1 (candle):** hold the phone flat like a candle dish. Tilt forward to walk, sideways to step. Sudden moves make the flame gutter; holding still lets it grow back.
 - **Player 2 (hands, optional):** hold the phone flat and still to cup the flame. Cupping blocks most of the wind and scares moths away.
 - **No phone:** W/S walk, A/D step, J jolt, Space cup, Enter start, Q switches quality.
 
-Power-ups lie on the cave floor: **glass chimney** (wind can't touch the flame for 18s), **beeswax** (fresh candle and brighter light), **flint** (relights the flame once if it dies), **firefly jar** (moths keep away for 25s). Each cave hides **3 relics** off to the sides. Clearing a cave gives up to 3 stars: one for finishing, one if the flame never died, one for all relics.
+Power-ups lie on the cave floor: **glass chimney** (wind can't touch the flame for 18s), **beeswax** (fresh candle and brighter light), **flint** (relights the flame once if it dies), **firefly jar** (moths keep away for 25s). Anything you pass within a couple of metres floats to your candle; labels on screen point to the ones ahead. Each cave hides **3 diary pages** off to the sides. A progress bar shows the metres left to daylight, with wall candles, doors, cave-ins and creatures marked. Clearing a cave gives up to 3 stars: one for finishing, one if the flame never died, one for all relics.
 
 Challenges: **brazier doors** (caves 1, 2, 4, 5) stay shut until you stand by each brazier and hold the flame still to light it; **cave-ins** (caves 3, 5) bring the roof down behind you, so keep walking, but steadily, as the shaking hurts the flame.
+
+Creatures: **bat swarms** fly down the tunnel at head height and **rats** run along the floor. The screen says which way to step.
 
 Hazards, one new per cave: drafts (1–2), ledges (3), roof drips (4), moths (5). Wall candles are checkpoints and give a fresh candle; glowing embers relight a flame that has gone out.
 
 ## How it is built
 
 - `js/game.js` big screen: Three.js scene, game rules, HUD, room host.
-- `js/extras.js` power-ups, relics, brazier doors and cave-ins.
+- `js/story.js` story text; `js/critters.js` bats and rats.
+- `js/extras.js` power-ups, diary pages, brazier doors and cave-ins.
 - `js/world.js` cave generation from `js/levels.js`; `js/textures.js` makes the rock textures in code; `js/fx.js` flame shader, dust, moths, drops, final screen pass; `js/audio.js` sound made in code.
 - `js/pad.js` phone controller; `js/net.js` PeerJS room link (same approach as The Cure Signal, prefix `lanternrun-v1-`).
 - `vendor/` Three.js r170 and PeerJS 1.5.4 (MIT), served locally.

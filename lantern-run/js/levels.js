@@ -3,6 +3,7 @@
 export const LEVELS = [
   {
     name: 'The Mouth', teach: 'Tilt forward to walk. Hold still when the wind comes.',
+    rats: [{ s: 30, lat: 0.4, n: 3 }], bats: [],
     pickups: [{ s: 26, lat: -0.5, type: 'wax' }, { s: 44, lat: 0.6, type: 'glass' }],
     relics: [{ s: 9, lat: 1.0 }, { s: 30, lat: -1.1 }, { s: 58, lat: 0.9 }],
     chambers: [{ s0: 49, s1: 56 }],
@@ -16,6 +17,7 @@ export const LEVELS = [
   },
   {
     name: 'Whistling Cracks', teach: 'Gusts come in a rhythm. Watch the dust, then move between them.',
+    bats: [{ s: 33, lat: -0.5 }], rats: [{ s: 44, lat: 0.5, n: 4 }],
     pickups: [{ s: 33, lat: 0.4, type: 'glass' }, { s: 61.5, lat: -0.5, type: 'flint' }],
     relics: [{ s: 19, lat: -1.0 }, { s: 47, lat: 1.1 }, { s: 83, lat: -0.9 }],
     chambers: [{ s0: 52, s1: 59 }],
@@ -35,6 +37,7 @@ export const LEVELS = [
   },
   {
     name: 'The Narrow Way', teach: 'Ledges over the dark. Tilt left and right to keep your feet on the stone.',
+    bats: [{ s: 33, lat: 0 }], rats: [{ s: 64, lat: -0.4 }],
     pickups: [{ s: 48, lat: 0.3, type: 'wax' }, { s: 65, lat: -0.4, type: 'flint' }, { s: 61, lat: 0.4, type: 'glass' }],
     relics: [{ s: 31, lat: 1.0 }, { s: 49, lat: -1.0 }, { s: 63, lat: 1.0 }],
     chambers: [], door: null,
@@ -57,6 +60,7 @@ export const LEVELS = [
   },
   {
     name: 'The Weeping Hall', teach: 'Water drips from the roof. Watch for the glint and step aside.',
+    bats: [{ s: 30, lat: 0.5 }, { s: 88, lat: -0.5 }], rats: [{ s: 22, lat: -0.3 }],
     pickups: [{ s: 23, lat: -0.4, type: 'glass' }, { s: 52.5, lat: 0.4, type: 'wax' }, { s: 78, lat: -0.4, type: 'flint' }],
     relics: [{ s: 12, lat: 1.0 }, { s: 45, lat: -1.1 }, { s: 92, lat: 1.0 }],
     chambers: [{ s0: 67, s1: 75 }],
@@ -79,6 +83,7 @@ export const LEVELS = [
   },
   {
     name: 'Moth Kingdom', teach: 'Moths crave your flame. Keep moving through them, but gently.',
+    bats: [{ s: 55, lat: 0.4 }, { s: 92, lat: -0.4 }], rats: [{ s: 36, lat: 0, n: 5 }, { s: 85, lat: 0.5 }],
     pickups: [{ s: 8, lat: 0.3, type: 'fireflies' }, { s: 42, lat: -0.4, type: 'flint' }, { s: 70, lat: -0.4, type: 'wax' }, { s: 86, lat: 0.3, type: 'glass' }],
     relics: [{ s: 35, lat: -1.0 }, { s: 70.5, lat: -0.3 }, { s: 116, lat: 1.0 }],
     chambers: [{ s0: 100, s1: 108 }],
