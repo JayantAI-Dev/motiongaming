@@ -4,7 +4,7 @@ export const LEVELS = [
   {
     name: 'The Mouth', teach: 'Walk forward. When the wind comes, stop and hold still.',
     rats: [{ s: 30, lat: 0.4, n: 3 }], bats: [],
-    pickups: [{ s: 26, lat: -0.5, type: 'wax' }, { s: 44, lat: 0.6, type: 'glass' }],
+    pickups: [{ s: 26, lat: -0.5, type: 'wax' }],
     relics: [{ s: 9, lat: 1.0 }, { s: 30, lat: -1.1 }, { s: 58, lat: 0.9 }],
     chambers: [{ s0: 49, s1: 56 }],
     door: { s: 56, braziers: [{ s: 51, lat: -1.4 }, { s: 54, lat: 1.4 }] },
@@ -18,7 +18,7 @@ export const LEVELS = [
   {
     name: 'Whistling Cracks', teach: 'Gusts come in a rhythm. Wait for one to pass, then walk.',
     bats: [{ s: 33, lat: -0.5 }], rats: [{ s: 44, lat: 0.5, n: 4 }],
-    pickups: [{ s: 33, lat: 0.4, type: 'glass' }, { s: 61.5, lat: -0.5, type: 'flint' }],
+    pickups: [{ s: 33, lat: 0.4, type: 'wax' }, { s: 61.5, lat: -0.5, type: 'flint' }],
     relics: [{ s: 19, lat: -1.0 }, { s: 47, lat: 1.1 }, { s: 83, lat: -0.9 }],
     chambers: [{ s0: 52, s1: 59 }],
     door: { s: 59, braziers: [{ s: 53, lat: 1.4 }, { s: 55, lat: -1.4 }, { s: 57, lat: 1.4 }] },
@@ -38,7 +38,7 @@ export const LEVELS = [
   {
     name: 'The Narrow Way', teach: 'Narrow ledges. Step left or right to stay on the lit stone.',
     bats: [{ s: 33, lat: 0 }], rats: [{ s: 64, lat: -0.4 }],
-    pickups: [{ s: 48, lat: 0.3, type: 'wax' }, { s: 65, lat: -0.4, type: 'flint' }, { s: 61, lat: 0.4, type: 'glass' }],
+    pickups: [{ s: 48, lat: 0.3, type: 'wax' }, { s: 65, lat: -0.4, type: 'flint' }],
     relics: [{ s: 31, lat: 1.0 }, { s: 49, lat: -1.0 }, { s: 63, lat: 1.0 }],
     chambers: [], door: null,
     cavein: { s0: 80, s1: 92, speed: 1.15 },
@@ -61,7 +61,7 @@ export const LEVELS = [
   {
     name: 'The Weeping Hall', teach: 'Drips fall from the roof. Step around the shiny drops.',
     bats: [{ s: 30, lat: 0.5 }, { s: 88, lat: -0.5 }], rats: [{ s: 22, lat: -0.3 }],
-    pickups: [{ s: 23, lat: -0.4, type: 'glass' }, { s: 52.5, lat: 0.4, type: 'wax' }, { s: 78, lat: -0.4, type: 'flint' }],
+    pickups: [{ s: 52.5, lat: 0.4, type: 'wax' }, { s: 78, lat: -0.4, type: 'flint' }],
     relics: [{ s: 12, lat: 1.0 }, { s: 45, lat: -1.1 }, { s: 92, lat: 1.0 }],
     chambers: [{ s0: 67, s1: 75 }],
     door: { s: 75, braziers: [{ s: 68.5, lat: -1.4 }, { s: 71, lat: 1.4 }, { s: 73.5, lat: -1.4 }] },
@@ -84,7 +84,7 @@ export const LEVELS = [
   {
     name: 'Moth Kingdom', teach: 'Moths love your flame. Keep walking gently and they give up.',
     bats: [{ s: 55, lat: 0.4 }, { s: 92, lat: -0.4 }], rats: [{ s: 36, lat: 0, n: 5 }, { s: 85, lat: 0.5 }],
-    pickups: [{ s: 8, lat: 0.3, type: 'fireflies' }, { s: 42, lat: -0.4, type: 'flint' }, { s: 70, lat: -0.4, type: 'wax' }, { s: 86, lat: 0.3, type: 'glass' }],
+    pickups: [{ s: 8, lat: 0.3, type: 'fireflies' }, { s: 42, lat: -0.4, type: 'flint' }, { s: 70, lat: -0.4, type: 'wax' }],
     relics: [{ s: 35, lat: -1.0 }, { s: 70.5, lat: -0.3 }, { s: 116, lat: 1.0 }],
     chambers: [{ s0: 100, s1: 108 }],
     door: { s: 108, braziers: [{ s: 101.5, lat: 1.4 }, { s: 104, lat: -1.4 }, { s: 106.5, lat: 1.4 }] },
