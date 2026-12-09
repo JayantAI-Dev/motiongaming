@@ -12,6 +12,8 @@ import { initAudio, setMix, crackle, drip, sfx } from './audio.js';
 import { host, newCode } from './net.js';
 import { makeNoise3 } from './noise.js';
 import { makeExtras } from './extras.js';
+import { makeCritters } from './critters.js';
+import { STORY, EPILOGUE } from './story.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -92,7 +94,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
   let save = { max: 0 }; try { save = JSON.parse(localStorage.getItem('lr_save')) || save } catch (e) {}
   let lvSel = Math.min(save.max, LEVELS.length - 1);
   const G = { phase: 'lobby', lv: lvSel, s: 0.5, lat: 0, vs: 0, vl: 0, f: 1, wax: 60, waxMax: 60, cp: -1, outT: 0, deaths: 0, t0: 0, still: 0, lean: 0, joltCd: 0, fade: 1, fall: 0, msgT: 0, warn: 0, gust: 0, bob: 0, clearT: 0 };
-  let cave = null, L = null, moths = [], dropsA = [], mothZones = [], ex = null;
+  let cave = null, L = null, moths = [], dropsA = [], mothZones = [], ex = null, cr = null;
   const noise = makeNoise3(3);
 
   function loadLevel(i) {
@@ -106,8 +108,11 @@ export async function runScreen({ solo = false, tv = false } = {}) {
       const base = fr.pos.clone().addScaledVector(fr.right, d.lat);
       return { ...d, m, base, cy, fy, hit: false, splash: false };
     });
-    if (ex) ex.dispose();
-    ex = makeExtras({ scene, cave, L, mats, sfx, msg, buzz, G, candle, flameY: () => flame.position.y, kill: (t, sub) => { G.deaths++; G.lvDeaths++; sfx.out(); buzz(0, [200, 60, 200]); G.phase = 'out'; G.outT = 0; G.f = 0; G.noEmber = true; msg(t, sub) } });
+    if (ex) ex.dispose(); if (cr) cr.dispose();
+    cr = makeCritters({ scene, cave, L, G, sfx, msg, buzz, stumble: () => { G.vs = -0.6; G.stumble = 0.6 } });
+    ex = makeExtras({ scene, cave, L, mats, sfx, msg, buzz, G, candle, flameY: () => flame.position.y,
+      flare: () => { G.flare = 1 },
+      onRelic: (i, n, tot) => { sfx.page(); const pg = (STORY[G.lv] || {}).pages || []; msg(`Diary page ${n} of ${tot}`, pg[i] || '', 5200); $('msg').classList.add('page') }, kill: (t, sub) => { G.deaths++; G.lvDeaths++; sfx.out(); buzz(0, [200, 60, 200]); G.phase = 'out'; G.outT = 0; G.f = 0; G.noEmber = true; msg(t, sub) } });
     G.waxMax = L.wax; resetRun(-1);
   }
 
@@ -115,7 +120,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     G.cp = cp; G.s = cp < 0 ? 0.5 : L.checkpoints[cp] + 0.6; G.lat = 0; G.vs = G.vl = 0; G.f = 0.85; G.wax = G.waxMax; G.outT = 0; G.fall = 0; G.still = 0;
     if (cp < 0) cave.checkpoints.forEach(c => { c.lit = false; c.light.intensity = 0; c.flames.forEach(f => f.visible = false) });
     moths.forEach(m => scene.remove(m)); moths = []; mothZones.forEach(z => { if (z.s > G.s - 2) z.done = false });
-    ex && ex.reset(G.s, cp < 0);
+    ex && ex.reset(G.s, cp < 0); cr && cr.reset(G.s, cp < 0);
   }
 
   // ---------- input: keyboard and phones
@@ -145,7 +150,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
   function buzz(i, p) { if (room && pads[i].pid) room.emit('buzz', { pid: pads[i].pid, p }) }
   function sendState() {
     if (!room) return;
-    room.emit('state', { k: 1, phase: G.phase, lv: G.lv, name: L.name, f: +G.f.toFixed(2), wax: +(G.wax / G.waxMax).toFixed(2), warn: G.warn > 0, pw: ex ? ex.pwList() : [], rel: G.relics || 0, nrel: (L.relics || []).length, stars: G.lastStars || 0, pids: pads.map(p => p.pid), max: save.max, n: LEVELS.length });
+    room.emit('state', { k: 1, phase: G.phase, lv: G.lv, name: L.name, f: +G.f.toFixed(2), wax: +(G.wax / G.waxMax).toFixed(2), warn: G.warn > 0, pw: ex ? ex.pwList() : [], left: Math.max(0, Math.round(L.len - G.s)), rel: G.relics || 0, nrel: (L.relics || []).length, stars: G.lastStars || 0, pids: pads.map(p => p.pid), max: save.max, n: LEVELS.length });
   }
   setInterval(() => { sendState(); updLobby() }, 250);
 
@@ -162,7 +167,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
 
   // ---------- UI
   function msg(title, sub, ms = 0) { $('msg').classList.toggle('lightbg', G.phase === 'clear' || G.phase === 'win'); $('msgT').textContent = title; $('msgS').textContent = sub || ''; $('msg').classList.remove('hide'); G.msgT = ms ? now() + ms : 0 }
-  function hideMsg() { $('msg').classList.add('hide'); G.msgT = 0 }
+  function hideMsg() { $('msg').classList.add('hide'); $('msg').classList.remove('page'); G.msgT = 0 }
   function hint(t) { const h = $('hint'); if (h.textContent !== t) h.textContent = t; h.classList.toggle('on', !!t) }
   function pickLv(d) { if (G.phase !== 'lobby') return; lvSel = clamp(lvSel + d, 0, Math.min(save.max, LEVELS.length - 1)); loadLevel(lvSel); updLobby(); sendState() }
   function updLobby() {
@@ -174,15 +179,25 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     $('pl1').classList.toggle('on', a); $('pl2').classList.toggle('on', b);
     $('pl1').querySelector('i').textContent = a ? 'Connected' : 'Waiting…'; $('pl2').querySelector('i').textContent = b ? 'Connected' : 'Optional';
   }
-  $('lvPrev').onclick = () => pickLv(-1); $('lvNext').onclick = () => pickLv(1); $('startB').onclick = () => { initAudio(); act() };
+  $('lvPrev').onclick = () => pickLv(-1); $('stB').onclick = () => act(); $('lvNext').onclick = () => pickLv(1); $('startB').onclick = () => { initAudio(); act() };
   function toggleQ() { quality = quality ? 0 : 1; localStorage.setItem('lr_q', quality); location.reload() }
   $('qB') && ($('qB').onclick = toggleQ);
 
   function act() {
     initAudio();
-    if (G.phase === 'lobby') { startLevel(lvSel); return }
-    if (G.phase === 'clear') { if (G.lv + 1 < LEVELS.length) startLevel(G.lv + 1); else { G.phase = 'win'; msg('You walked out into the dawn.', `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}. Press Start to play again.`) } return }
-    if (G.phase === 'win') { G.phase = 'lobby'; lvSel = 0; loadLevel(0); hideMsg(); updLobby(); return }
+    if (G.phase === 'lobby') { tell(lvSel); return }
+    if (G.phase === 'story') { if (now() - G.storyT < 600) return; $('story').classList.add('hide'); if (G.storyNext != null) startLevel(G.storyNext); else { G.phase = 'lobby'; lvSel = 0; loadLevel(0); updLobby() } return }
+    if (G.phase === 'clear') { hideMsg(); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'win'; showStory('Roshni', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again'); G.phase = 'story'; G.storyNext = null } return }
+  }
+  function showStory(title, lines, foot, btn) {
+    hideMsg(); $('stT').textContent = title; $('stL').innerHTML = lines.map((l, k) => `<p style="animation-delay:${0.4 + k * 1.6}s">${l.replace(/</g, '&lt;')}</p>`).join('');
+    $('stF').textContent = foot || ''; $('stB').textContent = (btn || 'Begin') + (solo ? ' · Enter' : ' · Start on your phone or Enter');
+    $('story').classList.remove('hide'); G.storyT = now();
+  }
+  function tell(i) {
+    if (i !== G.lv || !cave) loadLevel(i);
+    G.phase = 'story'; G.storyNext = i; updLobby();
+    const st = STORY[i] || { intro: [] }; showStory(`${i + 1}. ${LEVELS[i].name}`, st.intro, LEVELS[i].teach, 'Begin');
   }
   function startLevel(i) {
     if (i !== G.lv || !cave) loadLevel(i); else resetRun(-1);
@@ -226,6 +241,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     const calm = inp.jolt < 0.35 && Math.abs(inp.fwd) < 0.12 && Math.abs(inp.lat) < 0.15;
     G.still = calm ? G.still + dt : 0;
     G.joltCd -= dt;
+    cr.update(dt, T, G.phase === 'play');
     const exJ = ex.update(dt, T, inp, G.phase === 'play'); inp.jolt = Math.max(inp.jolt, exJ);
     if (G.phase === 'play') {
       let df = ex.bright > 0 ? 0.06 : 0;
@@ -265,7 +281,8 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     if (G.phase === 'clear') G.clearT += dt;
 
     // hints
-    if (G.phase === 'play' && ex.hint) hint(ex.hint);
+    if (G.phase === 'play' && cr.hint) hint(cr.hint);
+    else if (G.phase === 'play' && ex.hint) hint(ex.hint);
     else if (G.phase === 'play' && cave.ledgeAt(G.s + 1.5) && !(G.warn || G.gust > 0.2)) hint('Narrow ledge · keep to the stone');
     else if (G.phase === 'play') hint(G.warn || G.gust > 0.2 ? (G.still > 0.4 ? 'Good. Stay still…' : 'Wind! Hold still') : G.f < 0.3 ? 'Flame is weak · hold still to let it grow' : (moths.some(m => m.userData.state === 'orbit') ? (live(1) ? 'Player 2: cup the flame to scare the moths' : 'Moths! Keep walking, gently') : ''));
     else hint('');
@@ -283,7 +300,39 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     const nR = (L.relics || []).length, stars = 1 + (G.lvDeaths === 0 ? 1 : 0) + (G.relics >= nR ? 1 : 0);
     save.stars = save.stars || []; save.stars[G.lv] = Math.max(save.stars[G.lv] || 0, stars); try { localStorage.setItem('lr_save', JSON.stringify(save)) } catch (e) {}
     G.lastStars = stars;
-    msg(`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, `${L.name} crossed in ${secs}s · relics ${G.relics}/${nR} · ${G.lvDeaths ? 'flame died ' + G.lvDeaths + '×' : 'flame never died'}. ${G.lv + 1 < LEVELS.length ? 'Press Start for the next cave.' : 'Press Start.'}`);
+    msg(`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, `${(STORY[G.lv] || {}).outro || ''}  ${L.name} crossed in ${secs}s · diary pages ${G.relics}/${nR} · ${G.lvDeaths ? 'flame died ' + G.lvDeaths + '×' : 'flame never died'}. ${G.lv + 1 < LEVELS.length ? 'Press Start for the next cave.' : 'Press Start.'}`);
+  }
+
+  // ---------- progress bar & pickup markers
+  let progLv = -1;
+  function progress() {
+    const bar = $('prog');
+    if (progLv !== G.lv) {
+      progLv = G.lv; const tk = $('progMarks'); tk.innerHTML = '';
+      const add = (s, cls, title, s1) => { const d = document.createElement('i'); d.className = cls; d.style.left = (s / L.len * 100) + '%'; if (s1) d.style.width = ((s1 - s) / L.len * 100) + '%'; d.title = title; tk.appendChild(d) };
+      L.checkpoints.forEach(s => add(s, 'cp', 'Wall candle'));
+      ex.marks().forEach(m => m.kind === 'door' ? add(m.s, 'dr', 'Sealed door') : add(m.s, 'ci', 'Cave-in', m.s1));
+      cr.marks().forEach(m => add(m.s, m.kind === 'bat' ? 'bt' : 'rt', m.kind === 'bat' ? 'Bats' : 'Rats'));
+    }
+    $('progFill').style.width = clamp(G.s / L.len * 100, 0, 100) + '%';
+    const left = Math.max(0, Math.round(L.len - G.s)); const t = left ? `${left} m to daylight` : 'Daylight';
+    if ($('progT').textContent !== t) $('progT').textContent = t;
+  }
+  const markEls = [];
+  function marks() {
+    const list = G.phase === 'play' ? ex.targets() : [];
+    const w = view.clientWidth, h = view.clientHeight, v = new THREE.Vector3();
+    for (let i = 0; i < 5; i++) {
+      let el = markEls[i]; if (!el) { el = document.createElement('div'); el.className = 'mark'; $('marks').appendChild(el); markEls[i] = el }
+      const t = list[i]; if (!t) { el.style.display = 'none'; continue }
+      v.copy(t.pos).project(camera); const behind = v.z > 1;
+      let x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h; const pad = 60;
+      const off = behind || x < pad || x > w - pad || y < pad || y > h - pad;
+      x = clamp(x, pad, w - pad); y = clamp(y, pad + 40, h - pad - 60);
+      el.style.display = 'block'; el.style.transform = `translate(${x}px,${y}px)`; el.style.setProperty('--c', t.col);
+      const dir = t.lat - G.lat > 0.4 ? ' →' : t.lat - G.lat < -0.4 ? '← ' : '';
+      const txt = dir === '← ' ? '← ' + t.label : t.label + dir; if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('edge', off);
+    }
   }
 
   // ---------- visuals
@@ -291,6 +340,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     const s = G.s; cave.frame(s, fr); cave.frame(s + 1.2, frA);
     let y = fr.pos.y + EYE + Math.sin(G.bob) * 0.025;
     if (G.phase === 'fall') y -= G.fall * G.fall * 4;
+    if (G.stumble > 0) { G.stumble -= dt; y -= Math.sin(G.stumble / 0.6 * Math.PI) * 0.18 }
     camera.position.copy(fr.pos).addScaledVector(fr.right, G.lat); camera.position.y = y;
     tmpV.copy(frA.pos).addScaledVector(frA.right, G.lat + G.vl * 0.15); const ledV = cave.ledgeAt(G.s + 1); G.look = lerp(G.look || 0, ledV ? ledV.b : 0, 1 - Math.exp(-dt * 2));
     tmpV.y = frA.pos.y + EYE - 0.12 - G.look * 0.45 + (G.phase === 'fall' ? -1.5 * G.fall : 0);
@@ -311,7 +361,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     const u = flame.material.uniforms; u.uSize.value = lerp(u.uSize.value, 0.25 + fs * 0.85 * (1 - G.gust * 0.3), 1 - Math.exp(-dt * 10)); u.uLean.value = G.lean; u.uOut.value = out ? 1 : 0;
     flame.userData.halo.material.opacity = out ? 0 : 0.12 + fs * 0.18;
     const flick = 0.82 + 0.18 * noise(T * 9, 1.7, 0) + 0.08 * noise(T * 23, 4.2, 0) - G.gust * 0.25 * Math.abs(noise(T * 15, 2, 0));
-    light.intensity = out ? 0.05 : (1.2 + 7.5 * Math.pow(fs, 0.8)) * flick * (ex.bright > 0 ? 1.4 : 1);
+    light.intensity = out ? 0.05 : (1.2 + 7.5 * Math.pow(fs, 0.8)) * flick * (ex.bright > 0 ? 1.4 : 1) * (1 + (G.flare || 0) * 0.8); G.flare = Math.max(0, (G.flare || 0) - dt * 1.5);
     light.distance = 4 + 12 * fs;
     light.position.x = G.lean * 0.02;
     waxH.emissiveIntensity = out ? 0.0 : 0.04 + fs * 0.1;
@@ -348,7 +398,8 @@ export async function runScreen({ solo = false, tv = false } = {}) {
         if (!d.splash && yy <= d.fy) { d.splash = true; if (Math.abs(d.s - G.s) < 8) drip(0.25 * (1 - Math.abs(d.s - G.s) / 8)) }
       }
     }
-    ex.visual(dt, T, flameW);
+    ex.visual(dt, T, flameW); cr.visual(dt, T);
+    marks(); progress();
     // dust, fog, sound, post
     dust.update(dt, camera.position, wind, flameW, out ? 0.05 : 0.3 + fs * 0.9, T);
     scene.fog.density = 0.055 + (1 - fs) * 0.05;
@@ -361,8 +412,8 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     bloom.strength = 0.75 + fs * 0.25;
     // HUD
     $('fBar').style.width = (fs * 100).toFixed(1) + '%'; $('wBar').style.width = (clamp(G.wax / G.waxMax, 0, 1) * 100).toFixed(1) + '%';
-    $('hud').classList.toggle('hide', !(G.phase === 'play' || G.phase === 'out' || G.phase === 'intro'));
-    $('hLv').textContent = `${G.lv + 1}. ${L.name}`; $('hRel').textContent = `Relics ${G.relics || 0}/${(L.relics || []).length}`;
+    $('hud').classList.toggle('hide', !(G.phase === 'play' || G.phase === 'out' || G.phase === 'intro' || G.phase === 'fall' || G.phase === 'respawn'));
+    $('hLv').textContent = `${G.lv + 1}. ${L.name}`; $('hRel').textContent = `Diary pages ${G.relics || 0}/${(L.relics || []).length}`;
     { const pw = ex.pwList().join('   ·   '); if ($('pw').textContent !== pw) $('pw').textContent = pw }
     $('hRoom').textContent = solo ? 'Keyboard' : (live(0) ? 'Phone linked' : 'Room ' + code);
     composer.render(dt);

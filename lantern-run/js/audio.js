@@ -67,3 +67,7 @@ sfx.rumble = on => {
   if (!rumbleG) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 120; rumbleG = loop(noiseBuf, 0, f); rumbleG.connect(master); rumbleG.connect(verb) }
   rumbleG.gain.setTargetAtTime(on ? 0.9 : 0, ac.currentTime, on ? 0.3 : 1.2);
 };
+sfx.screech = () => { if (!ac) return; for (let i = 0; i < 14; i++) { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.05 + Math.random() * 0.04; const f = 2600 + Math.random() * 2600; o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.05); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.025, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.06); o.connect(g); g.connect(verb); g.connect(master); o.start(t); o.stop(t + 0.08) } burst(1.4, 900, 'bandpass', 0.15, 1.5) };
+sfx.squeak = () => { if (!ac) return; for (let i = 0; i < 5; i++) { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.13 + Math.random() * 0.05; o.type = 'triangle'; o.frequency.setValueAtTime(3200, t); o.frequency.linearRampToValueAtTime(4200, t + 0.04); o.frequency.linearRampToValueAtTime(2800, t + 0.08); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.04, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.09); o.connect(g); g.connect(verb); g.connect(master); o.start(t); o.stop(t + 0.1) } };
+sfx.whoosh = () => burst(0.5, 1200, 'bandpass', 0.2, 0.8);
+sfx.page = () => burst(0.35, 3000, 'highpass', 0.12);
