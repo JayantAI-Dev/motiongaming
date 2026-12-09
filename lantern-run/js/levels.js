@@ -3,6 +3,11 @@
 export const LEVELS = [
   {
     name: 'The Mouth', teach: 'Tilt forward to walk. Hold still when the wind comes.',
+    pickups: [{ s: 26, lat: -0.5, type: 'wax' }, { s: 44, lat: 0.6, type: 'glass' }],
+    relics: [{ s: 9, lat: 1.0 }, { s: 30, lat: -1.1 }, { s: 58, lat: 0.9 }],
+    chambers: [{ s0: 49, s1: 56 }],
+    door: { s: 56, braziers: [{ s: 51, lat: -1.4 }, { s: 54, lat: 1.4 }] },
+    cavein: null,
     seed: 11, len: 62, wax: 75, bend: 0.5, rise: 0.4,
     checkpoints: [32],
     embers: [{ s: 20, lat: 0.6 }, { s: 46, lat: -0.7 }],
@@ -11,6 +16,11 @@ export const LEVELS = [
   },
   {
     name: 'Whistling Cracks', teach: 'Gusts come in a rhythm. Watch the dust, then move between them.',
+    pickups: [{ s: 33, lat: 0.4, type: 'glass' }, { s: 61.5, lat: -0.5, type: 'flint' }],
+    relics: [{ s: 19, lat: -1.0 }, { s: 47, lat: 1.1 }, { s: 83, lat: -0.9 }],
+    chambers: [{ s0: 52, s1: 59 }],
+    door: { s: 59, braziers: [{ s: 53, lat: 1.4 }, { s: 55, lat: -1.4 }, { s: 57, lat: 1.4 }] },
+    cavein: null,
     seed: 23, len: 86, wax: 80, bend: 0.8, rise: 0.6,
     checkpoints: [30, 60],
     embers: [{ s: 17, lat: -0.6 }, { s: 45, lat: 0.6 }, { s: 74, lat: -0.5 }],
@@ -25,13 +35,17 @@ export const LEVELS = [
   },
   {
     name: 'The Narrow Way', teach: 'Ledges over the dark. Tilt left and right to keep your feet on the stone.',
+    pickups: [{ s: 48, lat: 0.3, type: 'wax' }, { s: 65, lat: -0.4, type: 'flint' }, { s: 61, lat: 0.4, type: 'glass' }],
+    relics: [{ s: 31, lat: 1.0 }, { s: 49, lat: -1.0 }, { s: 63, lat: 1.0 }],
+    chambers: [], door: null,
+    cavein: { s0: 80, s1: 92, speed: 1.15 },
     seed: 37, len: 94, wax: 85, bend: 0.7, rise: 0.8,
     checkpoints: [32, 64],
     embers: [{ s: 26, lat: 0.4 }, { s: 58, lat: -0.4 }, { s: 86, lat: 0.4 }],
     drafts: [
       { s0: 8, s1: 16, side: -1, period: 5, dur: 2, off: 0, str: 1 },
       { s0: 44, s1: 52, side: 1, period: 4.6, dur: 2, off: 1, str: 1.1 },
-      { s0: 76, s1: 84, side: -1, period: 4.2, dur: 1.8, off: 0, str: 1.2 },
+      { s0: 29, s1: 34, side: -1, period: 4.2, dur: 1.8, off: 0, str: 1.1 },
     ],
     ledges: [
       { s0: 17, s1: 27, w: 0.75, shift: 0.5 },
@@ -43,8 +57,13 @@ export const LEVELS = [
   },
   {
     name: 'The Weeping Hall', teach: 'Water drips from the roof. Watch for the glint and step aside.',
+    pickups: [{ s: 23, lat: -0.4, type: 'glass' }, { s: 52.5, lat: 0.4, type: 'wax' }, { s: 78, lat: -0.4, type: 'flint' }],
+    relics: [{ s: 12, lat: 1.0 }, { s: 45, lat: -1.1 }, { s: 92, lat: 1.0 }],
+    chambers: [{ s0: 67, s1: 75 }],
+    door: { s: 75, braziers: [{ s: 68.5, lat: -1.4 }, { s: 71, lat: 1.4 }, { s: 73.5, lat: -1.4 }] },
+    cavein: null,
     seed: 41, len: 104, wax: 90, bend: 0.9, rise: 0.6,
-    checkpoints: [36, 72],
+    checkpoints: [36, 77],
     embers: [{ s: 22, lat: 0.6 }, { s: 52, lat: -0.6 }, { s: 90, lat: 0.5 }],
     drafts: [
       { s0: 26, s1: 34, side: 1, period: 4.4, dur: 1.8, off: 0, str: 1.1 },
@@ -60,6 +79,11 @@ export const LEVELS = [
   },
   {
     name: 'Moth Kingdom', teach: 'Moths crave your flame. Keep moving through them, but gently.',
+    pickups: [{ s: 8, lat: 0.3, type: 'fireflies' }, { s: 42, lat: -0.4, type: 'flint' }, { s: 70, lat: -0.4, type: 'wax' }, { s: 86, lat: 0.3, type: 'glass' }],
+    relics: [{ s: 35, lat: -1.0 }, { s: 70.5, lat: -0.3 }, { s: 116, lat: 1.0 }],
+    chambers: [{ s0: 100, s1: 108 }],
+    door: { s: 108, braziers: [{ s: 101.5, lat: 1.4 }, { s: 104, lat: -1.4 }, { s: 106.5, lat: 1.4 }] },
+    cavein: { s0: 15, s1: 30, speed: 1.2 },
     seed: 59, len: 122, wax: 95, bend: 1, rise: 0.9,
     checkpoints: [40, 82],
     embers: [{ s: 24, lat: -0.5 }, { s: 60, lat: 0.5 }, { s: 100, lat: -0.4 }],
@@ -69,6 +93,6 @@ export const LEVELS = [
     ],
     ledges: [{ s0: 64, s1: 74, w: 0.55, shift: -0.4 }],
     drips: [50, 52, 54, 56].map((s, i) => ({ s, lat: [0.4, -0.3, 0.2, -0.5][i], period: 2.4, off: i * 0.6 })),
-    moths: [{ s: 12, n: 3 }, { s: 46, n: 4 }, { s: 78, n: 4 }, { s: 106, n: 6 }],
+    moths: [{ s: 12, n: 3 }, { s: 46, n: 4 }, { s: 78, n: 4 }, { s: 103, n: 5 }],
   },
 ];

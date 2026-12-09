@@ -11,6 +11,7 @@ import { makeFlame, tickFlames, pruneFlames, Dust, makeMoth, flap, makeDrop, Fin
 import { initAudio, setMix, crackle, drip, sfx } from './audio.js';
 import { host, newCode } from './net.js';
 import { makeNoise3 } from './noise.js';
+import { makeExtras } from './extras.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -91,7 +92,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
   let save = { max: 0 }; try { save = JSON.parse(localStorage.getItem('lr_save')) || save } catch (e) {}
   let lvSel = Math.min(save.max, LEVELS.length - 1);
   const G = { phase: 'lobby', lv: lvSel, s: 0.5, lat: 0, vs: 0, vl: 0, f: 1, wax: 60, waxMax: 60, cp: -1, outT: 0, deaths: 0, t0: 0, still: 0, lean: 0, joltCd: 0, fade: 1, fall: 0, msgT: 0, warn: 0, gust: 0, bob: 0, clearT: 0 };
-  let cave = null, L = null, moths = [], dropsA = [], mothZones = [];
+  let cave = null, L = null, moths = [], dropsA = [], mothZones = [], ex = null;
   const noise = makeNoise3(3);
 
   function loadLevel(i) {
@@ -105,6 +106,8 @@ export async function runScreen({ solo = false, tv = false } = {}) {
       const base = fr.pos.clone().addScaledVector(fr.right, d.lat);
       return { ...d, m, base, cy, fy, hit: false, splash: false };
     });
+    if (ex) ex.dispose();
+    ex = makeExtras({ scene, cave, L, mats, sfx, msg, buzz, G, candle, flameY: () => flame.position.y, kill: (t, sub) => { G.deaths++; G.lvDeaths++; sfx.out(); buzz(0, [200, 60, 200]); G.phase = 'out'; G.outT = 0; G.f = 0; G.noEmber = true; msg(t, sub) } });
     G.waxMax = L.wax; resetRun(-1);
   }
 
@@ -112,6 +115,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     G.cp = cp; G.s = cp < 0 ? 0.5 : L.checkpoints[cp] + 0.6; G.lat = 0; G.vs = G.vl = 0; G.f = 0.85; G.wax = G.waxMax; G.outT = 0; G.fall = 0; G.still = 0;
     if (cp < 0) cave.checkpoints.forEach(c => { c.lit = false; c.light.intensity = 0; c.flames.forEach(f => f.visible = false) });
     moths.forEach(m => scene.remove(m)); moths = []; mothZones.forEach(z => { if (z.s > G.s - 2) z.done = false });
+    ex && ex.reset(G.s, cp < 0);
   }
 
   // ---------- input: keyboard and phones
@@ -141,7 +145,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
   function buzz(i, p) { if (room && pads[i].pid) room.emit('buzz', { pid: pads[i].pid, p }) }
   function sendState() {
     if (!room) return;
-    room.emit('state', { k: 1, phase: G.phase, lv: G.lv, name: L.name, f: +G.f.toFixed(2), wax: +(G.wax / G.waxMax).toFixed(2), warn: G.warn > 0, pids: pads.map(p => p.pid), max: save.max, n: LEVELS.length });
+    room.emit('state', { k: 1, phase: G.phase, lv: G.lv, name: L.name, f: +G.f.toFixed(2), wax: +(G.wax / G.waxMax).toFixed(2), warn: G.warn > 0, pw: ex ? ex.pwList() : [], rel: G.relics || 0, nrel: (L.relics || []).length, stars: G.lastStars || 0, pids: pads.map(p => p.pid), max: save.max, n: LEVELS.length });
   }
   setInterval(() => { sendState(); updLobby() }, 250);
 
@@ -164,7 +168,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
   function updLobby() {
     const lb = $('lobby'); lb.classList.toggle('hide', G.phase !== 'lobby');
     if (G.phase !== 'lobby') return;
-    $('lvName').textContent = `${lvSel + 1}. ${LEVELS[lvSel].name}`;
+    const st = (save.stars || [])[lvSel] || 0; $('lvName').textContent = `${lvSel + 1}. ${LEVELS[lvSel].name}`; $('lvStars').textContent = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : '';
     $('lvPrev').disabled = lvSel <= 0; $('lvNext').disabled = lvSel >= Math.min(save.max, LEVELS.length - 1);
     const a = live(0), b = live(1);
     $('pl1').classList.toggle('on', a); $('pl2').classList.toggle('on', b);
@@ -182,7 +186,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
   }
   function startLevel(i) {
     if (i !== G.lv || !cave) loadLevel(i); else resetRun(-1);
-    G.phase = 'intro'; G.t0 = now(); G.deaths = i === 0 ? 0 : G.deaths; G.fade = 1;
+    G.phase = 'intro'; G.t0 = now(); G.deaths = i === 0 ? 0 : G.deaths; G.lvDeaths = 0; G.fade = 1;
     msg(`${i + 1}. ${L.name}`, L.teach, 3200); updLobby();
     gtag('event', 'level_start', { level: i + 1 });
     setTimeout(() => { if (G.phase === 'intro') { G.phase = 'play'; G.t0 = now() } }, 2600);
@@ -212,7 +216,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     const mv = playing ? 1 : 0, outK = G.phase === 'out' ? 0.6 : 1;
     const tv = inp.fwd > 0 ? inp.fwd * WALK : inp.fwd * BACK, tl = inp.lat * SIDE;
     G.vs = lerp(G.vs, tv * mv * outK, 1 - Math.exp(-dt * 4)); G.vl = lerp(G.vl, tl * mv * outK, 1 - Math.exp(-dt * 6));
-    G.s = clamp(G.s + G.vs * dt, 0.2, L.len + 1); const W = cave.halfW(G.s) * 0.55;
+    G.s = clamp(G.s + G.vs * dt, 0.2, Math.min(L.len + 1, ex.blockS())); if (G.s >= ex.blockS() - 0.01) G.vs = Math.min(G.vs, 0); const W = cave.halfW(G.s) * 0.55;
     G.lat = clamp(G.lat + G.vl * dt, -W, W);
     G.bob += Math.abs(G.vs) * dt * 5.2;
 
@@ -222,13 +226,14 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     const calm = inp.jolt < 0.35 && Math.abs(inp.fwd) < 0.12 && Math.abs(inp.lat) < 0.15;
     G.still = calm ? G.still + dt : 0;
     G.joltCd -= dt;
+    const exJ = ex.update(dt, T, inp, G.phase === 'play'); inp.jolt = Math.max(inp.jolt, exJ);
     if (G.phase === 'play') {
-      let df = 0;
+      let df = ex.bright > 0 ? 0.06 : 0;
       if (G.still > 0.6) df += 0.22; else if (!moving && inp.jolt < 0.5) df += 0.08; else df += 0.02;
       if (inp.jolt > 0.6) df -= (inp.jolt - 0.6) * 0.55;
-      if (inp.jolt > 2.1 && G.joltCd <= 0) { G.f -= 0.42; G.joltCd = 0.7; sfx.gutter(); buzz(0, [70]) }
+      if (inp.jolt > 2.1 && G.joltCd <= 0 && exJ < 1.5) { G.f -= 0.42; G.joltCd = 0.7; sfx.gutter(); buzz(0, [70]) }
       if (G.gust > 0.05) {
-        const shield = 1 - 0.75 * clamp(inp.cup, 0, 1);
+        const shield = (1 - 0.75 * clamp(inp.cup, 0, 1)) * (ex.glass > 0 ? 0.08 : 1);
         const m = moving ? 1.9 : (G.still > 0.4 ? 0.3 : 0.9);
         df -= G.gust * 0.5 * m * shield;
       }
@@ -245,10 +250,11 @@ export async function runScreen({ solo = false, tv = false } = {}) {
       cave.checkpoints.forEach((c, i) => { if (!c.lit && G.s >= c.s - 0.3) { c.lit = true; G.cp = i; G.wax = G.waxMax; G.f = Math.max(G.f, 0.8); c.flames.forEach(f => f.visible = true); sfx.light(); msg('Wall candle lit', 'Fresh candle. Your progress is saved here.', 2200); buzz(0, [20, 30, 20]) } });
       // ledges
       const led = cave.ledgeAt(G.s);
-      if (led && led.b > 0.6 && Math.abs(G.lat - led.g.shift) > led.g.w / 2 + 0.12) { G.phase = 'fall'; G.fall = 0; sfx.fall(); sfx.out(); buzz(0, [200, 60, 200]); G.deaths++ }
+      if (led && led.b > 0.6 && Math.abs(G.lat - led.g.shift) > led.g.w / 2 + 0.12) { G.phase = 'fall'; G.fall = 0; sfx.fall(); sfx.out(); buzz(0, [200, 60, 200]); G.deaths++; G.lvDeaths++ }
       if (G.s >= L.len) clearLevel();
     } else if (G.phase === 'out') {
       G.outT += dt;
+      if (ex.flint > 0 && !G.noEmber && G.outT > 0.7) { ex.flint--; G.phase = 'play'; G.f = 0.55; sfx.light(); buzz(0, [20]); msg('Flint spark', 'Your flame is back.', 1500) }
       for (const e of cave.embers) if (Math.abs(e.s - G.s) < 1.6 && Math.abs(e.lat - G.lat) < 1.1 && !G.noEmber) { G.phase = 'play'; G.f = 0.45; sfx.light(); hideMsg(); buzz(0, [20]); msg('Relit from the embers', '', 1500) }
       if (G.outT > (G.noEmber ? 2.2 : 4)) respawn();
     } else if (G.phase === 'fall') {
@@ -259,21 +265,25 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     if (G.phase === 'clear') G.clearT += dt;
 
     // hints
-    if (G.phase === 'play' && cave.ledgeAt(G.s + 1.5) && !(G.warn || G.gust > 0.2)) hint('Narrow ledge · keep to the stone');
+    if (G.phase === 'play' && ex.hint) hint(ex.hint);
+    else if (G.phase === 'play' && cave.ledgeAt(G.s + 1.5) && !(G.warn || G.gust > 0.2)) hint('Narrow ledge · keep to the stone');
     else if (G.phase === 'play') hint(G.warn || G.gust > 0.2 ? (G.still > 0.4 ? 'Good. Stay still…' : 'Wind! Hold still') : G.f < 0.3 ? 'Flame is weak · hold still to let it grow' : (moths.some(m => m.userData.state === 'orbit') ? (live(1) ? 'Player 2: cup the flame to scare the moths' : 'Moths! Keep walking, gently') : ''));
     else hint('');
     if (G.msgT && now() > G.msgT) hideMsg();
     if (G.phase === 'play' && G.f < 0.25 && now() > sendBuzzT) { buzz(0, [15]); sendBuzzT = now() + 900 }
     return inp;
   }
-  function goOut(t, s, noEmber) { G.phase = 'out'; G.outT = 0; G.f = 0; G.noEmber = !!noEmber; G.deaths++; sfx.out(); buzz(0, [180, 60, 180]); msg(t, s) }
+  function goOut(t, s, noEmber) { G.phase = 'out'; G.outT = 0; G.f = 0; G.noEmber = !!noEmber; G.deaths++; G.lvDeaths++; sfx.out(); buzz(0, [180, 60, 180]); msg(t, s) }
   function respawn() { G.phase = 'respawn'; msg('Back to the last wall candle', '') }
   function clearLevel() {
     G.phase = 'clear'; G.clearT = 0; sfx.win();
     const secs = Math.round((now() - G.t0) / 1000);
     save.max = Math.max(save.max, Math.min(LEVELS.length - 1, G.lv + 1)); try { localStorage.setItem('lr_save', JSON.stringify(save)) } catch (e) {}
     gtag('event', 'level_clear', { level: G.lv + 1, secs, deaths: G.deaths });
-    msg(G.lv + 1 < LEVELS.length ? 'Daylight' : 'The last cave', `${L.name} crossed in ${secs}s. ${G.lv + 1 < LEVELS.length ? 'Press Start for the next cave.' : 'Press Start.'}`);
+    const nR = (L.relics || []).length, stars = 1 + (G.lvDeaths === 0 ? 1 : 0) + (G.relics >= nR ? 1 : 0);
+    save.stars = save.stars || []; save.stars[G.lv] = Math.max(save.stars[G.lv] || 0, stars); try { localStorage.setItem('lr_save', JSON.stringify(save)) } catch (e) {}
+    G.lastStars = stars;
+    msg(`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, `${L.name} crossed in ${secs}s · relics ${G.relics}/${nR} · ${G.lvDeaths ? 'flame died ' + G.lvDeaths + '×' : 'flame never died'}. ${G.lv + 1 < LEVELS.length ? 'Press Start for the next cave.' : 'Press Start.'}`);
   }
 
   // ---------- visuals
@@ -284,6 +294,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     camera.position.copy(fr.pos).addScaledVector(fr.right, G.lat); camera.position.y = y;
     tmpV.copy(frA.pos).addScaledVector(frA.right, G.lat + G.vl * 0.15); const ledV = cave.ledgeAt(G.s + 1); G.look = lerp(G.look || 0, ledV ? ledV.b : 0, 1 - Math.exp(-dt * 2));
     tmpV.y = frA.pos.y + EYE - 0.12 - G.look * 0.45 + (G.phase === 'fall' ? -1.5 * G.fall : 0);
+    if (ex.shake > 0) { camera.position.x += (Math.random() - .5) * ex.shake * 0.06; camera.position.y += (Math.random() - .5) * ex.shake * 0.05 }
     camera.lookAt(tmpV); camera.rotateZ(-G.vl * 0.025 + Math.sin(G.bob * 0.5) * 0.004);
     // held candle sways with motion
     hand.position.set(0.2 + Math.sin(G.bob * 0.5) * 0.008 - G.vl * 0.02, -0.33 + Math.abs(Math.cos(G.bob * 0.5)) * 0.01, -0.58);
@@ -300,7 +311,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     const u = flame.material.uniforms; u.uSize.value = lerp(u.uSize.value, 0.25 + fs * 0.85 * (1 - G.gust * 0.3), 1 - Math.exp(-dt * 10)); u.uLean.value = G.lean; u.uOut.value = out ? 1 : 0;
     flame.userData.halo.material.opacity = out ? 0 : 0.12 + fs * 0.18;
     const flick = 0.82 + 0.18 * noise(T * 9, 1.7, 0) + 0.08 * noise(T * 23, 4.2, 0) - G.gust * 0.25 * Math.abs(noise(T * 15, 2, 0));
-    light.intensity = out ? 0.05 : (1.2 + 7.5 * Math.pow(fs, 0.8)) * flick;
+    light.intensity = out ? 0.05 : (1.2 + 7.5 * Math.pow(fs, 0.8)) * flick * (ex.bright > 0 ? 1.4 : 1);
     light.distance = 4 + 12 * fs;
     light.position.x = G.lean * 0.02;
     waxH.emissiveIntensity = out ? 0.0 : 0.04 + fs * 0.1;
@@ -317,7 +328,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     }
     for (const m of moths) {
       const d = m.userData; d.life -= dt * (Math.abs(G.vs) > 0.4 ? 3 : 1); flap(m, T);
-      if ((inp.cup > 0.5 || d.life < 0 || G.phase !== 'play') && d.state !== 'flee') { d.state = 'flee'; d.fv = new THREE.Vector3((Math.random() - .5) * 2, 1, (Math.random() - .5) * 2).normalize() }
+      if ((inp.cup > 0.5 || ex.flies > 0 || d.life < 0 || G.phase !== 'play') && d.state !== 'flee') { d.state = 'flee'; d.fv = new THREE.Vector3((Math.random() - .5) * 2, 1, (Math.random() - .5) * 2).normalize() }
       if (d.state === 'flee') { m.position.addScaledVector(d.fv, dt * 2.5); d.life = Math.min(d.life, 0) - dt; if (d.life < -3) d.dead = true; m.lookAt(tmpV.copy(m.position).add(d.fv)); continue }
       d.ang += dt * (2.2 + Math.sin(T + d.ph) * 0.6); const target = tmpV.copy(flameW); target.x += Math.cos(d.ang) * d.rad; target.z += Math.sin(d.ang) * d.rad; target.y += 0.05 + d.hgt + Math.sin(T * 3 + d.ph) * 0.08;
       const prev = m.position.clone(); m.position.lerp(target, 1 - Math.exp(-dt * (d.state === 'come' ? 1.2 : 3)));
@@ -337,6 +348,7 @@ export async function runScreen({ solo = false, tv = false } = {}) {
         if (!d.splash && yy <= d.fy) { d.splash = true; if (Math.abs(d.s - G.s) < 8) drip(0.25 * (1 - Math.abs(d.s - G.s) / 8)) }
       }
     }
+    ex.visual(dt, T, flameW);
     // dust, fog, sound, post
     dust.update(dt, camera.position, wind, flameW, out ? 0.05 : 0.3 + fs * 0.9, T);
     scene.fog.density = 0.055 + (1 - fs) * 0.05;
@@ -350,7 +362,8 @@ export async function runScreen({ solo = false, tv = false } = {}) {
     // HUD
     $('fBar').style.width = (fs * 100).toFixed(1) + '%'; $('wBar').style.width = (clamp(G.wax / G.waxMax, 0, 1) * 100).toFixed(1) + '%';
     $('hud').classList.toggle('hide', !(G.phase === 'play' || G.phase === 'out' || G.phase === 'intro'));
-    $('hLv').textContent = `${G.lv + 1}. ${L.name}`;
+    $('hLv').textContent = `${G.lv + 1}. ${L.name}`; $('hRel').textContent = `Relics ${G.relics || 0}/${(L.relics || []).length}`;
+    { const pw = ex.pwList().join('   ·   '); if ($('pw').textContent !== pw) $('pw').textContent = pw }
     $('hRoom').textContent = solo ? 'Keyboard' : (live(0) ? 'Phone linked' : 'Room ' + code);
     composer.render(dt);
   }
