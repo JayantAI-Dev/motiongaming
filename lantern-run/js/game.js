@@ -398,8 +398,11 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
       if (inp.jolt > 2.8 && G.joltCd <= 0 && exJ < 1.5) { G.f -= 0.3; G.joltCd = 0.7; sfx.gutter(); buzz(0, [70]) }
       if (G.gust > 0.05) {
         const shield = (1 - 0.75 * clamp(inp.cup, 0, 1));
-        const m = moving ? 1.4 : (G.still > 0.4 ? 0.2 : 0.8);
-        df -= G.gust * 0.32 * m * shield * (mobile ? 0.75 : 1);
+        // walking into a gust is what kills the flame: one full gust taken on the move puts out a full candle.
+        // Standing still (or holding Shield) is how you survive it.
+        const m = moving ? 4.4 : (G.still > 0.4 ? 0.2 : 0.8);
+        df -= G.gust * 0.32 * m * shield * (mobile ? 0.9 : 1);
+        if (moving && G.gust > 0.3 && G.f < 0.6 && G.joltCd <= 0) { sfx.gutter(); buzz(0, [40]); G.joltCd = 0.9 }
       }
       if (gst.warn && !G.warn) { sfx.warn(); buzz(0, [30, 40, 30]); buzz(1, [30, 40, 30]) }
       G.warn = gst.warn;
@@ -408,7 +411,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
       if (mn) df = Math.min(df, 0.08) - 0.05 * mn;
       G.f = clamp(G.f + df * dt, 0, 1);
       G.wax -= dt * (0.45 + 0.3 * G.f);
-      if (G.f <= 0.02) { goOut('The flame went out', ex.flint > 0 ? 'Your flint will relight it…' : 'Walk to a glowing red ember nearby to relight it, or you go back to the last wall candle.'); }
+      if (G.f <= 0.02) { goOut(G.gust > 0.15 ? 'The wind blew it out' : 'The flame went out', ex.flint > 0 ? 'Your flint will relight it…' : 'Walk to a glowing red ember nearby to relight it, or you go back to the last wall candle.'); }
       else if (G.wax <= 0) { G.wax = 0; goOut('Your candle burned down', 'Light the wall candles to get a fresh one.', true) }
       // checkpoints
       cave.checkpoints.forEach((c, i) => { if (!c.lit && G.s >= c.s - 0.3) { c.lit = true; G.cp = i; G.wax = G.waxMax; G.f = Math.max(G.f, 0.8); c.flames.forEach(f => f.visible = true); sfx.light(); msg('Wall candle lit', 'Fresh candle. Your progress is saved here.', 2200); buzz(0, [20, 30, 20]) } });
