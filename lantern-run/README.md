@@ -1,0 +1,17 @@
+# Lantern Run
+
+Carry one small flame through five caves full of wind. The big screen shows the cave in first-person 3D; your phone is the candle.
+
+- **Player 1 (candle):** hold the phone flat like a candle dish. Tilt forward to walk, sideways to step. Sudden moves make the flame gutter; holding still lets it grow back.
+- **Player 2 (hands, optional):** hold the phone flat and still to cup the flame. Cupping blocks most of the wind and scares moths away.
+- **No phone:** W/S walk, A/D step, J jolt, Space cup, Enter start, Q switches quality.
+
+Hazards, one new per cave: drafts (1–2), ledges (3), roof drips (4), moths (5). Wall candles are checkpoints and give a fresh candle; glowing embers relight a flame that has gone out.
+
+## How it is built
+
+- `js/game.js` big screen: Three.js scene, game rules, HUD, room host.
+- `js/world.js` cave generation from `js/levels.js`; `js/textures.js` makes the rock textures in code; `js/fx.js` flame shader, dust, moths, drops, final screen pass; `js/audio.js` sound made in code.
+- `js/pad.js` phone controller; `js/net.js` PeerJS room link (same approach as The Cure Signal, prefix `lanternrun-v1-`).
+- `vendor/` Three.js r170 and PeerJS 1.5.4 (MIT), served locally.
+- Open `#solo` for keyboard play, `#screen` for the big screen, `#join-ABCD` on a phone. `?q=0` low quality, `?q=1` normal, `?q=2` sharper shadows.
