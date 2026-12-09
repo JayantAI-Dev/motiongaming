@@ -56,7 +56,7 @@ export const STORY = [
     ],
   },
   {
-    pose: 'hug', moods: ['smirk', 'grin', 'scared'],
+    pose: 'sit', moods: ['smirk', 'grin', 'scared'],
     intro: [
       'Moths everywhere, all chasing the only light in the mountain. Mine.',
       'And there, at the very end, a voice: "Is that a candle? Is that YOU?"',
@@ -70,7 +70,7 @@ export const STORY = [
   },
 ];
 
-export const EPILOGUE_POSE = 'happy';
+export const EPILOGUE_POSE = 'cheer';
 export const EPILOGUE = [
   '"You took your time," Kabir said. "You took the wrong turn," I said.',
   'Outside, Ma\'am was counting heads for the twentieth time. "Twenty-nine… thirty." The whole class cheered.',

@@ -80,24 +80,21 @@ body.touch #pickSolo{display:none}
 #msg.lightbg #msgS{color:#e6dccb}
 #qB{position:fixed;right:14px;bottom:12px;z-index:9;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#8c7f6c;font-size:12px;padding:6px 10px}
 
-/* story cards */
-#story{position:fixed;inset:0;z-index:12;background:radial-gradient(ellipse at 50% 60%,rgba(40,20,8,.86),rgba(0,0,0,.96));display:grid;place-items:center;padding:6vh 8vw;text-align:center}
-#story .in{max-width:900px}
-#stT{font-size:clamp(30px,4vw,48px);font-weight:400;margin:0 0 3vh;color:#ffcf8a}
-#stL p{font-size:clamp(19px,2.3vw,28px);line-height:1.5;margin:0 0 1.6vh;opacity:0;animation:stIn 1.2s ease forwards}
-@keyframes stIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-#stF{color:var(--dim);font-size:16px;margin-top:3vh;font-family:ui-sans-serif,system-ui,sans-serif}
-#stB{margin-top:3vh;display:inline-block;width:auto;padding:12px 30px;position:sticky;bottom:12px;box-shadow:0 -6px 24px rgba(0,0,0,.6)}
-#story{overflow:auto}
-#story.withPic .in{max-width:1100px;display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:0 4vw;align-items:center}
-#story.withPic .stTx{text-align:left}
-#story.withPic #how,#story.withPic #stB{grid-column:1/-1;justify-self:center}
-#stPic:empty{display:none}
-#stPic img{width:100%;height:auto;display:block;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,200,140,.18);animation:picIn .9s ease both}
-@keyframes picIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
-.toast.pic{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;text-align:left;align-items:center}
-.toast.pic .kface{grid-row:1/3;width:48px;height:48px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,180,255,.6);box-shadow:0 0 12px rgba(150,120,255,.25)}
-@media (max-width:700px) and (orientation:portrait){#story.withPic .in{grid-template-columns:1fr}#story.withPic #stPic{max-width:260px;margin:0 auto 2vh}#story.withPic .stTx{text-align:center}}
+/* story: a short scene played in the cave, with film bars and one subtitle at a time */
+#story{position:fixed;inset:0;z-index:12;cursor:pointer;-webkit-user-select:none;user-select:none}
+#story .bar{position:absolute;left:0;right:0;background:#000}
+#story .top{top:0;height:12vh;display:flex;align-items:flex-end;justify-content:space-between;padding:0 5vw 1.6vh}
+#stT{font-size:clamp(13px,1.3vw,16px);letter-spacing:.32em;text-transform:uppercase;color:#a8977f;font-family:ui-sans-serif,system-ui,sans-serif}
+#stSkip{background:none;border:0;color:#7d705f;font-size:13px;letter-spacing:.08em;padding:6px 0}
+#story .bot{bottom:0;min-height:20vh;padding:2.4vh 10vw 3vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vh;text-align:center}
+#stL{min-height:2.6em;display:grid;place-items:center}
+#stL p{margin:0;font-size:clamp(17px,2vw,25px);line-height:1.45;color:#efe5d4;max-width:900px;animation:stIn .7s ease both}
+@keyframes stIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#stF{color:#9c8e79;font-size:14px;min-height:1em}
+#stB{display:none;background:none;border:1px solid rgba(255,200,140,.45);color:#ffd9a0;border-radius:999px;padding:8px 22px;font-size:15px;letter-spacing:.04em}
+#story.end #stB{display:inline-block;animation:stIn .6s ease both}
+#stDots{display:flex;gap:6px}#stDots i{width:5px;height:5px;border-radius:50%;background:#4a4036}#stDots i.on{background:#c9a878}
+#story.end #stDots{display:none}
 /* progress */
 #prog{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:min(520px,44vw)}
 #progBar{position:relative;height:6px;border-radius:6px;background:rgba(255,255,255,.1)}
@@ -138,13 +135,17 @@ body.touch #pickSolo{display:none}
 #edgeR{right:0;background:linear-gradient(270deg,rgba(140,255,120,.28),transparent)}
 @keyframes edgeP{50%{opacity:.4}}
 #msgS{white-space:pre-line}
-#how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;text-align:left;margin:3vh auto 0;max-width:760px;font-family:ui-sans-serif,system-ui,sans-serif}
-#how div{background:rgba(255,240,220,.05);border:1px solid rgba(255,200,140,.16);border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.4;color:#e6dccb}
+#how{position:absolute;left:50%;bottom:calc(20vh + 2vh);transform:translateX(-50%);width:min(760px,90vw);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;text-align:left;font-family:ui-sans-serif,system-ui,sans-serif;cursor:default}
+#story:not(.end) #how{display:none}
+#how div{background:rgba(8,6,4,.78);backdrop-filter:blur(6px);border:1px solid rgba(255,200,140,.16);border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.4;color:#e6dccb}
 #how b{display:block;color:#ffcf8a;font-size:14px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
 /* single-phone play */
 #mobCtl{display:none}
 body.mobile #mobCtl{display:block}
 #stickZone{position:fixed;left:0;top:64px;bottom:0;width:46vw;z-index:6;touch-action:none}
+#lookZone{position:fixed;right:0;top:64px;bottom:0;width:54vw;z-index:6;touch-action:none}
+#lookZone small{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:190px;width:112px;text-align:center;font-size:12px;color:#c9b9a2;text-shadow:0 1px 6px #000;transition:opacity .4s}
+#lookZone.used small{opacity:0}
 #stick{position:fixed;left:max(26px,env(safe-area-inset-left));top:calc(100% - 172px);width:140px;height:140px;border-radius:50%;border:1.5px solid rgba(255,200,140,.35);background:rgba(0,0,0,.28);z-index:6;pointer-events:none;display:grid;place-items:center;opacity:.55;transition:opacity .2s}
 #stick.on{opacity:1}
 #knob{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 50% 40%,rgba(255,240,200,.55),rgba(255,160,80,.28));border:1px solid rgba(255,220,170,.55)}
@@ -168,16 +169,12 @@ body.mobile #toasts{bottom:12px;width:min(460px,52vw)}
 body.mobile .toast b{font-size:13px}body.mobile .toast span{font-size:12px}
 body.mobile .toast.note span{font-size:14px}
 body.mobile .ml{font-size:10px;margin-top:6px}
-body.mobile #story{padding:3vh 5vw;overflow:auto}
 body.mobile .toast.pic .kface{width:38px;height:38px}
-body.mobile #story.withPic .in{grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:0 3vw}
-body.mobile #stPic img{max-height:52vh;width:auto;max-width:100%;margin:0 auto}
-body.mobile #stF{font-size:13px;margin-top:1vh}
-body.mobile #stB{position:sticky;bottom:0;margin-top:1.5vh;padding:10px 26px;box-shadow:0 -6px 24px rgba(0,0,0,.7)}
-body.mobile #stL p{font-size:16px;margin-bottom:1vh}
-body.mobile #stT{font-size:24px;margin-bottom:1.5vh}
-body.mobile #how{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:1.5vh}
-body.mobile #how div{font-size:12px;padding:6px 10px}
+body.mobile #stF{font-size:12px}
+body.mobile #stL p{font-size:16px}
+body.mobile #how{top:13vh;bottom:auto;gap:5px 8px;width:min(820px,92vw)}
+body.mobile #story .top{height:11vh;padding-bottom:1vh}
+body.mobile #how div{font-size:11px;line-height:1.3;padding:5px 9px}
 body.mobile #msgT{font-size:26px}body.mobile #msgS{font-size:14px}
 body.mobile .mark{font-size:11px}
 body.mobile #lobby{bottom:12px;padding:12px 16px;gap:10px}
@@ -260,11 +257,12 @@ body.mobile #lvName{font-size:17px;min-width:160px}
   <div id="marks"></div>
   <div class="meters"><div class="ml">Flame</div><div class="meter"><i id="fBar"></i></div><div class="ml">Wax</div><div class="meter"><i id="wBar"></i></div></div>
 </section>
-<section id="story" class="hide"><div class="in"><div id="stPic"></div><div class="stTx"><h2 id="stT" class="serif"></h2><div id="stL" class="serif"></div><div id="stF"></div></div>
-<div id="how" class="hide"><div><b>Walk</b><span id="howMove"></span></div><div><b>Wind</b><span id="howWind">Stop and hold still until it passes. The flame grows back when you're still.</span></div><div><b>Bats and rats</b>Step the way the arrow at the top shows.</div><div><b>Help</b>Glowing items float to you. Kabir's notes are the purple pages. Red embers relight a dead flame. Wall candles save your progress.</div></div><button class="big" id="stB">Begin</button></div></section>
+<section id="story" class="hide"><div class="bar top"><div id="stT"></div><button id="stSkip">Skip ›</button></div>
+<div id="how" class="hide"><div><b>Walk</b><span id="howMove"></span></div><div><b>Look around</b><span id="howLook"></span></div><div><b>Wind</b><span id="howWind">Stop and hold still until it passes. The flame grows back when you're still.</span></div><div><b>Danger and help</b>Step the way the top arrow shows. Glowing items float to you; Kabir's notes are the purple pages. Red embers relight the flame.</div></div>
+<div class="bar bot"><div id="stL" class="serif"></div><div id="stDots"></div><div id="stF"></div><button id="stB">Begin</button></div></section>
 <div id="toasts"></div>
 <div class="edge" id="edgeL"></div><div class="edge" id="edgeR"></div>
-<div id="mobCtl"><div id="stickZone"></div><div id="stick"><div id="knob"></div><small>Left thumb: drag to walk</small></div><button id="shieldB"><svg viewBox="0 0 40 40" fill="none" stroke="#ffd9a0" stroke-width="2.4" stroke-linecap="round"><path d="M9 30c-3-6-3-14 2-19M31 30c3-6 3-14-2-19"/><path d="M20 26c-3 0-5-2-5-5 0-4 5-8 5-11 0 3 5 7 5 11 0 3-2 5-5 5z" fill="#ffb15a" stroke="none"/></svg>Shield</button><button id="tiltB">Tilt: off</button></div>
+<div id="mobCtl"><div id="stickZone"></div><div id="lookZone"><small>Right thumb: drag to look around</small></div><div id="stick"><div id="knob"></div><small>Left thumb: drag to walk</small></div><button id="shieldB"><svg viewBox="0 0 40 40" fill="none" stroke="#ffd9a0" stroke-width="2.4" stroke-linecap="round"><path d="M9 30c-3-6-3-14 2-19M31 30c3-6 3-14-2-19"/><path d="M20 26c-3 0-5-2-5-5 0-4 5-8 5-11 0 3 5 7 5 11 0 3-2 5-5 5z" fill="#ffb15a" stroke="none"/></svg>Shield</button><button id="tiltB">Gyro look: off</button></div>
 <div id="rotate"><div><svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffb15a" stroke-width="3"><rect x="20" y="6" width="24" height="44" rx="4"/><path d="M10 40a24 24 0 0 0 30 18M8 52l2-12 12 2"/></svg><p>Turn your phone sideways to play.</p></div></div>
 <div id="msg" class="hide"><div id="msgT" class="serif"></div><div id="msgS"></div></div>
 <button id="qB" class="hide">Quality</button>

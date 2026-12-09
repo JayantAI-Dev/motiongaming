@@ -15,7 +15,8 @@ import { makeExtras } from './extras.js';
 import { makeCritters } from './critters.js';
 import { STORY, EPILOGUE, EPILOGUE_POSE } from './story.js';
 import { makeMobileInput } from './mobile.js';
-import { kabirScene, kabirFace, preloadKabir } from './kabir.js';
+import { kabirFace, preloadKabir } from './kabir.js';
+import { makeKabir } from './kabir3d.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -92,12 +93,98 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   setWax(1);
 
   const dust = new Dust(quality ? 1600 : 600); scene.add(dust.points);
+
+  // ---------- Kabir: always in the scene (his light must never leave it, or every material recompiles)
+  const kab = makeKabir(); scene.add(kab.group);
+  // a dim warm fill near the viewer for the short scenes (kept in the scene at zero the rest of the time)
+  const fillL = new THREE.PointLight(0xffb070, 0, 9, 1.4); scene.add(fillL);
+  const K = { s: 10, lat: 0, gone: false, sit: false, seen: false, yaw: 0 };
+  const frK = {}, frC = {}, UP = new THREE.Vector3(0, 1, 0), tmpK = new THREE.Vector3();
+  // the chalk arrow he leaves in the second cave
+  const chalkTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = 'rgba(238,232,220,.92)'; x.lineWidth = 7; x.lineCap = 'round'; x.lineJoin = 'round'; x.font = 'bold 42px "Comic Sans MS","Chalkboard SE",cursive'; x.fillText('THIS WAY', 16, 50); x.beginPath(); x.moveTo(22, 92); x.lineTo(200, 90); x.moveTo(176, 70); x.lineTo(204, 90); x.lineTo(176, 112); x.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t })();
+  const chalkMark = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.47), new THREE.MeshStandardMaterial({ map: chalkTex, emissiveMap: chalkTex, emissive: 0x8a7a66, emissiveIntensity: 0.35, transparent: true, opacity: 0, roughness: 1, depthWrite: false, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide })); chalkMark.visible = false; scene.add(chalkMark);
+  let cineMoths = [];
+  const CHALK_S = 6.5;
+  function placeChalk(op) {
+    if (!cave) return; cave.frame(CHALK_S, frC); const wl = cave.wallAt(CHALK_S, 1);
+    chalkMark.position.copy(frC.pos).addScaledVector(frC.right, wl - 0.22); chalkMark.position.y = frC.pos.y + 1.3;
+    chalkMark.lookAt(tmpK.copy(chalkMark.position).sub(frC.right)); chalkMark.material.opacity = op; chalkMark.visible = op > 0;
+  }
+  function placeKabir(s, lat, face, dt) {
+    cave.frame(s, frK); const p = kab.group.position; p.copy(frK.pos).addScaledVector(frK.right, lat); p.y = frK.pos.y + cave.floorAt(s, lat);
+    const d = face ? tmpK.set(face.x - p.x, 0, face.z - p.z) : tmpK.copy(frK.tan);
+    let want = Math.atan2(d.x, d.z), dy = want - K.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    K.yaw += dy * (dt > 0 ? 1 - Math.exp(-dt * 6) : 1); kab.group.rotation.set(0, K.yaw, 0);
+  }
+  function kabirReset() {
+    if (!cave) return;
+    const last = G.lv === LEVELS.length - 1; K.sit = last; K.gone = false; K.seen = last;
+    if (last) { K.s = L.len - 2.2; K.lat = -cave.halfW(L.len - 2.2) * 0.42 } else { K.s = Math.min(G.s + 16, L.len - 1); K.lat = 0 }
+    placeKabir(K.s, K.lat, null, 0);
+  }
+  // in the cave he stays out ahead, a little light to follow; in the last cave he waits at the exit
+  function kabirStep(dt) {
+    if (G.phase === 'story' || !cave) return;
+    let pose = 'idle', face = null;
+    if (K.sit) { pose = G.phase === 'clear' || G.phase === 'win' ? 'cheer' : 'sit'; face = camera.position }
+    else if (!K.gone) {
+      const gap = K.s - G.s, lim = Math.min(ex.blockS() - 1.4, L.len + 5);
+      let v = G.phase === 'clear' ? 3.4 : gap < 10 ? 3.4 : gap < 17 ? 1.5 : 0; if (G.phase === 'lobby') v = 0;
+      K.s = Math.min(K.s + v * dt, lim); if (K.s > L.len + 4) K.gone = true;
+      const led = cave.ledgeAt(K.s); K.lat = lerp(K.lat, led ? led.g.shift : 0, 1 - Math.exp(-dt * 2));
+      pose = v > 2.5 ? 'run' : v > 0.4 ? 'walk' : (lim < L.len && K.s >= lim - 0.05 ? 'wave' : 'idle'); face = v > 0.4 ? null : camera.position;
+      if (!K.seen && G.phase === 'play' && gap < 24) { K.seen = true; if (G.lv === 0) toast('A match light, far ahead', "That's Kabir! Follow his light.", 3800) }
+    }
+    kab.glow = 1; kab.show(!K.gone); kab.setPose(pose); placeKabir(K.s, K.lat, face, dt); kab.update(dt, T);
+  }
+
+  // ---------- short scenes: Kabir acts out each cave's opening, seen in the cave itself
+  function cineStart(kind) {
+    if (!kind || !cave) { G.cine = null; return }
+    const c = { kind, t: 0, look: null };
+    if (kind === 'run') Object.assign(c, { ks: 5.5, kl: 0, cs: 1.0, cl: 0.55, ch: 1.45 });
+    else if (kind === 'chalk') Object.assign(c, { ks: CHALK_S, kl: cave.wallAt(CHALK_S, 1) - 0.45, cs: 3.3, cl: -0.4, ch: 1.5 });
+    else if (kind === 'selfie') { const g = L.ledges[0] || { s0: 8, shift: 0 }; Object.assign(c, { ks: g.s0 + 2.5, kl: g.shift, cs: g.s0 - 1.6, cl: g.shift - 0.55, ch: 1.55 }) }
+    else if (kind === 'shout') Object.assign(c, { ks: 8, kl: 0.2, cs: 4.4, cl: -0.85, ch: 1.35 });
+    else if (kind === 'sit') { kabirReset(); Object.assign(c, { ks: K.s, kl: K.lat, cs: K.s - 3.1, cl: K.lat + 1.1, ch: 1.3 }) }
+    else if (kind === 'cheer') Object.assign(c, { ks: L.len + 1.2, kl: 0, cs: L.len - 3.4, cl: 0.7, ch: 1.4 });
+    c.k0 = c.ks; G.cine = c; K.yaw = 0;
+    cineMoths.forEach(m => scene.remove(m)); cineMoths = [];
+    if (kind === 'sit') for (let i = 0; i < 4; i++) { const m = makeMoth(); m.userData.ph = i * 1.7; m.userData.r = 0.25 + i * 0.07; scene.add(m); cineMoths.push(m) }
+    placeChalk(0);
+  }
+  function cineEnd() { G.cine = null; fillL.intensity = 0; cineMoths.forEach(m => scene.remove(m)); cineMoths = []; placeChalk(G.lv === 1 ? 1 : 0); kabirReset() }
+  function cineStep(dt) {
+    const c = G.cine; c.t += dt; const t = c.t; let pose = 'idle', face = 'cam', v = 0;
+    if (c.kind === 'run') { if (t < 3.4) pose = 'wave'; else { pose = 'run'; v = 3.4; face = null } }
+    else if (c.kind === 'chalk') { if (t < 6) { pose = 'chalk'; face = 'wall'; placeChalk(clamp((t - 0.8) / 4.5, 0, 1)) } else { pose = 'run'; v = 3.2; face = null } }
+    else if (c.kind === 'selfie') { if (t < 5.5) pose = 'selfie'; else { pose = 'walk'; v = 1.1; face = null } }
+    else if (c.kind === 'shout') { if (t < 5) { pose = 'shout' } else { pose = 'run'; v = 3.4; face = null } }
+    else if (c.kind === 'sit') pose = 'sit';
+    else if (c.kind === 'cheer') pose = 'cheer';
+    c.ks += v * dt; if (c.kind === 'selfie' || v > 0) { const led = cave.ledgeAt(c.ks); c.kl = lerp(c.kl, led ? led.g.shift : (c.kind === 'chalk' ? 0 : c.kl), 1 - Math.exp(-dt * 1.5)) }
+    let ft = null; if (face === 'cam') ft = camera.position; else if (face === 'wall') { cave.frame(c.ks, frC); ft = tmpV.copy(frC.pos).addScaledVector(frC.right, c.kl + 2) }
+    kab.glow = 1.5; kab.show(c.ks - c.k0 < 30 && c.ks < L.len + 4); kab.setPose(pose); placeKabir(c.ks, c.kl, ft, dt); kab.update(dt, T);
+    // camera: slow push in, always watching him (or where he ran)
+    c.cs += dt * 0.12; cave.frame(c.cs, frC);
+    camera.position.copy(frC.pos).addScaledVector(frC.right, c.cl); camera.position.y = frC.pos.y + cave.floorAt(c.cs, c.cl) + c.ch + Math.sin(t * 0.7) * 0.02;
+    const tgt = tmpK.copy(kab.group.position); tgt.y += c.kind === 'sit' ? 0.7 : 1.15;
+    if (!c.look) c.look = tgt.clone(); else c.look.lerp(tgt, 1 - Math.exp(-dt * 2.5));
+    camera.lookAt(c.look); fillL.position.copy(camera.position); fillL.position.y += 0.4; fillL.intensity = 0.55;
+    cineMoths.forEach(m => { const a = t * 2.4 + m.userData.ph; m.position.set(kab.group.position.x, kab.group.position.y + 0.25 + Math.sin(t * 3 + m.userData.ph) * 0.08, kab.group.position.z).add(tmpV.set(Math.cos(a) * m.userData.r, 0, Math.sin(a) * m.userData.r).applyAxisAngle(UP, K.yaw)); tmpV.set(0.45, 0, 0.35).applyAxisAngle(UP, K.yaw); m.position.add(tmpV); flap(m, t); m.lookAt(kab.group.position) });
+  }
+
+  // ---------- looking around: mouse drag on the big screen
+  let md = null, mdx = 0, mdy = 0;
+  view.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; md = { x: e.clientX, y: e.clientY }; try { view.setPointerCapture(e.pointerId) } catch (er) {} });
+  view.addEventListener('pointermove', e => { if (!md) return; mdx += e.clientX - md.x; mdy += e.clientY - md.y; md.x = e.clientX; md.y = e.clientY });
+  ['pointerup', 'pointercancel'].forEach(t => view.addEventListener(t, () => { md = null }));
   resize(); addEventListener('resize', resize);
 
   // ---------- state
   let save = { max: 0 }; try { save = JSON.parse(localStorage.getItem('lr_save')) || save } catch (e) {}
   let lvSel = Math.min(save.max, LEVELS.length - 1);
-  const G = { phase: 'lobby', lv: lvSel, s: 0.5, lat: 0, vs: 0, vl: 0, f: 1, wax: 60, waxMax: 60, cp: -1, outT: 0, deaths: 0, t0: 0, still: 0, lean: 0, joltCd: 0, fade: 1, fall: 0, msgT: 0, warn: 0, gust: 0, bob: 0, clearT: 0 };
+  const G = { phase: 'lobby', lv: lvSel, s: 0.5, lat: 0, vs: 0, vl: 0, f: 1, wax: 60, waxMax: 60, cp: -1, outT: 0, deaths: 0, t0: 0, still: 0, lean: 0, joltCd: 0, fade: 1, fall: 0, msgT: 0, warn: 0, gust: 0, bob: 0, clearT: 0, yaw: 0, pitch: 0, gyaw: 0, gpitch: 0 };
   let cave = null, L = null, moths = [], dropsA = [], mothZones = [], ex = null, cr = null;
   const noise = makeNoise3(3);
 
@@ -125,6 +212,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     if (cp < 0) cave.checkpoints.forEach(c => { c.lit = false; c.light.intensity = 0; c.flames.forEach(f => f.visible = false) });
     moths.forEach(m => scene.remove(m)); moths = []; mothZones.forEach(z => { if (z.s > G.s - 2) z.done = false });
     ex && ex.reset(G.s, cp < 0); cr && cr.reset(G.s, cp < 0);
+    G.yaw = 0; G.pitch = 0; kabirReset(); placeChalk(G.lv === 1 ? 1 : 0);
   }
 
   // ---------- input: keyboard and phones
@@ -163,10 +251,12 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     const kl = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     const kj = keys.has('KeyJ') ? 2.8 : 0;
     const p = live(0) ? pads[0] : null, h = live(1) ? pads[1] : null, m = mob ? mob.read() : null;
-    return {
+    const r = {
       fwd: clamp(kf + (p ? p.fwd : 0) + (m ? m.fwd : 0), -1, 1), lat: clamp(kl + (p ? p.lat : 0) + (m ? m.lat : 0), -1, 1),
       jolt: Math.max(kj, p ? p.jolt : 0, m ? m.jolt : 0), cup: Math.max(keys.has('Space') ? 1 : 0, h ? h.cup : 0, m ? m.cup : 0),
+      look: { dx: (m ? m.look.dx : 0) + mdx * 0.0045, dy: (m ? m.look.dy : 0) + mdy * 0.0035 }, gyaw: m ? m.gyaw : 0, gpitch: m ? m.gpitch : 0,
     };
+    mdx = mdy = 0; return r;
   }
 
   // ---------- UI
@@ -180,6 +270,8 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     if (ms && (G.phase === 'play' || G.phase === 'intro' || G.phase === 'out')) { toast(title, sub, ms); return } $('msg').classList.toggle('lightbg', G.phase === 'clear' || G.phase === 'win'); $('msgT').textContent = title; $('msgS').textContent = sub || ''; $('msg').classList.remove('hide'); G.msgT = ms ? now() + ms : 0 }
   function hideMsg() { $('msg').classList.add('hide'); $('msg').classList.remove('page'); G.msgT = 0 }
   // one strip at the top for what matters right now; warnings in amber with an arrow for the way to step
+  // left/right on screen flips when you are looking back down the tunnel
+  const hdir = d => Math.cos(G.yaw + G.gyaw) < 0 ? -d : d;
   function hint(t, lvl = 'info', dir = 0) {
     const h = $('hint'), txt = t ? (dir < 0 ? '←  ' : '') + t + (dir > 0 ? '  →' : '') : '';
     if (h.textContent !== txt) h.textContent = txt;
@@ -196,29 +288,45 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     $('pl1').classList.toggle('on', a); $('pl2').classList.toggle('on', b);
     $('pl1').querySelector('i').textContent = a ? 'Connected' : 'Waiting…'; $('pl2').querySelector('i').textContent = b ? 'Connected' : 'Optional';
   }
-  $('lvPrev').onclick = () => pickLv(-1); $('stB').onclick = () => act(); $('lvNext').onclick = () => pickLv(1); $('startB').onclick = () => { initAudio(); act() };
+  $('lvPrev').onclick = () => pickLv(-1); $('stB').onclick = e => { e.stopPropagation(); act() }; $('lvNext').onclick = () => pickLv(1); $('startB').onclick = () => { initAudio(); act() };
   function toggleQ() { quality = quality ? 0 : 1; localStorage.setItem('lr_q', quality); location.reload() }
   $('qB') && ($('qB').onclick = toggleQ);
 
   function act() {
     initAudio();
     if (G.phase === 'lobby') { tell(lvSel); return }
-    if (G.phase === 'story') { if (now() - G.storyT < 600) return; $('story').classList.add('hide'); if (G.storyNext != null) startLevel(G.storyNext); else { G.phase = 'lobby'; lvSel = 0; loadLevel(0); updLobby() } return }
-    if (G.phase === 'clear') { hideMsg(); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'win'; showStory('Out into the light', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again', EPILOGUE_POSE); G.phase = 'story'; G.storyNext = null } return }
+    if (G.phase === 'story') { if (now() - G.storyT < 450) return; const S = G.sub; if (S && S.i < S.lines.length - 1) { S.i++; subLine(); G.storyT = now(); return } endStory(); return }
+    if (G.phase === 'clear') { hideMsg(); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'story'; G.storyNext = null; showStory('Out into the light', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again', EPILOGUE_POSE) } return }
+  }
+  function endStory() {
+    $('story').classList.add('hide'); cineEnd();
+    if (G.storyNext != null) startLevel(G.storyNext); else { G.phase = 'lobby'; lvSel = 0; loadLevel(0); updLobby() }
+  }
+  function subLine() {
+    const S = G.sub, last = S.i >= S.lines.length - 1;
+    $('stL').innerHTML = `<p>${(S.lines[S.i] || '').replace(/</g, '&lt;')}</p>`;
+    [...$('stDots').children].forEach((d, k) => d.classList.toggle('on', k <= S.i));
+    $('stF').textContent = last ? S.foot : ''; $('story').classList.toggle('end', last); S.t = now();
   }
   function showStory(title, lines, foot, btn, pose) {
-    hideMsg(); $('stPic').innerHTML = pose ? kabirScene(pose) : ''; $('story').classList.toggle('withPic', !!pose); $('stT').textContent = title; $('stL').innerHTML = lines.map((l, k) => `<p style="animation-delay:${0.4 + k * 1.6}s">${l.replace(/</g, '&lt;')}</p>`).join('');
-    $('stF').textContent = foot || ''; $('stB').textContent = (btn || 'Begin') + (mobile ? '' : solo ? ' · Enter' : ' · or press Start on your phone');
+    hideMsg(); $('stT').textContent = title;
+    G.sub = { lines, i: 0, foot: foot || '', t: now() };
+    $('stB').textContent = (btn || 'Begin') + (mobile ? '' : solo ? '  ·  Enter' : '  ·  or Start on your phone');
     $('how').classList.toggle('hide', !G.showHow); G.showHow = false;
-    $('story').classList.remove('hide'); G.storyT = now();
+    $('stDots').innerHTML = lines.map(() => '<i></i>').join('');
+    subLine(); $('story').classList.remove('hide'); G.storyT = now();
+    cineStart(pose);
   }
+  $('story').addEventListener('click', e => { if (e.target.closest('#how') || e.target.closest('button')) return; act() });
+  $('stSkip').addEventListener('click', e => { e.stopPropagation(); if (G.phase === 'story') endStory() });
   function tell(i) {
     if (i !== G.lv || !cave) loadLevel(i);
     G.phase = 'story'; G.storyNext = i; updLobby();
     G.showHow = i === 0 || !save.seenHow; save.seenHow = 1; try { localStorage.setItem('lr_save', JSON.stringify(save)) } catch (e) {}
-    $('howMove').textContent = mobile ? 'Put your left thumb anywhere on the left side and drag: up walks, sideways steps. Let go to stop. When wind comes, hold Shield with your right thumb.' : (solo ? 'W or ↑ walks, S steps back, A and D step left and right.' : 'Hold your phone flat like a candle dish. Tilt it forward to walk, sideways to step.');
+    $('howMove').textContent = mobile ? 'Left thumb: drag anywhere on the left side. Up walks the way you are looking. Let go to stop.' : (solo ? 'W or ↑ walks, S steps back, A and D step left and right.' : 'Hold your phone flat like a candle dish. Tilt it forward to walk, sideways to step.');
+    $('howLook').textContent = mobile ? 'Right thumb: drag anywhere on the right side to look all around. Or switch on Gyro look and turn the phone.' : 'Drag with the mouse to look all around. Walking follows where you look.';
     if (mobile) $('howWind').textContent = 'Let go of the stick and hold Shield until the wind passes. The flame grows back while you stand still.';
-    const st = STORY[i] || { intro: [] }; showStory(`${i + 1}. ${LEVELS[i].name}`, st.intro, LEVELS[i].teach, 'Begin', st.pose);
+    const st = STORY[i] || { intro: [] }; showStory(`Cave ${i + 1}  ·  ${LEVELS[i].name}`, st.intro, LEVELS[i].teach, 'Begin', st.pose);
   }
   function startLevel(i) {
     if (i !== G.lv || !cave) loadLevel(i); else resetRun(-1);
@@ -250,7 +358,12 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     const playing = G.phase === 'play' || G.phase === 'out';
     // movement
     const mv = playing ? 1 : 0, outK = G.phase === 'out' ? 0.6 : 1;
-    const tv = inp.fwd > 0 ? inp.fwd * WALK : inp.fwd * BACK, tl = inp.lat * SIDE;
+    if (playing || G.phase === 'intro' || G.phase === 'lobby') { G.yaw += inp.look.dx; G.pitch = clamp(G.pitch - inp.look.dy, -1.1, 1.1) }
+    G.gyaw = inp.gyaw; G.gpitch = inp.gpitch;
+    // walking follows where you look: rotate the stick into the path's frame
+    const yawT = G.yaw + G.gyaw, cy = Math.cos(yawT), sy = Math.sin(yawT);
+    const vf = inp.fwd > 0 ? inp.fwd * WALK : inp.fwd * BACK, vr = inp.lat * SIDE;
+    const tv = vf * cy - vr * sy, tl = vf * sy + vr * cy;
     G.vs = lerp(G.vs, tv * mv * outK, 1 - Math.exp(-dt * 4)); G.vl = lerp(G.vl, tl * mv * outK, 1 - Math.exp(-dt * 6));
     G.s = clamp(G.s + G.vs * dt, 0.2, Math.min(L.len + 1, ex.blockS())); if (G.s >= ex.blockS() - 0.01) G.vs = Math.min(G.vs, 0); const W = cave.halfW(G.s) * 0.55;
     G.lat = clamp(G.lat + G.vl * dt, -W, W);
@@ -302,10 +415,10 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     if (G.phase === 'clear') G.clearT += dt;
 
     // hints
-    if (G.phase === 'play' && cr.hint) hint(cr.hint, cr.safe ? 'ok' : 'warn', cr.dir);
+    if (G.phase === 'play' && cr.hint) hint(cr.hint, cr.safe ? 'ok' : 'warn', hdir(cr.dir));
     else if (G.phase === 'play' && ex.hint && ex.lvl === 'warn') hint(ex.hint, 'warn', 0);
     else if (G.phase === 'play' && (G.warn || G.gust > 0.2)) hint(G.still > 0.4 || inp.cup > 0.5 ? (mobile ? 'Wind · good, keep holding Shield' : 'Wind · good, keep holding still') : (mobile ? 'Wind coming · let go and hold Shield' : 'Wind coming · stop and hold still'), G.still > 0.4 || inp.cup > 0.5 ? 'ok' : 'warn', 0);
-    else if (G.phase === 'play' && ex.hint) hint(ex.hint, 'info', ex.dir);
+    else if (G.phase === 'play' && ex.hint) hint(ex.hint, 'info', hdir(ex.dir));
     else if (G.phase === 'play' && cave.ledgeAt(G.s + 1.5)) { const g = cave.ledgeAt(G.s + 1.5).g, d = g.shift - G.lat; hint('Narrow ledge · keep to the lit stone', Math.abs(d) > g.w * 0.3 ? 'warn' : 'info', Math.abs(d) > g.w * 0.3 ? Math.sign(d) : 0) }
     else if (G.phase === 'play') hint(G.f < 0.3 ? 'Flame is weak · hold still to let it grow' : (moths.some(m => m.userData.state === 'orbit') ? (live(1) ? 'Player 2: cup the flame to scare the moths' : mobile ? 'Moths! Tap Shield to scare them off' : 'Moths! Keep walking, gently') : ''));
     else hint('');
@@ -353,7 +466,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
       const off = behind || x < pad || x > w - pad || y < pad || y > h - pad;
       x = clamp(x, pad, w - pad); y = clamp(y, pad + 40, h - pad - 60);
       el.style.display = 'block'; el.style.transform = `translate(${x}px,${y}px)`; el.style.setProperty('--c', t.col);
-      const dir = t.lat - G.lat > 0.4 ? ' →' : t.lat - G.lat < -0.4 ? '← ' : '';
+      const dl = hdir(t.lat - G.lat), dir = dl > 0.4 ? ' →' : dl < -0.4 ? '← ' : '';
       const txt = dir === '← ' ? '← ' + t.label : t.label + dir; if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('edge', off);
     }
   }
@@ -368,9 +481,11 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     tmpV.copy(frA.pos).addScaledVector(frA.right, G.lat + G.vl * 0.15); const ledV = cave.ledgeAt(G.s + 1); G.look = lerp(G.look || 0, ledV ? ledV.b : 0, 1 - Math.exp(-dt * 2));
     tmpV.y = frA.pos.y + EYE - 0.12 - G.look * 0.45 + (G.phase === 'fall' ? -1.5 * G.fall : 0);
     if (ex.shake > 0) { camera.position.x += (Math.random() - .5) * ex.shake * 0.06; camera.position.y += (Math.random() - .5) * ex.shake * 0.05 }
-    camera.lookAt(tmpV); camera.rotateZ(-G.vl * 0.025 + Math.sin(G.bob * 0.5) * 0.004);
+    camera.lookAt(tmpV); camera.rotateOnWorldAxis(UP, -(G.yaw + G.gyaw)); camera.rotateX(clamp(G.pitch + G.gpitch, -1.25, 1.25)); camera.rotateZ(-G.vl * 0.025 + Math.sin(G.bob * 0.5) * 0.004);
+    if (G.phase === 'story' && G.cine) cineStep(dt); else kabirStep(dt);
     // held candle sways with motion
     hand.position.set(0.2 + Math.sin(G.bob * 0.5) * 0.008 - G.vl * 0.02, -0.33 + Math.abs(Math.cos(G.bob * 0.5)) * 0.01, -0.58);
+    const cine = G.phase === 'story' && G.cine; if (cine) hand.position.y = -60; // you are not in his scenes
     hand.rotation.z = G.vl * 0.08 + (inp.jolt > 0.6 ? (Math.random() - .5) * 0.06 * inp.jolt : 0);
     setWax(clamp(G.wax / G.waxMax, 0, 1));
     // flame
@@ -385,7 +500,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     flame.userData.halo.material.opacity = out ? 0 : 0.12 + fs * 0.18;
     const flick = 0.82 + 0.18 * noise(T * 9, 1.7, 0) + 0.08 * noise(T * 23, 4.2, 0) - G.gust * 0.25 * Math.abs(noise(T * 15, 2, 0));
     light.intensity = out ? 0.05 : (0.8 + 4.4 * Math.pow(fs, 0.8)) * flick * (ex.bright > 0 ? 1.15 : 1) * (1 + (G.flare || 0) * 0.35); G.flare = Math.max(0, (G.flare || 0) - dt * 1.5);
-    light.distance = 4 + 10 * fs;
+    light.distance = 4 + 10 * fs; if (cine) light.intensity = 0;
     light.position.x = G.lean * 0.02;
     waxH.emissiveIntensity = out ? 0.0 : 0.04 + fs * 0.1;
     if (!out) crackle(0.02 + G.gust * 0.2);
@@ -393,7 +508,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     for (const c of cave.checkpoints) if (c.lit) c.light.intensity = 2.2 * (0.85 + 0.15 * noise(T * 8, c.s, 0));
     for (const e of cave.embers) e.light.intensity = 0.5 + 0.35 * noise(T * 2, e.s, 1);
     { const k = clamp(1 - (L.len + 6 - G.s) / 34, 0, 1); cave.exitGlow.visible = k > 0; cave.exitGlow.material.color.setRGB(0.75 * k * k, 0.85 * k * k, 1.05 * k * k) }
-    cave.exitLight.intensity = 14 * clamp(1 - (L.len + 6 - G.s) / 30, 0, 1) ** 2 + (G.phase === "clear" ? Math.min(G.clearT, 2) * 12 : 0);
+    cave.exitLight.intensity = 14 * clamp(1 - (L.len + 6 - G.s) / 30, 0, 1) ** 2 + (G.phase === "clear" ? Math.min(G.clearT, 2) * 12 : 0) + (cine && G.cine.kind === 'cheer' ? 26 : 0);
     // moths
     for (const z of mothZones) if (!z.done && G.phase === 'play' && G.s > z.s - 2 && G.s < z.s + 10) {
       z.done = true;
@@ -447,7 +562,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   loadLevel(lvSel); updLobby();
   $('loading') && $('loading').classList.add('hide');
   G.fade = 1;
-  window.__lr = { G, pads, act, keys, get cave() { return cave } }; // for automated checks
+  window.__lr = { G, pads, act, keys, get cave() { return cave }, clear: () => { G.s = L.len; clearLevel() } }; // for automated checks
   function frame() {
     const t = now(), dt = Math.min(window.__lrDt || 0.05, (t - lastT) / 1000); lastT = t;
     const inp = step(dt); render(dt, inp);
