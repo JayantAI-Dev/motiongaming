@@ -1,0 +1,369 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { LEVELS } from './levels.js';
+import { buildCave } from './world.js';
+import { rockTextures } from './textures.js';
+import { makeFlame, tickFlames, pruneFlames, Dust, makeMoth, flap, makeDrop, FinalShader } from './fx.js';
+import { initAudio, setMix, crackle, drip, sfx } from './audio.js';
+import { host, newCode } from './net.js';
+import { makeNoise3 } from './noise.js';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const now = () => performance.now();
+const gtag = (...a) => { try { window.gtag && window.gtag(...a) } catch (e) {} };
+
+const EYE = 1.55, WALK = 1.65, BACK = 0.7, SIDE = 1.3;
+
+export async function runScreen({ solo = false, tv = false } = {}) {
+  const view = $('view');
+  let quality = +(localStorage.getItem('lr_q') ?? (matchMedia('(pointer:coarse)').matches ? 0 : 1));
+  const params = new URLSearchParams(location.search); if (params.has('q')) quality = +params.get('q');
+
+  // ---------- renderer & post
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, quality ? 1.5 : 1) * (quality ? 1 : 0.8));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+  renderer.shadowMap.enabled = quality > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  view.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x050403, 0.06);
+  const camera = new THREE.PerspectiveCamera(64, 1, 0.02, 80); scene.add(camera);
+  scene.add(new THREE.HemisphereLight(0x1a2030, 0x0a0806, 0.06));
+
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.82); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const fin = new ShaderPass(FinalShader); composer.addPass(fin);
+
+  const resize = () => {
+    const w = view.clientWidth || innerWidth, h = view.clientHeight || innerHeight;
+    renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); fin.uniforms.uAspect.value = w / h;
+    dust.mat.uniforms.uPx.value = renderer.getPixelRatio() * h / 720;
+  };
+
+  // ---------- materials
+  $('loadTxt') && ($('loadTxt').textContent = 'Carving the cave…');
+  await new Promise(r => setTimeout(r, 30));
+  const tex = rockTextures(quality ? 1024 : 512, 7);
+  const rock = new THREE.MeshStandardMaterial({ ...tex, vertexColors: true, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.6, 1.6) });
+  const rockSmall = new THREE.MeshStandardMaterial({ ...tex, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.2, 1.2), color: 0xb5aa9c });
+  const wax = new THREE.MeshPhysicalMaterial({ color: 0xeee2c8, roughness: 0.5, sheen: 0.6, sheenColor: new THREE.Color(0xffe6c0), emissive: 0xff7a2a, emissiveIntensity: 0.04 });
+  const coal = new THREE.MeshStandardMaterial({ color: 0x1a0e08, roughness: 0.9, emissive: 0xff3a08, emissiveIntensity: 1.4 });
+  const exit = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.6, 3.4), fog: false });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb58a3c, metalness: 1, roughness: 0.32 });
+  const mats = { rock, rockSmall, wax, coal, exit };
+  // the held candle sits centimetres from the flame: soften the light it gets so it reads like a real, exposed photo
+  const near = (m, k) => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    reflectedLight.directDiffuse *= ${k}; reflectedLight.directDiffuse /= (1.0 + reflectedLight.directDiffuse * 0.8);
+    reflectedLight.directSpecular *= ${k}; reflectedLight.directSpecular /= (1.0 + reflectedLight.directSpecular * 0.5);`) }; m.customProgramCacheKey = () => 'near' + k; return m };
+  const waxH = near(wax.clone(), '0.035'), brassH = near(brass.clone(), '0.05');
+
+  // ---------- the candle you hold
+  const hand = new THREE.Group(); camera.add(hand); hand.position.set(0.2, -0.33, -0.58);
+  const dish = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.07, 0], [0.085, 0.012], [0.09, 0.022], [0.083, 0.02], [0.07, 0.008], [0.03, 0.01], [0.026, 0.02], [0, 0.02]].map(p => new THREE.Vector2(p[0], p[1])), 40), brassH);
+  dish.castShadow = true; hand.add(dish);
+  const ringH = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 10, 24), brassH); ringH.position.set(0.1, 0.012, 0); ringH.rotation.x = Math.PI / 2; hand.add(ringH);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 32, 1, true), brassH); cup.position.y = 0.032; hand.add(cup);
+  const candle = new THREE.Group(); candle.position.y = 0.02; hand.add(candle);
+  const waxBody = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.023, 1, 32, 1), waxH); candle.add(waxBody);
+  const drips = []; for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.02 + i * 0.008, 3, 8), waxH); const a = i * 1.7 + 0.4; d.position.set(Math.cos(a) * 0.022, 0, Math.sin(a) * 0.022); candle.add(d); drips.push(d) }
+  const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.012, 6), new THREE.MeshBasicMaterial({ color: 0x1a120c })); candle.add(wick);
+  const flame = makeFlame(1); candle.add(flame);
+  const light = new THREE.PointLight(0xff9548, 6, 16, 1.6); candle.add(light);
+  light.castShadow = quality > 0; light.shadow.mapSize.set(quality > 1 ? 1024 : 512, quality > 1 ? 1024 : 512); light.shadow.camera.near = 0.04; light.shadow.camera.far = 16; light.shadow.bias = -0.004; light.shadow.normalBias = 0.02;
+  const setWax = frac => {
+    const h = 0.03 + 0.12 * frac; waxBody.scale.y = h; waxBody.position.y = h / 2;
+    drips.forEach((d, i) => { d.position.y = h * (0.55 - i * 0.12); d.visible = h > 0.05 });
+    wick.position.y = h + 0.005; flame.position.y = h + 0.004; light.position.y = h + 0.05;
+  };
+  setWax(1);
+
+  const dust = new Dust(quality ? 1600 : 600); scene.add(dust.points);
+  resize(); addEventListener('resize', resize);
+
+  // ---------- state
+  let save = { max: 0 }; try { save = JSON.parse(localStorage.getItem('lr_save')) || save } catch (e) {}
+  let lvSel = Math.min(save.max, LEVELS.length - 1);
+  const G = { phase: 'lobby', lv: lvSel, s: 0.5, lat: 0, vs: 0, vl: 0, f: 1, wax: 60, waxMax: 60, cp: -1, outT: 0, deaths: 0, t0: 0, still: 0, lean: 0, joltCd: 0, fade: 1, fall: 0, msgT: 0, warn: 0, gust: 0, bob: 0, clearT: 0 };
+  let cave = null, L = null, moths = [], dropsA = [], mothZones = [];
+  const noise = makeNoise3(3);
+
+  function loadLevel(i) {
+    if (cave) { scene.remove(cave.group); cave.group.traverse(o => { if (o.geometry) o.geometry.dispose() }) }
+    pruneFlames(scene);
+    L = LEVELS[i]; G.lv = i; cave = buildCave(L, mats, quality); scene.add(cave.group);
+    moths.forEach(m => scene.remove(m)); moths = []; mothZones = L.moths.map(z => ({ ...z, done: false }));
+    dropsA.forEach(d => scene.remove(d.m)); dropsA = L.drips.map(d => {
+      const fr = cave.frame(d.s), cy = cave.ceilingAt(d.s, d.lat), fy = cave.floorAt(d.s, d.lat);
+      const m = makeDrop(); scene.add(m);
+      const base = fr.pos.clone().addScaledVector(fr.right, d.lat);
+      return { ...d, m, base, cy, fy, hit: false, splash: false };
+    });
+    G.waxMax = L.wax; resetRun(-1);
+  }
+
+  function resetRun(cp) {
+    G.cp = cp; G.s = cp < 0 ? 0.5 : L.checkpoints[cp] + 0.6; G.lat = 0; G.vs = G.vl = 0; G.f = 0.85; G.wax = G.waxMax; G.outT = 0; G.fall = 0; G.still = 0;
+    if (cp < 0) cave.checkpoints.forEach(c => { c.lit = false; c.light.intensity = 0; c.flames.forEach(f => f.visible = false) });
+    moths.forEach(m => scene.remove(m)); moths = []; mothZones.forEach(z => { if (z.s > G.s - 2) z.done = false });
+  }
+
+  // ---------- input: keyboard and phones
+  const keys = new Set();
+  addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Enter') act(); if (e.code === 'KeyQ') toggleQ(); if (e.code === 'KeyM') initAudio(); if (G.phase === 'lobby' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) pickLv(e.code === 'ArrowRight' ? 1 : -1) });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('pointerdown', () => initAudio());
+  const pads = [{ pid: null, seen: 0, fwd: 0, lat: 0, jolt: 0, cup: 0, mot: false }, { pid: null, seen: 0, fwd: 0, lat: 0, jolt: 0, cup: 0, mot: false }];
+  let room = null, code = '';
+  if (!solo) {
+    code = newCode(); $('codeOut').textContent = code;
+    const url = location.origin + location.pathname; $('joinUrl').textContent = url.replace(/^https?:\/\//, '') + '  ·  or tap Phone controller';
+    host(code).then(r => {
+      room = r; $('pTxt').textContent = 'Room open · join from your phone';
+      r.onPeers(list => {
+        for (const { p } of list) {
+          if (p.role !== 'pad' || !p.pid) continue;
+          let pl = pads.find(x => x.pid === p.pid) || pads.find(x => !x.pid || now() - x.seen > 9000);
+          if (!pl) continue; if (pl.pid !== p.pid) { pl.pid = p.pid; pl.jolt = 0 }
+          pl.seen = now(); pl.fwd = +p.fwd || 0; pl.lat = +p.lat || 0; pl.jolt = Math.max(pl.jolt * 0.5, +p.jolt || 0); pl.cup = +p.cup || 0; pl.mot = !!p.mot;
+        }
+      });
+      r.on('act', () => act()); r.on('lv', d => pickLv(d.d | 0)); r.on('hello', () => sendState());
+    }).catch(e => { $('pTxt').textContent = 'Could not open a room (' + (e.code || 'error') + '). Keyboard still works.' });
+  }
+  const live = i => pads[i].pid && now() - pads[i].seen < 4000;
+  function buzz(i, p) { if (room && pads[i].pid) room.emit('buzz', { pid: pads[i].pid, p }) }
+  function sendState() {
+    if (!room) return;
+    room.emit('state', { k: 1, phase: G.phase, lv: G.lv, name: L.name, f: +G.f.toFixed(2), wax: +(G.wax / G.waxMax).toFixed(2), warn: G.warn > 0, pids: pads.map(p => p.pid), max: save.max, n: LEVELS.length });
+  }
+  setInterval(() => { sendState(); updLobby() }, 250);
+
+  function input() {
+    const kf = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const kl = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const kj = keys.has('KeyJ') ? 2.8 : 0;
+    const p = live(0) ? pads[0] : null, h = live(1) ? pads[1] : null;
+    return {
+      fwd: clamp(kf + (p ? p.fwd : 0), -1, 1), lat: clamp(kl + (p ? p.lat : 0), -1, 1),
+      jolt: Math.max(kj, p ? p.jolt : 0), cup: Math.max(keys.has('Space') ? 1 : 0, h ? h.cup : 0),
+    };
+  }
+
+  // ---------- UI
+  function msg(title, sub, ms = 0) { $('msg').classList.toggle('lightbg', G.phase === 'clear' || G.phase === 'win'); $('msgT').textContent = title; $('msgS').textContent = sub || ''; $('msg').classList.remove('hide'); G.msgT = ms ? now() + ms : 0 }
+  function hideMsg() { $('msg').classList.add('hide'); G.msgT = 0 }
+  function hint(t) { const h = $('hint'); if (h.textContent !== t) h.textContent = t; h.classList.toggle('on', !!t) }
+  function pickLv(d) { if (G.phase !== 'lobby') return; lvSel = clamp(lvSel + d, 0, Math.min(save.max, LEVELS.length - 1)); loadLevel(lvSel); updLobby(); sendState() }
+  function updLobby() {
+    const lb = $('lobby'); lb.classList.toggle('hide', G.phase !== 'lobby');
+    if (G.phase !== 'lobby') return;
+    $('lvName').textContent = `${lvSel + 1}. ${LEVELS[lvSel].name}`;
+    $('lvPrev').disabled = lvSel <= 0; $('lvNext').disabled = lvSel >= Math.min(save.max, LEVELS.length - 1);
+    const a = live(0), b = live(1);
+    $('pl1').classList.toggle('on', a); $('pl2').classList.toggle('on', b);
+    $('pl1').querySelector('i').textContent = a ? 'Connected' : 'Waiting…'; $('pl2').querySelector('i').textContent = b ? 'Connected' : 'Optional';
+  }
+  $('lvPrev').onclick = () => pickLv(-1); $('lvNext').onclick = () => pickLv(1); $('startB').onclick = () => { initAudio(); act() };
+  function toggleQ() { quality = quality ? 0 : 1; localStorage.setItem('lr_q', quality); location.reload() }
+  $('qB') && ($('qB').onclick = toggleQ);
+
+  function act() {
+    initAudio();
+    if (G.phase === 'lobby') { startLevel(lvSel); return }
+    if (G.phase === 'clear') { if (G.lv + 1 < LEVELS.length) startLevel(G.lv + 1); else { G.phase = 'win'; msg('You walked out into the dawn.', `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}. Press Start to play again.`) } return }
+    if (G.phase === 'win') { G.phase = 'lobby'; lvSel = 0; loadLevel(0); hideMsg(); updLobby(); return }
+  }
+  function startLevel(i) {
+    if (i !== G.lv || !cave) loadLevel(i); else resetRun(-1);
+    G.phase = 'intro'; G.t0 = now(); G.deaths = i === 0 ? 0 : G.deaths; G.fade = 1;
+    msg(`${i + 1}. ${L.name}`, L.teach, 3200); updLobby();
+    gtag('event', 'level_start', { level: i + 1 });
+    setTimeout(() => { if (G.phase === 'intro') { G.phase = 'play'; G.t0 = now() } }, 2600);
+  }
+
+  // ---------- simulation
+  const fr = {}, frA = {}, flameW = new THREE.Vector3(), tmpV = new THREE.Vector3(), wind = new THREE.Vector3();
+  let lastT = now(), T = 0, sendBuzzT = 0;
+
+  function gustAt(s, t) {
+    let g = 0, warn = 0, side = 0;
+    for (const d of L.drafts) {
+      const inZ = s > d.s0 - 1.5 && s < d.s1 + 1.5; if (!inZ) continue;
+      const ph = ((t + d.off) % d.period + d.period) % d.period;
+      const a = ph < d.dur ? Math.sin(Math.PI * ph / d.dur) : 0;
+      if (a * d.str > g) { g = a * d.str; side = d.side }
+      if (ph > d.period - 1.3) warn = 1;
+    }
+    return { g, warn, side };
+  }
+
+  function step(dt) {
+    T += dt;
+    const inp = input();
+    const playing = G.phase === 'play' || G.phase === 'out';
+    // movement
+    const mv = playing ? 1 : 0, outK = G.phase === 'out' ? 0.6 : 1;
+    const tv = inp.fwd > 0 ? inp.fwd * WALK : inp.fwd * BACK, tl = inp.lat * SIDE;
+    G.vs = lerp(G.vs, tv * mv * outK, 1 - Math.exp(-dt * 4)); G.vl = lerp(G.vl, tl * mv * outK, 1 - Math.exp(-dt * 6));
+    G.s = clamp(G.s + G.vs * dt, 0.2, L.len + 1); const W = cave.halfW(G.s) * 0.55;
+    G.lat = clamp(G.lat + G.vl * dt, -W, W);
+    G.bob += Math.abs(G.vs) * dt * 5.2;
+
+    // flame physics
+    const gst = gustAt(G.s, T); G.gust = lerp(G.gust, gst.g, 1 - Math.exp(-dt * 6));
+    const moving = Math.abs(G.vs) > 0.25 || Math.abs(G.vl) > 0.3;
+    const calm = inp.jolt < 0.35 && Math.abs(inp.fwd) < 0.12 && Math.abs(inp.lat) < 0.15;
+    G.still = calm ? G.still + dt : 0;
+    G.joltCd -= dt;
+    if (G.phase === 'play') {
+      let df = 0;
+      if (G.still > 0.6) df += 0.22; else if (!moving && inp.jolt < 0.5) df += 0.08; else df += 0.02;
+      if (inp.jolt > 0.6) df -= (inp.jolt - 0.6) * 0.55;
+      if (inp.jolt > 2.1 && G.joltCd <= 0) { G.f -= 0.42; G.joltCd = 0.7; sfx.gutter(); buzz(0, [70]) }
+      if (G.gust > 0.05) {
+        const shield = 1 - 0.75 * clamp(inp.cup, 0, 1);
+        const m = moving ? 1.9 : (G.still > 0.4 ? 0.3 : 0.9);
+        df -= G.gust * 0.5 * m * shield;
+      }
+      if (gst.warn && !G.warn) { sfx.warn(); buzz(0, [30, 40, 30]); buzz(1, [30, 40, 30]) }
+      G.warn = gst.warn;
+      // moths
+      let mn = 0; for (const m of moths) if (m.userData.state === 'orbit' && m.position.distanceTo(flameW) < 0.4) mn++;
+      if (mn) df = Math.min(df, 0.05) - 0.08 * mn;
+      G.f = clamp(G.f + df * dt, 0, 1);
+      G.wax -= dt * (0.6 + 0.4 * G.f);
+      if (G.f <= 0.02) { goOut('The flame went out', 'Find a glowing ember, quick…'); }
+      else if (G.wax <= 0) { G.wax = 0; goOut('Your candle burned down', 'Light the wall candles to get a fresh one.', true) }
+      // checkpoints
+      cave.checkpoints.forEach((c, i) => { if (!c.lit && G.s >= c.s - 0.3) { c.lit = true; G.cp = i; G.wax = G.waxMax; G.f = Math.max(G.f, 0.8); c.flames.forEach(f => f.visible = true); sfx.light(); msg('Wall candle lit', 'Fresh candle. Your progress is saved here.', 2200); buzz(0, [20, 30, 20]) } });
+      // ledges
+      const led = cave.ledgeAt(G.s);
+      if (led && led.b > 0.6 && Math.abs(G.lat - led.g.shift) > led.g.w / 2 + 0.12) { G.phase = 'fall'; G.fall = 0; sfx.fall(); sfx.out(); buzz(0, [200, 60, 200]); G.deaths++ }
+      if (G.s >= L.len) clearLevel();
+    } else if (G.phase === 'out') {
+      G.outT += dt;
+      for (const e of cave.embers) if (Math.abs(e.s - G.s) < 1.6 && Math.abs(e.lat - G.lat) < 1.1 && !G.noEmber) { G.phase = 'play'; G.f = 0.45; sfx.light(); hideMsg(); buzz(0, [20]); msg('Relit from the embers', '', 1500) }
+      if (G.outT > (G.noEmber ? 2.2 : 4)) respawn();
+    } else if (G.phase === 'fall') {
+      G.fall += dt; if (G.fall > 1.6) respawn();
+    }
+    if (G.phase === 'respawn') { G.fade = Math.min(1, G.fade + dt * 2); if (G.fade >= 1) { resetRun(G.cp); G.phase = 'play'; hideMsg() } }
+    else G.fade = Math.max(G.phase === 'fall' ? Math.min(1, G.fall / 1.2) : 0, G.fade - dt * 1.2);
+    if (G.phase === 'clear') G.clearT += dt;
+
+    // hints
+    if (G.phase === 'play' && cave.ledgeAt(G.s + 1.5) && !(G.warn || G.gust > 0.2)) hint('Narrow ledge · keep to the stone');
+    else if (G.phase === 'play') hint(G.warn || G.gust > 0.2 ? (G.still > 0.4 ? 'Good. Stay still…' : 'Wind! Hold still') : G.f < 0.3 ? 'Flame is weak · hold still to let it grow' : (moths.some(m => m.userData.state === 'orbit') ? (live(1) ? 'Player 2: cup the flame to scare the moths' : 'Moths! Keep walking, gently') : ''));
+    else hint('');
+    if (G.msgT && now() > G.msgT) hideMsg();
+    if (G.phase === 'play' && G.f < 0.25 && now() > sendBuzzT) { buzz(0, [15]); sendBuzzT = now() + 900 }
+    return inp;
+  }
+  function goOut(t, s, noEmber) { G.phase = 'out'; G.outT = 0; G.f = 0; G.noEmber = !!noEmber; G.deaths++; sfx.out(); buzz(0, [180, 60, 180]); msg(t, s) }
+  function respawn() { G.phase = 'respawn'; msg('Back to the last wall candle', '') }
+  function clearLevel() {
+    G.phase = 'clear'; G.clearT = 0; sfx.win();
+    const secs = Math.round((now() - G.t0) / 1000);
+    save.max = Math.max(save.max, Math.min(LEVELS.length - 1, G.lv + 1)); try { localStorage.setItem('lr_save', JSON.stringify(save)) } catch (e) {}
+    gtag('event', 'level_clear', { level: G.lv + 1, secs, deaths: G.deaths });
+    msg(G.lv + 1 < LEVELS.length ? 'Daylight' : 'The last cave', `${L.name} crossed in ${secs}s. ${G.lv + 1 < LEVELS.length ? 'Press Start for the next cave.' : 'Press Start.'}`);
+  }
+
+  // ---------- visuals
+  function render(dt, inp) {
+    const s = G.s; cave.frame(s, fr); cave.frame(s + 1.2, frA);
+    let y = fr.pos.y + EYE + Math.sin(G.bob) * 0.025;
+    if (G.phase === 'fall') y -= G.fall * G.fall * 4;
+    camera.position.copy(fr.pos).addScaledVector(fr.right, G.lat); camera.position.y = y;
+    tmpV.copy(frA.pos).addScaledVector(frA.right, G.lat + G.vl * 0.15); const ledV = cave.ledgeAt(G.s + 1); G.look = lerp(G.look || 0, ledV ? ledV.b : 0, 1 - Math.exp(-dt * 2));
+    tmpV.y = frA.pos.y + EYE - 0.12 - G.look * 0.45 + (G.phase === 'fall' ? -1.5 * G.fall : 0);
+    camera.lookAt(tmpV); camera.rotateZ(-G.vl * 0.025 + Math.sin(G.bob * 0.5) * 0.004);
+    // held candle sways with motion
+    hand.position.set(0.2 + Math.sin(G.bob * 0.5) * 0.008 - G.vl * 0.02, -0.33 + Math.abs(Math.cos(G.bob * 0.5)) * 0.01, -0.58);
+    hand.rotation.z = G.vl * 0.08 + (inp.jolt > 0.6 ? (Math.random() - .5) * 0.06 * inp.jolt : 0);
+    setWax(clamp(G.wax / G.waxMax, 0, 1));
+    // flame
+    const out = G.phase === 'out' || G.phase === 'fall' || G.phase === 'respawn';
+    const fs = out ? 0 : G.f;
+    camera.updateMatrixWorld(); flame.getWorldPosition(flameW);
+    wind.set(0, 0, 0); if (G.gust > 0.01) { const gs = gustAt(G.s, T); wind.copy(fr.right).multiplyScalar(-gs.side * G.gust * 2.2) }
+    const camR = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const leanT = clamp(wind.dot(camR) * 0.35 - G.vl * 0.25 + (inp.jolt > 0.5 ? (Math.random() - .5) * inp.jolt * 0.4 : 0) + (noise(T * 1.3, 0.5, 0) * 0.15), -0.9, 0.9);
+    G.lean = lerp(G.lean, leanT, 1 - Math.exp(-dt * 8));
+    const u = flame.material.uniforms; u.uSize.value = lerp(u.uSize.value, 0.25 + fs * 0.85 * (1 - G.gust * 0.3), 1 - Math.exp(-dt * 10)); u.uLean.value = G.lean; u.uOut.value = out ? 1 : 0;
+    flame.userData.halo.material.opacity = out ? 0 : 0.12 + fs * 0.18;
+    const flick = 0.82 + 0.18 * noise(T * 9, 1.7, 0) + 0.08 * noise(T * 23, 4.2, 0) - G.gust * 0.25 * Math.abs(noise(T * 15, 2, 0));
+    light.intensity = out ? 0.05 : (1.2 + 7.5 * Math.pow(fs, 0.8)) * flick;
+    light.distance = 4 + 12 * fs;
+    light.position.x = G.lean * 0.02;
+    waxH.emissiveIntensity = out ? 0.0 : 0.04 + fs * 0.1;
+    if (!out) crackle(0.02 + G.gust * 0.2);
+    // wall candles & embers
+    for (const c of cave.checkpoints) if (c.lit) c.light.intensity = 2.2 * (0.85 + 0.15 * noise(T * 8, c.s, 0));
+    for (const e of cave.embers) e.light.intensity = 0.5 + 0.35 * noise(T * 2, e.s, 1);
+    { const k = clamp(1 - (L.len + 6 - G.s) / 34, 0, 1); cave.exitGlow.visible = k > 0; cave.exitGlow.material.color.setRGB(2.2 * k * k, 2.6 * k * k, 3.4 * k * k) }
+    cave.exitLight.intensity = 60 * clamp(1 - (L.len + 6 - G.s) / 30, 0, 1) ** 2 + (G.phase === "clear" ? Math.min(G.clearT, 2) * 60 : 0);
+    // moths
+    for (const z of mothZones) if (!z.done && G.phase === 'play' && G.s > z.s - 2 && G.s < z.s + 10) {
+      z.done = true;
+      for (let i = 0; i < z.n; i++) { const m = makeMoth(); m.traverse(o => { if (o.material && !o.material.userData.near) { o.material = near(o.material, '0.12'); o.material.userData.near = 1 } }); scene.add(m); cave.frame(z.s + 4 + Math.random() * 3, frA); m.position.copy(frA.pos).addScaledVector(frA.right, (Math.random() - .5) * 2); m.position.y += 1.5 + Math.random(); m.userData.state = 'come'; m.userData.life = 7 + Math.random() * 4; moths.push(m) }
+    }
+    for (const m of moths) {
+      const d = m.userData; d.life -= dt * (Math.abs(G.vs) > 0.4 ? 3 : 1); flap(m, T);
+      if ((inp.cup > 0.5 || d.life < 0 || G.phase !== 'play') && d.state !== 'flee') { d.state = 'flee'; d.fv = new THREE.Vector3((Math.random() - .5) * 2, 1, (Math.random() - .5) * 2).normalize() }
+      if (d.state === 'flee') { m.position.addScaledVector(d.fv, dt * 2.5); d.life = Math.min(d.life, 0) - dt; if (d.life < -3) d.dead = true; m.lookAt(tmpV.copy(m.position).add(d.fv)); continue }
+      d.ang += dt * (2.2 + Math.sin(T + d.ph) * 0.6); const target = tmpV.copy(flameW); target.x += Math.cos(d.ang) * d.rad; target.z += Math.sin(d.ang) * d.rad; target.y += 0.05 + d.hgt + Math.sin(T * 3 + d.ph) * 0.08;
+      const prev = m.position.clone(); m.position.lerp(target, 1 - Math.exp(-dt * (d.state === 'come' ? 1.2 : 3)));
+      if (d.state === 'come' && m.position.distanceTo(flameW) < 0.6) d.state = 'orbit';
+      d.rad = Math.max(0.12, d.rad - dt * 0.01);
+      const dir = m.position.clone().sub(prev); if (dir.lengthSq() > 1e-8) m.lookAt(m.position.clone().add(dir));
+    }
+    moths = moths.filter(m => { if (m.userData.dead) { scene.remove(m); return false } return true });
+    // drips
+    for (const d of dropsA) {
+      const fallT = Math.sqrt(2 * (d.cy - d.fy) / 9.8), ph = ((T + d.off) % d.period + d.period) % d.period, fallStart = d.period - fallT;
+      if (ph < fallStart) { const k = ph / fallStart; d.m.position.copy(d.base); d.m.position.y += d.cy - 0.015; d.m.scale.set(0.4 + k * 0.8, (0.4 + k * 0.8) * (1 + k * 0.8), 0.4 + k * 0.8); d.hit = false; d.splash = false; d.py = d.m.position.y }
+      else {
+        const tt = ph - fallStart, yy = d.cy - 0.5 * 9.8 * tt * tt; d.m.position.copy(d.base); d.m.position.y += Math.max(d.fy, yy); d.m.scale.set(0.9, 2.2, 0.9);
+        const crossed = d.py > flameW.y - 0.02 && d.m.position.y <= flameW.y + 0.06; d.py = d.m.position.y;
+        if (!d.hit && crossed && G.phase === 'play' && Math.hypot(d.m.position.x - flameW.x, d.m.position.z - flameW.z) < 0.12) { d.hit = true; G.f = Math.max(0, G.f - 0.6); sfx.hiss(); buzz(0, [90]); msg('Tsss!', 'A drip hit the flame. Watch the roof for glints.', 1800) }
+        if (!d.splash && yy <= d.fy) { d.splash = true; if (Math.abs(d.s - G.s) < 8) drip(0.25 * (1 - Math.abs(d.s - G.s) / 8)) }
+      }
+    }
+    // dust, fog, sound, post
+    dust.update(dt, camera.position, wind, flameW, out ? 0.05 : 0.3 + fs * 0.9, T);
+    scene.fog.density = 0.055 + (1 - fs) * 0.05;
+    setMix(G.gust, fs, out);
+    tickFlames(T, camera);
+    tmpV.copy(flameW).project(camera); fin.uniforms.uFlame.value.set(tmpV.x * 0.5 + 0.5, tmpV.y * 0.5 + 0.5);
+    fin.uniforms.uT.value = T; fin.uniforms.uHeat.value = out ? 0 : fs; fin.uniforms.uFade.value = G.fade * (G.phase === 'clear' ? 0 : 1);
+    fin.uniforms.uCold.value = G.phase === 'clear' ? Math.min(1, G.clearT) : 0;
+    renderer.toneMappingExposure = 1.3 + (G.phase === 'clear' ? Math.min(G.clearT, 2) * 0.35 : 0);
+    bloom.strength = 0.75 + fs * 0.25;
+    // HUD
+    $('fBar').style.width = (fs * 100).toFixed(1) + '%'; $('wBar').style.width = (clamp(G.wax / G.waxMax, 0, 1) * 100).toFixed(1) + '%';
+    $('hud').classList.toggle('hide', !(G.phase === 'play' || G.phase === 'out' || G.phase === 'intro'));
+    $('hLv').textContent = `${G.lv + 1}. ${L.name}`;
+    $('hRoom').textContent = solo ? 'Keyboard' : (live(0) ? 'Phone linked' : 'Room ' + code);
+    composer.render(dt);
+  }
+
+  // ---------- main loop
+  loadLevel(lvSel); updLobby();
+  $('loading') && $('loading').classList.add('hide');
+  G.fade = 1;
+  window.__lr = { G, pads, act, keys, get cave() { return cave } }; // for automated checks
+  function frame() {
+    const t = now(), dt = Math.min(window.__lrDt || 0.05, (t - lastT) / 1000); lastT = t;
+    const inp = step(dt); render(dt, inp);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
