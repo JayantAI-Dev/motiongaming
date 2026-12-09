@@ -3,6 +3,7 @@
 // following the chalk arrows and notes he leaves on the walls. The notes are the collectibles.
 export const STORY = [
   {
+    pose: 'run', moods: ['smirk', 'grin', 'grin'],
     intro: [
       'Class 8 trip to the Kalapahar caves. The guide said, "Stay together." Kabir said, "Race you to the end."',
       'Then every light in the cave went out.',
@@ -16,6 +17,7 @@ export const STORY = [
     ],
   },
   {
+    pose: 'chalk', moods: ['grin', 'shout', 'smirk'],
     intro: [
       'The walls here have cracks that whistle, like Ma\'s pressure cooker.',
       'Kabir\'s arrows go straight on. At least he picked one route and stuck to it.',
@@ -28,6 +30,7 @@ export const STORY = [
     ],
   },
   {
+    pose: 'selfie', moods: ['scared', 'shout', 'grin'],
     intro: [
       'Narrow ledges over a drop I can\'t see the bottom of. I can hear water far below.',
       'Kabir wrote on the wall: "KEEP TO THE STOAN." He means stone. He can\'t spell, but he\'s right.',
@@ -40,6 +43,7 @@ export const STORY = [
     ],
   },
   {
+    pose: 'shout', moods: ['grin', 'grin', 'shout'],
     intro: [
       'Water drips from the roof of this hall, and bats sleep in the cracks.',
       'Somewhere ahead, very faint, someone is singing the school song. Badly. It\'s him.',
@@ -52,6 +56,7 @@ export const STORY = [
     ],
   },
   {
+    pose: 'hug', moods: ['smirk', 'grin', 'scared'],
     intro: [
       'Moths everywhere, all chasing the only light in the mountain. Mine.',
       'And there, at the very end, a voice: "Is that a candle? Is that YOU?"',
@@ -65,6 +70,7 @@ export const STORY = [
   },
 ];
 
+export const EPILOGUE_POSE = 'happy';
 export const EPILOGUE = [
   '"You took your time," Kabir said. "You took the wrong turn," I said.',
   'Outside, Ma\'am was counting heads for the twentieth time. "Twenty-nine… thirty." The whole class cheered.',

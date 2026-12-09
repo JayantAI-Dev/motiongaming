@@ -6,10 +6,10 @@ Carry one small flame through five caves full of wind. The big screen shows the 
 
 - **Player 1 (candle):** hold the phone flat like a candle dish. Tilt forward to walk, sideways to step. Sudden moves make the flame gutter; holding still lets it grow back.
 - **Player 2 (hands, optional):** hold the phone flat and still to cup the flame. Cupping blocks most of the wind and scares moths away.
-- **One phone, no TV:** pick *Play on this phone*, hold it sideways and tilt to walk, or use the thumb stick.
+- **One phone, no TV:** pick *Play on this phone* and hold it sideways. Drag your left thumb anywhere on the left side to walk; hold **Shield** with your right thumb when the wind blows. Tilt steering can be switched on with the *Tilt* button.
 - **No phone:** W/S walk, A/D step, J jolt, Space cup, Enter start, Q switches quality.
 
-Power-ups lie on the cave floor: **glass chimney** (wind can't touch the flame for 18s), **beeswax** (fresh candle and brighter light), **flint** (relights the flame once if it dies), **firefly jar** (moths keep away for 25s). Anything you pass within a couple of metres floats to your candle; labels on screen point to the ones ahead. Each cave hides **3 of Kabir's notes** off to the sides. A progress bar shows the metres left to daylight, with wall candles, doors, cave-ins and creatures marked. Clearing a cave gives up to 3 stars: one for finishing, one if the flame never died, one for all relics.
+Power-ups lie on the cave floor: **beeswax** (fresh candle and brighter light), **flint** (relights the flame once if it dies), **firefly jar** (moths keep away for 25s). Anything you pass within a couple of metres floats to your candle; labels on screen point to the ones ahead. Each cave hides **3 of Kabir's notes** off to the sides. A progress bar shows the metres left to daylight, with wall candles, doors, cave-ins and creatures marked. Clearing a cave gives up to 3 stars: one for finishing, one if the flame never died, one for all relics.
 
 Challenges: **brazier doors** (caves 1, 2, 4, 5) stay shut until you stand by each brazier and hold the flame still to light it; **cave-ins** (caves 3, 5) bring the roof down behind you, so keep walking, but steadily, as the shaking hurts the flame.
 

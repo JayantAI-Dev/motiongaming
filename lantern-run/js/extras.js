@@ -4,7 +4,6 @@ import { dotTexture } from './textures.js';
 import { makeFlame } from './fx.js';
 
 export const PW = {
-  glass: { name: 'Glass chimney', tip: 'Wind cannot touch your flame', secs: 18, col: 0x8fd0ff },
   wax: { name: 'Beeswax', tip: 'Fresh candle, brighter light', secs: 20, col: 0xffcc55 },
   flint: { name: 'Flint', tip: 'Relights your flame once if it dies', secs: 0, col: 0xff8a3a },
   fireflies: { name: 'Fireflies', tip: 'Moths keep away, the way ahead glows', secs: 25, col: 0xb8ff6a },
@@ -24,10 +23,7 @@ const glassMat = () => new THREE.MeshPhysicalMaterial({ color: 0xe6f6ff, roughne
 function pickupMesh(type, mats) {
   const g = new THREE.Group();
   const brass = new THREE.MeshStandardMaterial({ color: 0xb58a3c, metalness: 1, roughness: 0.35 });
-  if (type === 'glass') {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.17, 28, 1, true), glassMat()); g.add(c);
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.006, 8, 28), brass); r.rotation.x = Math.PI / 2; r.position.y = -0.085; g.add(r);
-  } else if (type === 'wax') {
+  if (type === 'wax') {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.065, 0.08), new THREE.MeshStandardMaterial({ color: 0xe8a22a, roughness: 0.45, emissive: 0x7a4200, emissiveIntensity: 0.5 })); g.add(b);
     const c = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 16), mats.wax); c.position.set(0.02, 0.08, 0); g.add(c);
   } else if (type === 'flint') {
@@ -96,12 +92,10 @@ export function makeExtras(x) {
   flies.frustumCulled = false; flies.visible = false; root.add(flies);
   const flyLight = new THREE.PointLight(0xa8ff60, 0, 7, 1.6); root.add(flyLight);
 
-  // the chimney you can wear
-  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.11, 24, 1, true), glassMat()); chimney.visible = false; x.candle.add(chimney);
 
   const api = {
-    flint: 0, glass: 0, bright: 0, flies: 0, shake: 0, hint: '',
-    pwList() { const a = []; if (api.glass > 0) a.push(`${PW.glass.name} ${Math.ceil(api.glass)}s`); if (api.bright > 0) a.push(`${PW.wax.name} ${Math.ceil(api.bright)}s`); if (api.flies > 0) a.push(`${PW.fireflies.name} ${Math.ceil(api.flies)}s`); if (api.flint > 0) a.push(`${PW.flint.name} ×${api.flint}`); return a },
+    flint: 0, bright: 0, flies: 0, shake: 0, hint: '',
+    pwList() { const a = []; if (api.bright > 0) a.push(`${PW.wax.name} ${Math.ceil(api.bright)}s`); if (api.flies > 0) a.push(`${PW.fireflies.name} ${Math.ceil(api.flies)}s`); if (api.flint > 0) a.push(`${PW.flint.name} ×${api.flint}`); return a },
     targets() {
       const out = [];
       for (const p of pickups) if (!p.taken && !p.pull && p.s - G.s > 2 && p.s - G.s < 16) out.push({ pos: p.m.position, label: PW[p.type].name, col: '#' + PW[p.type].col.toString(16).padStart(6, '0'), lat: p.lat });
@@ -111,7 +105,7 @@ export function makeExtras(x) {
     marks() { return [...(door ? [{ s: door.s, kind: 'door' }] : []), ...(ci ? [{ s: ci.s0, s1: ci.s1, kind: 'cavein' }] : [])] },
     blockS() { return door && door.open < 0.6 ? door.s - 0.75 : Infinity },
     reset(fromS, fresh) {
-      api.glass = api.bright = api.flies = 0; api.shake = 0; if (fresh) { api.flint = 1; G.relics = 0; relics.forEach(r => { r.taken = false; r.pull = 0; r.g.visible = true; r.g.scale.setScalar(1); r.g.position.copy(at(r.s, r.lat, 0.3)) }) }
+      api.bright = api.flies = 0; api.shake = 0; if (fresh) { api.flint = 1; G.relics = 0; relics.forEach(r => { r.taken = false; r.pull = 0; r.g.visible = true; r.g.scale.setScalar(1); r.g.position.copy(at(r.s, r.lat, 0.3)) }) }
       pickups.forEach(p => { if (fresh || (p.s > fromS && p.taken)) { p.taken = false; p.pull = 0; p.m.visible = true; p.m.scale.setScalar(1); p.m.position.copy(at(p.s, p.lat, 0.55)) } });
       if (door && fresh) { door.open = 0; door.braziers.forEach(b => { b.lit = false; b.prog = 0; b.fl.visible = false; b.light.intensity = 0; b.coal.material.emissiveIntensity = 0 }) }
       if (ci) { if (fresh || !ci.done) { ci.active = false; ci.done = fresh ? false : ci.done; ci.t = 0 } rockPool.forEach(r => { r.on = false; r.m.visible = false }) }
@@ -119,7 +113,7 @@ export function makeExtras(x) {
     // returns extra jolt from a shaking roof
     update(dt, T, inp, playing) {
       api.hint = ''; api.dir = 0; api.lvl = 'info';
-      api.glass = Math.max(0, api.glass - dt); api.bright = Math.max(0, api.bright - dt); api.flies = Math.max(0, api.flies - dt);
+      api.bright = Math.max(0, api.bright - dt); api.flies = Math.max(0, api.flies - dt);
       if (!playing) return 0;
       // pick things up
       for (const p of pickups) {
@@ -128,7 +122,7 @@ export function makeExtras(x) {
         if (!p.pull && p.s - G.s > -0.5 && p.s - G.s < 3 && Math.abs(p.lat - G.lat) < 2.2) { p.pull = 0.001; sfx.whoosh && sfx.whoosh() }
         if (!p.pull || p.pull < 1) continue;
         p.taken = true; p.m.visible = false; sfx.pickup(); buzz(0, [20, 30, 40]); x.flare && x.flare();
-        if (p.type === 'glass') api.glass = PW.glass.secs; else if (p.type === 'wax') { api.bright = PW.wax.secs; G.wax = G.waxMax; G.f = 1 } else if (p.type === 'flint') api.flint = Math.min(2, api.flint + 1); else api.flies = PW.fireflies.secs;
+        if (p.type === 'wax') { api.bright = PW.wax.secs; G.wax = G.waxMax; G.f = 1 } else if (p.type === 'flint') api.flint = Math.min(2, api.flint + 1); else api.flies = PW.fireflies.secs;
         msg(PW[p.type].name, PW[p.type].tip, 2200);
       }
       relics.forEach((r, i) => {
@@ -186,7 +180,6 @@ export function makeExtras(x) {
         for (const b of door.braziers) if (b.lit) { b.light.intensity = 1.8 * (0.85 + 0.15 * Math.sin(T * 11 + b.s) * Math.sin(T * 7.3)); b.coal.material.emissiveIntensity = 1.2 }
       }
       for (const r of rockPool) if (r.on) { r.v += 9.8 * dt; r.m.position.y = Math.max(r.fy, r.m.position.y - r.v * dt); r.m.rotation.x += dt * 3; if (r.m.position.y <= r.fy) { r.on = false; if (r.small) r.m.visible = false } }
-      chimney.visible = api.glass > 0 && (api.glass > 3 || Math.sin(T * 14) > 0); chimney.position.y = x.flameY() + 0.03;
       flies.visible = api.flies > 0; flyLight.intensity = api.flies > 0 ? 1.2 * Math.min(1, api.flies / 2) : 0;
       if (flies.visible) {
         cave.frame(G.s + 1.6, fr); const c = fr.pos.clone().addScaledVector(fr.right, G.lat); c.y += 1.6; flyLight.position.copy(c);
@@ -194,7 +187,7 @@ export function makeExtras(x) {
         flyGeo.attributes.position.needsUpdate = true; flies.material.opacity = 0.7 + 0.3 * Math.sin(T * 8);
       }
     },
-    dispose() { scene.remove(root); chimney.parent && chimney.parent.remove(chimney) },
+    dispose() { scene.remove(root) },
   };
   function dropRock(s, small) {
     const r = rockPool[poolI++ % rockPool.length], lat = (Math.random() * 2 - 1) * cave.halfW(s) * 0.6;

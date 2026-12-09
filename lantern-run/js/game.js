@@ -13,8 +13,9 @@ import { host, newCode } from './net.js';
 import { makeNoise3 } from './noise.js';
 import { makeExtras } from './extras.js';
 import { makeCritters } from './critters.js';
-import { STORY, EPILOGUE } from './story.js';
+import { STORY, EPILOGUE, EPILOGUE_POSE } from './story.js';
 import { makeMobileInput } from './mobile.js';
+import { kabirScene, kabirFace } from './kabir.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -34,7 +35,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   // ---------- renderer & post
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality ? 1.5 : 1) * (quality ? 1 : 0.8));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   view.appendChild(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x050403, 0.06);
@@ -43,7 +44,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.82); composer.addPass(bloom);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.45, 0.92); composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const fin = new ShaderPass(FinalShader); composer.addPass(fin);
 
@@ -115,7 +116,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     cr = makeCritters({ scene, cave, L, G, sfx, msg, buzz, stumble: () => { G.vs = -0.6; G.stumble = 0.6 } });
     ex = makeExtras({ scene, cave, L, mats, sfx, msg, buzz, G, candle, flameY: () => flame.position.y,
       flare: () => { G.flare = 1 },
-      onRelic: (i, n, tot) => { sfx.page(); const pg = (STORY[G.lv] || {}).pages || []; G.notes = G.notes || []; G.notes.push(pg[i] || ''); toast(`Kabir's note ${n} of ${tot}`, pg[i] || '', 5200, 'note') }, kill: (t, sub) => { G.deaths++; G.lvDeaths++; sfx.out(); buzz(0, [200, 60, 200]); G.phase = 'out'; G.outT = 0; G.f = 0; G.noEmber = true; msg(t, sub) } });
+      onRelic: (i, n, tot) => { sfx.page(); const pg = (STORY[G.lv] || {}).pages || []; G.notes = G.notes || []; G.notes.push(pg[i] || ''); toast(`Kabir's note ${n} of ${tot}`, pg[i] || '', 5600, 'note', kabirFace(((STORY[G.lv] || {}).moods || [])[i])) }, kill: (t, sub) => { G.deaths++; G.lvDeaths++; sfx.out(); buzz(0, [200, 60, 200]); G.phase = 'out'; G.outT = 0; G.f = 0; G.noEmber = true; msg(t, sub) } });
     G.waxMax = L.wax; resetRun(-1);
   }
 
@@ -164,14 +165,14 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     const p = live(0) ? pads[0] : null, h = live(1) ? pads[1] : null, m = mob ? mob.read() : null;
     return {
       fwd: clamp(kf + (p ? p.fwd : 0) + (m ? m.fwd : 0), -1, 1), lat: clamp(kl + (p ? p.lat : 0) + (m ? m.lat : 0), -1, 1),
-      jolt: Math.max(kj, p ? p.jolt : 0, m ? m.jolt : 0), cup: Math.max(keys.has('Space') ? 1 : 0, h ? h.cup : 0),
+      jolt: Math.max(kj, p ? p.jolt : 0, m ? m.jolt : 0), cup: Math.max(keys.has('Space') ? 1 : 0, h ? h.cup : 0, m ? m.cup : 0),
     };
   }
 
   // ---------- UI
-  function toast(title, sub, ms = 2400, cls = '') {
+  function toast(title, sub, ms = 2400, cls = '', pic = '') {
     const box = $('toasts'); while (box.children.length > 1) box.firstChild.remove();
-    const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = `<b></b><span></span>`; d.firstChild.textContent = title; d.lastChild.textContent = sub || '';
+    const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = `<b></b><span></span>`; d.firstChild.textContent = title; d.lastChild.textContent = sub || ''; if (pic) { d.insertAdjacentHTML('afterbegin', pic); d.classList.add('pic') }
     box.appendChild(d); requestAnimationFrame(() => d.classList.add('on'));
     setTimeout(() => { d.classList.remove('on'); setTimeout(() => d.remove(), 400) }, ms);
   }
@@ -203,10 +204,10 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     initAudio();
     if (G.phase === 'lobby') { tell(lvSel); return }
     if (G.phase === 'story') { if (now() - G.storyT < 600) return; $('story').classList.add('hide'); if (G.storyNext != null) startLevel(G.storyNext); else { G.phase = 'lobby'; lvSel = 0; loadLevel(0); updLobby() } return }
-    if (G.phase === 'clear') { hideMsg(); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'win'; showStory('Out into the light', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again'); G.phase = 'story'; G.storyNext = null } return }
+    if (G.phase === 'clear') { hideMsg(); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'win'; showStory('Out into the light', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again', EPILOGUE_POSE); G.phase = 'story'; G.storyNext = null } return }
   }
-  function showStory(title, lines, foot, btn) {
-    hideMsg(); $('stT').textContent = title; $('stL').innerHTML = lines.map((l, k) => `<p style="animation-delay:${0.4 + k * 1.6}s">${l.replace(/</g, '&lt;')}</p>`).join('');
+  function showStory(title, lines, foot, btn, pose) {
+    hideMsg(); $('stPic').innerHTML = pose ? kabirScene(pose) : ''; $('story').classList.toggle('withPic', !!pose); $('stT').textContent = title; $('stL').innerHTML = lines.map((l, k) => `<p style="animation-delay:${0.4 + k * 1.6}s">${l.replace(/</g, '&lt;')}</p>`).join('');
     $('stF').textContent = foot || ''; $('stB').textContent = (btn || 'Begin') + (mobile ? '' : solo ? ' · Enter' : ' · or press Start on your phone');
     $('how').classList.toggle('hide', !G.showHow); G.showHow = false;
     $('story').classList.remove('hide'); G.storyT = now();
@@ -215,8 +216,9 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     if (i !== G.lv || !cave) loadLevel(i);
     G.phase = 'story'; G.storyNext = i; updLobby();
     G.showHow = i === 0 || !save.seenHow; save.seenHow = 1; try { localStorage.setItem('lr_save', JSON.stringify(save)) } catch (e) {}
-    $('howMove').textContent = mobile ? 'Tilt the phone forward to walk and sideways to step, or use the thumb stick.' : (solo ? 'W or ↑ walks, S steps back, A and D step left and right.' : 'Hold your phone flat like a candle dish. Tilt it forward to walk, sideways to step.');
-    const st = STORY[i] || { intro: [] }; showStory(`${i + 1}. ${LEVELS[i].name}`, st.intro, LEVELS[i].teach, 'Begin');
+    $('howMove').textContent = mobile ? 'Put your left thumb anywhere on the left side and drag: up walks, sideways steps. Let go to stop. When wind comes, hold Shield with your right thumb.' : (solo ? 'W or ↑ walks, S steps back, A and D step left and right.' : 'Hold your phone flat like a candle dish. Tilt it forward to walk, sideways to step.');
+    if (mobile) $('howWind').textContent = 'Let go of the stick and hold Shield until the wind passes. The flame grows back while you stand still.';
+    const st = STORY[i] || { intro: [] }; showStory(`${i + 1}. ${LEVELS[i].name}`, st.intro, LEVELS[i].teach, 'Begin', st.pose);
   }
   function startLevel(i) {
     if (i !== G.lv || !cave) loadLevel(i); else resetRun(-1);
@@ -268,9 +270,9 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
       if (inp.jolt > 0.9) df -= (inp.jolt - 0.9) * 0.4;
       if (inp.jolt > 2.8 && G.joltCd <= 0 && exJ < 1.5) { G.f -= 0.3; G.joltCd = 0.7; sfx.gutter(); buzz(0, [70]) }
       if (G.gust > 0.05) {
-        const shield = (1 - 0.75 * clamp(inp.cup, 0, 1)) * (ex.glass > 0 ? 0.08 : 1);
+        const shield = (1 - 0.75 * clamp(inp.cup, 0, 1));
         const m = moving ? 1.4 : (G.still > 0.4 ? 0.2 : 0.8);
-        df -= G.gust * 0.32 * m * shield;
+        df -= G.gust * 0.32 * m * shield * (mobile ? 0.75 : 1);
       }
       if (gst.warn && !G.warn) { sfx.warn(); buzz(0, [30, 40, 30]); buzz(1, [30, 40, 30]) }
       G.warn = gst.warn;
@@ -302,10 +304,10 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     // hints
     if (G.phase === 'play' && cr.hint) hint(cr.hint, cr.safe ? 'ok' : 'warn', cr.dir);
     else if (G.phase === 'play' && ex.hint && ex.lvl === 'warn') hint(ex.hint, 'warn', 0);
-    else if (G.phase === 'play' && (G.warn || G.gust > 0.2)) hint(G.still > 0.4 ? 'Wind · good, keep holding still' : 'Wind coming · stop and hold still', G.still > 0.4 ? 'ok' : 'warn', 0);
+    else if (G.phase === 'play' && (G.warn || G.gust > 0.2)) hint(G.still > 0.4 || inp.cup > 0.5 ? (mobile ? 'Wind · good, keep holding Shield' : 'Wind · good, keep holding still') : (mobile ? 'Wind coming · let go and hold Shield' : 'Wind coming · stop and hold still'), G.still > 0.4 || inp.cup > 0.5 ? 'ok' : 'warn', 0);
     else if (G.phase === 'play' && ex.hint) hint(ex.hint, 'info', ex.dir);
     else if (G.phase === 'play' && cave.ledgeAt(G.s + 1.5)) { const g = cave.ledgeAt(G.s + 1.5).g, d = g.shift - G.lat; hint('Narrow ledge · keep to the lit stone', Math.abs(d) > g.w * 0.3 ? 'warn' : 'info', Math.abs(d) > g.w * 0.3 ? Math.sign(d) : 0) }
-    else if (G.phase === 'play') hint(G.f < 0.3 ? 'Flame is weak · hold still to let it grow' : (moths.some(m => m.userData.state === 'orbit') ? (live(1) ? 'Player 2: cup the flame to scare the moths' : 'Moths! Keep walking, gently') : ''));
+    else if (G.phase === 'play') hint(G.f < 0.3 ? 'Flame is weak · hold still to let it grow' : (moths.some(m => m.userData.state === 'orbit') ? (live(1) ? 'Player 2: cup the flame to scare the moths' : mobile ? 'Moths! Tap Shield to scare them off' : 'Moths! Keep walking, gently') : ''));
     else hint('');
     if (G.msgT && now() > G.msgT) hideMsg();
     if (G.phase === 'play' && G.f < 0.25 && now() > sendBuzzT) { buzz(0, [15]); sendBuzzT = now() + 900 }
@@ -382,16 +384,16 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     const u = flame.material.uniforms; u.uSize.value = lerp(u.uSize.value, 0.25 + fs * 0.85 * (1 - G.gust * 0.3), 1 - Math.exp(-dt * 10)); u.uLean.value = G.lean; u.uOut.value = out ? 1 : 0;
     flame.userData.halo.material.opacity = out ? 0 : 0.12 + fs * 0.18;
     const flick = 0.82 + 0.18 * noise(T * 9, 1.7, 0) + 0.08 * noise(T * 23, 4.2, 0) - G.gust * 0.25 * Math.abs(noise(T * 15, 2, 0));
-    light.intensity = out ? 0.05 : (1.2 + 7.5 * Math.pow(fs, 0.8)) * flick * (ex.bright > 0 ? 1.4 : 1) * (1 + (G.flare || 0) * 0.8); G.flare = Math.max(0, (G.flare || 0) - dt * 1.5);
-    light.distance = 4 + 12 * fs;
+    light.intensity = out ? 0.05 : (0.8 + 4.4 * Math.pow(fs, 0.8)) * flick * (ex.bright > 0 ? 1.15 : 1) * (1 + (G.flare || 0) * 0.35); G.flare = Math.max(0, (G.flare || 0) - dt * 1.5);
+    light.distance = 4 + 10 * fs;
     light.position.x = G.lean * 0.02;
     waxH.emissiveIntensity = out ? 0.0 : 0.04 + fs * 0.1;
     if (!out) crackle(0.02 + G.gust * 0.2);
     // wall candles & embers
     for (const c of cave.checkpoints) if (c.lit) c.light.intensity = 2.2 * (0.85 + 0.15 * noise(T * 8, c.s, 0));
     for (const e of cave.embers) e.light.intensity = 0.5 + 0.35 * noise(T * 2, e.s, 1);
-    { const k = clamp(1 - (L.len + 6 - G.s) / 34, 0, 1); cave.exitGlow.visible = k > 0; cave.exitGlow.material.color.setRGB(2.2 * k * k, 2.6 * k * k, 3.4 * k * k) }
-    cave.exitLight.intensity = 60 * clamp(1 - (L.len + 6 - G.s) / 30, 0, 1) ** 2 + (G.phase === "clear" ? Math.min(G.clearT, 2) * 60 : 0);
+    { const k = clamp(1 - (L.len + 6 - G.s) / 34, 0, 1); cave.exitGlow.visible = k > 0; cave.exitGlow.material.color.setRGB(0.75 * k * k, 0.85 * k * k, 1.05 * k * k) }
+    cave.exitLight.intensity = 14 * clamp(1 - (L.len + 6 - G.s) / 30, 0, 1) ** 2 + (G.phase === "clear" ? Math.min(G.clearT, 2) * 12 : 0);
     // moths
     for (const z of mothZones) if (!z.done && G.phase === 'play' && G.s > z.s - 2 && G.s < z.s + 10) {
       z.done = true;
@@ -429,11 +431,12 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     tmpV.copy(flameW).project(camera); fin.uniforms.uFlame.value.set(tmpV.x * 0.5 + 0.5, tmpV.y * 0.5 + 0.5);
     fin.uniforms.uT.value = T; fin.uniforms.uHeat.value = out ? 0 : fs; fin.uniforms.uFade.value = G.fade * (G.phase === 'clear' ? 0 : 1);
     fin.uniforms.uCold.value = G.phase === 'clear' ? Math.min(1, G.clearT) : 0;
-    renderer.toneMappingExposure = 1.3 + (G.phase === 'clear' ? Math.min(G.clearT, 2) * 0.35 : 0);
-    bloom.strength = 0.75 + fs * 0.25;
+    renderer.toneMappingExposure = 1.0 + (G.phase === 'clear' ? Math.min(G.clearT, 2) * 0.1 : 0);
+    bloom.strength = 0.3 + fs * 0.15;
     // HUD
     $('fBar').style.width = (fs * 100).toFixed(1) + '%'; $('wBar').style.width = (clamp(G.wax / G.waxMax, 0, 1) * 100).toFixed(1) + '%';
     $('hud').classList.toggle('hide', !(G.phase === 'play' || G.phase === 'out' || G.phase === 'intro' || G.phase === 'fall' || G.phase === 'respawn'));
+    if (mobile) $('mobCtl').classList.toggle('hide', $('hud').classList.contains('hide'));
     $('hLv').textContent = `${G.lv + 1}. ${L.name}`; $('hRel').textContent = `Kabir's notes ${G.relics || 0}/${(L.relics || []).length}`;
     { const pw = ex.pwList().join('   ·   '); if ($('pw').textContent !== pw) $('pw').textContent = pw }
     $('hRoom').textContent = solo ? 'Keyboard' : (live(0) ? 'Phone linked' : 'Room ' + code);

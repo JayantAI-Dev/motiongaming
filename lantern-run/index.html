@@ -88,6 +88,15 @@ body.touch #pickSolo{display:none}
 @keyframes stIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #stF{color:var(--dim);font-size:16px;margin-top:3vh;font-family:ui-sans-serif,system-ui,sans-serif}
 #stB{margin-top:3vh;display:inline-block;width:auto;padding:12px 30px}
+#story.withPic .in{max-width:1100px;display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:0 4vw;align-items:center}
+#story.withPic .stTx{text-align:left}
+#story.withPic #how,#story.withPic #stB{grid-column:1/-1;justify-self:center}
+#stPic:empty{display:none}
+#stPic svg{width:100%;height:auto;display:block;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,200,140,.18);animation:picIn .9s ease both}
+@keyframes picIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.toast.pic{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;text-align:left;align-items:center}
+.toast.pic .kface{grid-row:1/3;width:56px;height:56px}
+@media (max-width:700px) and (orientation:portrait){#story.withPic .in{grid-template-columns:1fr}#story.withPic #stPic{max-width:260px;margin:0 auto 2vh}#story.withPic .stTx{text-align:center}}
 /* progress */
 #prog{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:min(520px,44vw)}
 #progBar{position:relative;height:6px;border-radius:6px;background:rgba(255,255,255,.1)}
@@ -134,13 +143,20 @@ body.touch #pickSolo{display:none}
 /* single-phone play */
 #mobCtl{display:none}
 body.mobile #mobCtl{display:block}
-#stick{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:22px;width:128px;height:128px;border-radius:50%;border:1px solid rgba(255,200,140,.3);background:rgba(0,0,0,.25);z-index:9;touch-action:none;display:grid;place-items:center}
-#knob{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 50% 40%,rgba(255,240,200,.5),rgba(255,160,80,.25));border:1px solid rgba(255,220,170,.5);pointer-events:none}
-#stick small{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:11px;color:#a89a86}
-#cenM{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:20px;z-index:9;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.18);border-radius:12px;color:#e6dccb;font-size:13px;padding:10px 12px}
+#stickZone{position:fixed;left:0;top:64px;bottom:0;width:46vw;z-index:6;touch-action:none}
+#stick{position:fixed;left:max(26px,env(safe-area-inset-left));top:calc(100% - 172px);width:140px;height:140px;border-radius:50%;border:1.5px solid rgba(255,200,140,.35);background:rgba(0,0,0,.28);z-index:6;pointer-events:none;display:grid;place-items:center;opacity:.55;transition:opacity .2s}
+#stick.on{opacity:1}
+#knob{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 50% 40%,rgba(255,240,200,.55),rgba(255,160,80,.28));border:1px solid rgba(255,220,170,.55)}
+#stick small{position:absolute;bottom:-22px;left:-20px;right:-20px;text-align:center;font-size:12px;color:#c9b9a2;text-shadow:0 1px 6px #000}
+#stick.on small{display:none}
+#shieldB{position:fixed;right:max(24px,env(safe-area-inset-right));bottom:24px;width:112px;height:112px;border-radius:50%;z-index:9;touch-action:none;background:rgba(0,0,0,.35);border:1.5px solid rgba(255,200,140,.45);color:#ffd9a0;font-size:14px;font-weight:600;display:grid;place-items:center;align-content:center;gap:2px;-webkit-user-select:none;user-select:none}
+#shieldB svg{width:38px;height:38px}
+#shieldB.on{background:rgba(255,170,80,.35);border-color:#ffcf8a;transform:scale(.96)}
+#tiltB{position:fixed;right:max(16px,env(safe-area-inset-right));top:10px;z-index:9;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.18);border-radius:10px;color:#a89a86;font-size:12px;padding:7px 10px}
+#tiltB.on{color:#ffd9a0;border-color:rgba(255,200,140,.5)}
 #rotate{position:fixed;inset:0;z-index:40;background:#080605;display:none;place-items:center;text-align:center;padding:30px;color:#e6dccb;font-size:20px}
 @media (orientation:portrait){body.mobile #rotate{display:grid}}
-body.mobile #hud .meters{left:auto;right:max(16px,env(safe-area-inset-right));bottom:70px;width:150px}
+body.mobile #hud .meters{left:max(16px,env(safe-area-inset-left));top:62px;bottom:auto;width:140px}
 body.mobile #hud .tl{left:max(16px,env(safe-area-inset-left));top:10px;font-size:14px}
 body.mobile #hud .tr,body.mobile #qB{display:none}
 body.mobile #prog{top:10px;width:38vw}
@@ -151,7 +167,12 @@ body.mobile #toasts{bottom:12px;width:min(460px,52vw)}
 body.mobile .toast b{font-size:13px}body.mobile .toast span{font-size:12px}
 body.mobile .toast.note span{font-size:14px}
 body.mobile .ml{font-size:10px;margin-top:6px}
-body.mobile #story{padding:4vh 6vw;overflow:auto}
+body.mobile #story{padding:3vh 5vw;overflow:auto}
+body.mobile .toast.pic .kface{width:42px;height:42px}
+body.mobile #story.withPic .in{grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:0 3vw}
+body.mobile #stPic svg{max-height:52vh;width:auto;max-width:100%;margin:0 auto}
+body.mobile #stF{font-size:13px;margin-top:1vh}
+body.mobile #stB{position:sticky;bottom:0;margin-top:1.5vh;padding:10px 26px;box-shadow:0 -6px 24px rgba(0,0,0,.7)}
 body.mobile #stL p{font-size:16px;margin-bottom:1vh}
 body.mobile #stT{font-size:24px;margin-bottom:1.5vh}
 body.mobile #how{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:1.5vh}
@@ -238,11 +259,11 @@ body.mobile #lvName{font-size:17px;min-width:160px}
   <div id="marks"></div>
   <div class="meters"><div class="ml">Flame</div><div class="meter"><i id="fBar"></i></div><div class="ml">Wax</div><div class="meter"><i id="wBar"></i></div></div>
 </section>
-<section id="story" class="hide"><div class="in"><h2 id="stT" class="serif"></h2><div id="stL" class="serif"></div><div id="stF"></div>
-<div id="how" class="hide"><div><b>Walk</b><span id="howMove"></span></div><div><b>Wind</b>Stop and hold still until it passes. The flame grows back when you're still.</div><div><b>Bats and rats</b>Step the way the arrow at the top shows.</div><div><b>Help</b>Glowing items float to you. Red embers relight a dead flame. Wall candles save your progress.</div></div><button class="big" id="stB">Begin</button></div></section>
+<section id="story" class="hide"><div class="in"><div id="stPic"></div><div class="stTx"><h2 id="stT" class="serif"></h2><div id="stL" class="serif"></div><div id="stF"></div></div>
+<div id="how" class="hide"><div><b>Walk</b><span id="howMove"></span></div><div><b>Wind</b><span id="howWind">Stop and hold still until it passes. The flame grows back when you're still.</span></div><div><b>Bats and rats</b>Step the way the arrow at the top shows.</div><div><b>Help</b>Glowing items float to you. Kabir's notes are the purple pages. Red embers relight a dead flame. Wall candles save your progress.</div></div><button class="big" id="stB">Begin</button></div></section>
 <div id="toasts"></div>
 <div class="edge" id="edgeL"></div><div class="edge" id="edgeR"></div>
-<div id="mobCtl"><div id="stick"><div id="knob"></div><small>or tilt the phone</small></div><button id="cenM">Re-centre tilt</button></div>
+<div id="mobCtl"><div id="stickZone"></div><div id="stick"><div id="knob"></div><small>Left thumb: drag to walk</small></div><button id="shieldB"><svg viewBox="0 0 40 40" fill="none" stroke="#ffd9a0" stroke-width="2.4" stroke-linecap="round"><path d="M9 30c-3-6-3-14 2-19M31 30c3-6 3-14-2-19"/><path d="M20 26c-3 0-5-2-5-5 0-4 5-8 5-11 0 3 5 7 5 11 0 3-2 5-5 5z" fill="#ffb15a" stroke="none"/></svg>Shield</button><button id="tiltB">Tilt: off</button></div>
 <div id="rotate"><div><svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffb15a" stroke-width="3"><rect x="20" y="6" width="24" height="44" rx="4"/><path d="M10 40a24 24 0 0 0 30 18M8 52l2-12 12 2"/></svg><p>Turn your phone sideways to play.</p></div></div>
 <div id="msg" class="hide"><div id="msgT" class="serif"></div><div id="msgS"></div></div>
 <button id="qB" class="hide">Quality</button>
