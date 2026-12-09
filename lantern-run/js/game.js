@@ -15,7 +15,7 @@ import { makeExtras } from './extras.js';
 import { makeCritters } from './critters.js';
 import { STORY, EPILOGUE, EPILOGUE_POSE } from './story.js';
 import { makeMobileInput } from './mobile.js';
-import { kabirScene, kabirFace } from './kabir.js';
+import { kabirScene, kabirFace, preloadKabir } from './kabir.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -26,7 +26,7 @@ const gtag = (...a) => { try { window.gtag && window.gtag(...a) } catch (e) {} }
 const EYE = 1.55, WALK = 1.65, BACK = 0.7, SIDE = 1.3;
 
 export async function runScreen({ solo = false, tv = false, mobile = false } = {}) {
-  const mob = mobile ? makeMobileInput() : null;
+  const mob = mobile ? makeMobileInput() : null; preloadKabir();
   if (mobile) document.body.classList.add('mobile');
   const view = $('view');
   let quality = +(localStorage.getItem('lr_q') ?? (matchMedia('(pointer:coarse)').matches ? 0 : 1));

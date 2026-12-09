@@ -87,15 +87,16 @@ body.touch #pickSolo{display:none}
 #stL p{font-size:clamp(19px,2.3vw,28px);line-height:1.5;margin:0 0 1.6vh;opacity:0;animation:stIn 1.2s ease forwards}
 @keyframes stIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #stF{color:var(--dim);font-size:16px;margin-top:3vh;font-family:ui-sans-serif,system-ui,sans-serif}
-#stB{margin-top:3vh;display:inline-block;width:auto;padding:12px 30px}
-#story.withPic .in{max-width:1100px;display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:0 4vw;align-items:center}
+#stB{margin-top:3vh;display:inline-block;width:auto;padding:12px 30px;position:sticky;bottom:12px;box-shadow:0 -6px 24px rgba(0,0,0,.6)}
+#story{overflow:auto}
+#story.withPic .in{max-width:1100px;display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:0 4vw;align-items:center}
 #story.withPic .stTx{text-align:left}
 #story.withPic #how,#story.withPic #stB{grid-column:1/-1;justify-self:center}
 #stPic:empty{display:none}
-#stPic svg{width:100%;height:auto;display:block;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,200,140,.18);animation:picIn .9s ease both}
+#stPic img{width:100%;height:auto;display:block;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,200,140,.18);animation:picIn .9s ease both}
 @keyframes picIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 .toast.pic{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;text-align:left;align-items:center}
-.toast.pic .kface{grid-row:1/3;width:56px;height:56px}
+.toast.pic .kface{grid-row:1/3;width:48px;height:48px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,180,255,.6);box-shadow:0 0 12px rgba(150,120,255,.25)}
 @media (max-width:700px) and (orientation:portrait){#story.withPic .in{grid-template-columns:1fr}#story.withPic #stPic{max-width:260px;margin:0 auto 2vh}#story.withPic .stTx{text-align:center}}
 /* progress */
 #prog{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:min(520px,44vw)}
@@ -168,9 +169,9 @@ body.mobile .toast b{font-size:13px}body.mobile .toast span{font-size:12px}
 body.mobile .toast.note span{font-size:14px}
 body.mobile .ml{font-size:10px;margin-top:6px}
 body.mobile #story{padding:3vh 5vw;overflow:auto}
-body.mobile .toast.pic .kface{width:42px;height:42px}
+body.mobile .toast.pic .kface{width:38px;height:38px}
 body.mobile #story.withPic .in{grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:0 3vw}
-body.mobile #stPic svg{max-height:52vh;width:auto;max-width:100%;margin:0 auto}
+body.mobile #stPic img{max-height:52vh;width:auto;max-width:100%;margin:0 auto}
 body.mobile #stF{font-size:13px;margin-top:1vh}
 body.mobile #stB{position:sticky;bottom:0;margin-top:1.5vh;padding:10px 26px;box-shadow:0 -6px 24px rgba(0,0,0,.7)}
 body.mobile #stL p{font-size:16px;margin-bottom:1vh}
