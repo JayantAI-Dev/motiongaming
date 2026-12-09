@@ -1,77 +1,68 @@
 // Single-phone play: the phone shows the cave and is the candle.
-// Left thumb: drag anywhere on the left half to walk and step (the stick appears under your thumb).
-// Right thumb: hold Shield to cup your hand round the flame. Tilt steering is optional (off by default),
-// and the motion sensors only count shakes when tilt is on, so holding the phone normally never hurts the flame.
+// Left thumb: drag anywhere on the left half to walk (the stick appears under your thumb).
+// Right thumb: drag anywhere on the right half to look around, all the way round. Hold Shield to cup the flame.
+// Gyro look (off by default): turn the phone itself to look around.
+import * as THREE from 'three';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const $ = id => document.getElementById(id);
 
 export function makeMobileInput() {
-  const st = { jolt: 0, mot: false, base: null, beta: 0, gamma: 0, stick: null, cup: false, tilt: localStorage.getItem('lr_tilt') === '1' };
+  const st = { stick: null, cup: false, look: null, ldx: 0, ldy: 0, gyro: localStorage.getItem('lr_gyro') === '1', ori: null, ref: null };
   const angle = () => { const a = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0); return ((a % 360) + 360) % 360 };
-  // map the sensor angles to "roll" (left/right) and "pitch" (forward/back) for how the screen is turned
-  const axes = () => {
-    const a = angle();
-    if (a === 90) return { lr: st.beta, fb: -st.gamma };
-    if (a === 270) return { lr: -st.beta, fb: st.gamma };
-    if (a === 180) return { lr: -st.gamma, fb: -st.beta };
-    return { lr: st.gamma, fb: st.beta };
+  // the phone's facing, as a camera would see it (same maths as three.js's old DeviceOrientationControls)
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), qz = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), D = Math.PI / 180;
+  const facing = () => {
+    const o = st.ori; if (!o) return null;
+    e.set(o.beta * D, o.alpha * D, -o.gamma * D, 'YXZ'); q.setFromEuler(e); q.multiply(q1); q.multiply(qz.setFromAxisAngle(Z, -angle() * D));
+    e.setFromQuaternion(q, 'YXZ'); return { yaw: e.y, pitch: e.x };
   };
-  function onOri(e) { if (e.beta == null) return; st.beta = e.beta; st.gamma = e.gamma; st.mot = true; if (!st.base) recentre() }
-  let lp = null;
-  function onMot(e) {
-    let a = 0;
-    if (e.acceleration && e.acceleration.x != null) a = Math.hypot(e.acceleration.x, e.acceleration.y, e.acceleration.z);
-    else if (e.accelerationIncludingGravity) { const g = e.accelerationIncludingGravity; if (!lp) lp = { x: g.x, y: g.y, z: g.z }; for (const k of ['x', 'y', 'z']) lp[k] += (g[k] - lp[k]) * 0.1; a = Math.hypot(g.x - lp.x, g.y - lp.y, g.z - lp.z) }
-    const r = e.rotationRate ? Math.hypot(e.rotationRate.alpha || 0, e.rotationRate.beta || 0, e.rotationRate.gamma || 0) : 0;
-    st.jolt = Math.max(st.jolt, a / 4 + r / 400);
-  }
-  function recentre() { const x = axes(); st.base = { lr: x.lr, fb: x.fb, ang: angle() } }
-  addEventListener('deviceorientation', onOri); addEventListener('devicemotion', onMot);
-  addEventListener('orientationchange', () => setTimeout(recentre, 400));
+  addEventListener('deviceorientation', ev => { if (ev.alpha == null) return; st.ori = { alpha: ev.alpha, beta: ev.beta, gamma: ev.gamma } });
+  function recentre() { st.ref = facing() }
 
   // floating thumb stick: it appears wherever the left thumb lands
   const zone = $('stickZone'), stick = $('stick'), knob = $('knob'), R = 60;
   const home = () => { stick.style.left = ''; stick.style.top = ''; stick.classList.remove('on') };
-  zone.addEventListener('pointerdown', e => {
-    e.preventDefault(); if (st.stick) return; zone.setPointerCapture(e.pointerId);
-    st.stick = { id: e.pointerId, cx: e.clientX, cy: e.clientY, x: 0, y: 0 };
-    stick.style.left = (e.clientX - 70) + 'px'; stick.style.top = (e.clientY - 70) + 'px'; stick.classList.add('on'); move(e);
+  zone.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); if (st.stick) return; zone.setPointerCapture(ev.pointerId);
+    st.stick = { id: ev.pointerId, cx: ev.clientX, cy: ev.clientY, x: 0, y: 0 };
+    stick.style.left = (ev.clientX - 70) + 'px'; stick.style.top = (ev.clientY - 70) + 'px'; stick.classList.add('on'); move(ev);
   });
-  const move = e => {
-    if (!st.stick || e.pointerId !== st.stick.id) return;
-    let dx = (e.clientX - st.stick.cx) / R, dy = (e.clientY - st.stick.cy) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l }
+  const move = ev => {
+    if (!st.stick || ev.pointerId !== st.stick.id) return;
+    let dx = (ev.clientX - st.stick.cx) / R, dy = (ev.clientY - st.stick.cy) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l }
     st.stick.x = dx; st.stick.y = -dy; knob.style.transform = `translate(${dx * 44}px,${dy * 44}px)`;
   };
   zone.addEventListener('pointermove', move);
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => zone.addEventListener(t, e => { if (st.stick && e.pointerId === st.stick.id) { st.stick = null; knob.style.transform = ''; home() } }));
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => zone.addEventListener(t, ev => { if (st.stick && ev.pointerId === st.stick.id) { st.stick = null; knob.style.transform = ''; home() } }));
+
+  // look: drag on the right half
+  const lz = $('lookZone');
+  lz.addEventListener('pointerdown', ev => { ev.preventDefault(); if (st.look) return; lz.setPointerCapture(ev.pointerId); st.look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY }; lz.classList.add('used') });
+  lz.addEventListener('pointermove', ev => { if (!st.look || ev.pointerId !== st.look.id) return; st.ldx += ev.clientX - st.look.x; st.ldy += ev.clientY - st.look.y; st.look.x = ev.clientX; st.look.y = ev.clientY });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => lz.addEventListener(t, ev => { if (st.look && ev.pointerId === st.look.id) st.look = null }));
 
   // shield button (hold)
   const sh = $('shieldB');
-  sh.addEventListener('pointerdown', e => { e.preventDefault(); sh.setPointerCapture(e.pointerId); st.cup = true; sh.classList.add('on'); try { navigator.vibrate && navigator.vibrate(10) } catch (er) {} });
+  sh.addEventListener('pointerdown', ev => { ev.preventDefault(); sh.setPointerCapture(ev.pointerId); st.cup = true; sh.classList.add('on'); try { navigator.vibrate && navigator.vibrate(10) } catch (er) {} });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => sh.addEventListener(t, () => { st.cup = false; sh.classList.remove('on') }));
 
-  // tilt on/off
+  // gyro look on/off
   const tb = $('tiltB');
-  const showTilt = () => { tb.textContent = st.tilt ? 'Tilt: on' : 'Tilt: off'; tb.classList.toggle('on', st.tilt) };
-  tb.addEventListener('click', () => { st.tilt = !st.tilt; localStorage.setItem('lr_tilt', st.tilt ? '1' : '0'); recentre(); showTilt() });
-  showTilt();
+  const showG = () => { tb.textContent = st.gyro ? 'Gyro look: on' : 'Gyro look: off'; tb.classList.toggle('on', st.gyro) };
+  tb.addEventListener('click', () => { st.gyro = !st.gyro; localStorage.setItem('lr_gyro', st.gyro ? '1' : '0'); recentre(); showG() });
+  showG();
 
   return {
     recentre,
     read() {
       let fwd = 0, lat = 0;
-      if (st.stick) { fwd = st.stick.y; lat = st.stick.x; if (Math.abs(fwd) < 0.18) fwd = 0; if (Math.abs(lat) < 0.22) lat = 0 }
-      else if (st.tilt && st.mot && st.base) {
-        if (st.base.ang !== angle()) recentre();
-        const x = axes(); let dl = x.lr - st.base.lr, df = x.fb - st.base.fb;
-        if (df > 180) df -= 360; if (df < -180) df += 360;
-        const dz = (v, z) => Math.sign(v) * Math.max(0, Math.abs(v) - z);
-        fwd = clamp(-dz(df, 7) / 15, -1, 1); lat = clamp(dz(dl, 7) / 15, -1, 1);
-      }
-      const j = st.jolt; st.jolt *= 0.6;
-      // shakes only count when tilt is on and no thumb is on the screen
-      const jolt = st.tilt && !st.stick && !st.cup ? j : 0;
-      return { fwd, lat, jolt, cup: st.cup ? 1 : 0, mot: st.mot };
+      if (st.stick) { fwd = st.stick.y; lat = st.stick.x; if (Math.abs(fwd) < 0.15) fwd = 0; if (Math.abs(lat) < 0.15) lat = 0 }
+      // a full swipe across the screen turns you about half way round
+      const w = innerWidth || 800, h = innerHeight || 400;
+      const look = { dx: st.ldx / w * 3.4, dy: st.ldy / h * 1.6 }; st.ldx = st.ldy = 0;
+      let gyaw = 0, gpitch = 0;
+      if (st.gyro) { const f = facing(); if (f && !st.ref) st.ref = f; if (f && st.ref) { gyaw = -(f.yaw - st.ref.yaw); gpitch = f.pitch - st.ref.pitch; if (gyaw > Math.PI) gyaw -= 2 * Math.PI; if (gyaw < -Math.PI) gyaw += 2 * Math.PI } }
+      return { fwd, lat, jolt: 0, cup: st.cup ? 1 : 0, look, gyaw, gpitch: clamp(gpitch, -1, 1), mot: !!st.ori };
     },
   };
 }
