@@ -22,6 +22,7 @@ if (isTouch) document.body.classList.add('touch');
 const hash = location.hash.slice(1);
 
 // ---------- phone controller page (#join-CODE): no 3D at all ----------
+addEventListener('hashchange', () => { if (/^#join-/i.test(location.hash) || location.hash === '#screen') location.reload() });
 if (/^join-/i.test(hash)) { runController(hash.slice(5).toUpperCase()) }
 else runGame();
 
@@ -557,7 +558,7 @@ function runGame() {
     show('menu', false); show('lobby', true); G.phase = 'lobby';
     const code = net.newCode();
     $('codeOut').textContent = code;
-    $('joinUrl').textContent = location.host + location.pathname.replace(/index\.html$/, '');
+    $('joinUrl').textContent = location.host + location.pathname.replace(/index\.html$/, '') + '#join-' + code;
     $('lobbyStatus').textContent = 'Opening the room…';
     try { room = await net.host(code) } catch (e) { $('lobbyStatus').textContent = 'Could not open a room (' + (e.code || 'error') + '). Press K to fly with the keyboard.'; return }
     $('lobbyStatus').textContent = 'Waiting for a phone…';
