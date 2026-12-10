@@ -243,7 +243,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
         }
       });
       r.on('act', () => act()); r.on('lv', d => pickLv(d.d | 0)); r.on('hello', () => sendState());
-    }).catch(e => { $('pTxt').textContent = 'Could not open a room (' + (e.code || 'error') + '). Keyboard still works.' });
+    }).catch(e => { $('pTxt').textContent = 'Could not open a room (' + (e.code || 'error') + '). Use the keyboard link below.' });
   }
   const live = i => pads[i].pid && now() - pads[i].seen < 4000;
   function buzz(i, p) { if (room && pads[i].pid) room.emit('buzz', { pid: pads[i].pid, p }) }
@@ -294,14 +294,18 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     const a = live(0), b = live(1);
     $('pl1').classList.toggle('on', a); $('pl2').classList.toggle('on', b);
     $('pl1').querySelector('i').textContent = a ? 'Connected' : 'Waiting…'; $('pl2').querySelector('i').textContent = b ? 'Connected' : 'Optional';
+    // big-screen mode: no starting until the candle phone (player 1) has joined
+    const need = needPad(); $('startB').disabled = need; $('startB').textContent = need ? 'Join with your phone to start' : 'Start';
   }
+  function needPad() { return !solo && !mobile && !live(0) }
+  if (!solo && !mobile && $('keysL')) { $('keysL').innerHTML = 'No phone? <a href="#solo" id="toSolo">Play with the keyboard instead</a>'; $('toSolo').onclick = e => { e.preventDefault(); location.hash = '#solo'; location.reload() } }
   $('lvPrev').onclick = () => pickLv(-1); $('stB').onclick = e => { e.stopPropagation(); act() }; $('lvNext').onclick = () => pickLv(1); $('startB').onclick = () => { initAudio(); act() }; $('nextB').onclick = e => { e.stopPropagation(); act() };
   function toggleQ() { quality = quality ? 0 : 1; localStorage.setItem('lr_q', quality); location.reload() }
   $('qB') && ($('qB').onclick = toggleQ);
 
   function act() {
     initAudio();
-    if (G.phase === 'lobby') { tell(lvSel); return }
+    if (G.phase === 'lobby') { if (needPad()) { $('pl1').classList.remove('nudge'); void $('pl1').offsetWidth; $('pl1').classList.add('nudge'); return } tell(lvSel); return }
     if (G.phase === 'story') { if (now() - G.storyT < 450) return; const S = G.sub; if (S && S.i < S.lines.length - 1) { S.i++; subLine(); picFrame(S.i); G.storyT = now(); return } storyOut(); return }
     if (G.phase === 'clear') { if (G.clearT < 0.9) return; hideMsg(); $('nextB').classList.add('hide'); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'story'; G.storyNext = null; showStory('Out into the light', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again', EPILOGUE_POSE) } return }
   }
