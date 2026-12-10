@@ -11,7 +11,7 @@ export const BADGES = [
   { at: 7000, id: 'ghat', name: 'Ghat Climber', icon: '⛰️' },
   { at: 8000, id: 'monsoon', name: 'Monsoon Miler', icon: '☔' },
   { at: 9000, id: 'almost', name: 'Almost There', icon: '🔥' },
-  { at: 10000, id: 'legend', name: 'Bus No. 11 Legend', icon: '🏆' },
+  { at: 10000, id: 'legend', name: 'Leg Day Legend', icon: '🏆' },
 ];
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const load = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def } catch (e) { return def } };

@@ -1,4 +1,4 @@
-// Bus No. 11: a three-lane city runner driven by your own legs.
+// Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
 import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js';
 import { createRunner, OUTFITS } from './runner.js';
