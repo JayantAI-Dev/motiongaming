@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Masala Karts</title>
+<meta name="description" content="Kart racing on the big screen with your phone as the steering wheel. Up to 4 friends, 8 karts, items, drifts and jumps.">
+<meta name="theme-color" content="#0b1424">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MotionGaming">
+<meta property="og:title" content="Masala Karts: your phone is the steering wheel">
+<meta property="og:description" content="Put the race on a TV or laptop, turn your phones into wheels, and race up to 4 friends. Drift, jump, throw coconuts.">
+<meta property="og:url" content="https://jayantai-dev.github.io/motiongaming/masala-karts/">
+<meta property="og:image" content="https://jayantai-dev.github.io/motiongaming/masala-karts/og-cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+<style>
+:root{--ink:#f4f7fb;--dim:#a9b8cc;--accent:#3fe0c5;--accent2:#ff6ad5;--bg:#0b1424;--glass:rgba(10,18,34,.62);--line:rgba(190,225,255,.18)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.hide{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+.display{font-weight:900;font-style:italic;letter-spacing:-.01em}
+
+/* home */
+#home{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;padding:max(20px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(11,20,36,0) 35%,rgba(11,20,36,.6) 65%,rgba(8,14,26,.94) 100%);overflow:auto}
+#home .box{max-width:760px;width:100%;margin:0 auto;text-align:center}
+#home h1{margin:0;font-size:clamp(48px,10vw,108px);line-height:.9;text-shadow:0 6px 40px rgba(0,0,0,.45)}
+#home h1 span{color:var(--accent)}
+#home p.tag{color:var(--dim);font-size:clamp(15px,2vw,18px);margin:12px auto 22px;max-width:560px;line-height:1.45}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}
+.big{background:rgba(255,255,255,.07);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;padding:16px 18px;text-align:left;transition:transform .15s,border-color .15s,background .15s}
+.big:hover,.big:focus-visible{border-color:var(--accent);transform:translateY(-2px);outline:none}
+.big b{display:block;font-size:19px;margin-bottom:4px}
+.big span{color:var(--dim);font-size:14px;line-height:1.35}
+.big.primary{background:linear-gradient(135deg,rgba(63,224,197,.28),rgba(80,110,255,.2));border-color:rgba(63,224,197,.6)}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0 0}
+.chip{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:14px;color:var(--dim)}
+.chip.on{border-color:var(--accent);color:var(--ink);background:rgba(63,224,197,.16)}
+.foot{margin-top:14px;color:#8293aa;font-size:13px}
+.foot a,.foot button{color:var(--dim);text-decoration:underline;font-size:13px}
+#joinRow{display:flex;gap:8px;margin-top:10px}
+#joinRow input{flex:1;min-width:0;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:700 22px ui-monospace,monospace;letter-spacing:.3em;text-transform:uppercase;padding:10px;text-align:center}
+#joinRow button{background:var(--accent);color:#04241f;border-radius:12px;padding:0 18px;font-weight:800}
+body:not(.touch) .onlyTouch{display:none}
+body.touch .onlyDesk{display:none}
+
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(4,8,16,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:16px}
+.sheet .card{background:#101c30;border:1px solid var(--line);border-radius:20px;padding:20px;max-width:680px;width:100%;max-height:92vh;overflow:auto}
+.sheet h2{margin:0 0 6px;font-size:24px}
+.sheet p{color:var(--dim);margin:0 0 14px;line-height:1.45;font-size:15px}
+.sheet ul{color:var(--dim);line-height:1.6;padding-left:20px;margin:0 0 12px;font-size:15px}
+.racers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:480px){.racers{grid-template-columns:repeat(2,1fr)}}
+.racer{border:2px solid transparent;border-radius:14px;padding:10px 8px;background:rgba(255,255,255,.05);text-align:center}
+.racer i{display:block;width:44px;height:44px;border-radius:50%;margin:0 auto 6px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.25)}
+.racer b{display:block;font-size:15px}
+.racer small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
+.racer.on{border-color:var(--accent);background:rgba(63,224,197,.14)}
+.racer[disabled]{opacity:.3}
+@media (max-height:520px){.sheet{padding:8px}.sheet .card{padding:12px 14px}.sheet h2{font-size:19px}.sheet p{margin-bottom:8px;font-size:13px}.racers{gap:6px}.racer{padding:5px}.racer i{width:26px;height:26px;margin-bottom:3px}.racer b{font-size:13px}.racer small{font-size:10.5px}.go{padding:10px;margin-top:8px}}
+.go{display:block;width:100%;margin-top:14px;background:var(--accent);color:#04241f;border-radius:14px;padding:14px;font-weight:900;font-size:18px}
+.ghost{display:inline-block;margin-top:10px;color:var(--dim);text-decoration:underline;font-size:14px}
+
+/* lobby on the big screen */
+#lobby{position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);z-index:22;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:24px;padding:22px 28px;width:min(980px,94vw)}
+#lobby .top{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center}
+#lobby .lab{font-size:12px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+#codeOut{font-size:72px;letter-spacing:.12em;line-height:1;margin:6px 0;color:var(--accent);font-weight:900}
+#lobby .url{color:var(--dim);font-size:14px}
+#slots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.slot{border:1px dashed var(--line);border-radius:14px;padding:12px;min-height:84px;text-align:center;color:var(--dim);font-size:13px}
+.slot.full{border-style:solid;color:var(--ink)}
+.slot i{display:block;width:30px;height:30px;border-radius:50%;margin:0 auto 6px}
+.slot b{display:block;font-size:16px}
+#lobby .row{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
+#lobby .go{width:auto;margin:0;padding:12px 26px}
+@media (max-width:760px),(max-height:520px){#lobby .top{grid-template-columns:1fr;gap:10px;text-align:center}#codeOut{font-size:48px}#slots{grid-template-columns:repeat(2,1fr)}#lobby{padding:14px;bottom:2vh}}
+
+/* race HUD (one per view) */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+.vh{position:absolute;overflow:hidden}
+.vh .lap{position:absolute;left:2.2%;top:3%;font-size:clamp(14px,2.4vmin,26px);font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.vh .lap small{display:block;font-weight:600;color:#dfe8f5;font-size:.7em;margin-top:2px}
+.vh .place{position:absolute;right:2.5%;bottom:3%;font-size:clamp(40px,11vmin,120px);line-height:1;font-weight:900;font-style:italic;text-shadow:0 4px 18px rgba(0,0,0,.55),0 0 2px #000;-webkit-text-stroke:2px rgba(0,0,0,.35)}
+.vh .place sup{font-size:.4em;vertical-align:top;margin-left:2px}
+.vh .item{position:absolute;right:2.5%;top:3%;width:clamp(54px,11vmin,110px);height:clamp(54px,11vmin,110px);border-radius:20%;background:rgba(8,16,30,.55);border:3px solid rgba(255,255,255,.75);display:grid;place-items:center;font-size:clamp(30px,7vmin,70px);box-shadow:0 0 24px rgba(63,224,197,.25)}
+.vh .item.roll{animation:pulse .18s infinite alternate}
+@keyframes pulse{to{transform:scale(1.08);border-color:var(--accent)}}
+.vh .tag{position:absolute;left:2.2%;bottom:3%;font-size:clamp(12px,2vmin,18px);font-weight:800;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.45)}
+.vh .msg{position:absolute;left:0;right:0;top:34%;text-align:center;font-size:clamp(34px,10vmin,120px);font-weight:900;font-style:italic;text-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;transform:scale(.8);transition:opacity .2s,transform .2s}
+.vh .msg.on{opacity:1;transform:scale(1)}
+.vh .msg.small{font-size:clamp(20px,5vmin,52px)}
+.vh .speed{position:absolute;left:2.2%;bottom:9%;font-size:clamp(12px,2vmin,18px);color:#dfe8f5;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.vh .speed b{font-size:2em;font-style:italic}
+.vsplit{position:absolute;background:#000}
+#mapC{position:fixed;z-index:11;pointer-events:none;opacity:.92}
+#topbar{position:fixed;z-index:12;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#topbar button{pointer-events:auto;background:rgba(8,16,30,.55);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--dim)}
+
+/* results */
+#results{position:fixed;inset:0;z-index:25;display:grid;place-items:center;padding:16px;background:linear-gradient(90deg,rgba(6,10,20,.2),rgba(6,10,20,.75) 55%)}
+#results .card{width:min(620px,96vw);background:rgba(10,20,40,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin-left:auto}
+#results h2{margin:0;font-size:clamp(28px,5vmin,46px)}
+#results .sub{color:var(--dim);font-size:14px;margin:2px 0 12px}
+.rrow{display:grid;grid-template-columns:34px 18px 1fr auto;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;font-size:clamp(14px,2.4vmin,19px);background:rgba(255,255,255,.04);margin-bottom:5px}
+.rrow i{width:16px;height:16px;border-radius:50%}
+.rrow .p{font-weight:900;font-style:italic}
+.rrow .t{font-variant-numeric:tabular-nums;color:var(--dim)}
+.rrow.me{background:linear-gradient(90deg,rgba(63,224,197,.35),rgba(63,224,197,.12));color:#fff}
+.rrow.me .t{color:#fff}
+#results .row{display:flex;gap:10px;margin-top:12px}
+#results .card{max-height:94vh;overflow:auto}
+@media (max-height:520px){#results h2{font-size:22px}.rrow{padding:3px 8px;margin-bottom:3px;font-size:13px}#results .sub{margin-bottom:6px}#results .go{padding:9px}}
+body.padOn .vh .place{top:3%;bottom:auto;right:calc(4% + clamp(54px,11vmin,110px));font-size:clamp(34px,9vmin,80px)}
+body.padOn .vh .speed{display:none}
+body.padOn #mapC{top:16%!important;bottom:auto!important;width:min(24vmin,130px)!important;height:min(24vmin,130px)!important}
+body.padOn #topbar{bottom:max(26px,env(safe-area-inset-bottom))}
+#results .row .go{margin:0}
+#results .row .alt{background:rgba(255,255,255,.08);color:var(--ink)}
+
+/* touch controls: phone controller and phone solo */
+#pad{position:fixed;inset:0;z-index:15;pointer-events:none}
+#pad .pb{pointer-events:auto;position:absolute;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;background:rgba(10,20,36,.45);border:2px solid rgba(255,255,255,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none;text-align:center;line-height:1.05}
+#pad .pb small{display:block;font-size:11px;font-weight:700;opacity:.8;letter-spacing:.08em}
+#pad .pb.down{background:rgba(63,224,197,.45);border-color:var(--accent);transform:scale(.96)}
+#bDrift{left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:min(30vmin,150px);height:min(30vmin,150px);font-size:18px}
+#bBrake{left:calc(max(18px,env(safe-area-inset-left)) + min(30vmin,150px) + 14px);bottom:max(22px,env(safe-area-inset-bottom));width:min(17vmin,86px);height:min(17vmin,86px);font-size:13px}
+#bItem{right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:min(30vmin,150px);height:min(30vmin,150px);font-size:min(12vmin,58px)}
+#bGas{right:calc(max(18px,env(safe-area-inset-right)) + min(30vmin,150px) + 14px);bottom:max(22px,env(safe-area-inset-bottom));width:min(20vmin,100px);height:min(20vmin,100px);font-size:14px}
+#steerZone{pointer-events:auto;position:absolute;left:30%;right:30%;top:20%;bottom:0;touch-action:none}
+#tiltBar{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);width:min(44vw,320px);height:10px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
+#tiltBar i{position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:var(--accent);border-radius:3px}
+
+/* controller page */
+#ctrl{position:fixed;inset:0;z-index:14;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#16304f,#0b1424 70%);padding:max(14px,env(safe-area-inset-top)) 16px;text-align:center}
+#ctrl .wheel{width:min(46vmin,240px);height:min(46vmin,240px);border-radius:50%;border:16px solid #1d2a40;box-shadow:inset 0 0 0 4px rgba(255,255,255,.12),0 10px 40px rgba(0,0,0,.4);position:relative;margin:8px auto;transition:transform .05s linear}
+#ctrl .wheel::before{content:"";position:absolute;left:50%;top:50%;width:62%;height:16px;background:#1d2a40;transform:translate(-50%,-50%);border-radius:8px}
+#ctrl .wheel::after{content:"";position:absolute;left:50%;top:-16px;width:10px;height:18px;margin-left:-5px;background:var(--accent);border-radius:3px}
+#ctrl .wheel b{position:absolute;inset:0;display:grid;place-items:center;font-size:min(11vmin,52px);font-style:italic;font-weight:900;z-index:1;white-space:nowrap;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#ctrl .wheel b sup{font-size:.45em;vertical-align:top;line-height:1}
+#ctrl .wheel b:empty{display:none}
+#ctrl .st{color:var(--dim);font-size:15px;max-width:520px;line-height:1.4}
+#ctrl .who{font-size:18px;font-weight:800;margin-bottom:4px}
+#ctrl .who i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#ctrl .opts{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;display:flex;gap:6px}
+#ctrl .opts button,#ctrl .ctrlbtn{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--dim)}
+#ctrl .ctrlbtn.go{color:#04241f;background:var(--accent);border:0;font-size:17px;padding:12px 26px;width:auto;display:inline-block}
+@media (orientation:portrait){#ctrl .rot{display:block}}
+#ctrl .rot{display:none;color:var(--accent);font-size:14px;margin-top:6px}
+
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:40;color:var(--dim);font-size:17px;letter-spacing:.06em;transition:opacity .6s}
+#loading.done{opacity:0;pointer-events:none}
+#toast{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:rgba(10,20,36,.85);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:92vw}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="hud"></div>
+<canvas id="mapC" class="hide"></canvas>
+<div id="topbar" class="hide"><button id="tbMusic">♪ Music</button><button id="tbQuit">Quit</button></div>
+
+<div id="home" class="hide">
+  <div class="box">
+    <h1 class="display">MASALA <span>KARTS</span></h1>
+    <p class="tag">Kart racing with your phone as the steering wheel. Drift, jump, grab gems for items, and race up to 3 friends on one big screen.</p>
+    <div class="btns">
+      <button class="big primary" id="hScreen"><b>Big screen + phones</b><span>Open this on a TV or laptop. Each phone joins as a wheel. 1 to 4 players.</span></button>
+      <button class="big onlyTouch" id="hSolo"><b>Play on this phone</b><span>Hold it sideways and tilt to steer.</span></button>
+      <button class="big onlyDesk" id="hKeys"><b>Play here</b><span>Keyboard, 1 or 2 players split screen.</span></button>
+      <div class="big onlyTouch"><b>Join a big screen</b><span>Type the code shown on the screen.</span>
+        <div id="joinRow"><input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE"><button id="joinGo">Join</button></div></div>
+    </div>
+    <div class="chips" id="trackChips"></div>
+    <div class="foot"><button id="hHow">How to play</button> · <a href="../">More games</a></div>
+  </div>
+</div>
+
+<div id="howSheet" class="sheet hide"><div class="card">
+  <h2>How to play</h2>
+  <ul>
+    <li><b>Steer:</b> hold the phone sideways like a steering wheel and turn it. The kart speeds up on its own.</li>
+    <li><b>Drift:</b> hold DRIFT while you turn. Sparks go teal, then pink. Let go for a turbo.</li>
+    <li><b>Items:</b> drive through the glowing gems. Tap ITEM to use what you got: 🌶️ Chilli Turbo, 🥥 Coconut (thrown ahead), 🥛 Lassi Spill (dropped behind), 🧨 Firecracker (finds the kart ahead), 🛡️ Rangoli Shield.</li>
+    <li><b>Boost pads</b> and <b>ramps</b> give a burst of speed. Hold the gas as the lights turn green for a rocket start.</li>
+    <li><b>Keyboard:</b> player 1 uses W A S D, Space to drift and E for items. Player 2 uses the arrow keys, Right Shift to drift and Enter for items.</li>
+    <li>Phones buzz when you bump, get hit or grab an item (iPhones don't let web pages vibrate).</li>
+  </ul>
+  <button class="go" data-close>Got it</button>
+</div></div>
+
+<div id="pickSheet" class="sheet hide"><div class="card">
+  <h2 id="pickTitle">Pick your racer</h2>
+  <p id="pickSub">Each racer drives a little differently.</p>
+  <div class="racers" id="racers"></div>
+  <div id="nPlayers" class="chips hide"><button class="chip on" data-n="1">1 player</button><button class="chip" data-n="2">2 players (split screen)</button></div>
+  <button class="go" id="pickGo">Race!</button>
+  <button class="ghost" data-close>Back</button>
+</div></div>
+
+<div id="lobby" class="hide">
+  <div class="top">
+    <div><div class="lab">Room code</div><div id="codeOut">····</div><div class="url" id="urlOut"></div></div>
+    <div id="slots"></div>
+  </div>
+  <div class="row">
+    <div class="chips" id="lobbyTracks" style="margin:0"></div>
+    <div style="display:flex;gap:10px;align-items:center"><span class="url" id="lobbyHint">Waiting for phones…</span><button class="go" id="lobbyStart" disabled>Start race</button></div>
+  </div>
+</div>
+
+<div id="results" class="hide"><div class="card">
+  <h2 class="display" id="resTitle">Race results</h2>
+  <div class="sub" id="resSub"></div>
+  <div id="resRows"></div>
+  <div class="row"><button class="go" id="resAgain">Race again</button><button class="go alt" id="resMenu">Change track</button></div>
+</div></div>
+
+<div id="pad" class="hide">
+  <div id="tiltBar"><i></i></div>
+  <div id="steerZone" class="hide"></div>
+  <button class="pb" id="bDrift">DRIFT<small>hold</small></button>
+  <button class="pb" id="bBrake">BRAKE</button>
+  <button class="pb hide" id="bGas">GAS</button>
+  <button class="pb" id="bItem"><small>ITEM</small></button>
+</div>
+
+<div id="ctrl" class="hide">
+  <div class="opts"><button id="cTouch">Touch steer</button><button id="cFull">Full screen</button></div>
+  <div class="who" id="cWho"></div>
+  <div class="wheel" id="cWheel"><b id="cPlace"></b></div>
+  <div class="st" id="cStatus">Connecting…</div>
+  <div class="rot">Turn your phone sideways and hold it like a steering wheel.</div>
+  <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="ctrlbtn" id="cPick">Change racer</button><button class="ctrlbtn go hide" id="cStart">Start race</button><button class="ctrlbtn go hide" id="cAgain">Race again</button></div>
+</div>
+
+<div id="toast"></div>
+<div id="loading">Warming up the engines…</div>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
