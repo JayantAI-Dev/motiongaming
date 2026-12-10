@@ -15,7 +15,7 @@ export function terrainH(b, x, z) {
     }
     case 2: { // a valley between steep hills
       const a = Math.max(0, Math.abs(dx) - 16);
-      return 6 + Math.pow(a / 40, 1.5) * 42 + 4 * Math.sin(x * 0.021 + z * 0.017) * Math.sin(z * 0.011 + 1.3);
+      return 6 + 95 * ss(0, 130, a) + 4 * Math.sin(x * 0.021 + z * 0.017) * Math.sin(z * 0.011 + 1.3) + 10 * ss(60, 130, a) * Math.sin(z * 0.02 + x * 0.013);
     }
     case 3: { // a wide river with flat fields on both banks
       const a = Math.abs(dx);
@@ -41,7 +41,7 @@ float pathXs(float s){ float k = clamp(s/400.,0.,1.); return k*(17.*sin(s*0.0058
 float terrainH(vec2 p){
   float x = p.x, z = p.y, dx = x - pathXs(-z);
   if (uB < 1.5) { float d1 = 1. - abs(sin(x*0.03 + z*0.011)); return 2. + 8.*d1*d1 + 4.*sin(z*0.013 + x*0.004) + max(0., abs(dx)-30.)*0.2; }
-  if (uB < 2.5) { float a = max(0., abs(dx)-16.); return 6. + pow(a/40., 1.5)*42. + 4.*sin(x*0.021+z*0.017)*sin(z*0.011+1.3); }
+  if (uB < 2.5) { float a = max(0., abs(dx)-16.); return 6. + 95.*smoothstep(0.,130.,a) + 4.*sin(x*0.021+z*0.017)*sin(z*0.011+1.3) + 10.*smoothstep(60.,130.,a)*sin(z*0.02 + x*0.013); }
   if (uB < 3.5) { float a = abs(dx); return -3. + 4.4*smoothstep(13.,21.,a) + 0.5*sin(x*0.05)*sin(z*0.04)*smoothstep(21.,30.,a) + max(0., a-90.)*0.15; }
   if (uB < 4.5) { float d = dx - 6.; if (d > 0.) return max(-7., 0.9 - d*0.14);
     return min(2.6, 0.9 - d*0.06) + min(28., max(0., -d-45.)*0.3) + 0.4*sin(z*0.05 + x*0.03); }
@@ -87,16 +87,16 @@ export function makeTerrain(scene, time) {
             vec3 tea = mix(vec3(0.20,0.34,0.14), vec3(0.30,0.46,0.18), n) * (0.75 + 0.25*rows);
             vec3 forest = mix(vec3(0.10,0.18,0.12), vec3(0.16,0.24,0.14), n2);
             vec3 rock = vec3(0.34,0.33,0.32)*(0.8+0.3*n2);
-            c = mix(tea, forest, smoothstep(16., 26., h + n*6.));
-            c = mix(c, rock, smoothstep(34., 44., h + n*8.));
-            c = mix(c, vec3(0.92,0.94,1.0), smoothstep(46., 52., h + n*6.));
+            c = mix(tea, forest, smoothstep(18., 34., h + n*6.));
+            c = mix(c, rock, smoothstep(55., 70., h + n*8.));
+            c = mix(c, vec3(0.92,0.94,1.0), smoothstep(84., 94., h + n*6.));
           } else if (uB < 3.5) { // paddy fields with bunds, muddy banks
             vec2 f = abs(fract(p/vec2(14.,9.)) - 0.5);
             float bund = smoothstep(0.46, 0.49, max(f.x, f.y));
             vec3 paddy = mix(vec3(0.22,0.40,0.12), vec3(0.42,0.55,0.16), th(floor(p/vec2(14.,9.))));
             c = mix(paddy, vec3(0.30,0.24,0.16), bund);
             c = mix(vec3(0.24,0.19,0.13), c, smoothstep(0.6, 1.2, h));
-            rough = mix(0.35, 0.9, bund);
+            rough = mix(0.75, 0.95, bund);
           } else if (uB < 4.5) { // wet sand, dry sand, then green
             vec3 dry = mix(vec3(0.78,0.68,0.50), vec3(0.86,0.76,0.58), n);
             vec3 wet = vec3(0.45,0.38,0.28);

@@ -41,7 +41,7 @@ export function makeSky(scale = 1800) {
         float sd = max(dot(d,sun),0.);
         vec3 col = mix(uHor, uMid, smoothstep(0.0,0.16,y));
         col = mix(col, uZen, smoothstep(0.18,0.75,y));
-        col += uGlow*pow(sd,8.)*0.7 + uHor*pow(sd,2.)*0.15;
+        col += (uGlow*pow(sd,8.)*0.7 + uHor*pow(sd,2.)*0.15) * (1. - 0.45*min(uSunDisc,1.));
         // stars
         if (uStars > 0. && y > 0.) {
           vec2 sp = vec2(atan(d.x,d.z)*120., d.y*190.);
@@ -59,7 +59,7 @@ export function makeSky(scale = 1800) {
           col += vec3(0.45,0.5,0.7)*pow(max(md,0.),300.)*0.6*uMoon + vec3(0.2,0.25,0.4)*pow(max(md,0.),12.)*0.25*uMoon;
         }
         // visible sun disc for sunsets and dawns
-        if (uSunDisc > 0.) col += vec3(1.,0.85,0.6)*smoothstep(0.9993,0.9996,sd)*3.*uSunDisc + uGlow*pow(sd,60.)*0.8*uSunDisc;
+        if (uSunDisc > 0.) col += vec3(1.,0.85,0.6)*smoothstep(0.9993,0.9996,sd)*1.5*uSunDisc + uGlow*pow(sd,60.)*0.35*uSunDisc;
         col = mix(col, uFog*1.1, smoothstep(0.02,-0.12,y));
         if (y > -0.05 && uCloudAmt > 0.) {
           vec2 cp = d.xz/(y+0.18)*1.4 + vec2(uDrift*0.02, uDrift*0.05);
@@ -68,7 +68,7 @@ export function makeSky(scale = 1800) {
           float c = smoothstep(0.38 + (1.-uCloudAmt)*0.3, 0.78 + (1.-uCloudAmt)*0.15, n*0.75+n2*0.35);
           float under = pow(sd,3.)*1.3 + 0.15;
           vec3 cloudCol = mix(uCloudDark, uHor*uCloudLit, clamp(under*(1.-smoothstep(0.,0.5,y)),0.,1.));
-          cloudCol += uGlow*pow(sd,10.)*0.6*(1.-n2);
+          cloudCol += uGlow*pow(sd,10.)*0.6*(1.-n2)*(1. - 0.4*min(uSunDisc,1.));
           float fl = uFlash * (0.35 + 1.4*pow(max(dot(d,uFlashDir),0.),5.));
           cloudCol += vec3(0.75,0.8,1.0)*fl*(0.5+n2);
           float fade = smoothstep(-0.05,0.12,y);

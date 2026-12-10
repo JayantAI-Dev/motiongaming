@@ -13,6 +13,10 @@ Fly a paper glider over a rain-soaked Indian city at dusk, then unlock the deser
 - Avoid rooftops, water tanks, strings of wedding lights and kites (and their sharp manja strings). Three hits and the glider is crumpled. A golden page mends a crease.
 - Close calls earn bonus points. It gets faster the farther you fly.
 
+## Missions
+
+Every flight gets three missions picked from a pool (grab lanterns, fly a distance, lantern streaks, chai steams, close shaves, no-hit stretches, skimming low, golden pages). Each one done gives +300 points and +10 toward the plane unlocks; all three give +500 more. They get harder as you finish more. The HUD shows the missions and how close the next sky or plane is, and a banner pops up the moment something unlocks.
+
 ## Skies and places
 
 Monsoon Dusk is open from the start. Each other sky unlocks with a challenge (best single flight) and has its own place to fly over:

@@ -13,8 +13,8 @@ export const THEMES = [
     id: 'sunset', name: 'Golden Sunset', biome: 3, blurb: 'Kerala backwaters: palms, houseboats, paddy fields.', music: 'sunset',
     goal: { stat: 'dist', n: 800, text: 'Fly 800 m in one flight' },
     zen: '#27407e', mid: '#c4707a', hor: '#ffae5c', glow: '#ffd27a', fog: '#8c5c66', fogMul: 0.8,
-    sun: [0.1, 0.035, -1], sunDisc: 1, stars: 0, moon: 0, clouds: 0.55, cloudDark: [0.35, 0.2, 0.3], cloudLit: 1.0,
-    exposure: 0.85, hemiSky: '#a090c8', hemiGround: '#ffa060', hemi: 1.0, light: '#ffb070', lightI: 2.2,
+    sun: [0.5, 0.05, -1], sunDisc: 1, bloom: 0.7, stars: 0, moon: 0, clouds: 0.55, cloudDark: [0.35, 0.2, 0.3], cloudLit: 1.0,
+    exposure: 0.78, hemiSky: '#a090c8', hemiGround: '#ffa060', hemi: 1.0, light: '#ffb070', lightI: 1.7,
     rain: 0.12, lightning: 0, lit: 0.45, sea: 0, fireworks: 0, beads: 6, swatch: ['#27407e', '#c4707a', '#ffae5c'],
   },
   {
@@ -36,9 +36,9 @@ export const THEMES = [
   {
     id: 'dawn', name: 'Misty Dawn', biome: 2, blurb: 'A Himalayan valley: pines, tea gardens, prayer flags.', music: 'dawn',
     goal: { stat: 'steam', n: 6, text: 'Ride 6 chai steams in one flight' },
-    zen: '#4a6aa0', mid: '#a8acd0', hor: '#ffc4a8', glow: '#fff0d0', fog: '#aaa6c0', fogMul: 1.6,
-    sun: [-0.1, 0.05, -1], sunDisc: 1, stars: 0, moon: 0, clouds: 0.5, cloudDark: [0.55, 0.55, 0.68], cloudLit: 1.0,
-    exposure: 0.8, hemiSky: '#c0c8f0', hemiGround: '#ffd0b0', hemi: 1.3, light: '#ffd8b0', lightI: 1.6,
+    zen: '#4a6aa0', mid: '#a8acd0', hor: '#ffc4a8', glow: '#fff0d0', fog: '#9a9ab8', fogMul: 1.05,
+    sun: [-0.5, 0.07, -1], sunDisc: 1, bloom: 0.7, stars: 0, moon: 0, clouds: 0.5, cloudDark: [0.55, 0.55, 0.68], cloudLit: 1.0,
+    exposure: 0.72, hemiSky: '#c0c8f0', hemiGround: '#ffd0b0', hemi: 1.2, light: '#ffd8b0', lightI: 1.3,
     rain: 0.05, lightning: 0, lit: 0.2, sea: 0, fireworks: 0, beads: 3, swatch: ['#4a6aa0', '#a8acd0', '#ffc4a8'],
   },
   {
