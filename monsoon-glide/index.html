@@ -20,20 +20,20 @@ if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('s
 <style>
 :root{--ink:#f6efe4;--dim:#c4b8c9;--accent:#ffb36b;--pink:#ff7aa8;--bg:#120e22}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .hide{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer}
-#view{position:fixed;inset:0}
+#view{position:fixed;inset:0;touch-action:none}
 #view canvas{display:block;width:100%;height:100%}
 .serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
 
 /* menu */
-#menu{position:fixed;inset:0;z-index:20;display:grid;place-items:end center;padding:24px 24px max(6vh,24px);background:linear-gradient(180deg,rgba(18,14,34,0) 30%,rgba(18,14,34,.55) 62%,rgba(10,8,20,.92) 100%);overflow:auto}
-#menu .box{max-width:820px;width:100%;text-align:center}
+#menu{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));touch-action:pan-y;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,rgba(18,14,34,0) 30%,rgba(18,14,34,.55) 62%,rgba(10,8,20,.92) 100%);overflow:auto}
+#menu .box{max-width:820px;width:100%;min-width:0;margin:auto auto 0;text-align:center}
 #menu h1{font-weight:400;font-size:clamp(46px,9vw,96px);margin:0;letter-spacing:.01em;line-height:1;text-shadow:0 4px 40px rgba(255,140,90,.45)}
 #menu h1 small{display:block;font-size:.26em;letter-spacing:.42em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;font-family:ui-sans-serif,system-ui,sans-serif}
 #menu p.tag{color:var(--dim);font-size:clamp(15px,2vw,19px);margin:14px auto 26px;max-width:600px;line-height:1.45}
-.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
 .role{background:rgba(255,245,235,.06);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,200,170,.2);border-radius:18px;padding:18px;text-align:left;transition:border-color .2s,background .2s,transform .2s}
 .role:hover,.role:focus-visible{border-color:var(--accent);background:rgba(255,170,110,.12);outline:none;transform:translateY(-2px)}
 .role b{display:block;font-size:19px;margin-bottom:5px}
@@ -55,9 +55,10 @@ body.touch .onlyDesk{display:none}
 
 /* lobby (big screen) */
 #lobby{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:22;background:rgba(14,10,28,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,200,170,.22);border-radius:22px;padding:22px 30px;display:grid;grid-template-columns:auto auto;gap:30px;align-items:center;max-width:94vw}
+@media (max-width:700px),(max-height:460px){#lobby{grid-template-columns:1fr;gap:12px;padding:16px 18px;bottom:3vh;text-align:center}#codeOut{font-size:48px}}
 #lobby .lab{font-size:12.5px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
 #codeOut{font-size:68px;letter-spacing:.14em;line-height:1;margin:8px 0;color:var(--accent);font-weight:700}
-#joinUrl{font-size:14px;color:var(--dim)}
+#joinUrl{font-size:14px;color:var(--dim);word-break:break-all;max-width:320px}
 #lobbyStatus{font-size:18px;margin-bottom:14px}
 #lobbyStatus.ok{color:#9be15d}
 .big{background:linear-gradient(#ffc07e,#f0864a);color:#2a1206;border:0;border-radius:14px;padding:13px 24px;font-weight:800;font-size:18px;width:100%;box-shadow:0 6px 26px rgba(255,140,80,.3)}
@@ -77,6 +78,7 @@ body.touch .onlyDesk{display:none}
 #folds svg{width:26px;height:22px;transition:opacity .3s,transform .3s}
 #folds svg.lost{opacity:.18;transform:scale(.8) rotate(-20deg)}
 #pauseB,#muteB{pointer-events:auto;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.2);border-radius:50%;width:40px;height:40px;display:grid;place-items:center;font-size:15px;padding:0}
+@media (max-width:520px),(max-height:460px){#hDist{font-size:28px}#hScore{font-size:13px}#folds svg{width:20px;height:17px}#pauseB,#muteB{width:34px;height:34px}#hud .bl{width:min(180px,36vw)}#combo{font-size:18px}#steer{bottom:46px;width:52px;height:36px}#toast{font-size:16px;bottom:22vh;white-space:normal;width:86vw;text-align:center}#warn{font-size:13px;top:56px}}
 #hud .bl{position:absolute;left:max(22px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:min(280px,42vw)}
 .ml{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between;text-shadow:0 1px 6px #000}
 .meter{height:7px;background:rgba(255,255,255,.12);border-radius:7px;overflow:hidden;margin-top:5px}
@@ -103,7 +105,7 @@ body.touch .onlyDesk{display:none}
 /* skies */
 .skyHead{margin:22px 0 10px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);text-align:left}
 .skyHead span{letter-spacing:0;text-transform:none;color:var(--dim);margin-left:8px;font-size:13px}
-#skies{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x mandatory;text-align:left}
+#skies,#planes{display:flex;gap:10px;overflow-x:auto;max-width:100%;touch-action:pan-x;padding:2px 2px 8px;scroll-snap-type:x mandatory;text-align:left}
 .sky{flex:0 0 150px;scroll-snap-align:start;background:rgba(255,245,235,.05);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;color:var(--ink);text-align:left;transition:border-color .2s,transform .2s}
 .sky i{display:grid;place-items:center;height:56px;border-radius:9px;margin-bottom:7px;font-style:normal;font-size:20px}
 .sky b{display:block;font-size:14px;margin-bottom:3px}
@@ -112,6 +114,10 @@ body.touch .onlyDesk{display:none}
 .sky em u{display:block;height:100%;background:var(--accent)}
 .sky small{display:block;font-size:11px;color:#9d91a6;margin-top:3px}
 .sky.locked i{filter:grayscale(.75) brightness(.55)}
+.plane i{background:radial-gradient(ellipse at 50% 40%,#3a3060,#171228);position:relative}
+.plane svg{height:48px;width:auto;stroke:rgba(0,0,0,.25);stroke-width:1}
+.plane s{position:absolute;text-decoration:none}
+.pl-dart svg{fill:#efe6d2}.pl-swallow svg{fill:#b9cdf0}.pl-patang svg{fill:#ff5a96}.pl-crane svg{fill:#e0444c}.pl-jet svg{fill:#f0c24a}
 .sky.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .sky:hover{transform:translateY(-2px)}
 .sky.shake{animation:shake .4s}
@@ -125,7 +131,9 @@ body.touch .onlyDesk{display:none}
 @media (max-height:460px){.skyHead{margin-top:12px}.sky span{display:none}.sky i{height:36px}#menu .box{max-height:100%}}
 
 /* game over */
-@media (max-height:460px){#menu p.tag{display:none}#menu h1{font-size:44px}#menu{place-items:center}}
+@media (max-height:460px){#menu p.tag{display:none}#menu h1{font-size:40px}#menu h1 small{margin-bottom:6px}#menu .box{margin:auto}.role{padding:12px 14px}.role span{font-size:13px}}
+@media (max-width:520px){#menu h1{font-size:46px}#menu p.tag{font-size:14.5px;margin:10px auto 16px}.role{padding:14px}.role b{font-size:17px}.sky{flex-basis:132px}#menu .foot{font-size:12.5px}}
+#over,#paused,#ready{overflow:auto;touch-action:pan-y}
 #over{position:fixed;inset:0;z-index:14;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(10,8,22,.55),rgba(6,4,14,.88));text-align:center;padding:20px}
 #over h2{font-weight:400;font-size:clamp(34px,6vw,58px);margin:0 0 6px}
 #over .why{color:var(--dim);font-size:17px;margin-bottom:22px}
@@ -135,7 +143,9 @@ body.touch .onlyDesk{display:none}
 .stat span{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .stat.new{border-color:var(--accent)}
 .stat.new span{color:var(--accent)}
-#over .btns{display:flex;gap:10px;justify-content:center}
+#over .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media (max-height:460px){#over h2{font-size:30px}.stat{padding:8px 12px;min-width:96px}.stat b{font-size:22px}.stats{margin-bottom:12px}#over .why{margin-bottom:12px}#ready .phone{width:84px;height:46px;margin-bottom:10px}#ready h2{font-size:24px;margin-bottom:6px}#ready p{font-size:14px;margin-bottom:10px}#tiltStat{margin-bottom:10px;font-size:13px}#ready .tap{padding:10px 24px;font-size:16px}}
+@media (max-width:520px){.stat{min-width:0;flex:1 1 90px;padding:10px}.stat b{font-size:22px}}
 #over .btns .big{width:auto}
 
 /* paused */
@@ -152,6 +162,8 @@ body.touch .onlyDesk{display:none}
 #padBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #padBtns .big{width:auto;min-width:160px}
 #padInfo{font-size:14px;color:var(--dim)}
+#pad{overflow:auto}
+@media (max-height:460px){#pad{flex-direction:row;flex-wrap:wrap;gap:12px 24px}#pad h3{width:100%;font-size:20px}#padStatus{width:100%}#wheel{width:min(52vh,36vw)}#padInfo{max-width:30vw;text-align:left}#padBtns{flex-direction:column}#padBtns .big{min-width:140px}}
 </style>
 </head>
 <body>
@@ -171,6 +183,8 @@ body.touch .onlyDesk{display:none}
     </div>
     <div class="skyHead">Choose your sky <span>Unlock new skies with challenges</span></div>
     <div id="skies"></div>
+    <div class="skyHead">Choose your plane <span>Each one flies differently</span></div>
+    <div id="planes" class="row"></div>
     <div class="foot">Best flight: <span id="best">none yet</span> · <label><input type="checkbox" id="musChk"> Music</label> · <label><input type="checkbox" id="invChk"> Invert climb</label> · <a href="../">More games</a></div>
   </div>
 </div>
@@ -184,7 +198,7 @@ body.touch .onlyDesk{display:none}
   <div style="min-width:260px">
     <div id="lobbyStatus">Waiting for a phone…</div>
     <button class="big" id="lobbyStart" disabled>Launch</button>
-    <div class="keys">On your phone, open this game, tap <b>Join a big screen</b> and type the code.<br>No phone? Press <b>K</b> to fly with the keyboard.</div>
+    <div class="keys">On your phone, open the link on the left, or open this game, tap <b>Join a big screen</b> and type the code.<br>No phone? Press <b>K</b> to fly with the keyboard.</div>
   </div>
 </div>
 

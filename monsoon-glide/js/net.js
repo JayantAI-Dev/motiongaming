@@ -2,6 +2,11 @@
 // The screen hosts peer id PFX+code; phones connect to it. Messages: {t:'p',p:{...}} presence, {t:'e',topic,data} events.
 const PFX = 'monsoonglide-v1-';
 let peerLoad = null;
+// ?peer=host:port points at a local PeerJS server (for testing); otherwise the free cloud server is used
+const peerOpts = (() => {
+  const v = new URLSearchParams(location.search).get('peer'); if (!v) return { debug: 1 };
+  const [host, port] = v.split(':'); return { host, port: +port || 9000, path: '/', secure: false, debug: 1 };
+})();
 function loadPeer() {
   if (window.Peer) return Promise.resolve();
   if (!peerLoad) peerLoad = new Promise((res, rej) => {
@@ -22,7 +27,7 @@ export function newCode() {
 export async function host(code) {
   await loadPeer();
   return new Promise((res, rej) => {
-    const peer = new window.Peer(PFX + code.toLowerCase());
+    const peer = new window.Peer(PFX + code.toLowerCase(), peerOpts);
     const conns = new Map(), handlers = {}, peerH = [];
     const firePeers = () => {
       const peers = [...conns.values()].map(v => ({ id: v.c.peer, p: v.p }));
@@ -53,7 +58,7 @@ export async function host(code) {
 export async function join(code) {
   await loadPeer();
   return new Promise((res, rej) => {
-    const peer = new window.Peer();
+    const peer = new window.Peer(peerOpts);
     let c = null, done = false; const me = {}, handlers = {};
     const send = m => { if (c && c.open) try { c.send(m) } catch (e) {} };
     const api = {

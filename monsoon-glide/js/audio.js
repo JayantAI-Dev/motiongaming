@@ -20,15 +20,18 @@ export const audio = {
     if (ctx) { ctx.resume(); return }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9;
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.2;
+    master.connect(lim); lim.connect(ctx.destination);
     noiseBuf = noise(3);
     // rain: a bright hiss plus a low patter
     rainG = ctx.createGain(); rainG.gain.value = 0.0; rainG.connect(master);
-    const hiss = ctx.createBiquadFilter(); hiss.type = 'highpass'; hiss.frequency.value = 2500;
-    const hissG = ctx.createGain(); hissG.gain.value = 0.18;
+    const hiss = ctx.createBiquadFilter(); hiss.type = 'bandpass'; hiss.frequency.value = 3200; hiss.Q.value = 0.5;
+    const hissG = ctx.createGain(); hissG.gain.value = 0.035;
     loopNoise().connect(hiss); hiss.connect(hissG); hissG.connect(rainG);
     const pat = ctx.createBiquadFilter(); pat.type = 'bandpass'; pat.frequency.value = 600; pat.Q.value = 0.6;
-    const patG = ctx.createGain(); patG.gain.value = 0.35;
+    const patG = ctx.createGain(); patG.gain.value = 0.3;
+    pat.frequency.value = 420;
     loopNoise().connect(pat); pat.connect(patG); patG.connect(rainG);
     // wind over the wings rises with speed
     windF = ctx.createBiquadFilter(); windF.type = 'bandpass'; windF.Q.value = 1.4; windF.frequency.value = 400;
@@ -38,7 +41,7 @@ export const audio = {
     const uf = ctx.createBiquadFilter(); uf.type = 'lowpass'; uf.frequency.value = 500;
     upG = ctx.createGain(); upG.gain.value = 0;
     loopNoise().connect(uf); uf.connect(upG); upG.connect(master);
-    music = makeMusic(ctx, master, noiseBuf);
+    music = makeMusic(ctx, master);
     music.play(pendingTrack); music.setOn(musicOn);
   },
   setMuted(m) { muted = m; localStorage.setItem('mg-mute', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.1) },
@@ -65,10 +68,10 @@ export const audio = {
   mix({ speed = 0, rain = 1, updraft = 0, playing = false }) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    rainG.gain.setTargetAtTime(rain * 0.55, t, 0.3);
-    windG.gain.setTargetAtTime(playing ? 0.05 + Math.min(1, speed / 45) * 0.22 : 0.03, t, 0.15);
-    windF.frequency.setTargetAtTime(250 + speed * 18, t, 0.15);
-    upG.gain.setTargetAtTime(updraft * 0.5, t, 0.1);
+    rainG.gain.setTargetAtTime(rain * 0.28, t, 0.3);
+    windG.gain.setTargetAtTime(playing ? 0.015 + Math.min(1, speed / 45) * 0.07 : 0.01, t, 0.15);
+    windF.frequency.setTargetAtTime(180 + speed * 8, t, 0.15);
+    upG.gain.setTargetAtTime(updraft * 0.22, t, 0.1);
   },
   chime(combo = 0) {
     if (!ctx) return;

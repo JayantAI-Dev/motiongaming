@@ -10,7 +10,8 @@ import { makeCity, glowTexture } from './city.js';
 import { THEMES, skies } from './themes.js';
 import { setPathSeed, pathX, pathY } from './path.js';
 import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
-import { makeGlider } from './glider.js';
+import { makeGlider, PLANES, MODELS } from './glider.js';
+import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
 import { audio } from './audio.js';
 import * as net from './net.js';
@@ -22,6 +23,7 @@ if (isTouch) document.body.classList.add('touch');
 const hash = location.hash.slice(1);
 
 // ---------- phone controller page (#join-CODE): no 3D at all ----------
+addEventListener('hashchange', () => { if (/^#join-/i.test(location.hash) || location.hash === '#screen') location.reload() });
 if (/^join-/i.test(hash)) { runController(hash.slice(5).toUpperCase()) }
 else runGame();
 
@@ -65,6 +67,9 @@ function runGame() {
   const litU = { value: 1 };
   const city = makeCity(scene, { chunks: NCH, time, pixel: pr, lit: litU });
   const glider = makeGlider(); scene.add(glider.root); glider.trails.forEach(t => scene.add(t));
+  const terrain = makeTerrain(scene, time);
+  let PL = PLANES.find(p => p.id === skies.plane) || PLANES[0];
+  glider.setModel(PL.id);
   const rain = makeRain([1800, 3200, 5000][Q]); scene.add(rain.mesh);
   const bolt = makeBolt(scene);
   const fireworks = makeFireworks(scene, glowTexture(), [1200, 2000, 2800][Q]);
@@ -85,6 +90,9 @@ function runGame() {
     litU.value = t.lit; skyline.uni.uLit.value = t.lit; skyline.uni.uSea.value = t.sea;
     fireworks.on = !!t.fireworks;
     city.setTheme(t);
+    terrain.set(t.biome || 0);
+    const B = t.biome || 0;
+    skyline.uni.uMode.value = [0, 2, 1, 3, 3, 0][B]; skyline.uni.uSide.value = [0, 0, 0, 0, 1, -1][B];
     rebuildEnv();
     audio.music(t.music);
     if (rebuild) { city.reset(runSeed) }
@@ -94,6 +102,10 @@ function runGame() {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), [0.45, 0.55, 0.6][Q], 0.5, 0.85);
+  // one bad pixel (NaN/inf) would smear over the whole screen through the bloom blur: drop it at the source
+  bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );',
+    'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.); texel = min(texel, vec4(64.));');
+  bloom.materialHighPassFilter.needsUpdate = true;
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const lens = new ShaderPass(LensShader);
@@ -136,6 +148,7 @@ function runGame() {
     const seed = (Math.random() * 1e6) | 0;
     runSeed = seed;
     setPathSeed(seed);
+    terrain.syncPath();
     city.reset(seed);
     Object.assign(G, { yaw: 0, th: 0, bank: 0, v: 22, wet: 0, folds: 3, s: 0, lan: 0, pts: 0, combo: 0, comboT: 0, inv: 0, hitT: 0, upd: 0, dead: 0, why: '', soakT: 0, roll: 0, shake: 0, runT: 0 });
     G.near.clear(); G.steams = 0; G.maxCombo = 0; G.lastU = null; G.opened = []; G.chkT = 0;
@@ -145,7 +158,7 @@ function runGame() {
   }
 
   // ---------- flight
-  const vTrim = () => 21 + 13 * Math.min(1, G.s / 4000);
+  const vTrim = () => 21 + PL.trim + 13 * Math.min(1, G.s / 4000);
   const fwd = new THREE.Vector3(), vel = new THREE.Vector3();
   function readInput(dt) {
     if (src === 'remote') return performance.now() - remote.t < 1500 ? remote : { bank: 0, pitch: 0 };
@@ -159,7 +172,7 @@ function runGame() {
     const a = 1 - Math.exp(-dt * 5);
     G.bank += (inp.bank - G.bank) * a;
     // banking turns the glider; with no input it drifts back to straight
-    G.yaw += G.bank * 1.05 * dt;
+    G.yaw += G.bank * 1.05 * PL.turn * dt;
     if (Math.abs(inp.bank) < 0.08) G.yaw -= G.yaw * 0.9 * dt;
     G.yaw = clamp(G.yaw, -0.95, 0.95);
     const thT = inp.pitch * 0.5 - G.wet * 0.12;
@@ -168,7 +181,7 @@ function runGame() {
     const acc = -9.8 * Math.sin(G.th) * 0.95 - (G.v - vTrim()) * 0.3;
     G.v = clamp(G.v + acc * dt, 11, 58);
     fwd.set(Math.sin(G.yaw) * Math.cos(G.th), Math.sin(G.th), -Math.cos(G.yaw) * Math.cos(G.th));
-    let sink = 1.0 + G.wet * 3.6 + (G.v < 14 ? (14 - G.v) * 0.6 : 0);
+    let sink = (1.0 + G.wet * 3.6) * PL.sink + (G.v < 14 ? (14 - G.v) * 0.6 : 0);
     // updraft
     const u = inUpdraft();
     if (u) { G.upd = Math.min(1, G.upd + dt * 4); if (u !== G.lastU) { G.lastU = u; G.steams++ } } else G.upd = Math.max(0, G.upd - dt * 2);
@@ -187,7 +200,10 @@ function runGame() {
     const off = G.pos.x - pathX(G.s);
     if (Math.abs(off) > 46) { G.yaw -= Math.sign(off) * 1.6 * dt; warn('Crosswind ⟵ turn back'); }
     if (G.pos.y > 92) { G.pos.y -= (G.pos.y - 92) * 2 * dt; G.th = Math.min(G.th, 0); warn('Storm clouds above', true) }
-    if (G.pos.y < 2.5) { crash('You touched down in a puddle.'); return }
+    if (TH.biome) {
+      const gy = terrainH(TH.biome, G.pos.x, G.pos.z), wet = [3, 4, 5].includes(TH.biome);
+      if (G.pos.y < Math.max(gy, wet ? 0 : -99) + 1.1) { crash(wet && gy < 0.2 ? 'You splashed into the water.' : 'You flew into the ground.'); return }
+    } else if (G.pos.y < 2.5) { crash('You touched down in a puddle.'); return }
     if (G.wet > 0.82) warn(G.wet >= 1 ? 'Soaked! Find chai steam ☕' : 'Paper getting heavy, find chai steam ☕');
 
     collide(dt);
@@ -236,6 +252,10 @@ function runGame() {
           for (let i = 1; i < hz.pts.length; i++) md = Math.min(md, segDist(p, hz.pts[i - 1], hz.pts[i]));
           if (md < 0.9) { hit('lights'); return }
           if (md < 3.5 && !G.near.has(hz)) { G.near.add(hz); nearMiss() }
+        } else if (hz.type === 'ball') {
+          const d = hz.c.distanceTo(p) - hz.r;
+          if (d < 0.5) { hit('balloon'); return }
+          if (d < 3.5 && !G.near.has(hz)) { G.near.add(hz); nearMiss() }
         } else if (hz.type === 'kite') {
           const k = hz.kite;
           const dk = k.pos.distanceTo(p);
@@ -267,7 +287,7 @@ function runGame() {
     G.pts += 40; audio.swish();
     if (Math.random() < 0.6) toast(['Close shave!', 'Whoosh!', 'Threaded it!', 'Just missed!'][Math.floor(Math.random() * 4)], 0.9);
   }
-  const HITS = { roof: ['Bonk! Roof edge', 'You clipped a rooftop.'], lights: ['Tangled in the lights', 'Wedding lights caught your wing.'], kite: ['Kite collision', 'A kite folded you in half.'], manja: ['Caught a kite string', 'Sharp manja cut through the paper.'] };
+  const HITS = { roof: ['Bonk! Roof edge', 'You clipped a rooftop.'], lights: ['Tangled in the lights', 'Wedding lights caught your wing.'], kite: ['Kite collision', 'A kite folded you in half.'], manja: ['Caught a kite string', 'Sharp manja cut through the paper.'], balloon: ['Bounced off a balloon', 'A hot-air balloon swallowed your glider.'] };
   function hit(kind, box) {
     if (G.inv > 0) {
       // still push out of buildings while invulnerable
@@ -308,6 +328,9 @@ function runGame() {
   function gameOver() {
     G.phase = 'over';
     for (const t of skies.check(runStats())) G.opened.push(t);
+    const before = skies.total; skies.addTotal(G.lan);
+    for (const pl of PLANES) if (pl.unlock && before < pl.unlock && skies.total >= pl.unlock) G.opened.push({ name: pl.name + ' (plane)' });
+    drawPlanes();
     let skyMsg = '';
     if (G.opened.length) skyMsg = `<b>New sky unlocked: ${G.opened.map(t => t.name).join(', ')}!</b> Pick it from the menu.`;
     else { const nx = THEMES.find(t => !skies.isOpen(t.id)); if (nx) skyMsg = `Next sky, <b>${nx.name}</b>: ${nx.goal.text.toLowerCase()} (best ${skies.best(nx.goal.stat).toLocaleString()} / ${nx.goal.n.toLocaleString()}).` }
@@ -318,7 +341,7 @@ function runGame() {
     if (nb) { localStorage.setItem('mg-best', score); }
     if (dist > bestDist()) localStorage.setItem('mg-bestd', dist);
     showBest();
-    $('overT').textContent = G.wet >= 1 && G.why.includes('puddle') ? 'Soaked through' : G.why.includes('puddle') ? 'Splashdown' : 'Crumpled';
+    $('overT').textContent = G.wet >= 1 && /puddle|water|ground/.test(G.why) ? 'Soaked through' : /puddle|water/.test(G.why) ? 'Splashdown' : 'Crumpled';
     $('overWhy').textContent = G.why + (nb ? ' But that is your best flight yet!' : '');
     $('oDist').textContent = `${dist.toLocaleString()} m`; $('oLan').textContent = G.lan; $('oPts').textContent = score.toLocaleString();
     $('stScore').classList.toggle('new', nb);
@@ -400,6 +423,7 @@ function runGame() {
     }
 
     city.update(G.s, G.t, dt, camera.position);
+    if (TH.biome) terrain.follow(camera.position);
     placeGlider(dt);
     placeCamera(false, dt);
     glider.updateTrails(clamp((G.v - 18) / 20, 0.15, 0.9) * (G.phase === 'play' ? 1 : 0.6));
@@ -479,7 +503,7 @@ function runGame() {
     G.phase = 'play';
     ['menu', 'over', 'ready', 'lobby', 'paused'].forEach(i => show(i, false)); show('hud', true);
     toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : 'Follow the lanterns', 2.6);
-    setTimeout(() => { if (G.phase === 'play' && G.runT < 9) toast('Ride the glowing chai steam to dry your wings ☕', 3) }, 6000);
+    setTimeout(() => { if (G.phase === 'play' && G.runT < 9) toast('Fly through the glowing warm air to dry your wings', 3) }, 6000);
     if (window.gtag) gtag('event', 'mg_start', { src });
   }
   function pause(p) {
@@ -520,6 +544,24 @@ function runGame() {
         + (open ? `<span>${t.blurb}</span>` : `<span>${t.goal.text}</span><em><u style="width:${Math.round(p * 100)}%"></u></em><small>${skies.best(t.goal.stat).toLocaleString()} / ${t.goal.n.toLocaleString()}</small>`) + '</button>';
     }).join('');
   }
+  const planeSvg = id => {
+    const t = MODELS[id].tris; let ps = '';
+    for (let i = 0; i < t.length; i += 3) ps += `<polygon points="${[t[i], t[i + 1], t[i + 2]].map(p => `${(p[0] * 30).toFixed(1)},${(p[2] * 30).toFixed(1)}`).join(' ')}"/>`;
+    return `<svg viewBox="-60 -55 120 110">${ps}</svg>`;
+  };
+  function drawPlanes() {
+    $('planes').innerHTML = PLANES.map(p => {
+      const open = !p.unlock || skies.total >= p.unlock;
+      return `<button class="sky plane${open ? '' : ' locked'}${p.id === PL.id ? ' sel' : ''}" data-id="${p.id}"><i class="pl-${p.id}">${planeSvg(p.id)}${open ? '' : '<s>🔒</s>'}</i><b>${p.name}</b>`
+        + (open ? `<span>${p.blurb}</span>` : `<span>Collect ${p.unlock} lanterns in total</span><em><u style="width:${Math.min(100, Math.round(skies.total / p.unlock * 100))}%"></u></em><small>${Math.min(skies.total, p.unlock)} / ${p.unlock}</small>`) + '</button>';
+    }).join('');
+  }
+  $('planes').addEventListener('click', e => {
+    const b = e.target.closest('.plane'); if (!b) return;
+    const p = PLANES.find(x => x.id === b.dataset.id);
+    if (p.unlock && skies.total < p.unlock) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return }
+    PL = p; skies.plane = p.id; glider.setModel(p.id); drawPlanes();
+  });
   $('skies').addEventListener('click', e => {
     const b = e.target.closest('.sky'); if (!b) return;
     const t = THEMES.find(x => x.id === b.dataset.id);
@@ -557,7 +599,7 @@ function runGame() {
     show('menu', false); show('lobby', true); G.phase = 'lobby';
     const code = net.newCode();
     $('codeOut').textContent = code;
-    $('joinUrl').textContent = location.host + location.pathname.replace(/index\.html$/, '');
+    $('joinUrl').textContent = location.host + location.pathname.replace(/index\.html$/, '') + '#join-' + code;
     $('lobbyStatus').textContent = 'Opening the room…';
     try { room = await net.host(code) } catch (e) { $('lobbyStatus').textContent = 'Could not open a room (' + (e.code || 'error') + '). Press K to fly with the keyboard.'; return }
     $('lobbyStatus').textContent = 'Waiting for a phone…';
@@ -578,7 +620,7 @@ function runGame() {
   }
 
   // ---------- start
-  setPathSeed(7); applyTheme(skies.theme(), false); city.reset(7); drawSkies();
+  setPathSeed(7); terrain.syncPath(); applyTheme(skies.theme(), false); city.reset(7); drawSkies(); drawPlanes();
   G.pos.set(pathX(0), pathY(0), 0); placeCamera(true);
   requestAnimationFrame(t => { last = t; loop(t) });
   setTimeout(() => { $('loading').classList.add('done'); show('menu', true) }, 150);

@@ -1,6 +1,6 @@
 # Monsoon Glide
 
-Fly a paper glider over a rain-soaked Indian city at dusk. It never ends: see how far you can go.
+Fly a paper glider over a rain-soaked Indian city at dusk, then unlock the desert, the backwaters, the beach, the Himalayas and the ghats of Varanasi. It never ends: see how far you can go.
 
 - **Steer:** tilt the phone like a steering wheel (hold it sideways). Tip the top away to dive and gain speed, pull it back to climb. No tilt? Slide a thumb anywhere.
 - **Desktop:** arrow keys / WASD, or steer with the mouse.
@@ -13,6 +13,29 @@ Fly a paper glider over a rain-soaked Indian city at dusk. It never ends: see ho
 - Avoid rooftops, water tanks, strings of wedding lights and kites (and their sharp manja strings). Three hits and the glider is crumpled. A golden page mends a crease.
 - Close calls earn bonus points. It gets faster the farther you fly.
 
+## Skies and places
+
+Monsoon Dusk is open from the start. Each other sky unlocks with a challenge (best single flight) and has its own place to fly over:
+
+| Sky | Place | Unlock |
+| --- | --- | --- |
+| Monsoon Dusk | The rainy city: rooftops, water tanks, wedding lights | Open |
+| Golden Sunset | Kerala backwaters: river, palms, houseboats, paddy fields | Fly 800 m |
+| Starry Night | Thar desert: moonlit dunes, camps, a fort, hot-air balloons | 40 lanterns in one flight |
+| Goa Beach | Sea, sand, palms, beach shacks, a lighthouse | 15 lanterns in a row |
+| Misty Dawn | Himalayan valley: pines, tea terraces, prayer flags | Ride 6 chai steams |
+| Diwali Night | Varanasi ghats: diyas on the Ganga, fireworks | Fly 2,500 m |
+
+## Planes
+
+| Plane | Handling | Unlock |
+| --- | --- | --- |
+| Newspaper Dart | Balanced | Open |
+| Notebook Swallow | Floats longer, wide turns | Open |
+| Patang Glider | Super nimble, sinks a bit faster | Open |
+| Origami Crane | Light and quick | 150 lanterns in total |
+| Golden Jet | Fastest of all | 400 lanterns in total |
+
 ## Tech
 
-Three.js r170 (vendored), everything else generated in code: the city is built in chunks along an endless flight line with instanced meshes, the facades, sky, clouds, far skyline, rain, lens drops and lightning are shaders, and all sound is Web Audio. `?q=0/1/2` sets quality (phones default to 1, with adaptive resolution). PeerJS prefix `monsoonglide-v1-`.
+Three.js r170 (vendored), everything else generated in code: the city and each landscape are built in chunks along an endless flight line with instanced meshes, the ground outside the city is one height function shared by JS (collisions) and GLSL (the mesh), the facades, sky, clouds, far skyline, rain, lens drops and lightning are shaders, and all sound is Web Audio. `?q=0/1/2` sets quality (phones default to 1, with adaptive resolution). PeerJS prefix `monsoonglide-v1-`.

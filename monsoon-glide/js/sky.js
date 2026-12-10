@@ -87,13 +87,41 @@ export function makeSky(scale = 1800) {
 
 // A tall ring of far-off towers drawn in a shader. It rides with the camera so it never ends.
 export function makeSkyline() {
-  const uni = { uFog: { value: SKY.fog }, uHor: { value: SKY.horizon }, uFlash: { value: 0 }, uTime: { value: 0 }, uSea: { value: 0 }, uLit: { value: 1 } };
+  const uni = { uFog: { value: SKY.fog }, uHor: { value: SKY.horizon }, uFlash: { value: 0 }, uTime: { value: 0 }, uSea: { value: 0 }, uLit: { value: 1 }, uMode: { value: 0 }, uSide: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     uniforms: uni, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
     vertexShader: `varying vec2 vUv; varying vec3 vDir; void main(){ vUv=uv; vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: NOISE + `
-      uniform vec3 uFog,uHor; uniform float uFlash,uTime,uSea,uLit; varying vec2 vUv; varying vec3 vDir;
+      uniform vec3 uFog,uHor; uniform float uFlash,uTime,uSea,uLit,uMode,uSide; varying vec2 vUv; varying vec3 vDir;
       void main(){
+        if (uSide > 0.5 && vDir.x > 0.1) discard;
+        if (uSide < -0.5 && vDir.x < -0.1) discard;
+        if (uMode > 0.5) {
+          float u = vUv.x, y = vUv.y; vec3 c;
+          if (uMode < 1.5) { // Himalaya: a far snowy range and a nearer dark ridge
+            float far = 0.16 + 0.22*vn(vec2(u*9.,1.)) + 0.07*vn(vec2(u*31.,2.)) + 0.02*vn(vec2(u*90.,5.));
+            float near = 0.07 + 0.09*vn(vec2(u*17.,7.)) + 0.03*vn(vec2(u*60.,9.));
+            if (y > far) discard;
+            bool isNear = y < near;
+            c = isNear ? mix(uFog*0.55, uFog*0.75, y/near) : mix(uFog*0.85, mix(uFog, vec3(0.95,0.93,1.0), 0.55), smoothstep(far-0.06, far-0.01, y));
+            if (isNear) { vec2 w = vec2(u*900., y*500.); vec2 wc = floor(w); c += vec3(1.,0.75,0.4)*step(0.996, h21(wc))*0.6*uLit; }
+          } else if (uMode < 2.5) { // low dunes
+            float hgt = 0.045 + 0.03*vn(vec2(u*24.,1.)) + 0.012*vn(vec2(u*70.,3.));
+            if (y > hgt) discard;
+            c = mix(uFog*0.6, uFog*0.85, y/hgt);
+          } else { // treeline with palms
+            float hgt = 0.05 + 0.012*vn(vec2(u*60.,1.));
+            float pc = fract(u*420.); float palm = step(0.7, h21(vec2(floor(u*420.),4.)));
+            hgt += palm * (0.03 * smoothstep(0.5,0.45,abs(pc-0.5)) + 0.012*smoothstep(0.5,0.0,abs(pc-0.5)));
+            if (y > hgt) discard;
+            c = mix(uFog*0.5, uFog*0.7, y/hgt);
+            vec2 w = vec2(u*1400., y*600.); c += vec3(1.,0.7,0.35)*step(0.997, h21(floor(w)))*0.6*uLit;
+          }
+          c += vec3(0.6,0.65,0.9)*uFlash*0.15;
+          gl_FragColor = vec4(c,1.);
+          #include <colorspace_fragment>
+          return;
+        }
         if (uSea > 0.5 && vDir.x > 0.12 + 0.25*smoothstep(-1.,0.,vDir.z)) discard;
         float x = vUv.x*170.;
         float col = floor(x);
