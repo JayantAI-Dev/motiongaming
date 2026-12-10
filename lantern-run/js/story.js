@@ -77,7 +77,13 @@ export const EPILOGUE = [
   'Kabir looked at the candle, still burning. "Next trip," he said, "I\'m holding that."',
 ];
 
-// Optional film clips for the story scenes (e.g. made with Gemini / Veo), keyed by scene pose.
-// Put the file in lantern-run/vid/ and list it here, e.g. run: 'vid/kabir-run.mp4'.
-// A scene with a clip plays it between the film bars; one without falls back to the in-cave 3D scene.
-export const CLIPS = { run: 'vid/kabir-run.mp4' };
+// Story pictures (Gemini art), keyed by scene pose. Each scene is shown as a slow camera move over the
+// picture: one framing per subtitle line (x%, y% = the point the camera drifts to, z = zoom).
+export const PICS = {
+  run:    { src: 'img/k2-grin.jpg',   shots: [{ x: 50, y: 40, z: 1.04 }, { x: 46, y: 34, z: 1.14 }, { x: 54, y: 46, z: 1.22 }] },
+  chalk:  { src: 'img/k1-chalk.jpg',  shots: [{ x: 50, y: 50, z: 1.04 }, { x: 70, y: 38, z: 1.2 }, { x: 36, y: 40, z: 1.16 }] },
+  selfie: { src: 'img/k3-selfie.jpg', shots: [{ x: 50, y: 50, z: 1.04 }, { x: 62, y: 30, z: 1.2 }, { x: 30, y: 48, z: 1.12 }] },
+  shout:  { src: 'img/k4-shout.jpg',  shots: [{ x: 50, y: 50, z: 1.04 }, { x: 46, y: 34, z: 1.22 }, { x: 34, y: 62, z: 1.12 }] },
+  sit:    { src: 'img/k5-hug.jpg',    shots: [{ x: 50, y: 55, z: 1.04 }, { x: 46, y: 42, z: 1.2 }, { x: 62, y: 66, z: 1.18 }] },
+  cheer:  { src: 'img/k6-out.jpg',    shots: [{ x: 50, y: 50, z: 1.04 }, { x: 52, y: 36, z: 1.16 }, { x: 40, y: 30, z: 1.1 }, { x: 50, y: 48, z: 1.22 }] },
+};

@@ -13,7 +13,7 @@ import { host, newCode } from './net.js';
 import { makeNoise3 } from './noise.js';
 import { makeExtras } from './extras.js';
 import { makeCritters } from './critters.js';
-import { STORY, EPILOGUE, EPILOGUE_POSE, CLIPS } from './story.js';
+import { STORY, EPILOGUE, EPILOGUE_POSE, PICS } from './story.js';
 import { makeMobileInput } from './mobile.js';
 import { kabirFace, preloadKabir } from './kabir.js';
 import { makeKabir } from './kabir3d.js';
@@ -37,7 +37,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality ? 1.5 : 1) * (quality ? 1 : 0.8));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = quality ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   view.appendChild(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.FogExp2(0x050403, 0.06);
   const camera = new THREE.PerspectiveCamera(64, 1, 0.02, 80); scene.add(camera);
@@ -45,7 +45,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.45, 0.92); composer.addPass(bloom);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.45, 0.92); composer.addPass(bloom); bloom.enabled = quality > 0; // phones: no bloom pass
   composer.addPass(new OutputPass());
   const fin = new ShaderPass(FinalShader); composer.addPass(fin);
 
@@ -186,7 +186,7 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   view.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; md = { x: e.clientX, y: e.clientY }; try { view.setPointerCapture(e.pointerId) } catch (er) {} });
   view.addEventListener('pointermove', e => { if (!md) return; mdx += e.clientX - md.x; mdy += e.clientY - md.y; md.x = e.clientX; md.y = e.clientY });
   ['pointerup', 'pointercancel'].forEach(t => view.addEventListener(t, () => { md = null }));
-  resize(); addEventListener('resize', resize); setTimeout(clipWarm, 1500);
+  resize(); addEventListener('resize', resize); setTimeout(picWarm, 1500);
 
   // ---------- state
   let save = { max: 0 }; try { save = JSON.parse(localStorage.getItem('lr_save')) || save } catch (e) {}
@@ -295,18 +295,20 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     $('pl1').classList.toggle('on', a); $('pl2').classList.toggle('on', b);
     $('pl1').querySelector('i').textContent = a ? 'Connected' : 'Waiting…'; $('pl2').querySelector('i').textContent = b ? 'Connected' : 'Optional';
   }
-  $('lvPrev').onclick = () => pickLv(-1); $('stB').onclick = e => { e.stopPropagation(); act() }; $('lvNext').onclick = () => pickLv(1); $('startB').onclick = () => { initAudio(); act() };
+  $('lvPrev').onclick = () => pickLv(-1); $('stB').onclick = e => { e.stopPropagation(); act() }; $('lvNext').onclick = () => pickLv(1); $('startB').onclick = () => { initAudio(); act() }; $('nextB').onclick = e => { e.stopPropagation(); act() };
   function toggleQ() { quality = quality ? 0 : 1; localStorage.setItem('lr_q', quality); location.reload() }
   $('qB') && ($('qB').onclick = toggleQ);
 
   function act() {
     initAudio();
     if (G.phase === 'lobby') { tell(lvSel); return }
-    if (G.phase === 'story') { if (now() - G.storyT < 450) return; const S = G.sub; if (S && S.i < S.lines.length - 1) { S.i++; subLine(); G.storyT = now(); return } endStory(); return }
-    if (G.phase === 'clear') { hideMsg(); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'story'; G.storyNext = null; showStory('Out into the light', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again', EPILOGUE_POSE) } return }
+    if (G.phase === 'story') { if (now() - G.storyT < 450) return; const S = G.sub; if (S && S.i < S.lines.length - 1) { S.i++; subLine(); picFrame(S.i); G.storyT = now(); return } storyOut(); return }
+    if (G.phase === 'clear') { if (G.clearT < 0.9) return; hideMsg(); $('nextB').classList.add('hide'); if (G.lv + 1 < LEVELS.length) tell(G.lv + 1); else { G.phase = 'story'; G.storyNext = null; showStory('Out into the light', EPILOGUE, `All ${LEVELS.length} caves crossed. The flame died ${G.deaths} time${G.deaths === 1 ? '' : 's'}.`, 'Play again', EPILOGUE_POSE) } return }
   }
+  // leaving a story: the picture fades to black, then the cave fades in
+  function storyOut() { if (!G.pic) { endStory(); return } if (G.leaving) return; G.leaving = 1; $('story').classList.add('fadeout'); setTimeout(() => { G.leaving = 0; if (G.phase === 'story') endStory() }, 650) }
   function endStory() {
-    $('story').classList.add('hide'); cineEnd(); clipStop();
+    $('story').classList.add('hide'); $('story').classList.remove('fadeout'); cineEnd(); G.pic = null; $('stP').classList.remove('on');
     if (G.storyNext != null) startLevel(G.storyNext); else { G.phase = 'lobby'; lvSel = 0; loadLevel(0); updLobby() }
   }
   function subLine() {
@@ -322,25 +324,26 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     $('how').classList.toggle('hide', !G.showHow); G.showHow = false;
     $('stDots').innerHTML = lines.map(() => '<i></i>').join('');
     subLine(); $('story').classList.remove('hide'); G.storyT = now();
-    if (!clipPlay(pose)) cineStart(pose);
+    if (!picShow(pose)) cineStart(pose); else requestAnimationFrame(() => picFrame(0));
   }
-  // A film clip, when one exists for the scene, IS the scene: the stage is black from the first frame (no 3D first),
-  // the subtitles move along with the clip, and when it ends the cave fades straight in and play starts.
-  // If the clip can't play, the in-cave 3D scene runs instead.
-  function clipWarm() { const v = $('stV'), src = CLIPS[STORY[0] && STORY[0].pose]; if (src && !v.getAttribute('src')) { v.preload = 'auto'; v.src = src; v.load() } }
-  function clipPlay(pose) {
-    const v = $('stV'), src = CLIPS[pose]; clipStop(); if (!src) return false;
-    v.classList.add('on'); G.clip = { pose };
-    v.onerror = () => { clipStop(); if (G.phase === 'story') cineStart(pose) };
-    v.ontimeupdate = () => { const S = G.sub; if (!S || !v.duration) return; const want = Math.min(S.lines.length - 1, Math.floor(v.currentTime / v.duration * S.lines.length * 1.15)); if (want > S.i) { S.i = want; subLine() } };
-    v.onended = () => { if (G.phase === 'story' && G.clip) { $('story').classList.add('fadeout'); setTimeout(() => { $('story').classList.remove('fadeout'); if (G.phase === 'story') endStory() }, 700) } };
-    if (!v.src.endsWith(src)) { v.src = src; v.load() } else { try { v.currentTime = 0 } catch (e) {} }
-    const p = v.play(); if (p && p.catch) p.catch(() => { clipStop(); if (G.phase === 'story') cineStart(pose) });
+  // Story pictures: the scene is the Gemini picture rising out of the dark, framed between the film bars,
+  // with a slow camera drift that moves to a new framing on each subtitle line and a faint candle flicker.
+  // Scenes without a picture use the in-cave 3D scene.
+  function picShow(pose) {
+    const P = PICS[pose], box = $('stP'); G.pic = null; box.classList.remove('on');
+    if (!P) return false;
+    G.pic = P; box.style.setProperty('--src', `url("${P.src}")`); const im = box.querySelector('.im');
+    im.style.transition = 'none'; picFrame(0, true); void im.offsetWidth; im.style.transition = '';
+    const go = () => { if (G.pic === P) box.classList.add('on') }; const pre = new Image(); pre.onload = go; pre.onerror = go; pre.src = P.src;
     return true;
   }
-  function clipStop() { const v = $('stV'); G.clip = null; v.classList.remove('on'); v.onerror = v.ontimeupdate = v.onended = null; try { v.pause() } catch (e) {} }
+  function picFrame(i, now) {
+    const P = G.pic; if (!P) return; const sh = P.shots[Math.min(i, P.shots.length - 1)], im = $('stP').querySelector('.im');
+    im.style.transformOrigin = `${sh.x}% ${sh.y}%`; im.style.transform = `scale(${now ? sh.z * 0.97 : sh.z})`;
+  }
+  function picWarm() { Object.values(PICS).forEach(P => { const i = new Image(); i.src = P.src }) }
   $('story').addEventListener('click', e => { if (e.target.closest('#how') || e.target.closest('button')) return; act() });
-  $('stSkip').addEventListener('click', e => { e.stopPropagation(); if (G.phase === 'story') endStory() });
+  $('stSkip').addEventListener('click', e => { e.stopPropagation(); if (G.phase === 'story') storyOut() });
   function tell(i) {
     if (i !== G.lv || !cave) loadLevel(i);
     G.phase = 'story'; G.storyNext = i; updLobby();
@@ -461,7 +464,8 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     const nR = (L.relics || []).length, stars = 1 + (G.lvDeaths === 0 ? 1 : 0) + (G.relics >= nR ? 1 : 0);
     save.stars = save.stars || []; save.stars[G.lv] = Math.max(save.stars[G.lv] || 0, stars); try { localStorage.setItem('lr_save', JSON.stringify(save)) } catch (e) {}
     G.lastStars = stars;
-    msg(`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, `${(STORY[G.lv] || {}).outro || ''}\n\n${L.name} crossed in ${secs}s · Kabir's notes ${G.relics}/${nR} · ${G.lvDeaths ? 'flame died ' + G.lvDeaths + '×' : 'flame never died'}. ${G.lv + 1 < LEVELS.length ? 'Press Start for the next cave.' : 'Press Start.'}`);
+    msg(`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, `${(STORY[G.lv] || {}).outro || ''}\n\n${L.name} crossed in ${secs}s · Kabir's notes ${G.relics}/${nR} · ${G.lvDeaths ? 'flame died ' + G.lvDeaths + '×' : 'flame never died'}. ${mobile ? '' : (solo ? 'Press Enter' : 'Press Start') + (G.lv + 1 < LEVELS.length ? ' for the next cave.' : '.')}`);
+    setTimeout(() => { if (G.phase === 'clear') { $('nextB').textContent = G.lv + 1 < LEVELS.length ? 'Next cave  ›' : 'Out into the light  ›'; $('nextB').classList.remove('hide') } }, 900);
   }
 
   // ---------- progress bar & pickup markers
@@ -583,6 +587,20 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
     composer.render(dt);
   }
 
+  // ---------- keep phones smooth: on low quality the shadow updates every other frame, and the render
+  // resolution drops step by step while frames are slow (and climbs back when there is headroom)
+  const prMax = renderer.getPixelRatio(), prMin = Math.min(prMax, 0.5); let pf = { t: 0, n: 0, sum: 0, odd: 0 };
+  if (!quality) renderer.shadowMap.autoUpdate = false;
+  function perf(t) {
+    if (!quality) { pf.odd ^= 1; if (pf.odd) renderer.shadowMap.needsUpdate = true }
+    if (G.phase !== 'play') { pf.n = 0; pf.sum = 0; pf.t = t; return }
+    if (pf.n++ > 0) pf.sum += t - pf.t; pf.t = t;
+    if (pf.n < 90) return; const ms = pf.sum / (pf.n - 1); pf.n = 0; pf.sum = 0;
+    const pr = renderer.getPixelRatio(); let np = pr;
+    if (ms > 22 && pr > prMin + 0.01) np = Math.max(prMin, pr * 0.85); else if (ms < 14 && pr < prMax - 0.01) np = Math.min(prMax, pr * 1.1);
+    if (np !== pr) { renderer.setPixelRatio(np); composer.setPixelRatio(np); resize() }
+  }
+
   // ---------- main loop
   loadLevel(lvSel); updLobby();
   $('loading') && $('loading').classList.add('hide');
@@ -590,7 +608,10 @@ export async function runScreen({ solo = false, tv = false, mobile = false } = {
   window.__lr = { G, pads, act, keys, kab, K, get cave() { return cave }, clear: () => { G.s = L.len; clearLevel() } }; // for automated checks
   function frame() {
     const t = now(), dt = Math.min(window.__lrDt || 0.05, (t - lastT) / 1000); lastT = t;
-    const inp = step(dt); render(dt, inp);
+    const inp = step(dt);
+    // a story picture covers the stage: skip drawing the cave behind it (cooler, smoother phones)
+    if (!(G.phase === 'story' && G.pic && !G.leaving && $('stP').classList.contains('on'))) render(dt, inp);
+    perf(t);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
