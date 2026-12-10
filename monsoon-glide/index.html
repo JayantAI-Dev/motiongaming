@@ -152,13 +152,13 @@ body.touch .onlyDesk{display:none}
 
 
 /* missions and unlock banner */
-#mis{position:absolute;left:max(16px,env(safe-area-inset-left));top:84px;font-size:12.5px;line-height:1.4;color:var(--ink);text-shadow:0 1px 3px rgba(0,0,0,.9);max-width:48vw;background:rgba(6,4,14,.45);border-radius:10px;padding:6px 10px}
-#mis div{display:flex;gap:6px;align-items:baseline;opacity:.92}
+#mis{position:absolute;left:max(16px,env(safe-area-inset-left));top:84px;font-size:12.5px;line-height:1.4;color:var(--ink);text-shadow:0 1px 3px rgba(0,0,0,.9);width:max-content;max-width:min(62vw,340px);box-sizing:border-box;background:rgba(6,4,14,.45);border-radius:10px;padding:6px 10px}
+#mis div{display:flex;gap:6px;align-items:baseline;opacity:.92;min-width:0}
 #mis div i{font-style:normal;color:#d6ccda;font-variant-numeric:tabular-nums}
 #mis div.ok{opacity:.55;text-decoration:line-through}
 #mis div.ok::before{content:'✓';color:var(--accent);text-decoration:none}
 #mis div:not(.ok):not(.next)::before{content:'○';color:var(--dim)}
-#mis .next{margin-top:4px;color:#d6ccda;white-space:nowrap}
+#mis .next{margin-top:4px;color:#d6ccda;flex-wrap:wrap;row-gap:2px}
 #mis .next::before{content:'🔒';font-size:10px}
 #mis .next u{display:inline-block;width:46px;height:4px;border-radius:3px;background:rgba(255,255,255,.18);vertical-align:middle;text-decoration:none;overflow:hidden}
 #mis .next u b{display:block;height:100%;background:var(--accent)}

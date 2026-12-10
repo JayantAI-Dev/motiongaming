@@ -162,7 +162,7 @@ function runGame() {
     const t = THEMES.find(x => !skies.isOpen(x.id));
     if (t) { const v = Math.max(skies.best(t.goal.stat), runStats()[t.goal.stat] || 0); return { name: t.name, v: Math.min(v, t.goal.n), n: t.goal.n, unit: { dist: ' m', lan: ' lanterns', combo: ' in a row', steam: ' steams' }[t.goal.stat] } }
     const p = PLANES.find(x => x.unlock && skies.total + G.lan < x.unlock);
-    if (p) return { name: p.name, v: skies.total + G.lan, n: p.unlock, unit: ' lanterns in total' };
+    if (p) return { name: p.name, v: skies.total + G.lan, n: p.unlock, unit: ' lanterns' };
     return null;
   }
   function drawMis() {
