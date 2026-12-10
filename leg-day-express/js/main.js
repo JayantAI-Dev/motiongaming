@@ -1,13 +1,13 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js';
-import { createRunner, OUTFITS } from './runner.js';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js';
-import { createMotion, motionPossible } from './motion.js';
-import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js';
-import { createAudio } from './audio.js';
-import * as net from './net.js';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb } from './story.js';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=25';
+import { createRunner, OUTFITS } from './runner.js?v=25';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=25';
+import { createMotion, motionPossible } from './motion.js?v=25';
+import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js?v=25';
+import { createAudio } from './audio.js?v=25';
+import * as net from './net.js?v=25';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=25';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -145,7 +145,11 @@ function startGame() {
   }
   const female = () => F.meta.hero === 'f';
   let runner = createRunner(Q, { female: female() }); scene.add(runner.root);
-  const applyHero = () => { setHero(female(), F.meta.name); $('storyBlurb').textContent = heroBlurb(female(), F.meta.name) };
+  let heroThen = null;
+  const applyHero = () => {
+    setHero(female(), F.meta.name); $('storyBlurb').textContent = heroBlurb(female(), F.meta.name);
+    const c = $('meChip'); c.textContent = F.meta.name ? `${female() ? '🏃‍♀️' : '🏃‍♂️'} ${heroName(F.meta.name)} · change` : '✎ Set your name and runner'; c.classList.toggle('set', !!F.meta.name);
+  };
   applyHero();
   const obs = createObstacles(scene, Q);
   const outfit = () => OUTFITS.find(o => o.id === F.meta.outfit) || OUTFITS[0];
@@ -268,8 +272,10 @@ function startGame() {
   $('today').onclick = openSheet;
   // which input to use for a run started from the menu
   async function pickInput() { if (mode !== 'screen') { mode = isTouch ? 'solo' : 'keys'; if (mode === 'solo') await motion.start() } A.init() }
-  $('bSolo').onclick = async () => { mode = 'solo'; await pickInput(); startRun() };
-  $('bKeys').onclick = async () => { mode = 'keys'; await pickInput(); startRun() };
+  // the first time anyone plays, ask who they are
+  const askName = f => { if (F.meta.name) return f(); heroThen = f; openHero(); setTimeout(() => $('heroName').focus(), 60) };
+  $('bSolo').onclick = () => askName(async () => { mode = 'solo'; await pickInput(); startRun() });
+  $('bKeys').onclick = () => askName(async () => { mode = 'keys'; await pickInput(); startRun() });
   $('bWalk').onclick = () => { $('menu').classList.add('hide'); runWalk(() => { showMenu() }) };
   $('bJoin').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) { location.hash = 'join-' + c; location.reload() } };
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('bJoin').click() });
@@ -293,9 +299,8 @@ function startGame() {
     $('heroOutfits').querySelectorAll('.outfit').forEach(b => b.onclick = () => { F.meta.outfit = b.dataset.o; F.save(); runner.setOutfit(outfit()); openHero() });
     $('heroOv').classList.remove('hide');
   }
-  $('bHero').onclick = openHero;
-  let heroThen = null;
-  $('heroX').onclick = () => { $('heroOv').classList.add('hide'); const f = heroThen; heroThen = null; if (f && F.meta.name) f() };
+  $('meChip').onclick = openHero;
+  $('heroX').onclick = () => { $('heroOv').classList.add('hide'); const f = heroThen; heroThen = null; if (f) { if (!F.meta.name) { F.meta.name = 'Runner'; F.save(); applyHero() } f() } };
   $('bHow').onclick = () => $('howOv').classList.remove('hide');
   $('howX').onclick = () => $('howOv').classList.add('hide');
   $('bLobbyBack').onclick = () => { if (remote) { remote.leave(); remote = null } mode = isTouch ? 'solo' : 'keys'; history.replaceState(null, '', location.pathname + location.search); showMenu() };
@@ -305,7 +310,7 @@ function startGame() {
   const av = w => `<span class="av" style="background:${CAST[w].col}">${CAST[w].ini}</span>`;
   function openChapters() {
     // the story is about you: ask for a name the first time
-    if (!F.meta.name) { heroThen = openChapters; openHero(); setTimeout(() => $('heroName').focus(), 60); return }
+    if (!F.meta.name) return askName(openChapters);
     $('chapList').innerHTML = CHAPTERS.map((c, i) => {
       const st = SP.stars[c.id] || 0, ok = unlocked(SP, i);
       return `<button class="chap" data-i="${i}" ${ok ? '' : 'disabled'}><span class="n">${i + 1}</span><span><b>${c.title}</b><small>${ok ? c.goal : '🔒 Finish chapter ' + i + ' first'}</small></span><span class="st">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`;
@@ -497,6 +502,15 @@ function startGame() {
       toast('💥', `Ouch! You ran into ${who}`, R.hearts > 0 ? `${R.hearts} heart${R.hearts > 1 ? 's' : ''} left` : '', false, 1600);
     } else toast('💥', `Ouch! You ran into ${who}`, 'Get up and go round it', false, 1600);
   }
+  function laneClear(l) {
+    return !obs.live.some(o => !o.cleared && (o.wide || Math.abs(o.x - LANES[l]) < 1.0) && o.d + o.len > R.dist - 0.5 && o.d < R.dist + 4);
+  }
+  function sidestep() {
+    const opts = [R.lane - 1, R.lane + 1].filter(l => l >= 0 && l <= 2).sort(() => Math.random() - 0.5);
+    const l = opts.find(laneClear) ?? opts.find(l => !obs.live.some(o => !o.cleared && o.kind === 'block' && Math.abs(o.x - LANES[l]) < 1.0 && o.d + o.len > R.dist - 0.5 && o.d < R.dist + 1.5));
+    if (l == null) return;
+    R.prevLane = R.lane; R.lane = l; R.moving = true; R.blockedT = 0; A.lane();
+  }
   function collide() {
     for (const ob of obs.live) {
       if (ob.cleared) continue;
@@ -518,7 +532,7 @@ function startGame() {
       if (ob.kind !== 'block' && depth > 0.6) continue; // already past its front edge (landed on it): let it go
       if (!ob.hit && R.inv <= 0 && (R.speed > 0.8 || ob.speed || R.air)) crash(ob);
       // hold position in front of it: you have to switch lanes (or jump / duck) to get past
-      if (!ob.cleared) { R.dist = Math.min(R.dist, near - 0.36); R.speed = 0; R.blockedT += 1 / 60 }
+      if (!ob.cleared) { R.dist = Math.min(R.dist, near - 0.36); R.speed = 0; R.isBlocked = true }
     }
   }
 
@@ -645,10 +659,13 @@ function startGame() {
       R.speed += clamp(target - R.speed, -4.5 * dt, (R.speed < 3 ? 7 : 5) * dt);
       R.dist += R.speed * dt;
       // nudges
-      R.blockedT = Math.max(0, R.blockedT - dt * 0.5);
+      // time spent pressed against something (frame-rate independent)
+      R.blockedT = R.isBlocked ? R.blockedT + dt : Math.max(0, R.blockedT - dt * 2); R.isBlocked = false;
       if (!auto && R.speed < 0.5 && R.crashT <= 0) R.stoodT += dt; else R.stoodT = 0;
       let nud = '';
-      if (R.blockedT > 0.4 && R.crashT <= 0) nud = 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
+      if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
+      // never stay stuck: after a moment the runner side-steps into the nearest clear lane
+      if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
       h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
