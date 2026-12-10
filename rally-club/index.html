@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d1a1c">
+<title>Rally Club: tennis with your phone as the racket</title>
+<meta name="description" content="A 3D tennis game you play by swinging your phone like a racket. Singles or doubles, against the computer or with a friend on your team. Your phone buzzes when you hit the ball.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rally Club: swing your phone, hit the ball">
+<meta property="og:description" content="3D tennis on your TV or laptop. Your phone is the racket and buzzes on every hit. Singles or doubles, with a friend on your team.">
+<meta property="og:url" content="https://jayantai-dev.github.io/motiongaming/rally-club/">
+<meta property="og:image" content="https://jayantai-dev.github.io/motiongaming/rally-club/og-cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+<style>
+:root{--acc:#5fd6c8;--acc2:#2aa597;--ink:#eef4f1;--mut:#a9bbb6;--bg:#0d1a1c;--card:rgba(13,26,28,.78);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hide{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 22px;border-radius:14px;font-weight:650;font-size:17px;background:var(--acc);color:#06201d;min-height:52px}
+.btn.ghost{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:9px 14px;min-height:40px;font-size:15px;border-radius:11px}
+.btn:active{transform:scale(.98)}
+.layer{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+/* home: title and two buttons over the live court */
+#home{background:linear-gradient(180deg,rgba(8,18,20,.55) 0%,rgba(8,18,20,.05) 38%,rgba(8,18,20,.05) 55%,rgba(8,18,20,.75) 100%);justify-content:space-between}
+#home h1{margin:6vh 0 0;font-size:clamp(40px,8vw,76px);letter-spacing:-.02em;font-weight:800;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+#home h1 span{color:var(--acc)}
+#home .tag{margin:6px 0 0;color:#d9e6e2;font-size:clamp(15px,2.2vw,19px);text-align:center}
+#home .acts{display:flex;flex-direction:column;gap:12px;align-items:center;width:min(380px,100%);margin-bottom:3vh}
+#home .acts .btn{width:100%}
+#home .row{display:flex;gap:10px;justify-content:center}
+.sheet{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,12,13,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:16px;z-index:20}
+.panel{background:#11211f;border:1px solid var(--line);border-radius:20px;padding:22px;width:min(460px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.panel h2{margin:0 0 4px;font-size:22px}
+.panel p{margin:4px 0 14px;color:var(--mut);font-size:15px;line-height:1.45}
+.lbl{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin:16px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:15px}
+.chip.on{background:var(--acc);color:#06201d;border-color:var(--acc);font-weight:650}
+.panel .go{display:flex;gap:10px;margin-top:20px}
+.panel .go .btn{flex:1}
+ol.how{margin:6px 0 0;padding-left:20px;color:#d6e2de;line-height:1.55;font-size:15px}
+ol.how li{margin-bottom:6px}
+/* lobby on the big screen */
+#lobby .code{font-size:clamp(54px,10vw,96px);font-weight:800;letter-spacing:.12em;color:var(--acc);margin:4px 0}
+#lobby .url{font-size:15px;color:var(--mut);word-break:break-all}
+.slots{display:flex;gap:10px;margin:14px 0 4px}
+.slot{flex:1;border:1px dashed var(--line);border-radius:14px;padding:12px;font-size:15px;color:var(--mut)}
+.slot.ok{border-style:solid;border-color:var(--acc);color:var(--ink)}
+.slot b{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:2px}
+/* in-game HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#board{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));background:rgba(9,20,21,.72);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#board .r{display:flex;align-items:center;gap:10px;padding:7px 12px;font-size:16px}
+#board .r+.r{border-top:1px solid var(--line)}
+#board .n{min-width:92px;display:flex;align-items:center;gap:6px}
+#board .dot{width:7px;height:7px;border-radius:50%;background:transparent}
+#board .dot.on{background:#e3ef6a}
+#board .g{min-width:18px;text-align:center;color:var(--mut)}
+#board .p{min-width:30px;text-align:center;font-weight:700;color:var(--acc)}
+#call{position:absolute;left:50%;top:14%;transform:translateX(-50%);font-size:clamp(22px,3.6vw,38px);font-weight:800;letter-spacing:.02em;text-shadow:0 2px 14px rgba(0,0,0,.5);opacity:0;transition:opacity .25s;white-space:nowrap}
+#call.on{opacity:1}
+#timing{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);font-size:20px;font-weight:700;padding:6px 14px;border-radius:999px;background:rgba(9,20,21,.6);opacity:0;transition:opacity .2s}
+#timing.on{opacity:1}
+#hint{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:14px;color:#dfe9e6;background:rgba(9,20,21,.55);padding:7px 12px;border-radius:10px;white-space:nowrap}
+#tools{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto}
+#tools button{width:42px;height:42px;border-radius:12px;background:rgba(9,20,21,.6);border:1px solid var(--line);font-size:18px}
+#joinchip{position:absolute;right:max(12px,env(safe-area-inset-right));top:64px;font-size:13px;color:var(--mut);background:rgba(9,20,21,.6);padding:6px 10px;border-radius:9px}
+/* phone controller */
+#pad{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 0%,#17312e,#0b1617);display:flex;flex-direction:column;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));gap:14px}
+#pad .top{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--mut)}
+#pad .score{font-size:20px;font-weight:700;color:var(--ink);text-align:center;min-height:26px}
+#pad .msg{font-size:16px;color:#d4e2de;text-align:center;min-height:22px}
+#swingzone{flex:1;border-radius:24px;border:1px solid var(--line);background:rgba(255,255,255,.03);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;user-select:none;-webkit-user-select:none;touch-action:none}
+#swingzone .big{font-size:26px;font-weight:800}
+#swingzone .sub{font-size:15px;color:var(--mut);line-height:1.4}
+#swingzone.flash{background:rgba(95,214,200,.22)}
+#racketviz{width:120px;height:120px}
+#pad .row{display:flex;gap:10px}
+#pad .row .btn{flex:1}
+#cal{position:fixed;inset:0;background:#0b1617;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;gap:16px;z-index:5}
+#cal h2{margin:0;font-size:24px}
+#cal p{margin:0;color:var(--mut);font-size:16px;line-height:1.5;max-width:360px}
+#cal svg{width:200px;height:150px}
+#rotate{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:18px;color:var(--mut)}
+@media (max-width:560px){#board .r{font-size:14px;padding:6px 10px}#board .n{min-width:70px}#hint{font-size:12px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- home -->
+<div id="home" class="layer">
+  <div style="text-align:center">
+    <h1>Rally <span>Club</span></h1>
+    <p class="tag">Tennis where your phone is the racket.</p>
+  </div>
+  <div class="acts">
+    <button class="btn" id="bBig">Play on a big screen</button>
+    <button class="btn ghost" id="bHere">Play on this device</button>
+    <div class="row">
+      <button class="btn ghost small" id="bJoin">Join with a code</button>
+      <button class="btn ghost small" id="bHow">How to play</button>
+    </div>
+  </div>
+</div>
+
+<!-- match setup -->
+<div id="setup" class="sheet hide">
+  <div class="panel">
+    <h2 id="setupTitle">New match</h2>
+    <div class="lbl">Match</div>
+    <div class="chips" id="cMode"></div>
+    <div class="lbl">Computer level</div>
+    <div class="chips" id="cDiff"></div>
+    <div class="lbl">Length</div>
+    <div class="chips" id="cLen"></div>
+    <div class="go"><button class="btn ghost" data-close>Back</button><button class="btn" id="bSetupGo">Continue</button></div>
+  </div>
+</div>
+
+<!-- lobby (big screen) -->
+<div id="lobby" class="sheet hide">
+  <div class="panel" style="text-align:center">
+    <h2>Join from your phone</h2>
+    <p>Open this page on your phone and tap <b>Join with a code</b>, or open the link.</p>
+    <div class="code" id="lCode">····</div>
+    <div class="url" id="lUrl"></div>
+    <div class="slots"><div class="slot" id="slot0"><b>Player 1</b><span>Waiting…</span></div><div class="slot" id="slot1"><b>Player 2</b><span>Not needed</span></div></div>
+    <p id="lInfo" style="margin-top:10px"></p>
+    <div class="go"><button class="btn ghost" data-close>Back</button><button class="btn" id="bLobbyGo">Start match</button></div>
+  </div>
+</div>
+
+<!-- join (phone) -->
+<div id="joinS" class="sheet hide">
+  <div class="panel">
+    <h2>Join a big screen</h2>
+    <p>Type the four letters shown on the TV or laptop.</p>
+    <input id="jCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:100%;font-size:34px;letter-spacing:.3em;text-align:center;text-transform:uppercase;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink)">
+    <p id="jErr" style="color:#ffb4a8;min-height:20px"></p>
+    <div class="go"><button class="btn ghost" data-close>Back</button><button class="btn" id="bJoinGo">Join</button></div>
+  </div>
+</div>
+
+<!-- how to play -->
+<div id="howS" class="sheet hide">
+  <div class="panel">
+    <h2>How to play</h2>
+    <ol class="how">
+      <li>Open Rally Club on a TV or laptop and choose <b>Play on a big screen</b>. Each player joins from a phone with the code.</li>
+      <li>Hold your phone like a racket handle, point it at the screen and tap <b>Ready</b>.</li>
+      <li>Your player runs to the ball for you. <b>Swing your phone</b> when the ball reaches your player. Your player swings the way you do, and your phone buzzes when you hit it.</li>
+      <li>Timing aims the shot: swing a little early to go cross-court, a little late to go down the line. Swing harder for pace, or gently for a lob.</li>
+      <li>To serve, wait for the toss and swing as the ball drops.</li>
+    </ol>
+    <p style="margin-top:12px">No phone? On a laptop press <b>Space</b> (hold <b>Shift</b> for a lob). On a phone alone, tap the screen to swing.</p>
+    <p>Hold the phone firmly or use a wrist strap, and keep clear of people and things around you.</p>
+    <div class="go"><button class="btn" data-close>Got it</button></div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hide">
+  <div id="board"><div class="r"><span class="n"><i class="dot" id="d0"></i><span id="n0">You</span></span><span class="g" id="g0">0</span><span class="p" id="p0">0</span></div><div class="r"><span class="n"><i class="dot" id="d1"></i><span id="n1">CPU</span></span><span class="g" id="g1">0</span><span class="p" id="p1">0</span></div></div>
+  <div id="call"></div>
+  <div id="timing"></div>
+  <div id="hint"></div>
+  <div id="tools"><button id="bSound" title="Sound">♪</button><button id="bQuit" title="Leave match">✕</button></div>
+  <div id="joinchip" class="hide"></div>
+</div>
+
+<!-- end of match -->
+<div id="endS" class="sheet hide">
+  <div class="panel" style="text-align:center">
+    <h2 id="eTitle">Game, set and match</h2>
+    <p id="eSub"></p>
+    <div class="go"><button class="btn ghost" id="bEndHome">Home</button><button class="btn" id="bAgain">Play again</button></div>
+  </div>
+</div>
+
+<!-- phone controller -->
+<div id="pad" class="hide">
+  <div class="top"><span id="padWho">Player 1</span><span id="padLink">Connected</span></div>
+  <div class="score" id="padScore"></div>
+  <div class="msg" id="padMsg">Waiting for the match to start</div>
+  <div id="swingzone"><svg id="racketviz" viewBox="-60 -60 120 120"><g id="rv"><ellipse cx="0" cy="-22" rx="17" ry="22" fill="none" stroke="#5fd6c8" stroke-width="5"/><line x1="0" y1="0" x2="0" y2="38" stroke="#5fd6c8" stroke-width="7" stroke-linecap="round"/></g></svg><div class="big">Swing your phone</div><div class="sub">or tap here to swing</div></div>
+  <div class="row"><button class="btn ghost small" id="bRecal">Point at screen again</button><button class="btn ghost small" id="bPadStart">Start</button></div>
+</div>
+<div id="cal" class="hide">
+  <svg viewBox="0 0 200 150"><rect x="0" y="8" width="96" height="62" rx="6" fill="none" stroke="#a9bbb6" stroke-width="3"/><rect x="38" y="70" width="20" height="10" fill="#a9bbb6"/><rect x="112" y="70" width="22" height="70" rx="5" transform="rotate(-70 123 105)" fill="none" stroke="#5fd6c8" stroke-width="3"/><path d="M104 96 L92 90" stroke="#5fd6c8" stroke-width="3" stroke-linecap="round"/></svg>
+  <h2 id="calT">Hold it like a racket</h2>
+  <p id="calP">Hold the bottom of your phone like a racket handle, screen facing sideways, and point the top of the phone at the big screen.</p>
+  <button class="btn" id="bCal" style="min-width:220px">Ready</button>
+  <p id="calErr" style="color:#ffb4a8;min-height:20px"></p>
+</div>
+<div id="rotate">Turn your phone sideways for the best view.</div>
+
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
