@@ -2,12 +2,15 @@
 // fixed range of slots in a handful of instanced meshes, so recycling a chunk only rewrites matrices.
 import * as THREE from 'three';
 import { rng, pathX, pathY, pathParams } from './path.js';
+import { terrainH } from './terrain.js';
 
 export const L = 40;                       // chunk length in metres
 const ROADS = [-112, -64, 60, 106];       // long avenues that run the whole way (x centre, 10 m wide)
 const PALETTE = ['#d9a39c', '#7cb8ae', '#e2c475', '#e9e3d6', '#98b2d9', '#c98a66', '#b7afa2', '#8fbd88', '#d4bfe6', '#f0d9b0', '#c7d6d0', '#e6a8b8']
   .map(c => new THREE.Color(c));
 const WARM = new THREE.Color(1.0, 0.62, 0.3), TUBE = new THREE.Color(0.85, 1.0, 0.92);
+// Tibetan prayer flags: blue, white, red, green, yellow
+const FLAGS = ['#2a5ad8', '#e8e8e8', '#d8282a', '#2a9a3a', '#f0c020'].map(c => new THREE.Color(c).multiplyScalar(0.8));
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -143,6 +146,24 @@ function kiteGeometry() {
   return g;
 }
 
+function palmCrown() {
+  const pos = [];
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2 + (i % 2) * 0.2, ca = Math.cos(a), sa = Math.sin(a), px = -sa, pz = ca;
+    const L = 3.4, segs = 4;
+    let prev = null;
+    for (let j = 0; j <= segs; j++) {
+      const t = j / segs, w = 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.08));
+      const c = [ca * L * t, 0.5 * t - 1.9 * t * t, sa * L * t];
+      const l = [c[0] + px * w, c[1], c[2] + pz * w], rr = [c[0] - px * w, c[1], c[2] - pz * w];
+      if (prev) pos.push(...prev[0], ...prev[1], ...l, ...prev[1], ...rr, ...l);
+      prev = [l, rr];
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  return g;
+}
+
 export function makeCity(scene, opts) {
   const NCH = opts.chunks, time = opts.time;
   const group = new THREE.Group(); scene.add(group);
@@ -188,8 +209,37 @@ export function makeCity(scene, opts) {
   const signS = new Slots(signMesh, 14, NCH, signAttr); group.add(signMesh);
 
   const coneG = new THREE.ConeGeometry(1, 1, 8); coneG.translate(0, 0.5, 0);
-  const coneMesh = new THREE.InstancedMesh(coneG, new THREE.MeshStandardMaterial({ color: 0xc98a5c, roughness: 0.6 }), 3 * NCH);
-  const coneS = new Slots(coneMesh, 3, NCH); group.add(coneMesh);
+  const CONE = 90;
+  const coneMesh = new THREE.InstancedMesh(coneG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 }), CONE * NCH);
+  coneMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CONE * NCH * 3), 3);
+  const coneS = new Slots(coneMesh, CONE, NCH); group.add(coneMesh);
+  // nature: trunks, palm crowns, rocks/bushes, round things (balloons, tree crowns, domes)
+  const trunkG = new THREE.CylinderGeometry(0.7, 1, 1, 7); trunkG.translate(0, 0.5, 0);
+  const TRUNK = 60;
+  const trunkMesh = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), TRUNK * NCH);
+  trunkMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(TRUNK * NCH * 3), 3);
+  const trunkS = new Slots(trunkMesh, TRUNK, NCH); group.add(trunkMesh);
+  const crownMesh = new THREE.InstancedMesh(palmCrown(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide }), 40 * NCH);
+  crownMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(40 * NCH * 3), 3);
+  const crownS = new Slots(crownMesh, 40, NCH); group.add(crownMesh);
+  const ROCK = 50;
+  const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), ROCK * NCH);
+  rockMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ROCK * NCH * 3), 3);
+  const rockS = new Slots(rockMesh, ROCK, NCH); group.add(rockMesh);
+  const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, emissive: 0xffffff, emissiveIntensity: 0.0 });
+  ballMat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLy = position.y;');
+    // balloons glow from the burner below: lower half lit warm
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLy;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = diffuseColor.rgb * vec3(1.0,0.7,0.4) * smoothstep(0.2,-1.0,vLy) * uGlow;')
+      .replace('void main() {', 'uniform float uGlow;\nvoid main() {');
+    sh.uniforms.uGlow = ballGlow;
+  };
+  const ballGlow = { value: 0 };
+  const BALL = 16;
+  const ballMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), ballMat, BALL * NCH);
+  ballMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BALL * NCH * 3), 3);
+  const ballS = new Slots(ballMesh, BALL, NCH); group.add(ballMesh);
 
   const kiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.12 });
   kiteMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;') };
@@ -291,16 +341,16 @@ export function makeCity(scene, opts) {
   const wallMesh = new THREE.InstancedMesh(boxG, new THREE.MeshStandardMaterial({ color: 0x5a5a60, roughness: 0.7 }), 12 * NCH);
   const wallS = new Slots(wallMesh, 12, NCH); group.add(wallMesh);
   // the Arabian Sea: a reflective plane with rolling waves, cut along the shoreline
-  const pathU = { value: new THREE.Vector3() };
+  const pathU = { value: new THREE.Vector3() }, cutU = { value: 1 };
   const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 1, 1), new THREE.MeshStandardMaterial({ color: 0x07101e, roughness: 0.06, metalness: 0.0, envMapIntensity: 1.7 }));
   water.material.onBeforeCompile = sh => {
-    sh.uniforms.uTime = time; sh.uniforms.uP = pathU;
+    sh.uniforms.uTime = time; sh.uniforms.uP = pathU; sh.uniforms.uCut = cutU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix*vec4(position,1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP; uniform float uTime; uniform vec3 uP;
+      varying vec3 vWP; uniform float uTime, uCut; uniform vec3 uP;
       float pathXs(float s){ float k = clamp(s/400.,0.,1.); return k*(17.*sin(s*0.0058+uP.x)+11.*sin(s*0.0131+uP.y)+4.*sin(s*0.029+uP.z)); }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (vWP.x < pathXs(-vWP.z) + 26.2) discard;`)
+      if (uCut > 0.5 && vWP.x < pathXs(-vWP.z) + 26.2) discard;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
         vec2 p = vWP.xz; vec2 gr = vec2(0.);
@@ -330,14 +380,18 @@ export function makeCity(scene, opts) {
     const ch = { k, slot, s0, s1, boxes: [], hazards: [], lanterns: [], pages: [], updraft: null, kites: [], cars: [] };
     const diff = Math.min(1, k / 90);   // 0 → 1 over ~3.6 km
     const grace = k < 3;
-    [bS, tS, beadS, signS, coneS, kiteS, lanS, pageS, shaftS, wallS].forEach(s => s.begin(slot));
+    [bS, tS, beadS, signS, coneS, kiteS, lanS, pageS, shaftS, wallS, trunkS, crownS, rockS, ballS].forEach(s => s.begin(slot));
     let hN = 0, lampN = 0, wN = 0, kN = 0;
     const hb = slot * HALO, lb = slot * LAMP, wb = slot * WSEG * 2, kb = slot * KSEG * 2;
     const halo3 = (p, c) => { if (hN >= HALO) return -1; const i = hb + hN++; haloPos.set([p.x, p.y, p.z], i * 3); haloCol.set([c.r, c.g, c.b], i * 3); return i };
     const lamp3 = (x, y, z, c) => { if (lampN >= LAMP) return; const i = lb + lampN++; lampPos.set([x, y, z], i * 3); lampCol.set([c.r, c.g, c.b], i * 3) };
     const seg = (a, b) => { if (wN >= WSEG) return; const i = (wb + wN * 2) * 3; wirePos.set([a.x, a.y, a.z, b.x, b.y, b.z], i); wN++ };
     const roofs = [];
+    const B = TH.biome || 0;
+    const gh = (x, z) => B ? terrainH(B, x, z) : 0;
 
+    if (B) buildNature();
+    else {
     // --- buildings
     const narrow = 10 - 3 * diff;
     let s = s0;
@@ -398,7 +452,7 @@ export function makeCity(scene, opts) {
         // temple shikhara on some roofs away from the line
         if (dx > 26 && h < 30 && bw > 7 && d > 7 && r() < 0.05) {
           const th = rr(7, 11);
-          _m.compose(_v.set(cx, h, z), _q.identity(), _s.set(2.8, th, 2.8)); coneS.add(_m);
+          _m.compose(_v.set(cx, h, z), _q.identity(), _s.set(2.8, th, 2.8)); coneS.add(_m, _c.set(0xc98a5c));
           lamp3(cx, h + th + 0.8, z, new THREE.Color(1.6, 0.6, 0.1));
           lamp3(cx + 2.5, h + 0.8, z + 2.5, new THREE.Color(1.2, 0.7, 0.2));
         }
@@ -441,6 +495,7 @@ export function makeCity(scene, opts) {
       const multi = r() < 0.6, base = new THREE.Color().setHSL(r(), 0.9, 0.6);
       stringLights(pa, pb, 1.4, multi, base, 0.13, false);
     }
+    } // city
 
     // --- hazards on the line
     const hazardStr = !grace && r() < 0.3 + 0.45 * diff;
@@ -452,17 +507,18 @@ export function makeCity(scene, opts) {
       const half = rr(26, 40), sag = rr(2, 3.5);
       const skew = rr(-0.35, 0.35);
       const pa = new THREE.Vector3(px - half, cy + sag, -ss - half * skew), pb = new THREE.Vector3(px + half, cy + sag, -ss + half * skew);
-      const pts = stringLights(pa, pb, 1.3, r() < 0.5, new THREE.Color(1.6, 0.85, 0.35), 0.2, true, sag);
+      const pts = B === 2 ? stringLights(pa, pb, 0.9, false, null, 0.3, true, sag, FLAGS) : stringLights(pa, pb, 1.3, r() < 0.5, new THREE.Color(1.6, 0.85, 0.35), 0.2, true, sag);
       ch.hazards.push({ type: 'wire', pts });
       // posts at both ends so the line reads clearly
-      for (const p of [pa, pb]) { _m.compose(_v.set(p.x, 0, p.z), _q.identity(), _s.set(0.35, p.y + 0.5, 0.35)); bS.add(_m, _c.set(0x1a1a1a), 0.5) }
+      for (const p of [pa, pb]) { const g0 = Math.max(0, gh(p.x, p.z)) - 1; _m.compose(_v.set(p.x, g0, p.z), _q.identity(), _s.set(0.35, p.y + 0.5 - g0, 0.35)); bS.add(_m, _c.set(B === 2 ? 0x6b4a2a : 0x1a1a1a), 0.5) }
     }
     const nk = grace ? 0 : Math.floor(rr(0, 1.4 + 2.2 * diff));
     for (let i = 0; i < nk && i < KPER; i++) {
       const ss = rr(s0, s1), px = pathX(ss), py = pathY(ss);
       const kx = px + (r() < 0.5 ? -1 : 1) * rr(2.5, 14), ky = py + rr(-5, 7);
       const col = new THREE.Color().setHSL(r(), 0.85, 0.55);
-      const anchor = new THREE.Vector3(kx + rr(-25, 25), rr(12, 22), -ss + rr(15, 40));
+      const ax = kx + rr(-25, 25), az = -ss + rr(15, 40);
+      const anchor = new THREE.Vector3(ax, B ? Math.max(0, gh(ax, az)) + 1.5 : rr(12, 22), az);
       const kite = { base: new THREE.Vector3(kx, ky, -ss), anchor, ph: r() * 6.28, amp: rr(1, 2.8), col, slot: -1, pos: new THREE.Vector3(kx, ky, -ss), kb: kb + kN * 2, kseg: 6 };
       kite.slot = kiteS.add(ZERO, col);
       kN += 6;
@@ -474,8 +530,8 @@ export function makeCity(scene, opts) {
     if (wantUp || k === 5) {
       lastUp = k;
       const ss = rr(s0 + 8, s1 - 8), px = pathX(ss) + rr(-6, 6), py = pathY(ss);
-      let top = 6;
-      for (const b of ch.boxes) if (px > b[0] && px < b[1] && -ss > b[3] && -ss < b[4]) top = Math.max(top, b[2]);
+      let top = B ? Math.max(0.3, gh(px, -ss)) : 6;
+      if (!B) for (const b of ch.boxes) if (px > b[0] && px < b[1] && -ss > b[3] && -ss < b[4]) top = Math.max(top, b[2]);
       const h1 = py + 12 - top;
       ch.updraft = { x: px, z: -ss, y0: top, y1: py + 12, r: 5 };
       _m.compose(_v.set(px, top, -ss), _q.identity(), _s.set(4.4, h1, 4.4)); shaftS.add(_m);
@@ -518,15 +574,142 @@ export function makeCity(scene, opts) {
     for (let i = lampN; i < LAMP; i++) lampPos.set([0, -9999, 0], (lb + i) * 3);
     for (let i = wN; i < WSEG; i++) wirePos.fill(0, (wb + i * 2) * 3, (wb + i * 2 + 2) * 3);
     for (let i = kN; i < KSEG; i++) kstrPos.fill(0, (kb + i * 2) * 3, (kb + i * 2 + 2) * 3);
-    [bS, tS, beadS, signS, coneS, kiteS, lanS, pageS, shaftS, wallS].forEach(s => s.end());
+    [bS, tS, beadS, signS, coneS, kiteS, lanS, pageS, shaftS, wallS, trunkS, crownS, rockS, ballS].forEach(s => s.end());
     haloG.attributes.position.needsUpdate = haloG.attributes.color.needsUpdate = true;
     lampG.attributes.position.needsUpdate = lampG.attributes.color.needsUpdate = true;
     wireG.attributes.position.needsUpdate = true;
     upG.attributes.aBase.needsUpdate = upG.attributes.aRnd.needsUpdate = upG.attributes.aH.needsUpdate = true;
     return ch;
 
+    // --- outside the city: each sky's own landscape
+    function buildNature() {
+      const night = TH.lit > 1;
+      const tree = (x, z, kind, near) => {
+        const g = gh(x, z);
+        if (g < 0.4 && kind !== 'boat') return;
+        if (kind === 'pine') {
+          const h = rr(7, 14), w = h * rr(0.26, 0.34);
+          _c.setRGB(0.07, rr(0.13, 0.18), 0.09);
+          coneS.add(_m.compose(_v.set(x, g + h * 0.18, z), _q.identity(), _s.set(w, h, w)), _c);
+          coneS.add(_m.compose(_v.set(x, g + h * 0.5, z), _q.identity(), _s.set(w * 0.75, h * 0.7, w * 0.75)), _c);
+          trunkS.add(_m.compose(_v.set(x, g - 0.5, z), _q.identity(), _s.set(0.35, h * 0.3, 0.35)), _c.setRGB(0.2, 0.13, 0.08));
+          if (near) ch.boxes.push([x - w * 0.7, x + w * 0.7, g + h * 1.12, z - w * 0.7, z + w * 0.7]);
+        } else if (kind === 'palm') {
+          const h = rr(9, 15), lean = rr(-0.35, 0.35), dir = rr(0, 6.28);
+          _q.setFromEuler(new THREE.Euler(Math.cos(dir) * lean, 0, Math.sin(dir) * lean));
+          trunkS.add(_m.compose(_v.set(x, g - 0.3, z), _q, _s.set(0.28, h, 0.28)), _c.setRGB(0.22, 0.2, 0.17));
+          const top = new THREE.Vector3(0, h, 0).applyQuaternion(_q).add(_v.set(x, g - 0.3, z));
+          crownS.add(_m.compose(top, new THREE.Quaternion().setFromAxisAngle(UP, rr(0, 6.28)), _s.setScalar(rr(1.1, 1.5))), _c.setRGB(0.16, rr(0.3, 0.4), 0.1));
+          if (near) { ch.boxes.push([top.x - 3, top.x + 3, top.y + 0.8, top.z - 3, top.z + 3]); ch.boxes.push([x - 0.6, x + 0.6, top.y, z - 0.6, z + 0.6]) }
+          return top;
+        } else if (kind === 'khejri') {
+          const h = rr(3, 5);
+          trunkS.add(_m.compose(_v.set(x, g - 0.3, z), _q.identity(), _s.set(0.25, h, 0.25)), _c.setRGB(0.25, 0.18, 0.12));
+          ballS.add(_m.compose(_v.set(x, g + h, z), _q.identity(), _s.set(rr(2, 3), rr(1.2, 1.8), rr(2, 3))), _c.setRGB(0.12, 0.17, 0.08));
+        } else if (kind === 'rock') {
+          const sc = rr(1.5, 5);
+          rockS.add(_m.compose(_v.set(x, g + sc * 0.2, z), _q.setFromEuler(new THREE.Euler(r(), r() * 6, r())), _s.set(sc, sc * rr(0.5, 1), sc * rr(0.7, 1.2))), _c.setRGB(0.45, 0.33, 0.24));
+        }
+      };
+      const house = (x, z, w, d, h, col, near, flat) => {
+        const lo = flat ?? Math.min(gh(x - w / 2, z - d / 2), gh(x + w / 2, z - d / 2), gh(x - w / 2, z + d / 2), gh(x + w / 2, z + d / 2), gh(x, z));
+        const g = flat ?? gh(x, z) * 0.3 + lo * 0.7; h += g - lo;
+        bS.add(_m.compose(_v.set(x, lo - 0.5, z), _q.identity(), _s.set(w, h + 0.5, d)), col, r());
+        if (near) ch.boxes.push([x - w / 2, x + w / 2, lo + h, z - d / 2, z + d / 2]);
+        return lo + h;
+      };
+      const step = (a, b, fn) => { for (let ss = s0 + rr(0, a); ss < s1; ss += rr(a, b)) fn(ss) };
+      const narrow = 10 - 3 * diff;
+
+      if (B === 1) { // Thar desert at night
+        step(4, 9, ss => { const px = pathX(ss); for (let k = 0; k < 2; k++) { const x = px + (r() < 0.5 ? -1 : 1) * rr(16, 170); tree(x, -ss + rr(-3, 3), r() < 0.8 ? 'rock' : 'khejri') } });
+        if (r() < 0.45) { // a camp: tents around a fire
+          const ss = rr(s0, s1), side = r() < 0.5 ? -1 : 1, cx = pathX(ss) + side * rr(30, 90), cz = -ss, g = gh(cx, cz);
+          for (let i = 0; i < 4; i++) { const a = i * 1.6 + r(); const tx = cx + Math.cos(a) * 7, tz = cz + Math.sin(a) * 7;
+            coneS.add(_m.compose(_v.set(tx, gh(tx, tz) - 0.3, tz), _q.identity(), _s.set(2.6, 4, 2.6)), _c.setRGB(rr(0.7, 0.9), rr(0.5, 0.7), 0.4)) }
+          lamp3(cx, g + 1, cz, new THREE.Color(1.8, 0.6, 0.15)); halo3(new THREE.Vector3(cx, g + 1, cz), new THREE.Color(1.4, 0.5, 0.12));
+        }
+        if (k % 7 === 2) { // a fort on a far dune
+          const side = r() < 0.5 ? -1 : 1, ss = rr(s0, s1), fx = pathX(ss) + side * rr(110, 150), fz = -ss, g = gh(fx, fz);
+          house(fx, fz, 40, 26, 16, _c.setRGB(0.72, 0.5, 0.32), false, g);
+          for (const [ox, oz] of [[-20, -13], [20, -13], [-20, 13], [20, 13]]) { trunkS.add(_m.compose(_v.set(fx + ox, g - 1, fz + oz), _q.identity(), _s.set(3.6, 22, 3.6)), _c.setRGB(0.7, 0.48, 0.3)); lamp3(fx + ox, g + 22, fz + oz, new THREE.Color(1.6, 0.7, 0.2)) }
+          house(fx, fz, 14, 12, 26, _c.setRGB(0.68, 0.46, 0.3), false, g);
+        }
+        if (!grace && r() < 0.28 + 0.2 * diff) { // hot-air balloon near the line
+          const ss = rr(s0 + 5, s1 - 5), px = pathX(ss), py = pathY(ss);
+          const bx = px + (r() < 0.5 ? -1 : 1) * rr(7, 16), by = py + rr(-5, 6), R = rr(5, 7);
+          ballS.add(_m.compose(_v.set(bx, by, -ss), _q.identity(), _s.set(R, R * 1.15, R)), _c.setHSL(r(), 0.75, 0.5));
+          trunkS.add(_m.compose(_v.set(bx, by - R * 1.15 - 2.2, -ss), _q.identity(), _s.set(1, 1.4, 1)), _c.setRGB(0.35, 0.22, 0.12));
+          lamp3(bx, by - R * 1.15 - 0.6, -ss, new THREE.Color(1.8, 0.8, 0.25));
+          ch.hazards.push({ type: 'ball', c: new THREE.Vector3(bx, by, -ss), r: R * 1.05 });
+        }
+        if (!grace && r() < 0.25) { // a sandstone pillar to weave around
+          const ss = rr(s0, s1), x = pathX(ss) + (r() < 0.5 ? -1 : 1) * rr(6, 12), z = -ss, g = gh(x, z), h = pathY(ss) + rr(-2, 8) - g;
+          rockS.add(_m.compose(_v.set(x, g + h / 2, z), _q.setFromAxisAngle(UP, r() * 6), _s.set(2.6, h / 2 + 1, 2.6)), _c.setRGB(0.5, 0.34, 0.24));
+          ch.boxes.push([x - 2.4, x + 2.4, g + h, z - 2.4, z + 2.4]);
+        }
+      } else if (B === 2) { // Himalayan valley at dawn
+        step(1.2, 2.6, ss => { const px = pathX(ss);
+          for (let k2 = 0; k2 < 2; k2++) { const side = r() < 0.5 ? -1 : 1, d = rr(13, 150), x = px + side * d; if (gh(x, -ss) < 44) tree(x, -ss + rr(-1, 1), 'pine', d < 30) } });
+        for (let i = 0; i < 4; i++) { const ss = rr(s0, s1), side = r() < 0.5 ? -1 : 1, x = pathX(ss) + side * rr(26, 90), z = -ss;
+          house(x, z, rr(5, 8), rr(5, 7), rr(4, 7), _c.copy(PALETTE[Math.floor(r() * PALETTE.length)]), false) }
+        if (r() < 0.18) { const ss = rr(s0, s1), side = r() < 0.5 ? -1 : 1, x = pathX(ss) + side * rr(40, 80), z = -ss;
+          const top = house(x, z, 16, 12, 9, _c.setRGB(0.85, 0.75, 0.55), false);
+          coneS.add(_m.compose(_v.set(x, top, z), _q.identity(), _s.set(4, 6, 4)), _c.setRGB(0.85, 0.6, 0.2));
+          lamp3(x, top + 6.5, z, new THREE.Color(1.6, 1.0, 0.4)) }
+      } else if (B === 3) { // Kerala backwaters at sunset
+        step(5, 8, ss => { const px = pathX(ss); for (const side of [-1, 1]) { const d = rr(16, 24); tree(px + side * d, -ss + rr(-2, 2), 'palm', d < 22 && !grace) } });
+        step(6, 10, ss => { const px = pathX(ss); const side = r() < 0.5 ? -1 : 1; tree(px + side * rr(30, 160), -ss, 'palm', false) });
+        for (let i = 0; i < 4; i++) { const ss = rr(s0, s1), side = r() < 0.5 ? -1 : 1, x = pathX(ss) + side * rr(32, 110), z = -ss;
+          house(x, z, rr(6, 9), rr(6, 8), rr(3.5, 5.5), _c.setRGB(rr(0.8, 0.95), rr(0.75, 0.9), rr(0.6, 0.8)), false) }
+        if (r() < 0.5) { const ss = rr(s0, s1), x = pathX(ss) + (r() < 0.5 ? -1 : 1) * rr(3, 9), z = -ss;
+          house(x, z, 3.4, 13, 3.2, _c.setRGB(0.35, 0.22, 0.12), false, -0.2);
+          lamp3(x, 3.6, z - 5, new THREE.Color(1.6, 0.9, 0.4)) }
+      } else if (B === 4) { // Goa beach
+        step(3.5, 7, ss => { const px = pathX(ss); tree(px + rr(-26, -6), -ss + rr(-2, 2), 'palm', !grace && r() < 0.6) });
+        step(6, 10, ss => { const px = pathX(ss); tree(px + rr(-140, -30), -ss, 'palm', false) });
+        if (r() < 0.55) { // a beach shack with fairy lights
+          const ss = rr(s0, s1), x = pathX(ss) + rr(-28, -14), z = -ss;
+          const top = house(x, z, 7, 6, 3.4, _c.setRGB(rr(0.4, 0.9), rr(0.3, 0.7), rr(0.2, 0.5)), false);
+          stringLights(new THREE.Vector3(x - 4, top + 0.6, z - 3.5), new THREE.Vector3(x + 4, top + 0.6, z + 3.5), 0.7, true, null, 0.12, false);
+          lamp3(x + 4, 1.8, z, new THREE.Color(1.6, 0.8, 0.35)) }
+        if (r() < 0.6) { const ss = rr(s0, s1), x = pathX(ss) + rr(0, 5), z = -ss; // fishing boat on the sand
+          bS.add(_m.compose(_v.set(x, 0.3, z), _q.setFromAxisAngle(UP, rr(-0.5, 0.5)), _s.set(1.8, 1.1, 6.5)), _c.setHSL(r(), 0.6, 0.45), 0.9) }
+        if (k % 9 === 4) { const ss = rr(s0, s1), x = pathX(ss) - rr(60, 90), z = -ss, g = gh(x, z); // lighthouse
+          trunkS.add(_m.compose(_v.set(x, g - 1, z), _q.identity(), _s.set(2.2, 26, 2.2)), _c.setRGB(0.92, 0.9, 0.86));
+          lamp3(x, g + 26, z, new THREE.Color(2, 1.8, 1.2)) }
+      } else if (B === 5) { // Varanasi ghats on Diwali
+        for (let i = 0; i < 14; i++) { const ss = rr(s0, s1); lamp3(pathX(ss) - rr(12, 60), 0.2, -ss, new THREE.Color(1.6, 0.7, 0.2)) } // floating diyas
+        step(2.5, 4, ss => { const px = pathX(ss); for (let st = 0; st < 3; st++) lamp3(px - 9 + rr(0, 18), Math.floor(rr(0, 11)) * 0.72 + 0.3, -ss, new THREE.Color(1.5, 0.75, 0.25)) });
+        if (r() < 0.6) { const ss = rr(s0, s1), x = pathX(ss) - rr(14, 40), z = -ss; bS.add(_m.compose(_v.set(x, -0.3, z), _q.setFromAxisAngle(UP, rr(-0.4, 0.4)), _s.set(2.4, 1.4, 8)), _c.setRGB(0.32, 0.2, 0.12), 0.9) }
+        // the old city above the steps
+        let s2 = s0;
+        while (s2 < s1 - 4) {
+          const depth = Math.min(rr(8, 13), s1 - s2); if (depth < 5) break;
+          const cs = s2 + depth / 2, px = pathX(cs), py = pathY(cs);
+          for (let x = px + 10; x < px + 170;) {
+            const w = rr(6, 12), cx = x + w / 2, dx = cx - px - w / 2;
+            let h = dx < 22 ? rr(5, Math.max(6, py - 22)) : r() < 0.15 ? rr(25, 40) : rr(8, 22);
+            h = Math.max(2, Math.round((h - 1) / 3.2)) * 3.2 + 1;
+            const top = house(cx, -cs, w - 0.8, depth - 0.8, h, _c.copy(PALETTE[Math.floor(r() * PALETTE.length)]).multiplyScalar(rr(0.85, 1.1)), dx < 40, 8.6);
+            if (dx > 25 && r() < 0.08) { coneS.add(_m.compose(_v.set(cx, top, -cs), _q.identity(), _s.set(2.6, rr(7, 11), 2.6)), _c.setRGB(0.85, 0.55, 0.3)); lamp3(cx, top + 10, -cs, new THREE.Color(1.8, 0.7, 0.15)) }
+            roofs.push({ cx, z: -cs, h: top, dx });
+            x += w;
+          }
+          s2 += depth;
+        }
+        const far = roofs.filter(f => f.dx > 12);
+        for (let i = 0; i < TH.beads && far.length > 2; i++) {
+          const a = far[Math.floor(r() * far.length)];
+          let b = null, bd = 1e9;
+          for (const f of far) { if (f === a) continue; const dd = Math.hypot(f.cx - a.cx, f.z - a.z); if (dd > 7 && dd < 26 && dd < bd) { bd = dd; b = f } }
+          if (b) stringLights(new THREE.Vector3(a.cx, a.h + 1.5, a.z), new THREE.Vector3(b.cx, b.h + 1.5, b.z), 1.3, r() < 0.6, new THREE.Color().setHSL(r() * 0.15, 1, 0.6), 0.13, false);
+        }
+      }
+    }
+
     // a sagging string of bulbs from a to b; returns sample points for collision
-    function stringLights(a, b, gap, multi, base, size, hazard, sagIn) {
+    function stringLights(a, b, gap, multi, base, size, hazard, sagIn, pal) {
       const len = a.distanceTo(b), n = Math.max(2, Math.floor(len / gap));
       const sag = sagIn ?? len * 0.08;
       const pts = [];
@@ -537,7 +720,7 @@ export function makeCity(scene, opts) {
         if (prev) seg(prev, p);
         prev = p;
         if (i % 3 === 0) pts.push(p.clone());
-        const c = multi ? _c.setHSL((i * 0.13) % 1, 1, 0.6).multiplyScalar(1.8) : _c.copy(base).multiplyScalar(hazard ? 1 : 1.6);
+        const c = pal ? _c.copy(pal[i % pal.length]) : multi ? _c.setHSL((i * 0.13) % 1, 1, 0.6).multiplyScalar(1.8) : _c.copy(base).multiplyScalar(hazard ? 1 : 1.6);
         beadS.add(_m.compose(p, _q.identity(), _s.setScalar(size)), c);
       }
       return pts;
@@ -549,7 +732,14 @@ export function makeCity(scene, opts) {
 
   return {
     group, chunks, ground,
-    setTheme(t) { TH = t; water.visible = !!t.sea },
+    setTheme(t) {
+      TH = t;
+      water.visible = !!t.sea || [3, 4, 5].includes(t.biome);
+      cutU.value = t.biome ? 0 : 1;
+      ground.visible = !t.biome;
+      ballGlow.value = t.biome === 1 ? 0.9 : 0;
+      water.position.y = t.biome ? 0 : 0.15;
+    },
     reset(newSeed) {
       const P = pathParams(); pathU.value.set(P[0], P[1], P[2]);
       seed = newSeed; head = 0; lastUp = 0;
@@ -562,7 +752,7 @@ export function makeCity(scene, opts) {
         const ch = chunks[i];
         if (ch && ch.s1 < sNow - 30) { chunks[i] = build(head, i); head++ }
       }
-      ground.position.set(cam.x, 0, cam.z); water.position.set(cam.x, 0.15, cam.z);
+      ground.position.set(cam.x, 0, cam.z); water.position.set(cam.x, water.position.y, cam.z);
       // lanterns bob and spin, kites dance, cars drive
       let lanDirty = false;
       for (const ch of chunks) {

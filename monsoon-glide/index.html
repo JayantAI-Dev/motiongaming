@@ -105,7 +105,7 @@ body.touch .onlyDesk{display:none}
 /* skies */
 .skyHead{margin:22px 0 10px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);text-align:left}
 .skyHead span{letter-spacing:0;text-transform:none;color:var(--dim);margin-left:8px;font-size:13px}
-#skies{display:flex;gap:10px;overflow-x:auto;max-width:100%;touch-action:pan-x;padding:2px 2px 8px;scroll-snap-type:x mandatory;text-align:left}
+#skies,#planes{display:flex;gap:10px;overflow-x:auto;max-width:100%;touch-action:pan-x;padding:2px 2px 8px;scroll-snap-type:x mandatory;text-align:left}
 .sky{flex:0 0 150px;scroll-snap-align:start;background:rgba(255,245,235,.05);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;color:var(--ink);text-align:left;transition:border-color .2s,transform .2s}
 .sky i{display:grid;place-items:center;height:56px;border-radius:9px;margin-bottom:7px;font-style:normal;font-size:20px}
 .sky b{display:block;font-size:14px;margin-bottom:3px}
@@ -114,6 +114,10 @@ body.touch .onlyDesk{display:none}
 .sky em u{display:block;height:100%;background:var(--accent)}
 .sky small{display:block;font-size:11px;color:#9d91a6;margin-top:3px}
 .sky.locked i{filter:grayscale(.75) brightness(.55)}
+.plane i{background:radial-gradient(ellipse at 50% 40%,#3a3060,#171228);position:relative}
+.plane svg{height:48px;width:auto;stroke:rgba(0,0,0,.25);stroke-width:1}
+.plane s{position:absolute;text-decoration:none}
+.pl-dart svg{fill:#efe6d2}.pl-swallow svg{fill:#b9cdf0}.pl-patang svg{fill:#ff5a96}.pl-crane svg{fill:#e0444c}.pl-jet svg{fill:#f0c24a}
 .sky.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .sky:hover{transform:translateY(-2px)}
 .sky.shake{animation:shake .4s}
@@ -179,6 +183,8 @@ body.touch .onlyDesk{display:none}
     </div>
     <div class="skyHead">Choose your sky <span>Unlock new skies with challenges</span></div>
     <div id="skies"></div>
+    <div class="skyHead">Choose your plane <span>Each one flies differently</span></div>
+    <div id="planes" class="row"></div>
     <div class="foot">Best flight: <span id="best">none yet</span> · <label><input type="checkbox" id="musChk"> Music</label> · <label><input type="checkbox" id="invChk"> Invert climb</label> · <a href="../">More games</a></div>
   </div>
 </div>

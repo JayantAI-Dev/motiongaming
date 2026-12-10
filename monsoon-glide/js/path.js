@@ -17,7 +17,7 @@ export function setPathSeed(seed) {
 }
 
 export function pathX(s) {
-  const k = Math.min(1, s / 400); // the first stretch is almost straight
+  const k = Math.max(0, Math.min(1, s / 400)); // the first stretch is almost straight
   return k * (17 * Math.sin(s * 0.0058 + P[0]) + 11 * Math.sin(s * 0.0131 + P[1]) + 4 * Math.sin(s * 0.029 + P[2]));
 }
 export function pathY(s) {
