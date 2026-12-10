@@ -49,5 +49,9 @@ Running drains an energy bar (a full bar lasts about 700 m; crashes cost a littl
 
 ## Runner
 
-Pick Ravi or Riya from the 🏃 Runner button on the home screen. The story mode follows whoever you pick.
+Open 🏃 Runner on the home screen to type your own name and pick a male or female runner (and outfit). The story uses your name and he/she to match; it asks for a name the first time you open it.
+
+## Pairing a phone with the big screen
+
+The phone first tries a direct WebRTC link (PeerJS). If that doesn't open within a few seconds, for example because the phone is on mobile data or the Wi-Fi keeps devices apart, it also tries a backup link through a free public MQTT broker (`js/relay.js`, broker.emqx.io, then broker.hivemq.com). Only the room code, steps and button presses go over it. For testing: `?peer=host:port` points at a local PeerJS server and `?relay=ws://host:port` at a local MQTT broker.
 

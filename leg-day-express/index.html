@@ -91,6 +91,8 @@ body.touch .onlyDesk{display:none}
 .badge sup{position:absolute;top:6px;right:8px;color:var(--gold);font-weight:800;font-size:11px}
 #outfits,#heroOutfits{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .heroes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.nameIn{width:100%;margin-top:8px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:var(--ink);font-size:18px;font-weight:700;text-align:center;outline:none}
+.nameIn:focus{border-color:var(--accent)}
 .hero{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 8px;color:var(--ink);font-size:18px}
 .hero b{display:block}.hero small{color:var(--mute);font-size:12px}
 .hero.on{border-color:var(--accent);background:rgba(124,240,168,.1)}
@@ -369,9 +371,10 @@ body.touch .onlyDesk{display:none}
 <section id="heroOv" class="ov hide">
   <div class="card panel">
     <h2>Choose your runner</h2>
+    <input id="heroName" class="nameIn" maxlength="14" placeholder="Your name" autocomplete="off" spellcheck="false">
     <div class="heroes">
-      <button class="hero" data-h="m"><b>Ravi</b><small>he/him</small></button>
-      <button class="hero" data-h="f"><b>Riya</b><small>she/her</small></button>
+      <button class="hero" data-h="m"><b>Male</b><small>he / him</small></button>
+      <button class="hero" data-h="f"><b>Female</b><small>she / her</small></button>
     </div>
     <div style="font-size:13px;color:var(--dim);margin:12px 0 8px">Outfit (more unlock as you collect badges)</div>
     <div id="heroOutfits"></div>
@@ -419,7 +422,7 @@ body.touch .onlyDesk{display:none}
 <section id="chapters" class="hide">
   <div class="in panel">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2>My Legs Are the Bus</h2><button class="ib" id="chapX" aria-label="Close">✕</button></div>
-    <p class="sub" id="storyBlurb">Ravi has missed Bus No. 11 one time too many. Now he runs everywhere, and the whole city starts to notice.</p>
+    <p class="sub" id="storyBlurb"></p>
     <div id="chapList"></div>
     <p class="sub" style="margin-top:12px">★ finish · ★ one crash or less · ★ 40 coins</p>
   </div>

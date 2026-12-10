@@ -1,4 +1,4 @@
-// Story mode: "My Legs Are the Bus". Ravi keeps missing Bus No. 11, so he runs everywhere,
+// Story mode: "My Legs Are the Bus". The player (their own name; "Ravi" below is a placeholder) keeps missing Bus No. 11, so he runs everywhere,
 // and the city slowly notices. Six chapters, each a short run with its own goal.
 export const CAST = {
   ravi: { name: 'Ravi', col: '#22b07d', ini: 'R', me: true },
@@ -72,14 +72,15 @@ export function loadStory() { try { return JSON.parse(localStorage.getItem(KEY))
 export function saveStory(s) { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch (e) {} }
 export const unlocked = (s, i) => i === 0 || (s.stars[CHAPTERS[i - 1].id] || 0) > 0;
 
-// the hero can be Ravi or Riya: swap names in every line of the story
+// the hero is the player: their own name, and he or she as they choose
 const ORIG = JSON.parse(JSON.stringify(CHAPTERS));
-const herify = v => typeof v === 'string' ? v.replace(/Ravi/g, 'Riya').replace(/RAVI/g, 'RIYA').replace(/running boy/g, 'running girl').replace(/schoolboy/g, 'schoolgirl')
-  : Array.isArray(v) ? v.map(herify) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, herify(x)])) : v;
-export function setHero(female) {
-  CAST.ravi.name = female ? 'Riya' : 'Ravi';
-  ORIG.forEach((c, i) => Object.assign(CHAPTERS[i], female ? herify(c) : JSON.parse(JSON.stringify(c))));
+export function heroName(n) { n = (n || '').trim().replace(/[<>&"]/g, '').slice(0, 14); return n || 'Runner' }
+export function setHero(female, name) {
+  const nm = heroName(name);
+  const fix = v => typeof v === 'string'
+    ? v.replace(/Ravi/g, nm).replace(/RAVI/g, nm.toUpperCase()).replace(/running boy/g, female ? 'running girl' : 'running boy').replace(/schoolboy/g, female ? 'schoolgirl' : 'schoolboy')
+    : Array.isArray(v) ? v.map(fix) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)])) : v;
+  CAST.ravi.name = nm; CAST.ravi.ini = nm.charAt(0).toUpperCase();
+  ORIG.forEach((c, i) => Object.assign(CHAPTERS[i], fix(c)));
 }
-export const heroBlurb = female => female
-  ? 'Riya has missed Bus No. 11 one time too many. Now she runs everywhere, and the whole city starts to notice.'
-  : 'Ravi has missed Bus No. 11 one time too many. Now he runs everywhere, and the whole city starts to notice.';
+export const heroBlurb = (female, name) => `${heroName(name)} has missed Bus No. 11 one time too many. Now ${female ? 'she runs' : 'he runs'} everywhere, and the whole city starts to notice.`;

@@ -83,7 +83,8 @@ async function runPad(code) {
     $('padStatus').textContent = 'Connecting…';
     try {
       conn = await net.join(code);
-      $('padStatus').innerHTML = '<b>Connected</b>';
+      $('padStatus').innerHTML = '<b>Connected</b>' + (conn.via === 'relay' ? ' (via relay)' : '');
+      conn.onLost = () => { conn.leave(); conn = null; $('padStatus').textContent = 'Connection lost. Reconnecting…'; setTimeout(connect, 800) };
       conn.presence({ kind: 'runner' });
       conn.on('state', d => {
         state = d.s;
@@ -92,7 +93,7 @@ async function runPad(code) {
         $('pStart').textContent = d.s === 'run' || d.s === 'count' ? 'Running…' : d.s === 'over' ? 'Run again' : 'Start run';
       });
     } catch (e) {
-      $('padStatus').textContent = 'Could not connect: ' + (e.code || 'error') + '. Retrying…';
+      $('padStatus').textContent = (e.code === 'no screen with that code' ? 'No screen with that code yet. Check the code on the big screen.' : 'Could not reach the screen (' + (e.code || 'error') + ').') + ' Retrying…';
       setTimeout(connect, 2500);
     }
   };
@@ -144,7 +145,8 @@ function startGame() {
   }
   const female = () => F.meta.hero === 'f';
   let runner = createRunner(Q, { female: female() }); scene.add(runner.root);
-  setHero(female()); $('storyBlurb').textContent = heroBlurb(female());
+  const applyHero = () => { setHero(female(), F.meta.name); $('storyBlurb').textContent = heroBlurb(female(), F.meta.name) };
+  applyHero();
   const obs = createObstacles(scene, Q);
   const outfit = () => OUTFITS.find(o => o.id === F.meta.outfit) || OUTFITS[0];
   runner.setOutfit(outfit());
@@ -276,20 +278,24 @@ function startGame() {
   $('joinX').onclick = () => $('joinOv').classList.add('hide');
   // runner picker: Ravi or Riya, plus outfit
   function setRunner(h) {
+    if (F.meta.hero === h || (!F.meta.hero && h === 'm')) return;
     F.meta.hero = h; F.save();
     scene.remove(runner.root);
     runner = createRunner(Q, { female: h === 'f' }); runner.setOutfit(outfit()); scene.add(runner.root);
     if (window.__b11) window.__b11.runner = runner;
-    setHero(h === 'f'); $('storyBlurb').textContent = heroBlurb(h === 'f');
+    applyHero();
   }
   function openHero() {
+    $('heroName').value = F.meta.name || '';
+    $('heroName').oninput = () => { F.meta.name = $('heroName').value.trim().slice(0, 14); F.save(); applyHero() };
     document.querySelectorAll('.hero').forEach(b => { b.classList.toggle('on', b.dataset.h === (F.meta.hero || 'm')); b.onclick = () => { setRunner(b.dataset.h); openHero() } });
     $('heroOutfits').innerHTML = outfitButtons();
     $('heroOutfits').querySelectorAll('.outfit').forEach(b => b.onclick = () => { F.meta.outfit = b.dataset.o; F.save(); runner.setOutfit(outfit()); openHero() });
     $('heroOv').classList.remove('hide');
   }
   $('bHero').onclick = openHero;
-  $('heroX').onclick = () => $('heroOv').classList.add('hide');
+  let heroThen = null;
+  $('heroX').onclick = () => { $('heroOv').classList.add('hide'); const f = heroThen; heroThen = null; if (f && F.meta.name) f() };
   $('bHow').onclick = () => $('howOv').classList.remove('hide');
   $('howX').onclick = () => $('howOv').classList.add('hide');
   $('bLobbyBack').onclick = () => { if (remote) { remote.leave(); remote = null } mode = isTouch ? 'solo' : 'keys'; history.replaceState(null, '', location.pathname + location.search); showMenu() };
@@ -298,6 +304,8 @@ function startGame() {
   // ---------- story: chapter list and chat scenes
   const av = w => `<span class="av" style="background:${CAST[w].col}">${CAST[w].ini}</span>`;
   function openChapters() {
+    // the story is about you: ask for a name the first time
+    if (!F.meta.name) { heroThen = openChapters; openHero(); setTimeout(() => $('heroName').focus(), 60); return }
     $('chapList').innerHTML = CHAPTERS.map((c, i) => {
       const st = SP.stars[c.id] || 0, ok = unlocked(SP, i);
       return `<button class="chap" data-i="${i}" ${ok ? '' : 'disabled'}><span class="n">${i + 1}</span><span><b>${c.title}</b><small>${ok ? c.goal : '🔒 Finish chapter ' + i + ' first'}</small></span><span class="st">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`;
