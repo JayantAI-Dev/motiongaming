@@ -351,13 +351,17 @@ export function makeCity(scene, opts) {
       float pathXs(float s){ float k = clamp(s/400.,0.,1.); return k*(17.*sin(s*0.0058+uP.x)+11.*sin(s*0.0131+uP.y)+4.*sin(s*0.029+uP.z)); }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       if (uCut > 0.5 && vWP.x < pathXs(-vWP.z) + 26.2) discard;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(0.14, 0.42, smoothstep(15., 160., length(vWP - cameraPosition)));`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
         vec2 p = vWP.xz; vec2 gr = vec2(0.);
         vec2 D[4]; D[0]=normalize(vec2(-1.,0.3)); D[1]=normalize(vec2(-0.7,-0.6)); D[2]=normalize(vec2(-0.2,1.)); D[3]=normalize(vec2(-1.,-0.1));
         float F[4]; F[0]=0.11; F[1]=0.23; F[2]=0.47; F[3]=1.1;
         float A[4]; A[0]=0.35; A[1]=0.18; A[2]=0.08; A[3]=0.03;
-        for (int i=0;i<4;i++){ float ph = dot(D[i],p)*F[i] + uTime*(1.2+float(i)*0.6); gr += D[i]*A[i]*F[i]*cos(ph); }
+        // small waves fade out with distance, so far-off glints can't shimmer into flickering dots
+        float wd = length(vWP - cameraPosition);
+        for (int i=0;i<4;i++){ float fade = 1. / (1. + wd * F[i] * 0.05); float ph = dot(D[i],p)*F[i] + uTime*(1.2+float(i)*0.6); gr += D[i]*A[i]*F[i]*cos(ph)*fade; }
         vec3 wn = normalize(vec3(-gr.x*2.2, 1., -gr.y*2.2));
         normal = normalize((viewMatrix*vec4(wn,0.)).xyz);
       }`);
@@ -650,7 +654,7 @@ export function makeCity(scene, opts) {
         }
       } else if (B === 2) { // Himalayan valley at dawn
         step(1.2, 2.6, ss => { const px = pathX(ss);
-          for (let k2 = 0; k2 < 2; k2++) { const side = r() < 0.5 ? -1 : 1, d = rr(13, 150), x = px + side * d; if (gh(x, -ss) < 44) tree(x, -ss + rr(-1, 1), 'pine', d < 30) } });
+          for (let k2 = 0; k2 < 2; k2++) { const side = r() < 0.5 ? -1 : 1, d = rr(13, 150), x = px + side * d; if (gh(x, -ss) < 62) tree(x, -ss + rr(-1, 1), 'pine', d < 30) } });
         for (let i = 0; i < 4; i++) { const ss = rr(s0, s1), side = r() < 0.5 ? -1 : 1, x = pathX(ss) + side * rr(26, 90), z = -ss;
           house(x, z, rr(5, 8), rr(5, 7), rr(4, 7), _c.copy(PALETTE[Math.floor(r() * PALETTE.length)]), false) }
         if (r() < 0.18) { const ss = rr(s0, s1), side = r() < 0.5 ? -1 : 1, x = pathX(ss) + side * rr(40, 80), z = -ss;
@@ -731,7 +735,7 @@ export function makeCity(scene, opts) {
   let head = 0; // next chunk index to build
 
   return {
-    group, chunks, ground,
+    group, chunks, ground, bMesh,
     setTheme(t) {
       TH = t;
       water.visible = !!t.sea || [3, 4, 5].includes(t.biome);

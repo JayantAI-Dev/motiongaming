@@ -14,6 +14,7 @@ import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
 import { audio } from './audio.js';
+import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
 
 const $ = id => document.getElementById(id);
@@ -85,6 +86,7 @@ function runGame() {
     SKYU.uCloudDark.value.setRGB(...t.cloudDark); SKYU.uCloudLit.value = t.cloudLit;
     scene.fog.density = FOG0 * t.fogMul;
     renderer.toneMappingExposure = t.exposure;
+    bloom.strength = [0.45, 0.55, 0.6][Q] * (t.bloom || 1);
     hemi.color.set(t.hemiSky); hemi.groundColor.set(t.hemiGround);
     dusk.color.set(t.light); dusk.intensity = t.lightI;
     litU.value = t.lit; skyline.uni.uLit.value = t.lit; skyline.uni.uSea.value = t.sea;
@@ -129,6 +131,7 @@ function runGame() {
     phase: 'menu', pos: new THREE.Vector3(), yaw: 0, th: 0, bank: 0, v: 22, wet: 0, folds: 3,
     s: 0, lan: 0, pts: 0, combo: 0, comboT: 0, inv: 0, hitT: 0, upd: 0, dead: 0, why: '', near: new Set(), soakT: 0,
     roll: 0, shake: 0, t: 0, runT: 0, steams: 0, maxCombo: 0, lastU: null, opened: [], chkT: 0,
+    nearN: 0, pages: 0, cleanT: 0, cleanBest: 0, lowT: 0, planeSeen: null, misT: 0,
   };
   const best = () => +(localStorage.getItem('mg-best') || 0);
   const bestDist = () => +(localStorage.getItem('mg-bestd') || 0);
@@ -140,7 +143,37 @@ function runGame() {
   $('folds').innerHTML = foldSvg.repeat(3);
   const drawFolds = () => [...$('folds').children].forEach((e, i) => e.classList.toggle('lost', i >= G.folds));
 
-  let toastT = 0, warnT = 0;
+  let toastT = 0, warnT = 0, banT = 0, misFresh = false;
+  const banQ = [];
+  // a card that slides in at the top: unlocks and finished missions
+  function banner(kind, title, sub, ico) { banQ.push({ kind, title, sub, ico }); if (banT <= 0) nextBanner() }
+  function nextBanner() {
+    const b = banQ.shift(); if (!b) { $('banner').classList.remove('on'); return }
+    $('banK').textContent = b.kind; $('banT').textContent = b.title; $('banS').textContent = b.sub || '';
+    const i = $('banI'); i.removeAttribute('style'); i.className = '';
+    if (b.ico && b.ico.sky) { i.textContent = ''; i.style.background = `linear-gradient(180deg,${b.ico.sky[0]},${b.ico.sky[1]} 55%,${b.ico.sky[2]})` }
+    else if (b.ico && b.ico.plane) { i.className = 'pl-' + b.ico.plane; i.innerHTML = planeSvg(b.ico.plane) }
+    else i.textContent = b.ico || '★';
+    $('banner').classList.add('on'); banT = 3.6;
+  }
+  const planeOpen = p => !p.unlock || skies.total >= p.unlock;
+  // the mission list in the corner, plus how close the next unlock is
+  function nextGoal() {
+    const t = THEMES.find(x => !skies.isOpen(x.id));
+    if (t) { const v = Math.max(skies.best(t.goal.stat), runStats()[t.goal.stat] || 0); return { name: t.name, v: Math.min(v, t.goal.n), n: t.goal.n, unit: { dist: ' m', lan: ' lanterns', combo: ' in a row', steam: ' steams' }[t.goal.stat] } }
+    const p = PLANES.find(x => x.unlock && skies.total + G.lan < x.unlock);
+    if (p) return { name: p.name, v: skies.total + G.lan, n: p.unlock, unit: ' lanterns in total' };
+    return null;
+  }
+  function drawMis() {
+    let h = missions.list.map(m => `<div class="${m.ok ? 'ok' : ''}">${missions.label(m)} <i>${m.ok ? '' : `${m.v}/${m.n}`}</i></div>`).join('');
+    const g = nextGoal();
+    if (g) h += `<div class="next">${g.name} <u><b style="width:${Math.round(g.v / g.n * 100)}%"></b></u> <i>${g.v.toLocaleString()}/${g.n.toLocaleString()}${g.unit}</i></div>`;
+    $('mis').innerHTML = h;
+  }
+  function misList(title) {
+    return `<h4>${title}</h4>` + missions.list.map(m => `<div class="${m.ok ? 'ok' : ''}">${missions.label(m)}${m.ok ? `<i>+${REWARD}</i>` : G.phase === 'ready' ? '' : `<i>${m.v}/${m.n}</i>`}</div>`).join('');
+  }
   const toast = (msg, dur = 1.6) => { $('toast').textContent = msg; $('toast').classList.add('on'); toastT = dur };
   const warn = (msg, red) => { $('warn').textContent = msg; $('warn').classList.add('on'); $('warn').classList.toggle('red', !!red); warnT = 0.25 };
 
@@ -152,6 +185,9 @@ function runGame() {
     city.reset(seed);
     Object.assign(G, { yaw: 0, th: 0, bank: 0, v: 22, wet: 0, folds: 3, s: 0, lan: 0, pts: 0, combo: 0, comboT: 0, inv: 0, hitT: 0, upd: 0, dead: 0, why: '', soakT: 0, roll: 0, shake: 0, runT: 0 });
     G.near.clear(); G.steams = 0; G.maxCombo = 0; G.lastU = null; G.opened = []; G.chkT = 0;
+    Object.assign(G, { nearN: 0, pages: 0, cleanT: 0, cleanBest: 0, lowT: 0, misT: 0, allM: false, goalSaid: null, planeSeen: new Set(PLANES.filter(planeOpen).map(p => p.id)) });
+    if (!misFresh) missions.pick(); misFresh = false;
+    drawMis();
     G.pos.set(pathX(0), pathY(0), 0);
     glider.resetTrails(); drawFolds();
     placeCamera(true);
@@ -215,8 +251,18 @@ function runGame() {
     G.chkT -= dt;
     if (G.chkT <= 0) {
       G.chkT = 0.5;
-      for (const t of skies.check(runStats())) { G.opened.push(t); toast(`New sky unlocked: ${t.name} ✦`, 3); audio.page() }
+      for (const t of skies.check(runStats())) { G.opened.push(t); banner('New sky unlocked', t.name, t.blurb + ' Pick it from the menu.', { sky: t.swatch }); audio.page() }
+      for (const p of PLANES) if (p.unlock && !G.planeSeen.has(p.id) && skies.total + G.lan >= p.unlock) { G.planeSeen.add(p.id); G.opened.push({ name: p.name + ' (plane)' }); banner('New plane unlocked', p.name, p.blurb + '. Pick it from the menu.', { plane: p.id }); audio.page() }
+      for (const m of missions.update(G)) { G.pts += REWARD; skies.addTotal(TOWARD); banner('Mission complete', missions.label(m), `+${REWARD} points · +${TOWARD} toward new planes`, '★'); audio.page() }
+      if (missions.list.length && missions.list.every(m => m.ok) && !G.allM) { G.allM = true; G.pts += 500; banner('All missions done', 'Triple star flight', '+500 bonus points', '✦') }
+      const g = nextGoal();
+      if (g && g.v / g.n >= 0.8 && G.goalSaid !== g.name) { G.goalSaid = g.name; toast(`Almost there: ${g.name} ${g.v.toLocaleString()}/${g.n.toLocaleString()}${g.unit}`, 2.6) }
+      drawMis();
     }
+    // mission counters
+    G.cleanT += dt; G.cleanBest = Math.max(G.cleanBest, G.cleanT);
+    const ground = TH.biome ? Math.max(terrainH(TH.biome, G.pos.x, G.pos.z), [3, 4, 5].includes(TH.biome) ? 0 : -99) : 0;
+    if (G.pos.y - ground < (TH.biome ? 9 : 16)) G.lowT += dt;
   }
 
   function rainLevel() { return 0.55 + 0.45 * Math.sin(G.t * 0.045 + 1.3) * Math.sin(G.t * 0.017) }
@@ -277,14 +323,14 @@ function runGame() {
         if (G.combo % 10 === 0) toast(`${G.combo} lanterns in a row!`);
       }
       for (const pg of ch.pages) if (!pg.taken && pg.pos.distanceTo(p) < 2.9) {
-        pg.taken = true; audio.page();
+        pg.taken = true; G.pages++; audio.page();
         if (G.folds < 3) { G.folds++; drawFolds(); toast('Fresh paper: a crease mended ✦') } else { G.pts += 250; toast('Golden page +250') }
       }
     }
   }
   function nearMiss() {
     if (G.inv > 0) return;
-    G.pts += 40; audio.swish();
+    G.pts += 40; G.nearN++; audio.swish();
     if (Math.random() < 0.6) toast(['Close shave!', 'Whoosh!', 'Threaded it!', 'Just missed!'][Math.floor(Math.random() * 4)], 0.9);
   }
   const HITS = { roof: ['Bonk! Roof edge', 'You clipped a rooftop.'], lights: ['Tangled in the lights', 'Wedding lights caught your wing.'], kite: ['Kite collision', 'A kite folded you in half.'], manja: ['Caught a kite string', 'Sharp manja cut through the paper.'], balloon: ['Bounced off a balloon', 'A hot-air balloon swallowed your glider.'] };
@@ -294,7 +340,7 @@ function runGame() {
       if (box) pushOut(box);
       return;
     }
-    G.folds--; drawFolds();
+    G.folds--; drawFolds(); G.cleanT = 0;
     G.inv = 1.8; G.hitT = 1; G.shake = 1; G.combo = 0; $('combo').classList.remove('on');
     G.v *= 0.75;
     audio.crumple();
@@ -328,12 +374,16 @@ function runGame() {
   function gameOver() {
     G.phase = 'over';
     for (const t of skies.check(runStats())) G.opened.push(t);
-    const before = skies.total; skies.addTotal(G.lan);
-    for (const pl of PLANES) if (pl.unlock && before < pl.unlock && skies.total >= pl.unlock) G.opened.push({ name: pl.name + ' (plane)' });
+    skies.addTotal(G.lan);
+    for (const pl of PLANES) if (pl.unlock && !G.planeSeen.has(pl.id) && skies.total >= pl.unlock) { G.planeSeen.add(pl.id); G.opened.push({ name: pl.name + ' (plane)' }) }
+    for (const m of missions.update(G)) { G.pts += REWARD; skies.addTotal(TOWARD) }
+    const nDone = missions.list.filter(m => m.ok).length;
+    $('overM').innerHTML = misList(`Missions ${nDone}/3`);
     drawPlanes();
     let skyMsg = '';
-    if (G.opened.length) skyMsg = `<b>New sky unlocked: ${G.opened.map(t => t.name).join(', ')}!</b> Pick it from the menu.`;
-    else { const nx = THEMES.find(t => !skies.isOpen(t.id)); if (nx) skyMsg = `Next sky, <b>${nx.name}</b>: ${nx.goal.text.toLowerCase()} (best ${skies.best(nx.goal.stat).toLocaleString()} / ${nx.goal.n.toLocaleString()}).` }
+    if (G.opened.length) skyMsg = `<b>Unlocked: ${G.opened.map(t => t.name).join(', ')}!</b> Pick it from the menu.`;
+    else { const nx = THEMES.find(t => !skies.isOpen(t.id)); if (nx) skyMsg = `Next sky, <b>${nx.name}</b>: ${nx.goal.text.toLowerCase()} (best ${skies.best(nx.goal.stat).toLocaleString()} / ${nx.goal.n.toLocaleString()}).`;
+      else { const np = PLANES.find(p => p.unlock && skies.total < p.unlock); if (np) skyMsg = `Next plane, <b>${np.name}</b>: ${(np.unlock - skies.total).toLocaleString()} more lanterns.` } }
     $('overSky').innerHTML = skyMsg;
     drawSkies();
     const dist = Math.floor(G.s), score = G.pts + dist;
@@ -454,6 +504,7 @@ function runGame() {
     if (G.phase === 'ready' && src === 'tilt') readyTilt();
     if (G.phase === 'play' && (src === 'tilt' || src === 'thumb')) { const i = readInput(0); $('steer').style.transform = `translate(-50%,${-i.pitch * 14}px) rotate(${i.bank * 35}deg)` }
     toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on');
+    if (banT > 0) { banT -= dt; if (banT <= 0) nextBanner() }
     warnT -= dt; if (warnT <= 0) $('warn').classList.remove('on');
 
     composer.render();
@@ -482,6 +533,7 @@ function runGame() {
     show('menu', false); show('over', false);
     if (src === 'keys' || src === 'remote') { launch(); return }
     G.phase = 'ready'; show('ready', true); readyT0 = performance.now();
+    missions.pick(); misFresh = true; $('readyM').innerHTML = misList('Missions this flight');
     $('readyAlt').classList.toggle('hide', src !== 'tilt');
     $('readyPhone').classList.toggle('hide', src !== 'tilt');
     $('tiltStat').classList.toggle('hide', src !== 'tilt');
@@ -508,7 +560,7 @@ function runGame() {
     if (window.gtag) gtag('event', 'mg_start', { src });
   }
   function pause(p) {
-    if (p && G.phase === 'play') { G.phase = 'paused'; show('paused', true); audio.pause(true) }
+    if (p && G.phase === 'play') { G.phase = 'paused'; $('pauseM').innerHTML = misList('Missions'); show('paused', true); $('banner').classList.remove('on'); banQ.length = 0; banT = 0; audio.pause(true) }
     else if (!p && G.phase === 'paused') { G.phase = 'play'; show('paused', false); audio.pause(false); last = performance.now(); if (src === 'tilt') tilt.recenter() }
   }
 
@@ -657,7 +709,7 @@ function runGame() {
   requestAnimationFrame(t => { last = t; loop(t) });
   setTimeout(() => { $('loading').classList.add('done'); show('menu', true) }, 150);
   if (hash === 'screen') hostRoom();
-  window.__mg = { G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s, applyTheme, THEMES, skies, tilt };
+  window.__mg = { terrainH, G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s, applyTheme, THEMES, skies, tilt };
 }
 
 // ---------- phone as controller ----------

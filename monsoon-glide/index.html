@@ -150,6 +150,32 @@ body.touch .onlyDesk{display:none}
 #steer{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));width:64px;height:44px;transform:translateX(-50%);transition:transform .06s linear}
 @media (max-height:460px){.picks{margin-top:8px}.pick i{flex-basis:34px;height:34px}.sky span{display:none}.sky i{height:36px}.cards{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}#menu .box{max-height:100%}}
 
+
+/* missions and unlock banner */
+#mis{position:absolute;left:max(22px,env(safe-area-inset-left));top:86px;font-size:12.5px;line-height:1.35;color:var(--ink);text-shadow:0 1px 6px rgba(0,0,0,.8);max-width:46vw}
+#mis div{display:flex;gap:6px;align-items:baseline;opacity:.92}
+#mis div i{font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}
+#mis div.ok{opacity:.55;text-decoration:line-through}
+#mis div.ok::before{content:'✓';color:var(--accent);text-decoration:none}
+#mis div:not(.ok):not(.next)::before{content:'○';color:var(--dim)}
+#mis .next{margin-top:4px;color:var(--dim)}
+#mis .next::before{content:'🔒';font-size:10px}
+#mis .next u{display:inline-block;width:46px;height:4px;border-radius:3px;background:rgba(255,255,255,.18);vertical-align:middle;text-decoration:none;overflow:hidden}
+#mis .next u b{display:block;height:100%;background:var(--accent)}
+#banner{position:absolute;left:50%;top:64px;transform:translate(-50%,-16px);display:flex;gap:12px;align-items:center;background:rgba(12,10,26,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--accent);border-radius:16px;padding:10px 18px 10px 10px;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;max-width:90vw;box-shadow:0 8px 30px rgba(0,0,0,.4),0 0 24px rgba(90,220,210,.25)}
+#banner.on{opacity:1;transform:translate(-50%,0)}
+#banner i{flex:0 0 46px;height:46px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-size:22px;background:radial-gradient(ellipse at 50% 40%,#3a3060,#171228)}
+#banner i svg{height:34px;width:auto}
+#banner small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+#banner b{display:block;font-size:17px}
+#banner span{display:block;font-size:13px;color:var(--dim)}
+.mlist{display:inline-flex;flex-direction:column;gap:4px;margin:0 auto 18px;text-align:left;font-size:15px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 16px}
+.mlist:empty{display:none}
+.mlist h4{margin:0 0 2px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.mlist div::before{content:'○ ';color:var(--dim)}
+.mlist div.ok::before{content:'✓ ';color:var(--accent)}
+.mlist div i{font-style:normal;color:var(--dim);margin-left:6px}
+@media (max-width:520px),(max-height:460px){#mis{top:66px;font-size:11.5px}#banner{top:52px;padding:8px 14px 8px 8px}#banner i{flex-basis:38px;height:38px}#banner b{font-size:15px}.mlist{font-size:13.5px;padding:8px 12px;margin-bottom:12px}}
 /* game over */
 @media (max-height:460px){#menu p.tag{display:none}#menu h1{font-size:40px}#menu h1 small{margin-bottom:6px}#menu .box{margin:auto}.role{padding:12px 14px}.role span{font-size:13px}}
 @media (max-width:520px){#menu h1{font-size:46px}#menu p.tag{font-size:14.5px;margin:10px auto 16px}.role{padding:14px}.role b{font-size:17px}.cards{grid-template-columns:1fr 1fr}.pick{padding:6px 8px 6px 6px;gap:8px}.pick i{flex-basis:36px;height:36px}.pick em{display:none}.pick b{font-size:13.5px;white-space:normal;line-height:1.2}#menu .foot{font-size:12.5px}}
@@ -234,6 +260,8 @@ body.touch .onlyDesk{display:none}
   <div class="tl"><div id="hDist">0<small>m</small></div><div id="hScore">Score <b id="hPts">0</b> · <span id="hLan">0</span> lanterns</div></div>
   <div class="tr"><div id="folds"></div><button id="tiltB" class="hide" aria-label="Tilt steering on or off"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-18 12 12)"/><path d="M3 8 Q1.5 12 3 16M21 8 Q22.5 12 21 16"/><path id="tiltSlash" d="M3 3 L21 21"/></svg></button><button id="muteB" aria-label="Music">♪</button><button id="pauseB" aria-label="Pause">❚❚</button></div>
   <div class="bl"><div class="ml"><span>Paper</span><span id="wetTxt">dry</span></div><div class="meter" id="wetM"><i id="wetBar" style="width:100%"></i></div></div>
+  <div id="mis"></div>
+  <div id="banner"><i id="banI"></i><div><small id="banK"></small><b id="banT"></b><span id="banS"></span></div></div>
   <div id="combo"></div>
   <div id="toast"></div>
   <div id="warn"></div>
@@ -245,6 +273,7 @@ body.touch .onlyDesk{display:none}
   <h2 class="serif" id="readyT">Hold your phone sideways</h2>
   <p id="readyP">Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.</p>
   <div id="tiltStat"></div>
+  <div class="mlist" id="readyM"></div>
   <span class="tap" id="readyTap">Tap to launch</span>
   <span class="alt" id="readyAlt">No tilt? <button id="useThumb">Steer with your thumb</button></span>
 </div></div>
@@ -257,11 +286,12 @@ body.touch .onlyDesk{display:none}
     <div class="stat"><b id="oLan">0</b><span>Lanterns</span></div>
     <div class="stat" id="stScore"><b id="oPts">0</b><span>Score</span></div>
   </div>
+  <div class="mlist" id="overM"></div>
   <div id="overSky"></div>
   <div class="btns"><button class="big" id="againB">Fly again</button><button class="ghost" id="menuB">Menu</button></div>
 </div></div>
 
-<div id="paused" class="hide"><div><h2 class="serif">Paused</h2><div class="btns" style="display:flex;gap:10px;justify-content:center"><button class="big" id="resumeB" style="width:auto">Resume</button><button class="ghost" id="pMenuB">Menu</button></div></div></div>
+<div id="paused" class="hide"><div><h2 class="serif">Paused</h2><div class="mlist" id="pauseM"></div><div class="btns" style="display:flex;gap:10px;justify-content:center"><button class="big" id="resumeB" style="width:auto">Resume</button><button class="ghost" id="pMenuB">Menu</button></div></div></div>
 
 <div id="pad" class="hide">
   <h3 class="serif">Monsoon Glide controller</h3>
