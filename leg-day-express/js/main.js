@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js';
 import { createRunner, OUTFITS } from './runner.js';
-import { createObstacles, POWERS } from './obstacles.js';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js';
 import { createMotion, motionPossible } from './motion.js';
 import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js';
 import { createAudio } from './audio.js';
 import * as net from './net.js';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked } from './story.js';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb } from './story.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -116,6 +116,7 @@ function runWalk(onDone) {
 // =====================================================================
 // The game (solo phone, keyboard, or big screen)
 // =====================================================================
+const ENERGY_PER_M = 0.14; // a full bar lasts about 700 m
 const padMatch = location.hash.match(/^#join-([a-z]{4})/i);
 if (padMatch) runPad(padMatch[1].toUpperCase());
 else startGame();
@@ -141,7 +142,9 @@ function startGame() {
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(450, 24), new THREE.MeshBasicMaterial({ color: '#6f675e' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -5; es.add(gnd);
     scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.55;
   }
-  const runner = createRunner(Q); scene.add(runner.root);
+  const female = () => F.meta.hero === 'f';
+  let runner = createRunner(Q, { female: female() }); scene.add(runner.root);
+  setHero(female()); $('storyBlurb').textContent = heroBlurb(female());
   const obs = createObstacles(scene, Q);
   const outfit = () => OUTFITS.find(o => o.id === F.meta.outfit) || OUTFITS[0];
   runner.setOutfit(outfit());
@@ -181,7 +184,7 @@ function startGame() {
   const SP = loadStory();
   const R = {};
   function resetRun(startD = 0) {
-    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
+    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, moving: false, queued: null, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, energy: 100, rush: 0, lowWarned: false, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
     runner.shield.visible = false;
     for (const p of peds) p.init = false;
   }
@@ -206,10 +209,12 @@ function startGame() {
 
   // ---------- actions
   function act(k) {
-    if (state !== 'run' || R.crashT > 0.35) return;
+    if (state !== 'run') return;
+    // knocked down: remember a lane change and do it the moment you're back up
+    if (R.crashT > 0.35) { if (k === 'left' || k === 'right') R.queued = k; return }
     if (k === 'left' || k === 'right') {
       const nl = clamp(R.lane + (k === 'left' ? -1 : 1), 0, 2);
-      if (nl !== R.lane) { R.prevLane = R.lane; R.lane = nl; A.lane() }
+      if (nl !== R.lane) { R.prevLane = R.lane; R.lane = nl; R.moving = true; A.lane() }
     } else if (k === 'jump') {
       if (!R.air) { R.air = true; R.vy = R.pw.shoe > 0 ? 10.8 : 7.6; R.duckT = 0; A.jump() }
     } else if (k === 'duck') {
@@ -269,6 +274,22 @@ function startGame() {
   $('bScreen').onclick = () => openScreen();
   $('bJoinOpen').onclick = () => { $('joinOv').classList.remove('hide'); setTimeout(() => $('joinCode').focus(), 50) };
   $('joinX').onclick = () => $('joinOv').classList.add('hide');
+  // runner picker: Ravi or Riya, plus outfit
+  function setRunner(h) {
+    F.meta.hero = h; F.save();
+    scene.remove(runner.root);
+    runner = createRunner(Q, { female: h === 'f' }); runner.setOutfit(outfit()); scene.add(runner.root);
+    if (window.__b11) window.__b11.runner = runner;
+    setHero(h === 'f'); $('storyBlurb').textContent = heroBlurb(h === 'f');
+  }
+  function openHero() {
+    document.querySelectorAll('.hero').forEach(b => { b.classList.toggle('on', b.dataset.h === (F.meta.hero || 'm')); b.onclick = () => { setRunner(b.dataset.h); openHero() } });
+    $('heroOutfits').innerHTML = outfitButtons();
+    $('heroOutfits').querySelectorAll('.outfit').forEach(b => b.onclick = () => { F.meta.outfit = b.dataset.o; F.save(); runner.setOutfit(outfit()); openHero() });
+    $('heroOv').classList.remove('hide');
+  }
+  $('bHero').onclick = openHero;
+  $('heroX').onclick = () => $('heroOv').classList.add('hide');
   $('bHow').onclick = () => $('howOv').classList.remove('hide');
   $('howX').onclick = () => $('howOv').classList.add('hide');
   $('bLobbyBack').onclick = () => { if (remote) { remote.leave(); remote = null } mode = isTouch ? 'solo' : 'keys'; history.replaceState(null, '', location.pathname + location.search); showMenu() };
@@ -452,7 +473,7 @@ function startGame() {
       R.shield = false; runner.shield.visible = false; ob.cleared = true; ob.smash = 0.3;
       puff(ob.x, 0.8, -ob.d, 10); toast('🛡️', 'Shield smashed through!'); A.power(); R.inv = 0.6; return;
     }
-    R.crashes++; A.hit(); navigator.vibrate && navigator.vibrate([90, 40, 90]);
+    R.crashes++; R.energy = Math.max(0, R.energy - 6); A.hit(); navigator.vibrate && navigator.vibrate([90, 40, 90]);
     R.speed = 0; R.shake = 0.55; R.air = false; R.y = 0; R.vy = 0; R.duckT = 0;
     R.crashT = ob.kind === 'jump' ? 1.15 : 1.45; R.fallDir = ob.kind === 'jump' ? 1 : -1; R.inv = R.crashT + 0.6;
     puff(R.x, 0.4, -R.dist - 0.5, 9);
@@ -479,8 +500,11 @@ function startGame() {
       else if (ob.kind === 'duck') pass = R.duckT > 0 && R.y < 0.4;
       if (pass) continue;
       const depth = R.dist - (near - 0.36);
-      // moving sideways into something beside you: bump back to the lane you came from
-      if (ob.kind === 'block' && R.lane !== R.prevLane && (depth > 0.45 || Math.abs(R.x - LANES[R.lane]) > 0.5) && Math.abs(R.x - ob.x) > 0.35) {
+      // moving sideways into something beside you: bump back to the lane you came from.
+      // Never for the thing in the lane you're leaving: stepping out from behind a blocker must always work.
+      const leaving = !ob.wide && Math.abs(ob.x - LANES[R.prevLane]) < 0.7;
+      if (leaving && R.moving) continue;
+      if (ob.kind === 'block' && R.moving && !leaving && (depth > 0.45 || Math.abs(R.x - LANES[R.lane]) > 0.5) && Math.abs(R.x - ob.x) > 0.35) {
         R.lane = R.prevLane; R.speed *= 0.6; R.shake = 0.2; A.bump(); R.blockedT = 0; continue;
       }
       if (ob.kind !== 'block' && depth > 0.6) continue; // already past its front edge (landed on it): let it go
@@ -491,13 +515,17 @@ function startGame() {
   }
 
   // ---------- sheet (steps, badges, outfits, settings)
+  function outfitButtons() {
+    const tb = F.totalBadges();
+    return OUTFITS.map(o => `<button class="outfit${o.id === outfit().id ? ' on' : ''}" data-o="${o.id}" ${o.unlock && tb < o.unlock ? 'disabled' : ''}><i style="background:${o.shirt};border-color:${o.band}"></i>${o.name}${o.unlock && tb < o.unlock ? `<br><small>${o.unlock} badges</small>` : ''}</button>`).join('');
+  }
   function openSheet() {
     $('lifeFacts').innerHTML = `<span><b>${fmt(F.lifetime())}</b> steps all time</span><span><b>${F.totalBadges()}</b> badges</span><span>Best score <b>${fmt(F.meta.best || 0)}</b></span>`;
     const wk = F.week(); const mx = Math.max(GOAL, ...wk.map(d => d.steps));
     $('week').innerHTML = wk.map(d => `<div><span>${d.steps >= 1000 ? (d.steps / 1000).toFixed(1) + 'k' : d.steps}</span><i class="${d.steps >= GOAL ? 'goal' : ''}" style="height:${Math.max(2, d.steps / mx * 100)}px"></i>${d.day}</div>`).join('');
     $('badgeGrid').innerHTML = BADGES.map(b => { const n = F.meta.badges[b.id] || 0; return `<div class="badge${n ? ' got' : ''}">${n > 1 ? `<sup>×${n}</sup>` : ''}<span class="e">${b.icon}</span>${b.name}<br><small style="color:var(--mute)">${fmt(b.at)} steps</small></div>` }).join('');
     const tb = F.totalBadges();
-    $('outfits').innerHTML = OUTFITS.map(o => `<button class="outfit${o.id === outfit().id ? ' on' : ''}" data-o="${o.id}" ${o.unlock && tb < o.unlock ? 'disabled' : ''}><i style="background:${o.shirt};border-color:${o.band}"></i>${o.name}${o.unlock && tb < o.unlock ? `<br><small>${o.unlock} badges</small>` : ''}</button>`).join('');
+    $('outfits').innerHTML = outfitButtons();
     $('outfits').querySelectorAll('.outfit').forEach(b => b.onclick = () => { F.meta.outfit = b.dataset.o; F.save(); runner.setOutfit(outfit()); openSheet() });
     $('sMusic').checked = A.musicOn; $('sSfx').checked = A.sfxOn; $('sGest').checked = motion.st.gestures; $('sFlip').checked = motion.st.flip;
     $('sheet').classList.remove('hide');
@@ -523,7 +551,7 @@ function startGame() {
         const free = [0, 1, 2].filter(l => !obs.live.some(o => !o.wide && o.lane === l && Math.abs(o.d - d) < 6) && !obs.live.some(o => o.wide && Math.abs(o.d - d) < 4));
         obs.addItem(c.items.kind, free.length ? free[Math.floor(Math.random() * free.length)] : 1, d); R.itemSpawned++;
       }
-      for (const it of obs.items) if (it.alive && Math.abs(it.d - R.dist) < 0.9 && Math.abs(LANES[it.lane] - R.x) < 1.0 && R.y < 2) {
+      for (const it of obs.items) if (it.alive && !it.snack && Math.abs(it.d - R.dist) < 0.9 && Math.abs(LANES[it.lane] - R.x) < 1.0 && R.y < 2) {
         it.alive = false; R.items++; A.power();
         if (R.items === c.items.need) chatToast(c.items.kind === 'tiffin' ? 'maa' : 'priya', `That's ${c.items.need}! Now get to the ${c.gate.toLowerCase()}.`);
       }
@@ -554,7 +582,7 @@ function startGame() {
   const clock = new THREE.Clock();
   let t = 0, lastD = -1, nudgeT = 0, fpsAcc = 0, fpsN = 0, prT = 0;
   const camLook = new THREE.Vector3(); let camOff = 0;
-  const h = { coins: $('hCoins'), score: $('hScore'), time: $('hTime'), hearts: $('hearts'), steps: $('hSteps'), spm: $('hSpm'), pace: $('hPace'), fill: $('todayFill'), todayN: $('hTodayN'), starsN: $('hStarsN'), nudge: $('nudge'), powers: $('powers'), district: $('district'), dot: $('senseDot'), stxt: $('senseTxt'), goal: $('goalTxt'), gfill: $('goalFill'), gbus: $('goalBus') };
+  const h = { coins: $('hCoins'), score: $('hScore'), time: $('hTime'), hearts: $('hearts'), steps: $('hSteps'), spm: $('hSpm'), pace: $('hPace'), fill: $('todayFill'), todayN: $('hTodayN'), starsN: $('hStarsN'), nudge: $('nudge'), powers: $('powers'), district: $('district'), dot: $('senseDot'), stxt: $('senseTxt'), goal: $('goalTxt'), gfill: $('goalFill'), gbus: $('goalBus'), energy: $('energy'), efill: $('eFill') };
   let hudT = 0;
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   function hud() {
@@ -568,7 +596,8 @@ function startGame() {
     const c = cadence(); h.spm.textContent = Math.round(c); h.pace.textContent = mode === 'keys' ? 'Auto' : paceName(c);
     const s = mode === 'screen' && remoteToday != null ? remoteToday : F.today();
     h.fill.style.width = (clamp(s / GOAL, 0, 1) * 100) + '%'; h.todayN.textContent = fmt(s) + ' today'; h.starsN.textContent = Math.min(20, Math.floor(s / 500));
-    h.powers.innerHTML = Object.entries(R.pw).filter(([k, v]) => v > 0).map(([k, v]) => `<div class="pill">${POWERS[k].name} ${Math.ceil(v)}s</div>`).join('') + (R.shield ? '<div class="pill">🛡️ Shield</div>' : '');
+    h.efill.style.width = R.energy + '%'; h.energy.className = 'pill' + (R.energy < 22 ? ' low' : R.energy < 45 ? ' mid' : '');
+    h.powers.innerHTML = (R.rush > 0 ? `<div class="pill">⚡ Glucose rush ${Math.ceil(R.rush)}s</div>` : '') + Object.entries(R.pw).filter(([k, v]) => v > 0).map(([k, v]) => `<div class="pill">${POWERS[k].name} ${Math.ceil(v)}s</div>`).join('') + (R.shield ? '<div class="pill">🛡️ Shield</div>' : '');
     const live = sensorsLive(); h.dot.classList.toggle('on', !!live);
     h.stxt.textContent = mode === 'screen' ? (remote && remote.peers().length ? (live ? 'phone sensors on' : 'phone connected, no motion yet') : 'phone not connected') : (live ? 'motion sensors on' : 'no motion data: swipe to play');
     if (story) {
@@ -597,6 +626,13 @@ function startGame() {
       if (!story && dur && R.time >= dur * 60) endRun('time');
       const auto = mode === 'keys' || (!sensorsLive() && R.time > 3);
       let target = auto ? 8 + Math.min(5, runDist() / 450) : spmToSpeed(c);
+      // energy: running drains it, snacks refill it. Low energy slows you down (never to a stop).
+      R.energy = Math.max(0, R.energy - R.speed * dt * ENERGY_PER_M * (story && story.easy ? 0.6 : 1));
+      if (R.energy < 30) target *= 0.55 + 0.45 * R.energy / 30;
+      if (R.rush > 0) { R.rush -= dt; target *= 1.18 }
+      obs.setHunger(clamp((60 - R.energy) / 50, 0, 1));
+      if (R.energy < 22 && !R.lowWarned) { R.lowWarned = true; toast('🥵', 'Running low on energy', 'Grab water, a banana or glucose.', false, 2200) }
+      if (R.energy > 45) R.lowWarned = false;
       if (R.crashT > 0) { R.crashT -= dt; target = 0; R.speed = 0 }
       R.speed += clamp(target - R.speed, -4.5 * dt, (R.speed < 3 ? 7 : 5) * dt);
       R.dist += R.speed * dt;
@@ -613,6 +649,8 @@ function startGame() {
     } else if (state === 'over') { R.speed = Math.max(0, R.speed - dt * 6); R.dist += R.speed * dt; h.nudge.classList.remove('show'); R.crashT = Math.max(0, R.crashT - dt) }
     // lane slide & jump physics
     R.x += (LANES[R.lane] - R.x) * Math.min(1, dt * 13);
+    if (Math.abs(LANES[R.lane] - R.x) < 0.12) R.moving = false;
+    if (R.queued && R.crashT <= 0.35 && state === 'run') { const k = R.queued; R.queued = null; act(k) }
     if (R.air) { R.vy -= (R.duckT > 0 ? 46 : 23) * dt; R.y += R.vy * dt; if (R.y <= 0) { R.y = 0; R.air = false; R.vy = 0 } }
     R.duckT = Math.max(0, R.duckT - dt);
     R.inv = Math.max(0, R.inv - dt);
@@ -634,6 +672,14 @@ function startGame() {
           p.alive = false; A.power();
           if (p.k === 'shield') { R.shield = true; runner.shield.visible = true } else R.pw[p.k] = POWERS[p.k].dur;
           toast(p.k === 'magnet' ? '🧲' : p.k === 'x2' ? '✖️2' : p.k === 'shield' ? '🛡️' : '👟', POWERS[p.k].name, p.k === 'shoe' ? 'Jumps go much higher.' : p.k === 'shield' ? 'Smashes through one thing.' : `${POWERS[p.k].dur} seconds`, false, 1800);
+        }
+      }
+      for (const it of obs.items) {
+        if (!it.alive || !it.snack) continue;
+        if (Math.abs(it.d - R.dist) < 0.95 && Math.abs(LANES[it.lane] - R.x) < 1.05 && R.y < 2.2) {
+          const sn = SNACKS[it.kind]; it.alive = false; A.power();
+          R.energy = Math.min(100, R.energy + sn.e); if (sn.rush) R.rush = sn.rush;
+          toast(sn.icon, sn.name, sn.msg, false, 1500);
         }
       }
       if (story) { const r = storyTick(dt); if (r === 'win') { R.done = true; endRun('win') } else if (r) endRun(r) }

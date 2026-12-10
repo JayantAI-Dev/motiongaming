@@ -32,7 +32,8 @@ function lathe(pts, seg = 14, down = true) {
 }
 
 export function createRunner(Q, opts = {}) {
-  const lite = !!opts.lite;
+  const lite = !!opts.lite, fem = !!opts.female;
+  const lr = fem ? 0.9 : 1; // limb thickness
   const cloth = lite ? null : clothTex();
   const std = (c, r = 0.7, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: 0 }, extra));
   const mat = {
@@ -52,10 +53,12 @@ export function createRunner(Q, opts = {}) {
   // ---------- pelvis & torso
   const pelvis = joint(body, 0, 0.96, 0);
   const shortsTop = mesh(lathe([[0.12, -0.12], [0.165, -0.06], [0.172, 0.04], [0.16, 0.12], [0.11, 0.14]], S, false), mat.shorts, 0, -0.04, 0, pelvis);
-  shortsTop.scale.set(1.1, 1, 0.78);
+  shortsTop.scale.set(fem ? 1.17 : 1.1, 1, 0.78);
   const torso = joint(pelvis, 0, 0.08, 0);
-  const chest = mesh(lathe([[0.15, 0], [0.142, 0.08], [0.152, 0.2], [0.176, 0.31], [0.182, 0.39], [0.165, 0.46], [0.11, 0.51], [0.05, 0.53]], S + 4, false), mat.shirt, 0, 0, 0, torso);
-  chest.scale.set(1.18, 1, 0.72);
+  const chest = fem
+    ? mesh(lathe([[0.15, 0], [0.128, 0.09], [0.13, 0.19], [0.158, 0.29], [0.162, 0.37], [0.145, 0.45], [0.1, 0.5], [0.045, 0.52]], S + 4, false), mat.shirt, 0, 0, 0, torso)
+    : mesh(lathe([[0.15, 0], [0.142, 0.08], [0.152, 0.2], [0.176, 0.31], [0.182, 0.39], [0.165, 0.46], [0.11, 0.51], [0.05, 0.53]], S + 4, false), mat.shirt, 0, 0, 0, torso);
+  chest.scale.set(fem ? 1.12 : 1.18, 1, fem ? 0.78 : 0.72);
   const collar = mesh(new THREE.TorusGeometry(0.058, 0.012, 6, 16), mat.shirt, 0, 0.515, 0, torso); collar.rotation.x = Math.PI / 2;
   if (!lite) {
     const bibT = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#fbfbf6'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#c4261f'; g.fillRect(0, 0, 128, 14); g.fillStyle = '#111'; g.font = '900 60px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('11', 64, 56); for (const x of [8, 120]) { g.fillStyle = '#999'; g.beginPath(); g.arc(x, 22, 4, 0, 7); g.fill() } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t })();
@@ -69,6 +72,18 @@ export function createRunner(Q, opts = {}) {
   const hairG = new THREE.SphereGeometry(0.112, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55);
   { const p = hairG.attributes.position; for (let i = 0; i < p.count; i++) { const n = 1 + 0.06 * Math.sin(p.getX(i) * 90) * Math.cos(p.getZ(i) * 80); p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n) } hairG.computeVertexNormals() }
   const hair = mesh(hairG, mat.hair, 0, 0.085, 0.012, headJ); hair.rotation.x = 0.32; hair.scale.set(0.95, 1.05, 1.08);
+  // ponytail that swings as she runs
+  let tail = null;
+  if (fem) {
+    hair.scale.set(1.0, 1.08, 1.12);
+    const tJ = joint(headJ, 0, 0.13, 0.1);
+    const tie = mesh(new THREE.TorusGeometry(0.026, 0.011, 6, 12), mat.band, 0, 0, 0, tJ); tie.rotation.x = 0.4;
+    const t1 = joint(tJ, 0, 0, 0.01);
+    const seg1 = mesh(new THREE.CapsuleGeometry(0.04, 0.14, 4, 10), mat.hair, 0, -0.085, 0.02, t1); seg1.rotation.x = 0.25;
+    const t2 = joint(t1, 0, -0.18, 0.04);
+    const seg2 = mesh(new THREE.CapsuleGeometry(0.03, 0.13, 4, 10), mat.hair, 0, -0.075, 0, t2); seg2.scale.set(1, 1, 0.8);
+    tail = { t1, t2 };
+  }
   if (!opts.noBand) { const band = mesh(new THREE.TorusGeometry(0.104, 0.016, 6, 28), mat.band, 0, 0.11, 0.004, headJ); band.rotation.x = Math.PI / 2 + 0.15; band.scale.set(0.92, 1.03, 1) }
   for (const s of [-1, 1]) {
     const ear = mesh(new THREE.SphereGeometry(0.024, 10, 8), mat.skin, s * 0.094, 0.05, 0.008, headJ); ear.scale.set(0.5, 1, 0.8);
@@ -78,7 +93,7 @@ export function createRunner(Q, opts = {}) {
 
   // ---------- arms
   const arm = s => {
-    const sh = joint(torso, s * 0.205, 0.43, 0);
+    const sh = joint(torso, s * (fem ? 0.188 : 0.205), 0.43, 0); if (fem) sh.scale.set(0.92, 1, 0.92);
     const delt = mesh(new THREE.SphereGeometry(0.064, 12, 10), mat.shirt, 0, -0.01, 0, sh); delt.scale.set(1, 1.05, 1);
     mesh(lathe([[0.066, 0], [0.062, 0.1], [0.06, 0.13]], S), mat.shirt, 0, 0, 0, sh);
     mesh(lathe([[0.05, 0.08], [0.048, 0.15], [0.04, 0.26], [0.036, 0.29]], S), mat.skin, 0, 0, 0, sh);
@@ -93,7 +108,7 @@ export function createRunner(Q, opts = {}) {
   };
   // ---------- legs
   const leg = s => {
-    const hip = joint(pelvis, s * 0.092, -0.06, 0);
+    const hip = joint(pelvis, s * (fem ? 0.098 : 0.092), -0.06, 0); if (fem) hip.scale.set(lr, 1, lr);
     mesh(lathe([[0.098, -0.02], [0.096, 0.08], [0.09, 0.2]], S), mat.shorts, 0, 0, 0, hip);
     mesh(lathe([[0.084, 0.12], [0.08, 0.2], [0.068, 0.34], [0.055, 0.43]], S), mat.skin, 0, 0, 0, hip);
     const kn = joint(hip, 0, -0.44, 0);
@@ -162,6 +177,13 @@ export function createRunner(Q, opts = {}) {
     blob.position.y = 0.02 - o.y; const bs = 1 - Math.min(0.6, o.y / 3); blob.scale.set(bs * (1 + fallW * 0.5), bs, bs * (1 + fallW * 1.5)); blob.material.opacity = bs;
     flash = Math.max(0, flash - dt);
     body.visible = !(flash > 0 && fallW < 0.2 && Math.floor(flash * 14) % 2 === 0);
+    if (tail) {
+      // trails behind with speed, bounces with each stride, flicks up in the air
+      const sw = Math.sin(ph * 2) * 0.12 * amp, side = Math.sin(ph) * 0.22 * amp;
+      tail.t1.rotation.x = lerp(tail.t1.rotation.x, 0.35 + run * 0.7 + sw + airW * 0.6 - duckW * 0.3, 1 - Math.exp(-dt * 10));
+      tail.t1.rotation.z = lerp(tail.t1.rotation.z, side, 1 - Math.exp(-dt * 8));
+      tail.t2.rotation.x = lerp(tail.t2.rotation.x, 0.15 + run * 0.35 + sw * 1.5, 1 - Math.exp(-dt * 8));
+    }
     return ph;
   }
   function setOutfit(o) {

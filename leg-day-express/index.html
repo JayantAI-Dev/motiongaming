@@ -89,7 +89,11 @@ body.touch .onlyDesk{display:none}
 .badge.got{color:var(--ink);border-color:rgba(255,210,63,.4);background:rgba(255,210,63,.07)}
 .badge.got .e{filter:none;opacity:1}
 .badge sup{position:absolute;top:6px;right:8px;color:var(--gold);font-weight:800;font-size:11px}
-#outfits{display:flex;gap:10px;flex-wrap:wrap}
+#outfits,#heroOutfits{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.heroes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.hero{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 8px;color:var(--ink);font-size:18px}
+.hero b{display:block}.hero small{color:var(--mute);font-size:12px}
+.hero.on{border-color:var(--accent);background:rgba(124,240,168,.1)}
 .outfit{width:74px;text-align:center;font-size:12px;color:var(--dim);background:none;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 4px}
 .outfit i{display:block;width:34px;height:34px;border-radius:50%;margin:0 auto 6px;border:3px solid rgba(255,255,255,.2)}
 .outfit.on{border-color:var(--accent);color:var(--ink)}
@@ -115,6 +119,13 @@ body.touch .onlyDesk{display:none}
 .hright{display:flex;gap:8px;align-items:center;pointer-events:auto}
 .ib{width:42px;height:42px;border-radius:13px;background:rgba(10,18,26,.62);border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;font-size:18px;color:var(--ink)}
 #hearts{letter-spacing:2px;font-size:18px}
+#energy{margin-top:6px;padding:5px 9px;font-size:13px;gap:6px}
+.ebar{width:84px;height:8px;border-radius:8px;background:rgba(255,255,255,.14);overflow:hidden}
+.ebar i{display:block;height:100%;width:100%;border-radius:8px;background:linear-gradient(90deg,#3cc9a0,#9ff7c2);transition:width .3s}
+#energy.mid .ebar i{background:linear-gradient(90deg,#d8c23a,#f3e27a)}
+#energy.low .ebar i{background:linear-gradient(90deg,#d8343c,#ff7a80)}
+#energy.low{animation:elow 1s infinite}
+@keyframes elow{50%{border-color:rgba(255,90,100,.7)}}
 #powers{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 56px);right:max(14px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 #powers .pill{font-size:13px;padding:5px 10px}
 .bottom{position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(560px,calc(100% - 24px));padding:10px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
@@ -339,6 +350,7 @@ body.touch .onlyDesk{display:none}
       <button class="tool" id="bScreen">📺 Big screen</button>
       <button class="tool onlyTouch" id="bJoinOpen">🔗 Join a screen</button>
       <button class="tool onlyTouch" id="bWalk">👟 Walk mode</button>
+      <button class="tool" id="bHero">🏃 Runner</button>
       <button class="tool" id="bHow">❓ How to play</button>
     </div>
     <div class="foot"><a href="../">More games</a> · Steps stay on this device</div>
@@ -354,6 +366,19 @@ body.touch .onlyDesk{display:none}
   </div>
 </section>
 
+<section id="heroOv" class="ov hide">
+  <div class="card panel">
+    <h2>Choose your runner</h2>
+    <div class="heroes">
+      <button class="hero" data-h="m"><b>Ravi</b><small>he/him</small></button>
+      <button class="hero" data-h="f"><b>Riya</b><small>she/her</small></button>
+    </div>
+    <div style="font-size:13px;color:var(--dim);margin:12px 0 8px">Outfit (more unlock as you collect badges)</div>
+    <div id="heroOutfits"></div>
+    <button class="big" id="heroX" style="margin-top:14px">Done</button>
+  </div>
+</section>
+
 <section id="howOv" class="ov hide">
   <div class="card panel" style="text-align:left">
     <h2 style="text-align:center">How to play</h2>
@@ -364,6 +389,7 @@ body.touch .onlyDesk{display:none}
       <div><b>⤒</b><span><em>Hop</em> to jump, or tip the top of the phone toward you.</span></div>
       <div><b>⤓</b><span><em>Tip the top away</em> to duck under banners.</span></div>
       <div><b>👆</b><span>Swiping works too. On a computer: arrow keys and Space.</span></div>
+      <div><b>⚡</b><span>Running uses <em>energy</em>. Grab 💧 water, 🍌 bananas and ⚡ glucose on the road to refill it. Run empty and you slow down.</span></div>
       <div><b>⭐</b><span>A star for every 500 steps, a badge for every 1,000. 10,000 a day is the goal.</span></div>
     </div>
     <button class="big" id="howX" style="margin-top:14px">Got it</button>
@@ -393,7 +419,7 @@ body.touch .onlyDesk{display:none}
 <section id="chapters" class="hide">
   <div class="in panel">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2>My Legs Are the Bus</h2><button class="ib" id="chapX" aria-label="Close">✕</button></div>
-    <p class="sub">Ravi has missed Bus No. 11 one time too many. Now he runs everywhere, and the whole city starts to notice.</p>
+    <p class="sub" id="storyBlurb">Ravi has missed Bus No. 11 one time too many. Now he runs everywhere, and the whole city starts to notice.</p>
     <div id="chapList"></div>
     <p class="sub" style="margin-top:12px">★ finish · ★ one crash or less · ★ 40 coins</p>
   </div>
@@ -425,7 +451,7 @@ body.touch .onlyDesk{display:none}
 
 <div id="hud" class="hide">
   <div class="hrow">
-    <div class="hcol"><div class="pill"><i class="coin"></i><span id="hCoins">0</span></div><div id="hScore">0 m</div></div>
+    <div class="hcol"><div class="pill"><i class="coin"></i><span id="hCoins">0</span></div><div id="hScore">0 m</div><div class="pill" id="energy" title="Energy"><span>⚡</span><div class="ebar"><i id="eFill"></i></div></div></div>
     <div class="hright"><div class="pill" id="hTime">3:00</div><div class="pill hide" id="hearts">❤❤❤</div><button class="ib" id="bPause" aria-label="Pause">❚❚</button></div>
   </div>
   <div id="goal" class="pill hide"><span id="goalTxt"></span><div class="gbar"><i id="goalFill"></i><b id="goalBus"></b></div></div>

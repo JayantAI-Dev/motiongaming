@@ -42,3 +42,12 @@ Browsers cannot count steps while the screen is off or the page is in the backgr
 ## Code
 
 `js/world.js` street segments and districts, `js/tex.js` painted textures, `js/runner.js` the runner, `js/obstacles.js` obstacles/coins/power-ups and course rows, `js/motion.js` pedometer and gestures, `js/fitness.js` step log, `js/audio.js` tones and a beat that follows your cadence, `js/net.js` PeerJS room (prefix `busno11-v1-`). `?q=0/1/2` sets quality; `?peer=host:port` uses a local PeerJS server for testing.
+
+## Energy and snacks
+
+Running drains an energy bar (a full bar lasts about 700 m; crashes cost a little). Below 30% the runner slows down, never to a stop. Snacks on the road refill it: 💧 water (+22), 🍌 banana (+32) and ⚡ glucose (+45 plus a 5-second speed rush). More snacks show up when you're tired.
+
+## Runner
+
+Pick Ravi or Riya from the 🏃 Runner button on the home screen. The story mode follows whoever you pick.
+

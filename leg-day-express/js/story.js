@@ -71,3 +71,15 @@ const KEY = 'b11-story';
 export function loadStory() { try { return JSON.parse(localStorage.getItem(KEY)) || { stars: {} } } catch (e) { return { stars: {} } } }
 export function saveStory(s) { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch (e) {} }
 export const unlocked = (s, i) => i === 0 || (s.stars[CHAPTERS[i - 1].id] || 0) > 0;
+
+// the hero can be Ravi or Riya: swap names in every line of the story
+const ORIG = JSON.parse(JSON.stringify(CHAPTERS));
+const herify = v => typeof v === 'string' ? v.replace(/Ravi/g, 'Riya').replace(/RAVI/g, 'RIYA').replace(/running boy/g, 'running girl').replace(/schoolboy/g, 'schoolgirl')
+  : Array.isArray(v) ? v.map(herify) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, herify(x)])) : v;
+export function setHero(female) {
+  CAST.ravi.name = female ? 'Riya' : 'Ravi';
+  ORIG.forEach((c, i) => Object.assign(CHAPTERS[i], female ? herify(c) : JSON.parse(JSON.stringify(c))));
+}
+export const heroBlurb = female => female
+  ? 'Riya has missed Bus No. 11 one time too many. Now she runs everywhere, and the whole city starts to notice.'
+  : 'Ravi has missed Bus No. 11 one time too many. Now he runs everywhere, and the whole city starts to notice.';

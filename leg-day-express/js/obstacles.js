@@ -8,6 +8,19 @@ import { createRunner } from './runner.js';
 const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.75, metalness: 0 }, o));
 const lam = (o) => new THREE.MeshLambertMaterial(o);
 
+// printed label for the snack packs
+function snackLabel(text, bg, fg, pack) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = pack ? 320 : 96; const x = c.getContext('2d');
+  x.fillStyle = pack ? '#f7f4ee' : bg; x.fillRect(0, 0, c.width, c.height);
+  if (pack) {
+    x.fillStyle = bg; x.fillRect(0, 96, 256, 128);
+    x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(150, 30); x.lineTo(110, 92); x.lineTo(138, 92); x.lineTo(118, 140); x.lineTo(170, 70); x.lineTo(142, 70); x.closePath(); x.fill();
+    x.fillStyle = fg; x.font = '900 44px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 172);
+    x.fillStyle = '#3a3a3a'; x.font = '700 26px system-ui'; x.fillText('instant energy', 128, 262);
+  } else { x.fillStyle = fg; x.font = '900 54px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 52) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 function group(...meshes) { const g = new THREE.Group(); meshes.forEach(m => g.add(m)); return g }
 function m(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; return o }
 
@@ -127,6 +140,35 @@ function makeModels() {
     g.add(m(new THREE.ConeGeometry(0.05, 0.18, 6), lam({ color: '#3f8f3a' }), 0, 0.02, 0, Math.PI));
     return g;
   };
+  // energy snacks
+  M.water = () => {
+    const g = new THREE.Group();
+    const plastic = new THREE.MeshPhysicalMaterial({ color: '#9fd8ff', roughness: 0.08, metalness: 0, transmission: 0.55, thickness: 0.2, transparent: true, opacity: 0.75, ior: 1.4 });
+    const label = lam({ map: snackLabel('WATER', '#1f7bd6', '#ffffff') }), cap = std({ color: '#1f6fd0', roughness: 0.4 });
+    g.add(m(new THREE.CylinderGeometry(0.13, 0.13, 0.42, 18), plastic, 0, 0.21, 0));
+    g.add(m(new THREE.CylinderGeometry(0.134, 0.134, 0.15, 18), label, 0, 0.22, 0));
+    g.add(m(new THREE.CylinderGeometry(0.05, 0.13, 0.12, 18), plastic, 0, 0.48, 0));
+    g.add(m(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 14), cap, 0, 0.57, 0));
+    return g;
+  };
+  M.banana = () => {
+    const g = new THREE.Group(); const peel = std({ color: '#f5d33a', roughness: 0.55 }), tip = lam({ color: '#5a4320' });
+    for (const [a, z] of [[-0.18, -0.06], [0, 0], [0.18, 0.06]]) {
+      const b = new THREE.Group(); b.rotation.set(0, a, 0); b.position.z = z;
+      const arc = m(new THREE.TorusGeometry(0.3, 0.06, 10, 20, Math.PI * 0.62), peel, 0, 0.42, 0, 0, 0, Math.PI * 1.19); arc.scale.set(1, 1, 0.9); b.add(arc);
+      g.add(b);
+    }
+    g.add(m(new THREE.CylinderGeometry(0.035, 0.03, 0.12, 8), tip, 0.2, 0.36, 0, 0, 0, 0.6));
+    return g;
+  };
+  M.glucose = () => {
+    const g = new THREE.Group();
+    const front = lam({ map: snackLabel('GLUCOSE', '#d8343c', '#ffffff', true) }), side = lam({ color: '#f4f1ea' });
+    g.add(m(new THREE.BoxGeometry(0.42, 0.52, 0.12), [side, side, side, side, front, front], 0, 0.3, 0));
+    return g;
+  };
+  // snacks show a bit bigger than life so you can spot them at speed
+  for (const k of ['water', 'banana', 'glucose']) { const f = M[k]; M[k] = () => { const g = new THREE.Group(), in_ = f(); in_.scale.setScalar(1.6); g.add(in_); return g } }
   M.arch = (label = 'FINISH') => {
     const g = new THREE.Group(); const red = lam({ color: '#c4261f' }), white = lam({ color: '#f3efe6' });
     for (const s of [-1, 1]) { g.add(m(new THREE.BoxGeometry(0.5, 5.2, 0.5), red, s * 4.5, 2.6, 0)); g.add(m(new THREE.BoxGeometry(0.62, 0.3, 0.62), white, s * 4.5, 0.15, 0)) }
@@ -156,6 +198,13 @@ function iconTex(kind) {
 
 export const POWERS = { magnet: { name: 'Magnet', dur: 10 }, x2: { name: 'Double coins', dur: 12 }, shield: { name: 'Shield', dur: 0 }, shoe: { name: 'Spring shoes', dur: 10 } };
 
+
+// snacks that refill the energy bar
+export const SNACKS = {
+  water: { name: 'Water', icon: '💧', e: 22, msg: 'Sip sip. +22 energy' },
+  banana: { name: 'Banana', icon: '🍌', e: 32, msg: 'Potassium power. +32 energy' },
+  glucose: { name: 'Glucose', icon: '⚡', e: 45, rush: 5, msg: '+45 energy and a 5 s rush' },
+};
 
 const SPEC = {
   barrier: { len: 0.45, top: 1.05, kind: 'jump' }, pipe: { len: 1.0, top: 0.92, kind: 'jump' },
@@ -196,7 +245,7 @@ export function createObstacles(scene, Q) {
   const pows = [];
   const items = []; // story pickups {kind, lane, d, o, alive}
 
-  let nextD = 0, rowN = 0, avoid = new Set(), noSpawnUntil = 0;
+  let nextD = 0, rowN = 0, avoid = new Set(), noSpawnUntil = 0, hunger = 0;
   const R = Math.random;
   const laneSet = [0, 1, 2];
   function addObs(type, lane, d, extra = {}) {
@@ -230,6 +279,12 @@ export function createObstacles(scene, Q) {
     const it = { kind, lane, d, o, alive: true }; items.push(it); return it;
   }
 
+  // a snack between rows: more of them when the runner is tired
+  function snack(lane, d) {
+    if (lane == null || R() > 0.16 + hunger * 0.34) return;
+    const r = R(); const k = r < 0.45 ? 'water' : r < 0.8 ? 'banana' : 'glucose';
+    addItem(k, lane, d).snack = true;
+  }
   // one row of the course at distance d, with difficulty f (0..1). Returns the gap to the next row.
   function row(d, f) {
     rowN++;
@@ -250,6 +305,7 @@ export function createObstacles(scene, Q) {
       // gentle start (and story rows that keep a lane clear): single things
       const t = rowN < 3 ? jumpT() : (R() < 0.5 ? jumpT() : R() < 0.5 ? 'banner' : blockT());
       place(t, sh[0], d); if (sh[1] != null) coinLine(sh[1], d - 6, 6);
+      if (rowN >= 3) snack(sh[1] ?? sh[0], d + gap * 0.72 + 1);
       return gap + (rowN < 3 ? 6 : 0);
     }
     if (p < 0.24) {
@@ -276,12 +332,14 @@ export function createObstacles(scene, Q) {
       coinLine(sh[2], d - 4, 8);
     }
     if (R() < 0.12) addPow(sh[sh.length - 1], d + gap * 0.5);
+    if (p < 0.82) snack(sh[1], d + gap * 0.72 + 1);
     return gap;
   }
 
   return {
     live, coins, pows, items, MODELS, get, put, addObs, addItem,
     setAvoid(lanes) { avoid = new Set(lanes || []) },
+    setHunger(h) { hunger = h },
     reset(startD = 0) {
       while (live.length) put(live.pop().o);
       coins.length = 0; for (const p of pows) scene.remove(p.s); pows.length = 0;
