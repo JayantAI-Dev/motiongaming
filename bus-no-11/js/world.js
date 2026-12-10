@@ -1,0 +1,317 @@
+// The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
+// that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
+import * as THREE from 'three';
+import * as T from './tex.js';
+
+export const L = 30;          // segment length (m)
+export const LANES = [-2.4, 0, 2.4];
+let NSEG = 9;                 // segments kept ahead
+export const DISTRICTS = [
+  { id: 'bazaar', name: 'Bazaar Lane' },
+  { id: 'sea', name: 'Sea Face' },
+  { id: 'park', name: 'Garden Road' },
+];
+export const DIST_LEN = 20;   // segments per district (600 m)
+export const districtOf = k => DISTRICTS[Math.floor(Math.max(0, k) / DIST_LEN) % DISTRICTS.length];
+
+// ---------- geometry helpers
+function boxUV(w, h, d, tu, tv) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
+    const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / tu, uv.getY(i) * dims[f][1] / tv);
+  }
+  return g;
+}
+function mergeGeos(list) {
+  let n = 0; const gs = list.map(g => { const q = g.index ? g.toNonIndexed() : g; n += q.attributes.position.count; return q });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  let o = 0;
+  for (const g of gs) {
+    pos.set(g.attributes.position.array, o * 3);
+    if (g.attributes.normal) nor.set(g.attributes.normal.array, o * 3);
+    if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+    o += g.attributes.position.count; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.computeBoundingSphere();
+  return out;
+}
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+function place(g, x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) {
+  _e.set(rx, ry, rz); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(sx, sy, sz);
+  _m.compose(_p, _q, _s); g.applyMatrix4(_m); return g;
+}
+
+// Collects geometry per material, then makes one mesh per material.
+class Bucket {
+  constructor() { this.b = new Map() }
+  add(mat, g) { let a = this.b.get(mat); if (!a) this.b.set(mat, a = []); a.push(g) }
+  build(group, cast) {
+    for (const [mat, list] of this.b) {
+      const m = new THREE.Mesh(mergeGeos(list), mat);
+      m.receiveShadow = true; m.castShadow = cast && !mat.userData.noCast; m.matrixAutoUpdate = false; m.updateMatrix();
+      group.add(m);
+    }
+  }
+}
+
+export function createWorld(scene, Q) {
+  if (Q < 2) NSEG = 7;
+  const lam = (o) => new THREE.MeshLambertMaterial(o);
+  // ---------- shared materials
+  const roadT = T.road(); const M = {
+    road: lam({ map: roadT }),
+    pave: lam({ map: T.pavement() }),
+    paveSea: lam({ map: T.pavement('#c9bfae') }),
+    grass: lam({ map: T.grass() }),
+    curb: lam({ map: T.curb() }),
+    concrete: lam({ color: '#a39d94' }),
+    roof: lam({ color: '#6f6a66' }),
+    tank: lam({ color: '#2a2b2e' }),
+    tankB: lam({ color: '#2f6fb0' }),
+    pole: lam({ color: '#5d6166' }),
+    lampHead: new THREE.MeshBasicMaterial({ color: '#fff4d6' }),
+    trunk: lam({ color: '#6b4b34' }),
+    palmTrunk: lam({ color: '#8a6d4f' }),
+    leaf: [lam({ map: T.leaves('#4f8f35') }), lam({ map: T.leaves('#3f7d3a') }), lam({ map: T.leaves('#6a9a2f') })],
+    gulmohar: lam({ map: T.leaves('#d2452c') }),
+    palm: lam({ color: '#4f8a3a', side: THREE.DoubleSide }),
+    hedge: lam({ map: T.leaves('#3f7a32') }),
+    rail: lam({ color: '#dfe3e6' }),
+    bench: lam({ color: '#8c5a3a' }),
+    wallLow: lam({ color: '#d9cfbf' }),
+    sea: lam({ map: T.sea(), color: '#8fd0de' }),
+    rock: lam({ color: '#7d7a74' }),
+    wire: new THREE.LineBasicMaterial({ color: '#1e1f22' }),
+  };
+  M.road.map.anisotropy = 8;
+  M.sea.map.repeat.set(1, 1);
+  M.lampHead.userData.noCast = true; M.sea.userData.noCast = true; M.palm.userData.noCast = Q < 2;
+  const FAC = Array.from({ length: 10 }, (_, i) => lam({ map: T.facade(i) }));
+  // on phones only small things cast shadows, to keep the frame rate up
+  if (Q < 2) for (const m of [...FAC, M.concrete, M.roof, M.tank, M.tankB]) m.userData.noCast = true;
+  const SHOP = Array.from({ length: 4 }, (_, i) => lam({ map: T.shop(i) }));
+  const SIGN = Array.from({ length: T.SIGN_N }, (_, i) => lam({ map: T.sign(i), emissive: '#ffffff', emissiveIntensity: 0.08, emissiveMap: null }));
+  const AWN = Array.from({ length: 6 }, (_, i) => lam({ map: T.awning(i), side: THREE.DoubleSide }));
+
+  // ---------- sky dome (no sun disc in view: the sun is behind you, so no glare)
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color('#5b8fd6') }, mid: { value: new THREE.Color('#a9cbe8') }, hor: { value: new THREE.Color('#f6d9bd') } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = gl_Position.w; }',
+    fragmentShader: `uniform vec3 top, mid, hor; varying vec3 vP;
+      void main(){ float h = clamp(vP.y, -0.2, 1.); vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.7, h));
+      // soft clouds band
+      float cl = smoothstep(0.55, 1.0, sin(vP.x*9.0+sin(vP.z*5.0)*1.7)*0.5+0.5) * smoothstep(0.05,0.15,h) * (1.0-smoothstep(0.25,0.45,h));
+      c = mix(c, vec3(1.0,0.97,0.93), cl*0.35);
+      gl_FragColor = vec4(c,1.); }`,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat);
+  sky.renderOrder = -1; scene.add(sky);
+  scene.fog = new THREE.Fog('#efd8c2', Q < 2 ? 50 : 70, Q < 2 ? 200 : 255);
+  scene.background = new THREE.Color('#efd8c2');
+
+  // ---------- lights: warm low morning sun from behind-left
+  const hemi = new THREE.HemisphereLight('#d4e6ff', '#8a7764', 1.25); scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#ffe1b5', 2.4);
+  sun.position.set(-26, 34, 30);
+  if (Q > 0) {
+    sun.castShadow = true;
+    const s = Q === 2 ? 2048 : 1024; sun.shadow.mapSize.set(s, s);
+    const c = sun.shadow.camera; c.left = -26; c.right = 26; c.top = 60; c.bottom = -20; c.near = 1; c.far = 140;
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  }
+  scene.add(sun); scene.add(sun.target);
+
+  // ground under everything
+  const groundT = T.pavement('#9c8f7d'); groundT.repeat.set(60, 60);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), lam({ map: groundT }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -1.0; ground.receiveShadow = true; scene.add(ground);
+
+  // ---------- prototypes
+  function tree(b, x, z, s = 1, kind = 0) {
+    const h = (3.2 + T.rnd() * 1.4) * s;
+    b.add(M.trunk, place(new THREE.CylinderGeometry(0.16 * s, 0.26 * s, h, 7), x, h / 2, z));
+    const mat = kind === 1 ? M.gulmohar : M.leaf[Math.floor(T.rnd() * 3)];
+    const n = 5 + Math.floor(T.rnd() * 3);
+    for (let i = 0; i < n; i++) {
+      const r = (1.1 + T.rnd() * 0.9) * s, a = T.rnd() * 6.28, d = (i ? 0.9 + T.rnd() * 0.8 : 0) * s;
+      b.add(mat, place(new THREE.IcosahedronGeometry(r, 1), x + Math.cos(a) * d, h + 0.4 * s + T.rnd() * 1.0 * s, z + Math.sin(a) * d, T.rnd() * 3, 1, 0.8, 1));
+    }
+  }
+  function palm(b, x, z) {
+    const h = 6 + T.rnd() * 2.5, lean = (T.rnd() - 0.5) * 0.25, segs = 6;
+    let px = x, py = 0;
+    for (let i = 0; i < segs; i++) {
+      const sh = h / segs; const g = new THREE.CylinderGeometry(0.16, 0.2, sh * 1.04, 6);
+      b.add(M.palmTrunk, place(g, px + lean * sh / 2, py + sh / 2, z, 0, 1, 1, 1, 0, -lean)); px += lean * sh; py += sh;
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2 + T.rnd() * 0.3;
+      const g = new THREE.PlaneGeometry(0.9, 3.4, 1, 3);
+      const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const yy = p.getY(k) + 1.7; p.setZ(k, -yy * yy * 0.12); p.setX(k, p.getX(k) * (1 - yy / 4)) }
+      g.translate(0, 1.7, 0); g.computeVertexNormals();
+      b.add(M.palm, place(g, px, py, z, a, 1, 1, 1, 1.05 + T.rnd() * 0.3));
+    }
+  }
+  function lamp(b, x, z, side) {
+    b.add(M.pole, place(new THREE.CylinderGeometry(0.07, 0.1, 7, 6), x, 3.5, z));
+    b.add(M.pole, place(new THREE.BoxGeometry(1.6, 0.08, 0.08), x - side * 0.8, 6.9, z));
+    b.add(M.lampHead, place(new THREE.BoxGeometry(0.55, 0.12, 0.25), x - side * 1.5, 6.82, z));
+  }
+  function waterTanks(b, x, y, z) {
+    const n = 1 + Math.floor(T.rnd() * 3);
+    for (let i = 0; i < n; i++) b.add(T.rnd() < 0.7 ? M.tank : M.tankB, place(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 10), x + (i - n / 2) * 1.3, y + 0.55, z + (T.rnd() - .5) * 2));
+  }
+  // a row of buildings on one side (side = -1 left, +1 right). shops: ground floor shops with signs + awnings.
+  function buildings(b, z0, side, opts) {
+    let z = z0 - T.rnd() * 2;
+    while (z > z0 - L) {
+      const w = Math.min(6 + T.rnd() * 6, z - (z0 - L) + 0.5); if (w < 3) break;
+      const floors = opts.floors[0] + Math.floor(T.rnd() * (opts.floors[1] - opts.floors[0] + 1));
+      const fh = 3, gh = opts.shops ? 3.6 : 3;
+      const d = 9 + T.rnd() * 4, x = side * (opts.x + d / 2 + T.rnd() * 0.6), zc = z - w / 2;
+      const fac = FAC[Math.floor(T.rnd() * FAC.length)];
+      const H = floors * fh;
+      // upper floors
+      const up = boxUV(w, H, d, 3, 3); place(up, x, gh + H / 2, zc); b.add(fac, up);
+      // ground floor
+      if (opts.shops) {
+        const sh = SHOP[Math.floor(T.rnd() * SHOP.length)];
+        b.add(M.concrete, place(boxUV(w, gh, d - 0.6, 3, 3), x + side * 0.3, gh / 2, zc));
+        const front = new THREE.PlaneGeometry(w - 0.4, gh - 0.2); front.rotateY(-side * Math.PI / 2);
+        b.add(sh, place(front, x - side * (d / 2 - 0.29), gh / 2 - 0.05, zc));
+        // sign board above the shop
+        const sg = SIGN[Math.floor(T.rnd() * SIGN.length)];
+        const sgw = Math.min(w - 0.6, 5.5); const sgeo = new THREE.BoxGeometry(0.12, 0.95, sgw);
+        // put the sign texture only on the road-facing side: use a plane
+        const sp = new THREE.PlaneGeometry(sgw, 0.95); sp.rotateY(-side * Math.PI / 2);
+        b.add(sg, place(sp, x - side * (d / 2 + 0.07), gh + 0.55, zc)); sgeo.dispose();
+        // awning, sloping down toward the road
+        if (T.rnd() < 0.75) {
+          const aw = new THREE.PlaneGeometry(w - 0.5, 1.6); aw.rotateX(-Math.PI / 2); aw.rotateY(-side * Math.PI / 2);
+          b.add(AWN[Math.floor(T.rnd() * AWN.length)], place(aw, x - side * (d / 2 + 0.75), gh - 0.45, zc, 0, 1, 1, 1, 0, side * 0.42));
+        }
+      } else {
+        b.add(fac, place(boxUV(w, gh, d, 3, 3), x, gh / 2, zc));
+      }
+      // roof slab + tanks
+      b.add(M.roof, place(new THREE.BoxGeometry(w + 0.3, 0.3, d + 0.3), x, gh + H + 0.15, zc));
+      if (T.rnd() < 0.7) waterTanks(b, x + side * 1.5, gh + H + 0.3, zc);
+      // balcony slabs every floor on some buildings
+      if (T.rnd() < 0.5) for (let f = 1; f <= floors; f++) b.add(M.concrete, place(new THREE.BoxGeometry(0.7, 0.14, w * 0.8), x - side * (d / 2 + 0.35), gh + f * fh - 0.07, zc));
+      z -= w + (T.rnd() < 0.2 ? 0.8 + T.rnd() * 1.5 : 0.05);
+    }
+  }
+  function sidewalk(b, z0, side, x0, x1, mat) {
+    const w = x1 - x0, xc = side * (x0 + w / 2);
+    b.add(mat, place(boxUV(w, 0.18, L, 2, 2), xc, 0.09, z0 - L / 2));
+    b.add(M.curb, place(boxUV(0.28, 0.2, L, 2, 0.2), side * (x0 + 0.14), 0.1, z0 - L / 2));
+  }
+
+  // ---------- segments
+  const segs = new Map();
+  const roadGeo = new THREE.PlaneGeometry(9, L); roadGeo.rotateX(-Math.PI / 2);
+  function buildSeg(k) {
+    const g = new THREE.Group(); const b = new Bucket(); const bNoCast = new Bucket();
+    const z0 = -k * L; const D = districtOf(k).id;
+    const road = new THREE.Mesh(roadGeo, M.road); road.position.set(0, 0.005, z0 - L / 2); road.receiveShadow = true; g.add(road);
+    if (D === 'bazaar') {
+      sidewalk(b, z0, -1, 4.5, 8.2, M.pave); sidewalk(b, z0, 1, 4.5, 8.2, M.pave);
+      buildings(b, z0, -1, { x: 8.2, floors: [2, 4], shops: true });
+      buildings(b, z0, 1, { x: 8.2, floors: [2, 5], shops: true });
+      for (const s of [-1, 1]) lamp(b, s * 5.2, z0 - (s > 0 ? 7 : 22), s);
+      if (T.rnd() < 0.5) tree(b, (T.rnd() < .5 ? -1 : 1) * 6.4, z0 - 4 - T.rnd() * 20, 0.9, T.rnd() < 0.4 ? 1 : 0);
+    } else if (D === 'sea') {
+      sidewalk(b, z0, -1, 4.5, 13, M.paveSea); sidewalk(b, z0, 1, 4.5, 7.6, M.pave);
+      // railing along the promenade, then rocks and the sea
+      b.add(M.rail, place(new THREE.BoxGeometry(0.08, 0.08, L), -12.8, 1.15, z0 - L / 2));
+      b.add(M.rail, place(new THREE.BoxGeometry(0.06, 0.06, L), -12.8, 0.7, z0 - L / 2));
+      for (let z = 0; z < L; z += 2.5) b.add(M.rail, place(new THREE.BoxGeometry(0.1, 1.0, 0.1), -12.8, 0.68, z0 - z));
+      for (let i = 0; i < 8; i++) b.add(M.rock, place(new THREE.DodecahedronGeometry(0.8 + T.rnd() * 0.8, 0), -14.2 - T.rnd() * 2, -0.4, z0 - T.rnd() * L, T.rnd() * 3, 1, 0.7, 1));
+      const seaG = new THREE.PlaneGeometry(140, L); seaG.rotateX(-Math.PI / 2);
+      const uv = seaG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 3);
+      bNoCast.add(M.sea, place(seaG, -14 - 70, -0.55, z0 - L / 2));
+      for (const z of [6, 21]) palm(b, -9.5, z0 - z - T.rnd() * 3);
+      if (T.rnd() < 0.6) { b.add(M.bench, place(new THREE.BoxGeometry(0.5, 0.08, 2), -11.6, 0.62, z0 - 13)); b.add(M.pole, place(new THREE.BoxGeometry(0.4, 0.45, 1.8), -11.6, 0.4, z0 - 13)) }
+      lamp(b, -5.2, z0 - 14, -1);
+      buildings(b, z0, 1, { x: 7.6, floors: [3, 6], shops: false });
+      tree(b, 6.4, z0 - 10 - T.rnd() * 10, 0.9);
+    } else {
+      // park: grass, low walls, hedges, lots of trees
+      for (const s of [-1, 1]) {
+        sidewalk(b, z0, s, 4.5, 6.8, M.pave);
+        b.add(M.grass, place(boxUV(16, 0.1, L, 4, 4), s * 14.8, 0.05, z0 - L / 2));
+        b.add(M.wallLow, place(new THREE.BoxGeometry(0.35, 0.6, L), s * 6.95, 0.3, z0 - L / 2));
+        b.add(M.hedge, place(boxUV(0.8, 0.8, L, 2, 2), s * 7.6, 0.4, z0 - L / 2));
+        for (let i = 0; i < 4; i++) tree(b, s * (9 + T.rnd() * 8), z0 - i * 7.5 - T.rnd() * 5, 1.1 + T.rnd() * 0.4, T.rnd() < 0.3 ? 1 : 0);
+        lamp(b, s * 5.4, z0 - (s > 0 ? 5 : 20), s);
+      }
+      if (T.rnd() < 0.5) buildings(b, z0, T.rnd() < 0.5 ? -1 : 1, { x: 24, floors: [5, 8], shops: false });
+    }
+    b.build(g, Q > 0); bNoCast.build(g, false);
+    // overhead wires (bazaar + sea right side)
+    if (D !== 'park') {
+      const pts = []; const px = 7.4, py = 6.2;
+      for (const off of [0, -0.4, 0.4]) {
+        for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector3(px + off * 0.5, py + off - Math.sin(t * Math.PI) * 0.55, z0 - t * L)) }
+      }
+      const wg = new THREE.BufferGeometry().setFromPoints(pts.flatMap((p, i) => (i % 13 === 12) ? [] : [p, pts[i + 1]]));
+      g.add(new THREE.LineSegments(wg, M.wire));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 7, 6), M.pole); pole.position.set(px, 3.5, z0); pole.castShadow = Q > 0; g.add(pole);
+      if (D === 'bazaar') {
+        // wires across the street to the other side
+        const cross = []; for (let i = 0; i <= 14; i++) { const t = i / 14; cross.push(new THREE.Vector3(px - t * 14.8, py - Math.sin(t * Math.PI) * 0.9, z0)) }
+        g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cross), M.wire));
+      }
+    }
+    // festive bunting across the bazaar now and then
+    if (D === 'bazaar' && k % 3 === 0) g.add(bunting(z0 - 15));
+    scene.add(g);
+    return g;
+  }
+  const buntMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  function bunting(z) {
+    const pos = [], col = []; const C = ['#e63946', '#f4a261', '#2a9d8f', '#e9c46a', '#8e44ad', '#ffffff', '#3a86ff'].map(c => new THREE.Color(c));
+    for (const off of [0, 1.6]) {
+      const n = 26; for (let i = 0; i < n; i++) {
+        const t0 = i / n, t1 = (i + 0.8) / n; const X = t => -7.5 + t * 15, Y = t => 6.4 - off * 0.3 - Math.sin(t * Math.PI) * 1.1;
+        const tm = (t0 + t1) / 2; const c = C[(i + (off ? 3 : 0)) % C.length];
+        pos.push(X(t0), Y(t0), z - off, X(t1), Y(t1), z - off, X(tm), Y(tm) - 0.55, z - off);
+        for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, buntMat); return m;
+  }
+  function dropSeg(k) {
+    const g = segs.get(k); if (!g) return;
+    scene.remove(g);
+    g.traverse(o => { if (o.geometry && o.geometry !== roadGeo) o.geometry.dispose() });
+    segs.delete(k);
+  }
+
+  let t = 0;
+  return {
+    M, sun, sky, segs,
+    update(pz, camPos, dt) {
+      t += dt;
+      const k0 = Math.floor(-pz / L) - 1;
+      for (const k of [...segs.keys()]) if (k < k0 || k > k0 + NSEG + 1) dropSeg(k);
+      // build at most two new segments per frame to avoid hitches
+      let built = 0;
+      for (let k = k0; k <= k0 + NSEG + 1 && built < 2; k++) if (!segs.has(k)) { segs.set(k, buildSeg(k)); built++ }
+      sky.position.copy(camPos);
+      ground.position.z = pz - 60; groundT.offset.y = (pz - 60) / 4;
+      sun.position.set(-26, 34, pz + 30); sun.target.position.set(0, 0, pz - 22);
+      M.sea.map.offset.x = t * 0.012; M.sea.map.offset.y = Math.sin(t * 0.3) * 0.01;
+    },
+    prebuild(pz) { for (let i = 0; i < 6; i++) this.update(pz, new THREE.Vector3(0, 3, pz), 0) },
+    reset() { for (const k of [...segs.keys()]) dropSeg(k) },
+  };
+}
