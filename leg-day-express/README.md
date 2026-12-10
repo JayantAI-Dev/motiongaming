@@ -42,3 +42,16 @@ Browsers cannot count steps while the screen is off or the page is in the backgr
 ## Code
 
 `js/world.js` street segments and districts, `js/tex.js` painted textures, `js/runner.js` the runner, `js/obstacles.js` obstacles/coins/power-ups and course rows, `js/motion.js` pedometer and gestures, `js/fitness.js` step log, `js/audio.js` tones and a beat that follows your cadence, `js/net.js` PeerJS room (prefix `busno11-v1-`). `?q=0/1/2` sets quality; `?peer=host:port` uses a local PeerJS server for testing.
+
+## Energy and snacks
+
+Running drains an energy bar (a full bar lasts about 700 m; crashes cost a little). Below 30% the runner slows down, never to a stop. Snacks on the road refill it: 💧 water (+22), 🍌 banana (+32) and ⚡ glucose (+45 plus a 5-second speed rush). More snacks show up when you're tired.
+
+## Runner
+
+Open 🏃 Runner on the home screen to type your own name and pick a male or female runner (and outfit). The story uses your name and he/she to match; it asks for a name the first time you open it.
+
+## Pairing a phone with the big screen
+
+The phone first tries a direct WebRTC link (PeerJS). If that doesn't open within a few seconds, for example because the phone is on mobile data or the Wi-Fi keeps devices apart, it also tries a backup link through a free public MQTT broker (`js/relay.js`, broker.emqx.io, then broker.hivemq.com). Only the room code, steps and button presses go over it. For testing: `?peer=host:port` points at a local PeerJS server and `?relay=ws://host:port` at a local MQTT broker.
+
