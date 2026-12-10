@@ -1,8 +1,9 @@
 // Webcam controls for computers: jog on the spot in front of the camera to run.
-// MediaPipe Pose (vendored, runs on the device; no video leaves it) finds hips, knees and shoulders:
-//  - steps: the knees take turns rising (or ankles, if the knees are hidden)
-//  - lanes: stand left, centre or right of where you started (a side-step moves one lane)
-//  - jump: a hop lifts the hips;  duck: a squat drops the shoulders
+// MediaPipe Pose (vendored, runs on the device; no video leaves it). Head and shoulders are enough:
+//  - steps: legs taking turns to rise, or (upper body only) arms pumping
+//  - lanes: lean left or right (shoulder tilt + sideways shift), one lane per lean
+//  - jump: shoulders pop up (hop);  duck: shoulders drop (duck or squat)
+//  - arms: how high each arm is raised, so the runner can copy you
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const now = () => performance.now();
 const base = new URL('../vendor/mediapipe/', import.meta.url).href;
@@ -11,7 +12,7 @@ export function createCamera(cb = {}) {
   const st = {
     on: false, seen: 0, lastSeen: 0, full: false, err: '',
     d: 0, floor: 0.05, amp: 0.2, armed: true, gaps: [], lastStep: 0, regular: 0, pending: 0, times: [], total: 0,
-    cal: null, lane: 1, lastJump: 0, lastDuck: 0, hipY: null, shY: null,
+    cal: null, lane: 1, lastJump: 0, lastDuck: 0, shY: null, leanArmed: true, lean: 0, src: '', view: '', arms: null,
   };
   const emit = (k, v) => { try { cb[k] && cb[k](v) } catch (e) { console.error(e) } };
   let video = null, stream = null, landmarker = null, running = false, lastT = -1, lm = null;
@@ -26,44 +27,63 @@ export function createCamera(cb = {}) {
     const n = st.pending + 1; st.pending = 0; st.total += n; emit('step', n);
   }
 
+  // peak counter shared by the step signals (legs, or arms when only the upper body is in view)
+  function peaks(v, t) {
+    st.d += (v - st.d) * 0.6; v = st.d;
+    st.floor = v < st.floor ? v : st.floor + (v - st.floor) * 0.01;
+    st.amp = v > st.amp ? st.amp + (v - st.amp) * 0.5 : st.amp + (v - st.amp) * 0.025;
+    const rng = Math.max(0.06, st.amp - st.floor);
+    const g = st.gaps.slice().sort((x, y) => x - y), med = g.length >= 3 ? g[g.length >> 1] : 0;
+    if (st.armed && v > st.floor + Math.max(0.05, 0.45 * rng) && t - st.lastStep > Math.max(200, 0.45 * med)) {
+      if (t - st.lastStep < 1600) { st.gaps.push(t - st.lastStep); if (st.gaps.length > 5) st.gaps.shift() }
+      st.armed = false; step(t);
+    } else if (!st.armed && v < st.floor + 0.25 * rng) st.armed = true;
+  }
+
   function analyse(p, t) {
-    const L = i => p[i], vis = i => (p[i].visibility ?? 1) > 0.5;
+    const L = i => p[i], vis = i => (p[i].visibility ?? 1) > 0.5 && p[i].y > 0.01 && p[i].y < 0.97 && p[i].x > 0.01 && p[i].x < 0.99; // guessed points off the picture don't count
     const ar = (video && video.videoWidth / video.videoHeight) || 4 / 3;
-    if (!vis(11) || !vis(12) || !vis(23) || !vis(24)) { st.full = false; return }
-    const sh = { x: (L(11).x + L(12).x) / 2, y: (L(11).y + L(12).y) / 2 }, hp = { x: (L(23).x + L(24).x) / 2, y: (L(23).y + L(24).y) / 2 };
-    const torso = Math.max(0.05, Math.hypot((sh.x - hp.x) * ar, sh.y - hp.y));
-    const shW = Math.max(0.03, Math.abs(L(11).x - L(12).x) * ar);
-    st.lastSeen = t; st.seen++;
-    const knees = vis(25) && vis(26), ankles = vis(27) && vis(28);
-    st.full = knees;
+    // the shoulders are enough: sitting close to a laptop works too
+    if (!vis(11) || !vis(12)) { st.full = false; st.arms = null; return }
+    const sh = { x: (L(11).x + L(12).x) / 2, y: (L(11).y + L(12).y) / 2 };
+    const shW = Math.max(0.03, Math.hypot((L(11).x - L(12).x) * ar, L(11).y - L(12).y));
+    const hips = vis(23) && vis(24), knees = vis(25) && vis(26), ankles = vis(27) && vis(28), wrists = vis(15) && vis(16);
+    const torso = hips ? Math.max(0.05, Math.hypot((sh.x - (L(23).x + L(24).x) / 2) * ar, sh.y - (L(23).y + L(24).y) / 2)) : shW * 1.45;
+    st.lastSeen = t; st.seen++; st.full = true; st.view = knees ? 'full' : hips ? 'half' : 'upper';
     if (!st.cal) calibrate();
-    // ---- steps: each time a foot comes up (heel flick or knee lift), the two legs' heights differ.
-    // Peaks of that difference, against your own running range, are steps.
-    if ((knees || ankles) && t - st.lastJump > 500) {
-      let v = 0;
-      if (knees) v += Math.abs(L(25).y - L(26).y) / torso;
-      if (ankles) v += Math.abs(L(27).y - L(28).y) / torso;
-      st.d += (v - st.d) * 0.6; v = st.d;
-      st.floor = v < st.floor ? v : st.floor + (v - st.floor) * 0.01;
-      st.amp = v > st.amp ? st.amp + (v - st.amp) * 0.5 : st.amp + (v - st.amp) * 0.025;
-      const rng = Math.max(0.06, st.amp - st.floor);
-      const g = st.gaps.slice().sort((x, y) => x - y), med = g.length >= 3 ? g[g.length >> 1] : 0;
-      if (st.armed && v > st.floor + Math.max(0.04, 0.45 * rng) && t - st.lastStep > Math.max(200, 0.45 * med)) {
-        if (t - st.lastStep < 1600) { st.gaps.push(t - st.lastStep); if (st.gaps.length > 5) st.gaps.shift() }
-        st.armed = false; step(t);
-      } else if (!st.armed && v < st.floor + 0.25 * rng) st.armed = true;
+
+    // ---- steps: legs when they're in view, else pumping arms (each hand coming up is a step)
+    let v = null, src = '';
+    if (knees || ankles) { v = 0; src = 'legs'; if (knees) v += Math.abs(L(25).y - L(26).y) / torso; if (ankles) v += Math.abs(L(27).y - L(28).y) / torso }
+    else if (wrists) {
+      // a hand held up high is a wave or a raised arm, not running
+      const high = i => L(i).y < L(i - 4).y - 0.25 * shW;
+      if (!high(15) && !high(16)) { src = 'arms'; v = Math.abs(L(15).y - L(16).y) / shW * 0.6 } else { src = 'arms'; v = st.floor }
     }
+    if (src !== st.src) { st.src = src; st.floor = 0.05; st.amp = 0.2; st.d = v || 0; st.armed = true }
+    if (v != null && t - st.lastJump > 500) peaks(v, t);
     if (t - st.lastStep > 2000) { st.regular = 0; st.pending = 0 }
-    // ---- lanes: where you stand, mirrored like a mirror
-    const off = ((1 - hp.x) - st.cal.x) * ar / shW;
-    const want = off < -0.85 ? 0 : off > 0.85 ? 2 : (Math.abs(off) < 0.55 ? 1 : st.lane);
-    if (want !== st.lane) { st.lane = want; emit('lane', want) }
-    // ---- hop and squat, against a slowly following baseline
-    if (st.hipY == null) { st.hipY = hp.y; st.shY = sh.y }
-    const up = (st.hipY - hp.y) / torso, down = (sh.y - st.shY) / torso;
-    if (up > 0.2 && t - st.lastJump > 650) { st.lastJump = t; emit('jump') }
-    else if (down > 0.32 && t - st.lastDuck > 650) { st.lastDuck = t; emit('duck') }
-    if (up < 0.1 && down < 0.15) { st.hipY += (hp.y - st.hipY) * 0.03; st.shY += (sh.y - st.shY) * 0.03 }
+
+    // ---- lean: tilt of the shoulders plus how far the head and shoulders moved sideways (mirror view)
+    const tilt = (L(12).y - L(11).y) / shW;          // + when your right shoulder dips
+    const off = ((1 - sh.x) - st.cal.x) * ar / shW;   // + when you move to your right
+    st.lean += (off * 0.9 + tilt * 1.6 - st.lean) * 0.35; const lean = st.lean;
+    if (lean > 0.65 && st.leanArmed) { st.leanArmed = false; emit('lane', 1) }
+    else if (lean < -0.65 && st.leanArmed) { st.leanArmed = false; emit('lane', -1) }
+    else if (Math.abs(lean) < 0.25) st.leanArmed = true;
+    // where you stand slowly becomes the new centre, so a lean is always measured from where you are
+    if (Math.abs(lean) < 0.25) st.cal.x += ((1 - sh.x) - st.cal.x) * 0.02;
+
+    // ---- hop and duck, from the shoulders against a slowly following baseline
+    if (st.shY == null) st.shY = sh.y;
+    const up = (st.shY - sh.y) / torso, down = (sh.y - st.shY) / torso;
+    if (up > 0.22 && t - st.lastJump > 650) { st.lastJump = t; emit('jump') }
+    else if (down > 0.3 && t - st.lastDuck > 900) { st.lastDuck = t; emit('duck') }
+    if (up < 0.1 && down < 0.12) st.shY += (sh.y - st.shY) * 0.04;
+
+    // ---- arms: how high each upper arm is raised (0 down, PI/2 out to the side, PI straight up)
+    const raise = (s, e) => vis(s) && vis(e) ? Math.atan2(Math.abs(L(e).x - L(s).x) * ar, L(e).y - L(s).y) : null;
+    st.arms = { R: raise(12, 14), L: raise(11, 13) };
   }
 
   function draw() {
@@ -96,8 +116,7 @@ export function createCamera(cb = {}) {
 
   function calibrate() {
     if (!lm) { st.cal = null; return }
-    const hx = (lm[23].x + lm[24].x) / 2;
-    st.cal = { x: 1 - hx }; st.lane = 1; st.hipY = null;
+    st.cal = { x: 1 - (lm[11].x + lm[12].x) / 2 }; st.shY = null; st.leanArmed = true;
   }
 
   return {
@@ -119,7 +138,7 @@ export function createCamera(cb = {}) {
     stop() { running = false; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video = null },
     live() { return st.on && now() - st.lastSeen < 1000 },
     calibrate,
-    lane: () => st.lane,
+    arms: () => st.arms,
     // testing: feed landmarks with a timestamp
     feed(p, t) { lm = p; analyse(p, t) },
     cadence(t = now()) {
