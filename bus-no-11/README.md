@@ -1,0 +1,36 @@
+# Bus No. 11
+
+"Going by bus number 11" means going on your own two legs. In this game your legs are the bus: a three-lane city runner that only moves when you do.
+
+## Play
+
+- **Run on this phone**: hold the phone at your chest with both hands, screen facing you, and jog on the spot.
+- **Big screen + phone** (`#screen`): the laptop or TV shows the game and a 4-letter code; the phone joins with the code (`#join-CODE`) and becomes the controller and step counter.
+- **Keyboard** (desktop): arrows or WASD, Space to jump. The runner jogs by itself; steps are only counted with a phone.
+- **Walk mode**: a plain step counter with the screen kept on.
+
+## Moves
+
+| You do | The runner |
+|---|---|
+| Walk / jog / run on the spot | runs; your steps per minute set the speed (walk ≈ 6 m/s, jog ≈ 10, sprint up to 14) |
+| Lean or tilt the phone left / right | switches lane |
+| Hop (or tip the top of the phone toward you) | jumps |
+| Tip the top of the phone away | ducks |
+| Swipe on the screen | same moves, always works |
+
+## Course
+
+Three districts, 600 m each, in a loop: **Bazaar Lane** (shops, signs, bunting), **Sea Face** (promenade and palms), **Garden Road** (trees and gulmohar). Obstacles: hurdles and pipes to jump, banners to duck, fruit carts, cows, wrong-side autos and the parked No. 11 bus to dodge. Coins, plus power-ups: magnet, double coins, shield, spring shoes.
+
+Workouts: 3, 5 or 10 minutes (a bump costs speed, not the run) or Endless (3 hearts).
+
+## Fitness
+
+Steps are saved on the device that senses them (localStorage `b11-days`): a star every 500 steps (20 a day), a badge every 1,000 (10 badges, counted each time you earn them), 10,000 a day is the goal, a streak for days with 1,000+ steps, and a 7-day chart. Five runner outfits unlock with badges. Calories (0.04 kcal/step) and distance (0.75 m/step) are rough estimates.
+
+Browsers cannot count steps while the screen is off or the page is in the background, so the game keeps the screen awake while it runs.
+
+## Code
+
+`js/world.js` street segments and districts, `js/tex.js` painted textures, `js/runner.js` the runner, `js/obstacles.js` obstacles/coins/power-ups and course rows, `js/motion.js` pedometer and gestures, `js/fitness.js` step log, `js/audio.js` tones and a beat that follows your cadence, `js/net.js` PeerJS room (prefix `busno11-v1-`). `?q=0/1/2` sets quality; `?peer=host:port` uses a local PeerJS server for testing.
