@@ -1,6 +1,8 @@
-// All sound is made in code: rain, wind over the wings, thunder, a soft tanpura drone,
+// All sound is made in code: rain, wind over the wings, thunder, a generative soundtrack (music.js),
 // lantern chimes in raag Bhupali, a paper crumple on hits and a warm whoosh in updrafts.
-let ctx = null, master, rainG, windG, windF, droneG, upG, noiseBuf;
+import { makeMusic } from './music.js';
+let ctx = null, master, rainG, windG, windF, upG, noiseBuf, music = null, pendingTrack = 'monsoon';
+let musicOn = localStorage.getItem('mg-music') !== '0';
 let muted = localStorage.getItem('mg-mute') === '1';
 const BHUPALI = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]; // Sa Re Ga Pa Dha
 let chimeI = 0;
@@ -36,42 +38,43 @@ export const audio = {
     const uf = ctx.createBiquadFilter(); uf.type = 'lowpass'; uf.frequency.value = 500;
     upG = ctx.createGain(); upG.gain.value = 0;
     loopNoise().connect(uf); uf.connect(upG); upG.connect(master);
-    // tanpura-like drone: Pa Sa Sa Sa(low), plucked in a slow cycle
-    droneG = ctx.createGain(); droneG.gain.value = 0.0; droneG.connect(master);
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.connect(droneG);
-    const base = 130.81; // C3 as Sa
-    const notes = [base * 1.5 / 2 * 2 / 2, base, base, base / 2];
-    let n = 0;
-    const pluck = () => {
-      if (!ctx) return;
-      const f = notes[n++ % 4], t = ctx.currentTime;
-      for (const [mul, amp] of [[1, 1], [2, 0.5], [3, 0.3], [4, 0.18], [5.01, 0.12]]) {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sine'; o.frequency.value = f * mul * (1 + (Math.random() - 0.5) * 0.002);
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05 * amp, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0008, t + 3.4);
-        o.connect(g); g.connect(lp); o.start(t); o.stop(t + 3.5);
-      }
-    };
-    setInterval(pluck, 950);
+    music = makeMusic(ctx, master, noiseBuf);
+    music.play(pendingTrack); music.setOn(musicOn);
   },
   setMuted(m) { muted = m; localStorage.setItem('mg-mute', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.1) },
   isMuted() { return muted },
   pause(p) { if (ctx) p ? ctx.suspend() : ctx.resume() },
   // per-frame mix
+  music(name) { if (name === pendingTrack && music) return; pendingTrack = name; if (music) music.play(name) },
+  setMusic(on) { musicOn = on; localStorage.setItem('mg-music', on ? '1' : '0'); if (music) music.setOn(on) },
+  isMusic() { return musicOn },
+  firework(dist = 1) {
+    if (!ctx) return;
+    const t = ctx.currentTime + dist * 0.5;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2500 / dist, t); f.frequency.exponentialRampToValueAtTime(120, t + 0.8);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35 / dist, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + 1.2);
+    for (let i = 0; i < 6; i++) { // crackle
+      const st = t + 0.25 + Math.random() * 0.6, c = ctx.createBufferSource(); c.buffer = noiseBuf;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+      const cg = ctx.createGain(); cg.gain.setValueAtTime(0.08 / dist, st); cg.gain.exponentialRampToValueAtTime(0.001, st + 0.04);
+      c.connect(hp); hp.connect(cg); cg.connect(master); c.start(st, Math.random() * 2); c.stop(st + 0.05);
+    }
+  },
   mix({ speed = 0, rain = 1, updraft = 0, playing = false }) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    rainG.gain.setTargetAtTime(0.25 + rain * 0.4, t, 0.3);
+    rainG.gain.setTargetAtTime(rain * 0.55, t, 0.3);
     windG.gain.setTargetAtTime(playing ? 0.05 + Math.min(1, speed / 45) * 0.22 : 0.03, t, 0.15);
     windF.frequency.setTargetAtTime(250 + speed * 18, t, 0.15);
     upG.gain.setTargetAtTime(updraft * 0.5, t, 0.1);
-    droneG.gain.setTargetAtTime(0.9, t, 1.5);
   },
   chime(combo = 0) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    const step = BHUPALI[Math.min(BHUPALI.length - 1, (chimeI++ % 5) + Math.min(5, Math.floor(combo / 4)))];
-    const f = 523.25 * Math.pow(2, step / 12);
+    const k = (chimeI++ % 5) + Math.min(6, Math.floor(combo / 4));
+    const f = music ? Math.min(2200, music.chimeFreq(k)) : 523.25 * Math.pow(2, BHUPALI[Math.min(9, k)] / 12);
     for (const [mul, a] of [[1, 0.2], [2.76, 0.06], [5.4, 0.03]]) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sine'; o.frequency.value = f * mul;

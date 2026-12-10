@@ -1,7 +1,7 @@
 // The endless rain-soaked city. It is built in chunks along the flight line; each chunk owns a
 // fixed range of slots in a handful of instanced meshes, so recycling a chunk only rewrites matrices.
 import * as THREE from 'three';
-import { rng, pathX, pathY } from './path.js';
+import { rng, pathX, pathY, pathParams } from './path.js';
 
 export const L = 40;                       // chunk length in metres
 const ROADS = [-112, -64, 60, 106];       // long avenues that run the whole way (x centre, 10 m wide)
@@ -36,10 +36,10 @@ class Slots {
   }
 }
 
-function facadeMaterial(time) {
+function facadeMaterial(time, lit) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0.0, envMapIntensity: 0.9 });
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = time;
+    sh.uniforms.uTime = time; sh.uniforms.uLit = lit;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float aSeed; varying float vSeed; varying vec3 vLoc; varying vec3 vNo; varying vec3 vSc;`)
@@ -49,7 +49,7 @@ function facadeMaterial(time) {
         vLoc = position * vSc;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime; varying float vSeed; varying vec3 vLoc; varying vec3 vNo; varying vec3 vSc;
+        uniform float uTime, uLit; varying float vSeed; varying vec3 vLoc; varying vec3 vNo; varying vec3 vSc;
         float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
         float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
           return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
@@ -71,7 +71,7 @@ function facadeMaterial(time) {
           float inW = step(wx,cf.x)*step(cf.x,1.-wx)*step(wy,cf.y)*step(cf.y,0.86-wy*0.4);
           inW *= step(1., cell.y) * step(f.y, H-1.3) * step(abs(f.x), half_-0.5) * (1.-gRoof);
           float r = hh(cell + vec2(sd*31.7, face*7.1));
-          float litP = 0.12 + 0.26*fract(sd*13.7);
+          float litP = min(0.85, (0.12 + 0.26*fract(sd*13.7)) * uLit);
           float lit = step(r, litP) * inW;
           // a few tube lights stutter
           if (r < 0.03) lit *= step(0.25, fract(sin(uTime*7.+cell.x)*43758.5));
@@ -105,7 +105,7 @@ function facadeMaterial(time) {
   return mat;
 }
 
-function glowTexture() {
+export function glowTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -150,7 +150,7 @@ export function makeCity(scene, opts) {
   // --- instanced meshes
   const boxG = new THREE.BoxGeometry(1, 1, 1); boxG.translate(0, 0.5, 0);
   const BPER = 120;
-  const bMesh = new THREE.InstancedMesh(boxG, facadeMaterial(time), BPER * NCH);
+  const bMesh = new THREE.InstancedMesh(boxG, facadeMaterial(time, opts.lit), BPER * NCH);
   bMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BPER * NCH * 3), 3);
   const seedAttr = new THREE.InstancedBufferAttribute(new Float32Array(BPER * NCH), 1);
   boxG.setAttribute('aSeed', seedAttr);
@@ -171,7 +171,7 @@ export function makeCity(scene, opts) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTw;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTw;');
   };
-  const BEAD = 420;
+  const BEAD = 900;
   const beadMesh = new THREE.InstancedMesh(beadG, beadMat, BEAD * NCH);
   beadMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BEAD * NCH * 3), 3);
   const beadS = new Slots(beadMesh, BEAD, NCH); group.add(beadMesh);
@@ -287,6 +287,33 @@ export function makeCity(scene, opts) {
   const shaftMesh = new THREE.InstancedMesh(shaftG, shaftMat, NCH);
   const shaftS = new Slots(shaftMesh, 1, NCH); group.add(shaftMesh);
 
+  // sea wall pieces (Marine Drive)
+  const wallMesh = new THREE.InstancedMesh(boxG, new THREE.MeshStandardMaterial({ color: 0x5a5a60, roughness: 0.7 }), 12 * NCH);
+  const wallS = new Slots(wallMesh, 12, NCH); group.add(wallMesh);
+  // the Arabian Sea: a reflective plane with rolling waves, cut along the shoreline
+  const pathU = { value: new THREE.Vector3() };
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 1, 1), new THREE.MeshStandardMaterial({ color: 0x07101e, roughness: 0.06, metalness: 0.0, envMapIntensity: 1.7 }));
+  water.material.onBeforeCompile = sh => {
+    sh.uniforms.uTime = time; sh.uniforms.uP = pathU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix*vec4(position,1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vWP; uniform float uTime; uniform vec3 uP;
+      float pathXs(float s){ float k = clamp(s/400.,0.,1.); return k*(17.*sin(s*0.0058+uP.x)+11.*sin(s*0.0131+uP.y)+4.*sin(s*0.029+uP.z)); }`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (vWP.x < pathXs(-vWP.z) + 26.2) discard;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {
+        vec2 p = vWP.xz; vec2 gr = vec2(0.);
+        vec2 D[4]; D[0]=normalize(vec2(-1.,0.3)); D[1]=normalize(vec2(-0.7,-0.6)); D[2]=normalize(vec2(-0.2,1.)); D[3]=normalize(vec2(-1.,-0.1));
+        float F[4]; F[0]=0.11; F[1]=0.23; F[2]=0.47; F[3]=1.1;
+        float A[4]; A[0]=0.35; A[1]=0.18; A[2]=0.08; A[3]=0.03;
+        for (int i=0;i<4;i++){ float ph = dot(D[i],p)*F[i] + uTime*(1.2+float(i)*0.6); gr += D[i]*A[i]*F[i]*cos(ph); }
+        vec3 wn = normalize(vec3(-gr.x*2.2, 1., -gr.y*2.2));
+        normal = normalize((viewMatrix*vec4(wn,0.)).xyz);
+      }`);
+  };
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.15; water.visible = false; group.add(water);
+
   // wet street plane that follows the camera
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: 0x0d0c12, roughness: 0.18, metalness: 0.0, envMapIntensity: 1.2 }));
   ground.rotation.x = -Math.PI / 2; group.add(ground);
@@ -294,6 +321,7 @@ export function makeCity(scene, opts) {
   // --- chunk data
   const chunks = new Array(NCH).fill(null);
   let seed = 1;
+  let TH = { sea: 0, beads: 6 };
 
   function build(k, slot) {
     const r = rng(seed * 100003 + k * 7919);
@@ -302,7 +330,7 @@ export function makeCity(scene, opts) {
     const ch = { k, slot, s0, s1, boxes: [], hazards: [], lanterns: [], pages: [], updraft: null, kites: [], cars: [] };
     const diff = Math.min(1, k / 90);   // 0 → 1 over ~3.6 km
     const grace = k < 3;
-    [bS, tS, beadS, signS, coneS, kiteS, lanS, pageS, shaftS].forEach(s => s.begin(slot));
+    [bS, tS, beadS, signS, coneS, kiteS, lanS, pageS, shaftS, wallS].forEach(s => s.begin(slot));
     let hN = 0, lampN = 0, wN = 0, kN = 0;
     const hb = slot * HALO, lb = slot * LAMP, wb = slot * WSEG * 2, kb = slot * KSEG * 2;
     const halo3 = (p, c) => { if (hN >= HALO) return -1; const i = hb + hN++; haloPos.set([p.x, p.y, p.z], i * 3); haloCol.set([c.r, c.g, c.b], i * 3); return i };
@@ -325,6 +353,7 @@ export function makeCity(scene, opts) {
         for (const rx of ROADS) if (x + w > rx - 5 && x < rx + 5) { x = rx + 5; blocked = true; break }
         if (blocked) continue;
         const cx = x + w / 2, dx = Math.max(0, Math.abs(cx - px) - w / 2);
+        if (TH.sea && x + w > px + 19) { x += w; continue }   // the sea begins here
         let h;
         if (dx < narrow) h = rr(6, Math.max(7, py - 13));
         else if (dx < 24) h = r() < 0.3 ? rr(12, py + 4) : rr(8, py - 8);
@@ -379,20 +408,31 @@ export function makeCity(scene, opts) {
       s += depth;
     }
 
+    // --- the Queen's Necklace: lamps and a sea wall along the promenade
+    if (TH.sea) {
+      for (let ss = s0 + 2; ss < s1; ss += 8) lamp3(pathX(ss) + 24.2, 6.5, -ss, new THREE.Color(1.7, 1.25, 0.6));
+      for (let ss = s0; ss < s1; ss += 4) {
+        const xa = pathX(ss) + 25.5, xb = pathX(ss + 4) + 25.5;
+        _m.compose(_v.set((xa + xb) / 2, 0, -ss - 2), _q.setFromAxisAngle(UP, Math.atan2(xb - xa, 4)), _s.set(1.6, 1.6, 4.3));
+        wallS.add(_m);
+      }
+    }
     // --- street lamps along the avenues
     for (const rx of ROADS) for (let ss = s0 + 4; ss < s1; ss += 13) {
+      if (TH.sea && rx > 0) continue;
       const side = (Math.floor(ss / 13) % 2) ? 1 : -1;
       lamp3(rx + side * 4.2, 7, -ss, new THREE.Color(1.3, 0.62, 0.22));
     }
     // --- cars
     for (let i = 0; i < CARS; i++) {
-      const rx = ROADS[Math.floor(r() * ROADS.length)], dir = r() < 0.5 ? 1 : -1;
-      ch.cars.push({ x: rx + dir * 2.2, s: rr(s0, s1), dir, v: rr(4, 10) });
+      const sea = TH.sea && r() < 0.5;
+      const rx = TH.sea ? ROADS[Math.floor(r() * 2)] : ROADS[Math.floor(r() * ROADS.length)], dir = r() < 0.5 ? 1 : -1;
+      ch.cars.push({ x: rx + dir * 2.2, s: rr(s0, s1), dir, v: rr(4, 10), sea });
     }
 
     // --- decorative fairy lights between nearby roofs (away from the line)
     const far = roofs.filter(f => f.dx > 16);
-    for (let i = 0; i < 6 && far.length > 2; i++) {
+    for (let i = 0; i < TH.beads && far.length > 2; i++) {
       const a = far[Math.floor(r() * far.length)];
       let b = null, bd = 1e9;
       for (const f of far) { if (f === a) continue; const dd = Math.hypot(f.cx - a.cx, f.z - a.z); if (dd > 8 && dd < 30 && dd < bd) { bd = dd; b = f } }
@@ -478,7 +518,7 @@ export function makeCity(scene, opts) {
     for (let i = lampN; i < LAMP; i++) lampPos.set([0, -9999, 0], (lb + i) * 3);
     for (let i = wN; i < WSEG; i++) wirePos.fill(0, (wb + i * 2) * 3, (wb + i * 2 + 2) * 3);
     for (let i = kN; i < KSEG; i++) kstrPos.fill(0, (kb + i * 2) * 3, (kb + i * 2 + 2) * 3);
-    [bS, tS, beadS, signS, coneS, kiteS, lanS, pageS, shaftS].forEach(s => s.end());
+    [bS, tS, beadS, signS, coneS, kiteS, lanS, pageS, shaftS, wallS].forEach(s => s.end());
     haloG.attributes.position.needsUpdate = haloG.attributes.color.needsUpdate = true;
     lampG.attributes.position.needsUpdate = lampG.attributes.color.needsUpdate = true;
     wireG.attributes.position.needsUpdate = true;
@@ -509,7 +549,9 @@ export function makeCity(scene, opts) {
 
   return {
     group, chunks, ground,
+    setTheme(t) { TH = t; water.visible = !!t.sea },
     reset(newSeed) {
+      const P = pathParams(); pathU.value.set(P[0], P[1], P[2]);
       seed = newSeed; head = 0; lastUp = 0;
       for (let i = 0; i < NCH; i++) chunks[i] = null;
       for (let i = 0; i < NCH; i++) { chunks[i] = build(head, i); head++ }
@@ -520,7 +562,7 @@ export function makeCity(scene, opts) {
         const ch = chunks[i];
         if (ch && ch.s1 < sNow - 30) { chunks[i] = build(head, i); head++ }
       }
-      ground.position.set(cam.x, 0, cam.z);
+      ground.position.set(cam.x, 0, cam.z); water.position.set(cam.x, 0.15, cam.z);
       // lanterns bob and spin, kites dance, cars drive
       let lanDirty = false;
       for (const ch of chunks) {
@@ -571,7 +613,8 @@ export function makeCity(scene, opts) {
           c.s += c.v * c.dir * dt;
           if (c.s < ch.s0) c.s += L; if (c.s > ch.s1) c.s -= L;
           const j = (cb + i * 2) * 3;
-          carPos.set([c.x, 0.9, -c.s + c.dir * 1.6, c.x, 0.9, -c.s - c.dir * 1.6], j);
+          const cxx = c.sea ? pathX(c.s) + 21.5 + c.dir * 1.3 : c.x;
+          carPos.set([cxx, 0.9, -c.s + c.dir * 1.6, cxx, 0.9, -c.s - c.dir * 1.6], j);
           const toCam = c.dir < 0; // heading toward the glider shows headlights
           carCol.set(toCam ? [1.6, 1.4, 1.0, 1.2, 0.08, 0.04] : [1.2, 0.08, 0.04, 1.6, 1.4, 1.0], j);
         });

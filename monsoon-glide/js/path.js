@@ -23,3 +23,4 @@ export function pathX(s) {
 export function pathY(s) {
   return 36 + 8 * Math.sin(s * 0.0047 + P[3]) + 5 * Math.sin(s * 0.0119 + P[4]);
 }
+export function pathParams() { return P }
