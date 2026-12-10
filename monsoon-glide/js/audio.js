@@ -1,7 +1,7 @@
-// All sound is made in code: rain, wind over the wings, thunder, a generative soundtrack (music.js),
-// lantern chimes in raag Bhupali, a paper crumple on hits and a warm whoosh in updrafts.
+// All sound is made in code, with no hissy noise beds: thunder, a generative soundtrack (music.js),
+// lantern chimes in raag Bhupali, a paper crumple on hits and a warm chord in updrafts.
 import { makeMusic } from './music.js';
-let ctx = null, master, rainG, windG, windF, upG, noiseBuf, music = null, pendingTrack = 'monsoon';
+let ctx = null, master, upG, noiseBuf, music = null, pendingTrack = 'monsoon';
 let musicOn = localStorage.getItem('mg-music') !== '0';
 let muted = localStorage.getItem('mg-mute') === '1';
 const BHUPALI = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]; // Sa Re Ga Pa Dha
@@ -24,23 +24,11 @@ export const audio = {
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.2;
     master.connect(lim); lim.connect(ctx.destination);
     noiseBuf = noise(3);
-    // rain: a bright hiss plus a low patter
-    rainG = ctx.createGain(); rainG.gain.value = 0.0; rainG.connect(master);
-    const hiss = ctx.createBiquadFilter(); hiss.type = 'bandpass'; hiss.frequency.value = 3200; hiss.Q.value = 0.5;
-    const hissG = ctx.createGain(); hissG.gain.value = 0.035;
-    loopNoise().connect(hiss); hiss.connect(hissG); hissG.connect(rainG);
-    const pat = ctx.createBiquadFilter(); pat.type = 'bandpass'; pat.frequency.value = 600; pat.Q.value = 0.6;
-    const patG = ctx.createGain(); patG.gain.value = 0.3;
-    pat.frequency.value = 420;
-    loopNoise().connect(pat); pat.connect(patG); patG.connect(rainG);
-    // wind over the wings rises with speed
-    windF = ctx.createBiquadFilter(); windF.type = 'bandpass'; windF.Q.value = 1.4; windF.frequency.value = 400;
-    windG = ctx.createGain(); windG.gain.value = 0;
-    loopNoise().connect(windF); windF.connect(windG); windG.connect(master);
-    // updraft whoosh
-    const uf = ctx.createBiquadFilter(); uf.type = 'lowpass'; uf.frequency.value = 500;
+    // No looping noise anywhere (it reads as hiss on phone speakers). The only bed is a soft
+    // warm chord that swells when you ride an updraft.
     upG = ctx.createGain(); upG.gain.value = 0;
-    loopNoise().connect(uf); uf.connect(upG); upG.connect(master);
+    const uf = ctx.createBiquadFilter(); uf.type = 'lowpass'; uf.frequency.value = 700; uf.connect(upG); upG.connect(master);
+    for (const [f, a] of [[196, 0.5], [293.66, 0.35], [392, 0.2], [196.7, 0.3]]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; const og = ctx.createGain(); og.gain.value = a; o.connect(og); og.connect(uf); o.start() }
     music = makeMusic(ctx, master);
     music.play(pendingTrack); music.setOn(musicOn);
   },
@@ -58,7 +46,7 @@ export const audio = {
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2500 / dist, t); f.frequency.exponentialRampToValueAtTime(120, t + 0.8);
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35 / dist, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
     s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + 1.2);
-    for (let i = 0; i < 6; i++) { // crackle
+    for (let i = 0; i < 0; i++) { // (crackle removed: too hissy)
       const st = t + 0.25 + Math.random() * 0.6, c = ctx.createBufferSource(); c.buffer = noiseBuf;
       const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
       const cg = ctx.createGain(); cg.gain.setValueAtTime(0.08 / dist, st); cg.gain.exponentialRampToValueAtTime(0.001, st + 0.04);
@@ -68,10 +56,7 @@ export const audio = {
   mix({ speed = 0, rain = 1, updraft = 0, playing = false }) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    rainG.gain.setTargetAtTime(rain * 0.28, t, 0.3);
-    windG.gain.setTargetAtTime(playing ? 0.015 + Math.min(1, speed / 45) * 0.07 : 0.01, t, 0.15);
-    windF.frequency.setTargetAtTime(180 + speed * 8, t, 0.15);
-    upG.gain.setTargetAtTime(updraft * 0.22, t, 0.1);
+    upG.gain.setTargetAtTime(playing ? updraft * 0.07 : 0, t, 0.25);
   },
   chime(combo = 0) {
     if (!ctx) return;
@@ -99,7 +84,7 @@ export const audio = {
     const t = ctx.currentTime;
     for (let i = 0; i < 9; i++) {
       const s = ctx.createBufferSource(); s.buffer = noiseBuf;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500 + Math.random() * 3500; f.Q.value = 2;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700 + Math.random() * 1300; f.Q.value = 3;
       const g = ctx.createGain(); const st = t + i * 0.025 + Math.random() * 0.02;
       g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.5, st + 0.004); g.gain.exponentialRampToValueAtTime(0.001, st + 0.08);
       s.connect(f); f.connect(g); g.connect(master); s.start(st, Math.random() * 2); s.stop(st + 0.1);
@@ -112,8 +97,8 @@ export const audio = {
   swish() {
     if (!ctx) return;
     const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noiseBuf;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(2500, t); f.frequency.exponentialRampToValueAtTime(500, t + 0.35);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(250, t + 0.35);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
     s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + 0.45);
   },
   page() {

@@ -500,6 +500,7 @@ function runGame() {
       }).catch(() => {});
     }
     $('steer').classList.toggle('hide', !(src === 'tilt' || src === 'thumb'));
+    tiltUI();
     G.phase = 'play';
     ['menu', 'over', 'ready', 'lobby', 'paused'].forEach(i => show(i, false)); show('hud', true);
     toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : 'Follow the lanterns', 2.6);
@@ -511,9 +512,22 @@ function runGame() {
     else if (!p && G.phase === 'paused') { G.phase = 'play'; show('paused', false); audio.pause(false); last = performance.now(); if (src === 'tilt') tilt.recenter() }
   }
 
+  // tilt on/off during play (phone alone): off means steer with a thumb
+  const tiltUI = () => { const ph = src === 'tilt' || src === 'thumb'; $('tiltB').classList.toggle('hide', !ph); $('tiltB').classList.toggle('off', src !== 'tilt') };
+  $('tiltB').addEventListener('pointerdown', e => e.stopPropagation());
+  $('tiltB').onclick = async () => {
+    if (src === 'tilt') { src = 'thumb'; localStorage.setItem('mg-tilt', '0'); toast('Tilt off: slide a thumb to steer', 1.8) }
+    else if (src === 'thumb') {
+      const ok = await tilt.start();
+      if (ok) { src = 'tilt'; tilt.recenter(); localStorage.setItem('mg-tilt', '1'); toast('Tilt on: hold the phone how you like it, then tilt', 2) }
+      else toast('This phone did not allow motion. Keep steering with a thumb.', 2.4);
+    }
+    tiltUI();
+  };
   $('pickSolo').onclick = () => { src = 'keys'; audio.init(); toReady() };
   $('pickPhone').onclick = async () => {
     audio.init();
+    if (localStorage.getItem('mg-tilt') === '0') { src = 'thumb'; toReady(); return }
     const ok = await tilt.start();
     src = ok ? 'tilt' : 'thumb';
     toReady();
@@ -543,7 +557,22 @@ function runGame() {
       return `<button class="sky${open ? '' : ' locked'}${t.id === TH.id ? ' sel' : ''}" data-id="${t.id}"><i style="${sw}">${open ? '' : '🔒'}</i><b>${t.name}</b>`
         + (open ? `<span>${t.blurb}</span>` : `<span>${t.goal.text}</span><em><u style="width:${Math.round(p * 100)}%"></u></em><small>${skies.best(t.goal.stat).toLocaleString()} / ${t.goal.n.toLocaleString()}</small>`) + '</button>';
     }).join('');
+    $('skyIco').style.background = `linear-gradient(180deg,${TH.swatch[0]},${TH.swatch[1]} 55%,${TH.swatch[2]})`;
+    $('skyName').textContent = TH.name;
   }
+  // the sky and plane cards live in a sheet so the menu stays clean
+  function openSheet(kind) {
+    const sky = kind === 'sky';
+    $('skies').classList.toggle('hide', !sky); $('planes').classList.toggle('hide', sky);
+    $('sheetT').textContent = sky ? 'Choose your sky' : 'Choose your plane';
+    $('sheetS').textContent = sky ? 'Each sky is a new place. Unlock them with challenges.' : 'Each plane flies differently. Unlock more with lanterns.';
+    $('sheet').classList.remove('hide'); $('sheet').querySelector('.panel').scrollTop = 0;
+  }
+  const closeSheet = () => $('sheet').classList.add('hide');
+  $('skyBtn').onclick = () => openSheet('sky');
+  $('planeBtn').onclick = () => openSheet('plane');
+  $('sheetX').onclick = closeSheet;
+  $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet() });
   const planeSvg = id => {
     const t = MODELS[id].tris; let ps = '';
     for (let i = 0; i < t.length; i += 3) ps += `<polygon points="${[t[i], t[i + 1], t[i + 2]].map(p => `${(p[0] * 30).toFixed(1)},${(p[2] * 30).toFixed(1)}`).join(' ')}"/>`;
@@ -555,6 +584,8 @@ function runGame() {
       return `<button class="sky plane${open ? '' : ' locked'}${p.id === PL.id ? ' sel' : ''}" data-id="${p.id}"><i class="pl-${p.id}">${planeSvg(p.id)}${open ? '' : '<s>🔒</s>'}</i><b>${p.name}</b>`
         + (open ? `<span>${p.blurb}</span>` : `<span>Collect ${p.unlock} lanterns in total</span><em><u style="width:${Math.min(100, Math.round(skies.total / p.unlock * 100))}%"></u></em><small>${Math.min(skies.total, p.unlock)} / ${p.unlock}</small>`) + '</button>';
     }).join('');
+    $('planeIco').className = 'plane pl-' + PL.id; $('planeIco').innerHTML = planeSvg(PL.id);
+    $('planeName').textContent = PL.name;
   }
   $('planes').addEventListener('click', e => {
     const b = e.target.closest('.plane'); if (!b) return;
@@ -570,6 +601,7 @@ function runGame() {
   });
   $('invChk').checked = tilt.st.invert; $('invChk').onchange = e => tilt.setInvert(e.target.checked);
   addEventListener('keydown', e => {
+    if (e.code === 'Escape' && !$('sheet').classList.contains('hide')) { closeSheet(); return }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (G.phase === 'play') pause(true); else if (G.phase === 'paused') pause(false) }
     if ((e.code === 'Space' || e.code === 'Enter') && G.phase === 'over') { $('againB').click() }
     if (e.code === 'KeyK' && G.phase === 'lobby') { src = 'keys'; launch() }

@@ -80,7 +80,8 @@ export function makeTilt() {
     recenter() { if (st.on) st.cal = { pitch: st.pitch } },
     live() { return st.on && performance.now() - st.last < 700 },
     read() {
-      if (!st.cal || !this.live()) return { bank: 0, pitch: 0 };
+      if (!this.live()) return { bank: 0, pitch: 0 };
+      if (!st.cal) st.cal = { pitch: st.pitch };
       const bank = clamp(dz(st.roll / 28, 0.07), -1, 1);
       let pitch = clamp(dz(-(st.pitch - st.cal.pitch) / 22, 0.1), -1, 1);
       if (st.invert) pitch = -pitch;

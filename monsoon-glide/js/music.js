@@ -33,7 +33,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 export function makeMusic(ctx, dest) {
   const bus = ctx.createGain(); bus.gain.value = 0;
-  const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 5200; tone.Q.value = 0.3;
+  const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 3600; tone.Q.value = 0.3;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
   bus.connect(tone); tone.connect(comp); comp.connect(dest);
   // smooth hall reverb (a decaying, low-passed impulse: it only colours the tones, adds no hiss)
@@ -46,8 +46,8 @@ export function makeMusic(ctx, dest) {
     }
     verb.buffer = b;
   }
-  const verbLP = ctx.createBiquadFilter(); verbLP.type = 'lowpass'; verbLP.frequency.value = 3200;
-  const verbG = ctx.createGain(); verbG.gain.value = 0.32; verb.connect(verbLP); verbLP.connect(verbG); verbG.connect(bus);
+  const verbLP = ctx.createBiquadFilter(); verbLP.type = 'lowpass'; verbLP.frequency.value = 1800;
+  const verbG = ctx.createGain(); verbG.gain.value = 0.24; verb.connect(verbLP); verbLP.connect(verbG); verbG.connect(bus);
   const dry = ctx.createGain(); dry.connect(bus);
   const out = (node, wet) => { node.connect(dry); if (wet) { const g = ctx.createGain(); g.gain.value = wet; node.connect(g); g.connect(verb) } };
 
@@ -93,11 +93,11 @@ export function makeMusic(ctx, dest) {
   }
   function lead(n, t, dur) {
     const f0 = mtof(n), g = ctx.createGain(), sh = P.lead === 'shehnai';
-    const peak = sh ? 0.03 : 0.06, end = t + dur;
+    const peak = sh ? 0.05 : 0.06, end = t + dur;
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.06); g.gain.setValueAtTime(peak * 0.9, Math.max(t + 0.07, end - 0.08)); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.3);
     const lfo = osc('sine', 5.2, t, end + 0.4), lg = ctx.createGain();
     lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f0 * 0.01, t + Math.min(0.45, dur * 0.6)); lfo.connect(lg);
-    const parts = sh ? [['sawtooth', 1, 1]] : [['sine', 1, 1], ['sine', 2, 0.12], ['sine', 3, 0.04]];
+    const parts = sh ? [['sine', 1, 1], ['sine', 2, 0.3], ['sine', 3, 0.12]] : [['sine', 1, 1], ['sine', 2, 0.12], ['sine', 3, 0.04]];
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = sh ? 1700 : 4000;
     for (const [type, m, a] of parts) {
       const o = osc(type, f0 * m, t, end + 0.4);
