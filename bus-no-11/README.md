@@ -9,6 +9,10 @@
 - **Keyboard** (desktop): arrows or WASD, Space to jump. The runner jogs by itself; steps are only counted with a phone.
 - **Walk mode**: a plain step counter with the screen kept on.
 
+## Story: My Legs Are the Bus
+
+Ravi keeps missing Bus No. 11, so he runs everywhere, and the city starts to notice. Six chapters told as phone chats (`js/story.js`): reach school before the bell, collect Papa's tiffins, run for Coach Mehta without crashing, gather marigolds for the pandal, race the No. 11 bus to the depot (it stops at bus stops), and the junior city marathon. Each chapter gives up to 3 stars (finish, one crash or less, 40 coins); the next unlocks when you finish one. Progress: localStorage `b11-story`.
+
 ## Moves
 
 | You do | The runner |
@@ -23,7 +27,9 @@
 
 Three districts, 600 m each, in a loop: **Bazaar Lane** (shops, signs, bunting), **Sea Face** (promenade and palms), **Garden Road** (trees and gulmohar). Obstacles: hurdles and pipes to jump, banners to duck, fruit carts, cows, wrong-side autos and the parked No. 11 bus to dodge. Coins, plus power-ups: magnet, double coins, shield, spring shoes.
 
-Workouts: 3, 5 or 10 minutes (a bump costs speed, not the run) or Endless (3 hearts).
+Nothing solid can be run through. Hit a bus, auto, cart, cow or cyclist and the runner is knocked down, then stands blocked until you switch lanes; trip on a hurdle and you fall forward (the hurdle falls over); pipes must be jumped and banners ducked. Moving into the side of something bumps you back. Autos brake when they hit you, cows wander across lanes, the milkman cycles ahead of you.
+
+Free run workouts: 3, 5 or 10 minutes (a crash costs time) or Endless (3 hearts).
 
 ## Fitness
 

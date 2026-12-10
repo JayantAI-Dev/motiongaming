@@ -7,6 +7,7 @@ import { createMotion, motionPossible } from './motion.js';
 import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js';
 import { createAudio } from './audio.js';
 import * as net from './net.js';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked } from './story.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -119,10 +120,11 @@ const padMatch = location.hash.match(/^#join-([a-z]{4})/i);
 if (padMatch) runPad(padMatch[1].toUpperCase());
 else startGame();
 
+
 function startGame() {
   const Q = qs.has('q') ? clamp(+qs.get('q'), 0, 2) : (isTouch ? 1 : 2);
   const renderer = new THREE.WebGLRenderer({ antialias: Q === 2 || (isTouch && devicePixelRatio < 2), powerPreference: 'high-performance' });
-  const maxPR = Q === 2 ? 2 : Q === 1 ? 1.5 : 1;
+  const maxPR = Q === 2 ? 2 : Q === 1 ? 1.75 : 1;
   let pr = Math.min(devicePixelRatio, maxPR);
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -131,35 +133,64 @@ function startGame() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
   const world = createWorld(scene, Q);
+  // image-based light from the morning sky, so skin, cloth, metal and paint pick up soft colour
+  {
+    const pm = new THREE.PMREMGenerator(renderer);
+    const es = new THREE.Scene(); es.add(new THREE.Mesh(world.sky.geometry, world.sky.material));
+    const sunBall = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1d6').multiplyScalar(6) })); sunBall.position.set(-200, 260, 230); es.add(sunBall);
+    const gnd = new THREE.Mesh(new THREE.CircleGeometry(450, 24), new THREE.MeshBasicMaterial({ color: '#6f675e' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -5; es.add(gnd);
+    scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.55;
+  }
   const runner = createRunner(Q); scene.add(runner.root);
   const obs = createObstacles(scene, Q);
   const outfit = () => OUTFITS.find(o => o.id === F.meta.outfit) || OUTFITS[0];
   runner.setOutfit(outfit());
+  const portrait = () => camera.aspect < 0.85;
   function resize() {
     renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
-    camera.fov = camera.aspect < 0.8 ? 74 : camera.aspect < 1.2 ? 68 : 60; camera.updateProjectionMatrix();
+    camera.fov = camera.aspect < 0.6 ? 72 : camera.aspect < 0.85 ? 68 : camera.aspect < 1.3 ? 64 : 58; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
+
+  // ---------- people on the pavements
+  const peds = [];
+  const PED_COLS = [['#f2efe6', '#4b4f58'], ['#e2304a', '#22252c'], ['#2f6fe0', '#e9e4d8'], ['#f4c81e', '#2b2d42'], ['#9b59b6', '#f2efe6'], ['#16a085', '#20242c']];
+  for (let i = 0; i < (Q === 2 ? 6 : Q === 1 ? 4 : 0); i++) {
+    const r = createRunner(1, { lite: true, cast: false, skin: ['#8d5a3b', '#b47552', '#6e4630', '#c58c66'][i % 4], noBand: true, hair: i % 3 ? '#120d0a' : '#3b2a20' });
+    const c = PED_COLS[i % PED_COLS.length]; r.setOutfit({ shirt: c[0], shorts: c[1], band: '#fff', sole: '#333', shoe: '#4a3a2e' });
+    scene.add(r.root); peds.push({ r, x: 0, d: 0, v: 0, sp: 1.1 + Math.random() * 0.5, init: false });
+  }
+  function placePed(p, near) {
+    const side = Math.random() < 0.5 ? -1 : 1; p.x = side * (5.9 + Math.random() * 0.4);
+    p.d = R.dist + (near ? 15 + Math.random() * 90 : 100 + Math.random() * 50); p.v = (Math.random() < 0.5 ? 1 : -1) * p.sp; p.init = true;
+    p.r.root.rotation.y = p.v > 0 ? 0 : Math.PI;
+  }
+  // dust puffs on impact
+  const dustMat = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(225,205,180,.9)'); gr.addColorStop(1, 'rgba(225,205,180,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); return t })(), transparent: true, depthWrite: false });
+  const dust = Array.from({ length: 14 }, () => { const s = new THREE.Sprite(dustMat.clone()); s.visible = false; scene.add(s); return { s, t: 0, v: new THREE.Vector3() } });
+  function puff(x, y, z, n = 8) {
+    let k = 0; for (const p of dust) { if (p.t > 0) continue; p.t = 0.7; p.s.visible = true; p.s.position.set(x + (Math.random() - .5) * 0.6, y, z + (Math.random() - .5) * 0.6); p.v.set((Math.random() - .5) * 2.4, 0.6 + Math.random() * 1.4, (Math.random() - .5) * 2); if (++k >= n) break }
+  }
 
   // ---------- run state
   let mode = isTouch ? 'solo' : 'keys'; // solo (phone sensors), keys (desktop), screen (big screen + phone)
   let state = 'menu';
   let dur = +(localStorage.getItem('b11-dur') ?? 5);
+  let story = null;          // current chapter object while in story mode
+  let storyIdx = 0;
+  const SP = loadStory();
   const R = {};
-  function resetRun() {
-    Object.assign(R, { dist: 0, speed: 0, lane: 1, prevLane: 1, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, distK: 0, shake: 0, dodged: 0, stoodT: 0 });
+  function resetRun(startD = 0) {
+    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
     runner.shield.visible = false;
+    for (const p of peds) p.init = false;
   }
   resetRun();
   let remote = null, remoteSpm = 0, remoteSpmT = 0, remoteLive = false, remoteToday = null;
-  let menuDist = 0;
 
   // ---------- sensors on this device
   const motion = createMotion({
-    step: n => {
-      const evs = F.add(n); fitEvents(evs);
-      if (state === 'run') { R.steps += n; A.step() }
-    },
+    step: n => { const evs = F.add(n); fitEvents(evs); if (state === 'run') { R.steps += n; A.step() } },
     lane: d => act(d > 0 ? 'right' : 'left'),
     jump: () => act('jump'),
     duck: () => act('duck'),
@@ -170,13 +201,12 @@ function startGame() {
     if (mode === 'screen') return performance.now() - remoteSpmT < 1500 ? remoteSpm : 0;
     return 0;
   }
-  // how fast your feet make the runner go
   const spmToSpeed = s => s < 40 ? 0 : s < 100 ? 2.5 + (s - 40) / 60 * 3.5 : s < 150 ? 6 + (s - 100) / 50 * 4 : Math.min(14, 10 + (s - 150) / 50 * 4);
   const paceName = s => s < 40 ? 'Stand' : s < 100 ? 'Walk' : s < 140 ? 'Jog' : s < 175 ? 'Run' : 'Sprint';
 
   // ---------- actions
   function act(k) {
-    if (state !== 'run') return;
+    if (state !== 'run' || R.crashT > 0.35) return;
     if (k === 'left' || k === 'right') {
       const nl = clamp(R.lane + (k === 'left' ? -1 : 1), 0, 2);
       if (nl !== R.lane) { R.prevLane = R.lane; R.lane = nl; A.lane() }
@@ -186,14 +216,12 @@ function startGame() {
       R.duckT = 0.95; if (R.air) R.vy = Math.min(R.vy, -11); A.duck();
     }
   }
-  // keyboard
   addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT') return;
     const k = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck' }[e.code];
-    if (k) { e.preventDefault(); if (!e.repeat) act(k) }
+    if (k && state === 'run') { e.preventDefault(); if (!e.repeat) act(k) }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'run') pause(); else if (state === 'pause') resume() }
-    if (e.code === 'Enter' && state === 'menu' && !$('menu').classList.contains('hide') && mode === 'keys') startRun();
   });
-  // swipes
   {
     let sx = 0, sy = 0, id = null, done = false;
     const v = $('view');
@@ -214,6 +242,8 @@ function startGame() {
     ringSVG($('ring'), s); $('stars').innerHTML = starsHTML(Math.min(20, Math.floor(s / 500)));
     $('tKcal').textContent = kcal(s); $('tKm').textContent = km(s).toFixed(1); $('tStreak').textContent = F.streak();
     $('todayBadges').textContent = BADGES.filter(b => s >= b.at).map(b => b.icon).join(' ') || '';
+    const done = CHAPTERS.filter(c => SP.stars[c.id]).length, st = CHAPTERS.reduce((a, c) => a + (SP.stars[c.id] || 0), 0);
+    $('storyProg').textContent = done ? `${done} of ${CHAPTERS.length} chapters done · ${st} of ${CHAPTERS.length * 3} ★` : 'Ravi keeps missing Bus No. 11. Six chapters across the city.';
   }
   function chips(box) {
     box.innerHTML = [3, 5, 10, 0].map(d => `<button class="chip${d === dur ? ' on' : ''}" data-d="${d}">${d ? d + ' min' : 'Endless'}</button>`).join('');
@@ -221,16 +251,18 @@ function startGame() {
   }
   chips($('durChips')); chips($('durChips2'));
   function showMenu() {
-    state = 'menu'; renderToday();
-    ['hud', 'over', 'pause', 'calib'].forEach(i => $(i).classList.add('hide'));
+    state = 'menu'; story = null; renderToday();
+    ['hud', 'over', 'pause', 'calib', 'chat', 'chapters'].forEach(i => $(i).classList.add('hide'));
     if (mode === 'screen' && remote) { $('lobby').classList.remove('hide'); $('menu').classList.add('hide') }
     else { $('menu').classList.remove('hide'); $('lobby').classList.add('hide') }
-    obs.reset(); A.stopMusic(); awake(false);
+    obs.reset(); if (finishArch) { obs.put(finishArch); finishArch = null } A.stopMusic(); awake(false);
     if (remote) remote.emit('state', { s: 'menu' });
   }
   $('today').onclick = openSheet;
-  $('bSolo').onclick = async () => { mode = 'solo'; A.init(); await motion.start(); startRun() };
-  $('bKeys').onclick = () => { mode = 'keys'; A.init(); startRun() };
+  // which input to use for a run started from the menu
+  async function pickInput() { if (mode !== 'screen') { mode = isTouch ? 'solo' : 'keys'; if (mode === 'solo') await motion.start() } A.init() }
+  $('bSolo').onclick = async () => { mode = 'solo'; await pickInput(); startRun() };
+  $('bKeys').onclick = async () => { mode = 'keys'; await pickInput(); startRun() };
   $('bWalk').onclick = () => { $('menu').classList.add('hide'); runWalk(() => { showMenu() }) };
   $('bJoin').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) { location.hash = 'join-' + c; location.reload() } };
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('bJoin').click() });
@@ -238,24 +270,76 @@ function startGame() {
   $('bLobbyBack').onclick = () => { if (remote) { remote.leave(); remote = null } mode = isTouch ? 'solo' : 'keys'; history.replaceState(null, '', location.pathname + location.search); showMenu() };
   $('bLobbyGo').onclick = () => { A.init(); startRun() };
 
+  // ---------- story: chapter list and chat scenes
+  const av = w => `<span class="av" style="background:${CAST[w].col}">${CAST[w].ini}</span>`;
+  function openChapters() {
+    $('chapList').innerHTML = CHAPTERS.map((c, i) => {
+      const st = SP.stars[c.id] || 0, ok = unlocked(SP, i);
+      return `<button class="chap" data-i="${i}" ${ok ? '' : 'disabled'}><span class="n">${i + 1}</span><span><b>${c.title}</b><small>${ok ? c.goal : '🔒 Finish chapter ' + i + ' first'}</small></span><span class="st">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`;
+    }).join('');
+    $('chapList').querySelectorAll('.chap').forEach(b => b.onclick = () => { $('chapters').classList.add('hide'); openChat(+b.dataset.i, 'intro') });
+    $('chapters').classList.remove('hide');
+  }
+  $('bStory').onclick = () => { A.init(); openChapters() };
+  $('chapX').onclick = () => $('chapters').classList.add('hide');
+  $('chapters').addEventListener('click', e => { if (e.target === $('chapters')) $('chapters').classList.add('hide') });
+  let chatTimer = null;
+  function openChat(i, part, after) {
+    const c = CHAPTERS[i]; storyIdx = i;
+    $('menu').classList.add('hide'); $('lobby').classList.add('hide');
+    $('chTitle').textContent = part === 'win' ? `${c.title} · done!` : `Chapter ${i + 1}: ${c.title}`;
+    $('chPlace').textContent = c.place;
+    const msgs = part === 'win' ? c.win : c.intro;
+    const box = $('chMsgs'); box.innerHTML = '';
+    $('chGoal').innerHTML = part === 'intro' ? `<b>Goal:</b> ${c.goal}${c.time ? ` · ${Math.floor(c.time / 60)}:${String(c.time % 60).padStart(2, '0')} on the clock` : ''}` : (after || '');
+    $('chGoal').classList.toggle('hide', !$('chGoal').innerHTML);
+    $('chGo').textContent = part === 'intro' ? 'Let\'s run' : (i + 1 < CHAPTERS.length ? 'Next chapter ›' : 'The end ❤️');
+    $('chBack').textContent = part === 'intro' ? 'Back' : 'Menu';
+    $('chat').classList.remove('hide');
+    let k = 0; clearTimeout(chatTimer);
+    const next = () => {
+      if (k >= msgs.length) return;
+      const [w, txt] = msgs[k++]; const me = CAST[w].me;
+      const typ = document.createElement('div'); typ.className = 'typing'; typ.textContent = `${CAST[w].name} is typing…`; box.appendChild(typ); box.scrollTop = 1e6;
+      chatTimer = setTimeout(() => {
+        typ.remove();
+        const d = document.createElement('div'); d.className = 'msg' + (me ? ' me' : '');
+        d.innerHTML = `${av(w)}<div class="bub">${me ? '' : `<small style="color:${CAST[w].col}">${CAST[w].name}</small>`}${txt}</div>`;
+        box.appendChild(d); box.scrollTop = 1e6; A.lane();
+        chatTimer = setTimeout(next, 450);
+      }, k === 1 ? 350 : 650 + Math.min(900, txt.length * 14));
+    };
+    next();
+    $('chBack').onclick = () => { clearTimeout(chatTimer); $('chat').classList.add('hide'); showMenu() };
+    $('chGo').onclick = async () => {
+      clearTimeout(chatTimer); $('chat').classList.add('hide');
+      if (part === 'intro') { await pickInput(); story = c; startRun() }
+      else if (i + 1 < CHAPTERS.length) openChat(i + 1, 'intro');
+      else showMenu();
+    };
+  }
+  function chatToast(w, txt) {
+    const d = document.createElement('div'); d.className = 'toast panel';
+    d.innerHTML = `<span class="chatToast">${av(w)}<span><small style="color:${CAST[w].col};font-weight:800">${CAST[w].name}</small>${txt}</span></span>`;
+    const box = $('toasts'); box.appendChild(d); while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 450) }, 3600);
+  }
+
   // ---------- big screen
   async function openScreen() {
     mode = 'screen'; A.init();
     const code = net.newCode();
     $('menu').classList.add('hide'); $('lobby').classList.remove('hide');
-    $('codeOut').textContent = code; history.replaceState(null, '', '#screen');
+    $('codeOut').textContent = code; history.replaceState(null, '', location.pathname + location.search + '#screen');
     const url = location.origin + location.pathname + '#join-' + code;
     $('joinUrl').textContent = url.replace(/^https?:\/\//, '');
     $('lobbyStatus').textContent = 'Opening the room…'; $('lobbyStatus').className = '';
-    try {
-      remote = await net.host(code);
-    } catch (e) { $('lobbyStatus').textContent = 'Could not open a room (' + (e.code || 'error') + '). Check the internet and try again.'; return }
+    try { remote = await net.host(code) } catch (e) { $('lobbyStatus').textContent = 'Could not open a room (' + (e.code || 'error') + '). Check the internet and try again.'; return }
     $('lobbyStatus').textContent = 'Waiting for your phone…';
     remote.onPeers(ps => {
       const n = ps.length;
       $('lobbyStatus').textContent = n ? 'Phone connected. Ready!' : 'Waiting for your phone…'; $('lobbyStatus').className = n ? 'ok' : '';
-      $('bLobbyGo').disabled = !n;
-      if (!n) remoteLive = false;
+      $('bLobbyGo').disabled = !n; if (!n) remoteLive = false;
       if (n && state !== 'menu') remote.emit('state', { s: state });
     });
     remote.on('in', d => act(d.k));
@@ -266,24 +350,41 @@ function startGame() {
       if (d.ev && d.ev.length) fitEvents(d.ev.map(e => e.type === 'badge' ? { type: 'badge', b: BADGES.find(b => b.id === e.id) } : e).filter(e => e.type !== 'badge' || e.b));
       if (state === 'menu') renderToday();
     });
-    remote.on('start', () => { if (state === 'menu' || state === 'over') { A.init(); startRun() } else if (state === 'pause') resume() });
+    remote.on('start', () => {
+      if (!$('chat').classList.contains('hide')) { $('chGo').click(); return }
+      if (state === 'menu' || state === 'over') { A.init(); startRun() } else if (state === 'pause') resume();
+    });
   }
 
   // ---------- run flow
-  let countT = 0;
+  let countT = 0, finishArch = null, stopSign = null;
   function startRun() {
-    resetRun(); obs.reset(); world.reset(); world.prebuild(0);
-    ['menu', 'lobby', 'over', 'pause'].forEach(i => $(i).classList.add('hide'));
+    const sd = story ? story.startDist : 0;
+    resetRun(sd); obs.reset(sd); world.reset(); world.prebuild(-sd);
+    if (finishArch) { obs.put(finishArch); finishArch = null }
+    ['menu', 'lobby', 'over', 'pause', 'chat', 'chapters'].forEach(i => $(i).classList.add('hide'));
     $('hud').classList.remove('hide');
-    $('hearts').classList.toggle('hide', dur !== 0);
+    $('hearts').classList.toggle('hide', !!story || dur !== 0);
+    $('goal').classList.toggle('hide', !story);
     $('sense').classList.toggle('hide', mode === 'keys');
-    state = 'count'; countT = mode === 'keys' ? 2.2 : 4.2;
+    $('bNext').classList.add('hide');
+    if (story) {
+      finishArch = obs.get('arch', story.gate); finishArch.position.set(0, 0, -(sd + story.target));
+      obs.stopAt(sd + story.target);
+      if (story.race) {
+        obs.setAvoid([0]);
+        const b = obs.addObs('bus', 0, sd + 4, { racer: true, wake: 1e9 }); b.o.rotation.y = Math.PI; b.o.position.z = -(b.d + 11); b.speed = 0;
+        R.bus = b; R.nextStop = sd + story.race.stopEvery;
+      }
+    }
+    state = 'count'; countT = mode === 'keys' ? 2.4 : 4.2;
     $('calib').classList.remove('hide');
+    $('calib').querySelector('h2').textContent = story ? story.title : 'Get ready';
     $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
     $('calib').querySelector('.gdemo').classList.toggle('hide', mode === 'keys');
     if (remote) remote.emit('state', { s: 'count' });
     awake(true); A.startMusic(); A.setTempo(0);
-    lastD = -1;
+    lastD = -1; hud();
   }
   function beginRun() {
     $('calib').classList.add('hide'); state = 'run';
@@ -295,41 +396,98 @@ function startGame() {
   $('bPause').onclick = pause; $('bResume').onclick = resume;
   $('bQuit').onclick = () => { $('pause').classList.add('hide'); endRun('quit') };
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pause() });
+  const runDist = () => R.dist - R.start;
   function endRun(why) {
+    if (state === 'over') return;
     state = 'over'; A.stopMusic(); awake(false); F.save();
-    const score = Math.round(R.dist) + R.coins * 10;
-    const best = F.meta.best || 0; const isBest = score > best;
-    if (isBest) F.meta.best = score; F.meta.coins = (F.meta.coins || 0) + R.coins; F.meta.runs = (F.meta.runs || 0) + 1; F.save();
-    $('overLab').textContent = why === 'time' ? 'Workout done' : why === 'crash' ? 'Out of hearts' : 'Run ended';
-    $('overTitle').textContent = R.steps >= 500 ? 'Great workout!' : R.steps > 0 ? 'Nice run!' : (mode === 'keys' ? 'Nice run!' : 'Good start');
-    $('overNew').textContent = isBest && score > 0 ? `New best score: ${fmt(score)}` : `Score ${fmt(score)} · best ${fmt(F.meta.best || 0)}`;
+    const score = Math.round(runDist()) + R.coins * 10;
+    F.meta.coins = (F.meta.coins || 0) + R.coins; F.meta.runs = (F.meta.runs || 0) + 1;
+    const fmtD = d => d >= 1000 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m';
     $('oSteps').textContent = mode === 'keys' ? '—' : fmt(R.steps); $('oCoins').textContent = fmt(R.coins);
-    $('oDist').textContent = R.dist >= 1000 ? (R.dist / 1000).toFixed(2) + ' km' : Math.round(R.dist) + ' m'; $('oKcal').textContent = mode === 'keys' ? '—' : kcal(R.steps);
+    $('oDist').textContent = fmtD(runDist()); $('oKcal').textContent = mode === 'keys' ? '—' : kcal(R.steps);
     const s = mode === 'screen' && remoteToday != null ? remoteToday : F.today();
-    $('oToday').textContent = mode === 'keys' ? 'Play on your phone to count real steps toward stars and badges.' : `Today: ${fmt(s)} steps, ${Math.min(20, Math.floor(s / 500))} of 20 stars. ${s >= GOAL ? 'Daily goal done!' : fmt(GOAL - s) + ' to go for 10,000.'}`;
+    const todayTxt = mode === 'keys' ? 'Play on your phone to count real steps toward stars and badges.' : `Today: ${fmt(s)} steps, ${Math.min(20, Math.floor(s / 500))} of 20 stars. ${s >= GOAL ? 'Daily goal done!' : fmt(GOAL - s) + ' to go for 10,000.'}`;
+    if (story) {
+      const c = story, won = why === 'win';
+      if (won) {
+        const st = 1 + (R.crashes <= 1 ? 1 : 0) + (R.coins >= 40 ? 1 : 0);
+        SP.stars[c.id] = Math.max(SP.stars[c.id] || 0, st); saveStory(SP);
+        A.badge(); F.save();
+        if (remote) remote.emit('state', { s: 'over' });
+        // the win plays out as a chat, then the results card
+        setTimeout(() => {
+          $('hud').classList.add('hide');
+          openChat(storyIdx, 'win', `${'★'.repeat(st)}${'☆'.repeat(3 - st)} · ${fmt(R.coins)} coins · ${R.crashes} crash${R.crashes === 1 ? '' : 'es'}${mode === 'keys' ? '' : ` · ${fmt(R.steps)} steps`}<br><small style="color:var(--dim)">${todayTxt}</small>`);
+        }, 1400);
+        return;
+      }
+      $('overLab').textContent = `Chapter ${storyIdx + 1}: ${c.title}`;
+      $('overTitle').textContent = why === 'quit' ? 'Run ended' : 'Not this time';
+      $('overNew').textContent = why === 'quit' ? '' : (typeof why === 'string' && why.length > 12 ? why : c.fail);
+      $('bAgain').textContent = 'Try again';
+    } else {
+      const best = F.meta.best || 0, isBest = score > best;
+      if (isBest) F.meta.best = score;
+      $('overLab').textContent = why === 'time' ? 'Workout done' : why === 'crash' ? 'Out of hearts' : 'Run ended';
+      $('overTitle').textContent = R.steps >= 500 ? 'Great workout!' : 'Nice run!';
+      $('overNew').textContent = isBest && score > 0 ? `New best score: ${fmt(score)}` : `Score ${fmt(score)} · best ${fmt(F.meta.best || 0)}`;
+      $('bAgain').textContent = 'Run again';
+    }
+    F.save();
+    $('oToday').textContent = todayTxt;
     $('over').classList.remove('hide');
     if (remote) remote.emit('state', { s: 'over' });
   }
   $('bAgain').onclick = () => { A.init(); startRun() };
   $('bMenu').onclick = showMenu;
 
-  function onHit(ob) {
+  // ---------- crashes: nothing solid can be run through
+  function crash(ob) {
     ob.hit = true;
-    if (R.inv > 0) return;
-    // ran sideways into something: bounce back to the lane you came from
-    if (ob.kind === 'block' && Math.abs(R.x - LANES[R.lane]) > 0.55 && R.prevLane !== R.lane) {
-      R.lane = R.prevLane; R.speed *= 0.7; R.shake = 0.25; A.hit(); ob.hit = false; R.inv = 0.4; return;
+    if (R.shield) {
+      R.shield = false; runner.shield.visible = false; ob.cleared = true; ob.smash = 0.3;
+      puff(ob.x, 0.8, -ob.d, 10); toast('🛡️', 'Shield smashed through!'); A.power(); R.inv = 0.6; return;
     }
-    if (R.shield) { R.shield = false; runner.shield.visible = false; R.inv = 1.2; toast('🛡️', 'Shield saved you!'); A.power(); return }
-    A.hit(); runner.blink(1.5); R.inv = 1.6; R.speed *= 0.25; R.stumble = 1; R.shake = 0.5; R.dodged = 0;
-    navigator.vibrate && navigator.vibrate(120);
-    if (dur === 0) { R.hearts--; if (R.hearts <= 0) { setTimeout(() => state === 'run' && endRun('crash'), 600) } }
-    else toast('💥', 'Ouch!', 'Keep moving, the workout goes on.', false, 1600);
+    R.crashes++; A.hit(); navigator.vibrate && navigator.vibrate([90, 40, 90]);
+    R.speed = 0; R.shake = 0.55; R.air = false; R.y = 0; R.vy = 0; R.duckT = 0;
+    R.crashT = ob.kind === 'jump' ? 1.15 : 1.45; R.fallDir = ob.kind === 'jump' ? 1 : -1; R.inv = R.crashT + 0.6;
+    puff(R.x, 0.4, -R.dist - 0.5, 9);
+    if (ob.type === 'barrier') { ob.knock = 0.01; ob.cleared = true }
+    if (ob.speed && !ob.racer) { ob.stopped = true; if (ob.type === 'auto') A.honk() }
+    if (ob.wander) ob.stopped = true;
+    const who = { bus: 'the No. 11 bus', auto: 'an auto', cow: 'a cow', cart: 'a fruit cart', cyclist: 'the milkman\'s cycle', barrier: 'a hurdle', pipe: 'a pipe', banner: 'a banner' }[ob.type];
+    if (story) {
+      if (story.maxCrashes != null && R.crashes > story.maxCrashes) { setTimeout(() => state === 'run' && endRun('crash'), 1300); toast('💥', `Crash ${R.crashes}!`, 'That\'s three.', false, 1600); return }
+      toast('💥', `Ouch! You ran into ${who}`, story.maxCrashes != null ? `Crash ${R.crashes} of ${story.maxCrashes + 1}` : 'Get up and go round it', false, 1700);
+    } else if (dur === 0) {
+      R.hearts--; if (R.hearts <= 0) setTimeout(() => state === 'run' && endRun('crash'), 1300);
+      toast('💥', `Ouch! You ran into ${who}`, R.hearts > 0 ? `${R.hearts} heart${R.hearts > 1 ? 's' : ''} left` : '', false, 1600);
+    } else toast('💥', `Ouch! You ran into ${who}`, 'Get up and go round it', false, 1600);
+  }
+  function collide() {
+    for (const ob of obs.live) {
+      if (ob.cleared) continue;
+      const near = ob.d, far = ob.d + ob.len;
+      if (far < R.dist - 0.3 || near > R.dist + 0.36) continue;
+      if (!ob.wide && Math.abs(R.x - ob.x) > 1.05) continue;
+      let pass = false;
+      if (ob.kind === 'jump') pass = R.y > ob.top - 0.28;
+      else if (ob.kind === 'duck') pass = R.duckT > 0 && R.y < 0.4;
+      if (pass) continue;
+      const depth = R.dist - (near - 0.36);
+      // moving sideways into something beside you: bump back to the lane you came from
+      if (ob.kind === 'block' && R.lane !== R.prevLane && (depth > 0.45 || Math.abs(R.x - LANES[R.lane]) > 0.5) && Math.abs(R.x - ob.x) > 0.35) {
+        R.lane = R.prevLane; R.speed *= 0.6; R.shake = 0.2; A.bump(); R.blockedT = 0; continue;
+      }
+      if (ob.kind !== 'block' && depth > 0.6) continue; // already past its front edge (landed on it): let it go
+      if (!ob.hit && R.inv <= 0 && (R.speed > 0.8 || ob.speed || R.air)) crash(ob);
+      // hold position in front of it: you have to switch lanes (or jump / duck) to get past
+      if (!ob.cleared) { R.dist = Math.min(R.dist, near - 0.36); R.speed = 0; R.blockedT += 1 / 60 }
+    }
   }
 
   // ---------- sheet (steps, badges, outfits, settings)
   function openSheet() {
-    const s = F.today();
     $('lifeFacts').innerHTML = `<span><b>${fmt(F.lifetime())}</b> steps all time</span><span><b>${F.totalBadges()}</b> badges</span><span>Best score <b>${fmt(F.meta.best || 0)}</b></span>`;
     const wk = F.week(); const mx = Math.max(GOAL, ...wk.map(d => d.steps));
     $('week').innerHTML = wk.map(d => `<div><span>${d.steps >= 1000 ? (d.steps / 1000).toFixed(1) + 'k' : d.steps}</span><i class="${d.steps >= GOAL ? 'goal' : ''}" style="height:${Math.max(2, d.steps / mx * 100)}px"></i>${d.day}</div>`).join('');
@@ -347,18 +505,60 @@ function startGame() {
   $('sheetX').onclick = () => $('sheet').classList.add('hide');
   $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').classList.add('hide') });
 
+  // ---------- story logic each frame
+  function storyTick(dt) {
+    const c = story, rd = runDist();
+    // tips and chat as you go
+    while (R.tipI < (c.tips || []).length && rd >= c.tips[R.tipI][0]) { const [, w, a, b] = c.tips[R.tipI++]; chatToast(w, mode === 'keys' && b ? b : a) }
+    // pickups along the way
+    if (c.items) {
+      const want = Math.ceil(c.target / c.items.every) + 1;
+      R.itemSpawned = R.itemSpawned || 0;
+      while (R.itemSpawned < want && R.start + 40 + R.itemSpawned * c.items.every < R.dist + 120) {
+        const d = R.start + 40 + R.itemSpawned * c.items.every + Math.random() * 20;
+        const free = [0, 1, 2].filter(l => !obs.live.some(o => !o.wide && o.lane === l && Math.abs(o.d - d) < 6) && !obs.live.some(o => o.wide && Math.abs(o.d - d) < 4));
+        obs.addItem(c.items.kind, free.length ? free[Math.floor(Math.random() * free.length)] : 1, d); R.itemSpawned++;
+      }
+      for (const it of obs.items) if (it.alive && Math.abs(it.d - R.dist) < 0.9 && Math.abs(LANES[it.lane] - R.x) < 1.0 && R.y < 2) {
+        it.alive = false; R.items++; A.power();
+        if (R.items === c.items.need) chatToast(c.items.kind === 'tiffin' ? 'maa' : 'priya', `That's ${c.items.need}! Now get to the ${c.gate.toLowerCase()}.`);
+      }
+    }
+    // the bus race
+    if (c.race && R.bus) {
+      const b = R.bus, rc = c.race;
+      if (R.busStopT > 0) { R.busStopT -= dt; b.speed = 0; if (R.busStopT <= 0) A.honk() }
+      else {
+        let v = rc.speed;
+        // the bus brakes rather than run you over if you cut in front of it
+        if (Math.abs(R.x - b.x) < 1.1 && R.dist > b.d + 11 - 0.2 && R.dist - (b.d + 11) < 3) v = Math.min(v, R.speed * 0.9);
+        b.speed = -v * clamp((performance.now() - (R.busT0 || (R.busT0 = performance.now()))) / 2500, 0.2, 1);
+        if (b.d + 11 >= R.nextStop) { R.busStopT = rc.stopFor; R.nextStop += rc.stopEvery; if (Math.abs(b.d - R.dist) < 120) chatToast('pinto', 'Bus stop! Ting-ting 🔔') }
+      }
+      if (b.d + 11 >= R.start + c.target) return 'The bus got there first. Pinto waves from the door 👋';
+    }
+    if (rd >= c.target) {
+      if (c.items && R.items < c.items.need) return `You reached the ${c.gate.toLowerCase()} with ${R.items} of ${c.items.need} ${c.items.label}.`;
+      if (c.steps && mode !== 'keys' && R.steps < c.steps) return `You finished, but with ${fmt(R.steps)} of ${fmt(c.steps)} steps. Jog for real!`;
+      return 'win';
+    }
+    if (c.time && R.time >= c.time) return c.fail;
+    return null;
+  }
+
   // ---------- frame loop
   const clock = new THREE.Clock();
   let t = 0, lastD = -1, nudgeT = 0, fpsAcc = 0, fpsN = 0, prT = 0;
-  const camLook = new THREE.Vector3();
-  const hudEls = { coins: $('hCoins'), score: $('hScore'), time: $('hTime'), hearts: $('hearts'), steps: $('hSteps'), spm: $('hSpm'), pace: $('hPace'), fill: $('todayFill'), todayN: $('hTodayN'), starsN: $('hStarsN'), nudge: $('nudge'), powers: $('powers'), district: $('district'), dot: $('senseDot'), stxt: $('senseTxt') };
+  const camLook = new THREE.Vector3(); let camOff = 0;
+  const h = { coins: $('hCoins'), score: $('hScore'), time: $('hTime'), hearts: $('hearts'), steps: $('hSteps'), spm: $('hSpm'), pace: $('hPace'), fill: $('todayFill'), todayN: $('hTodayN'), starsN: $('hStarsN'), nudge: $('nudge'), powers: $('powers'), district: $('district'), dot: $('senseDot'), stxt: $('senseTxt'), goal: $('goalTxt'), gfill: $('goalFill'), gbus: $('goalBus') };
   let hudT = 0;
+  const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   function hud() {
-    const h = hudEls;
     h.coins.textContent = fmt(R.coins);
-    h.score.textContent = (R.dist >= 1000 ? (R.dist / 1000).toFixed(2) + ' km' : Math.round(R.dist) + ' m');
-    if (dur) { const left = Math.max(0, dur * 60 - R.time); h.time.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` }
-    else h.time.textContent = `${Math.floor(R.time / 60)}:${String(Math.floor(R.time % 60)).padStart(2, '0')}`;
+    const rd = runDist();
+    h.score.textContent = (rd >= 1000 ? (rd / 1000).toFixed(2) + ' km' : Math.round(rd) + ' m');
+    const limit = story ? story.time : dur * 60;
+    h.time.textContent = limit ? mmss(Math.max(0, limit - R.time)) : mmss(R.time);
     h.hearts.textContent = '❤'.repeat(Math.max(0, R.hearts)) + '♡'.repeat(Math.max(0, 3 - R.hearts));
     h.steps.innerHTML = (mode === 'keys' ? '—' : fmt(R.steps)) + '<small>steps this run</small>';
     const c = cadence(); h.spm.textContent = Math.round(c); h.pace.textContent = mode === 'keys' ? 'Auto' : paceName(c);
@@ -367,6 +567,15 @@ function startGame() {
     h.powers.innerHTML = Object.entries(R.pw).filter(([k, v]) => v > 0).map(([k, v]) => `<div class="pill">${POWERS[k].name} ${Math.ceil(v)}s</div>`).join('') + (R.shield ? '<div class="pill">🛡️ Shield</div>' : '');
     const live = sensorsLive(); h.dot.classList.toggle('on', !!live);
     h.stxt.textContent = mode === 'screen' ? (remote && remote.peers().length ? (live ? 'phone sensors on' : 'phone connected, no motion yet') : 'phone not connected') : (live ? 'motion sensors on' : 'no motion data: swipe to play');
+    if (story) {
+      const p = clamp(rd / story.target, 0, 1);
+      let g = `${story.gate.charAt(0) + story.gate.slice(1).toLowerCase()} · ${Math.max(0, Math.round(story.target - rd))} m`;
+      if (story.items) g = `${story.items.kind === 'tiffin' ? '🍱' : '🌼'} ${R.items}/${story.items.need} · ${g}`;
+      if (story.maxCrashes != null) g = `💥 ${R.crashes}/${story.maxCrashes + 1} · ${g}`;
+      if (story.steps && mode !== 'keys') g += ` · 👟 ${fmt(R.steps)}/${fmt(story.steps)}`;
+      h.goal.textContent = g; h.gfill.style.width = (p * 100) + '%';
+      if (story.race && R.bus) { h.gbus.style.display = 'block'; h.gbus.style.left = (clamp((R.bus.d + 11 - R.start) / story.target, 0, 1) * 100) + '%' } else h.gbus.style.display = 'none';
+    }
   }
   function frame() {
     requestAnimationFrame(frame);
@@ -381,22 +590,23 @@ function startGame() {
     const running = state === 'run';
     if (running) {
       R.time += dt;
-      if (dur && R.time >= dur * 60) { endRun('time') }
-      // with no motion data (keyboard, or a phone that sends none) the runner jogs by itself
+      if (!story && dur && R.time >= dur * 60) endRun('time');
       const auto = mode === 'keys' || (!sensorsLive() && R.time > 3);
-      let target = auto ? 8 + Math.min(5, R.dist / 450) : spmToSpeed(c);
-      if (R.stumble > 0) { R.stumble = Math.max(0, R.stumble - dt * 1.2); target *= 1 - R.stumble * 0.6 }
-      R.speed += clamp(target - R.speed, -4.5 * dt, 5 * dt);
+      let target = auto ? 8 + Math.min(5, runDist() / 450) : spmToSpeed(c);
+      if (R.crashT > 0) { R.crashT -= dt; target = 0; R.speed = 0 }
+      R.speed += clamp(target - R.speed, -4.5 * dt, (R.speed < 3 ? 7 : 5) * dt);
       R.dist += R.speed * dt;
-      // nudge to move when standing still
-      if (!auto && R.speed < 0.5) R.stoodT += dt; else R.stoodT = 0;
-      const showNudge = R.stoodT > 1.2;
-      if (showNudge && nudgeT <= 0) { hudEls.nudge.innerHTML = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>'); nudgeT = 1 }
-      hudEls.nudge.classList.toggle('show', showNudge); nudgeT -= dt;
+      // nudges
+      R.blockedT = Math.max(0, R.blockedT - dt * 0.5);
+      if (!auto && R.speed < 0.5 && R.crashT <= 0) R.stoodT += dt; else R.stoodT = 0;
+      let nud = '';
+      if (R.blockedT > 0.4 && R.crashT <= 0) nud = 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
+      else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
+      if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
+      h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
     } else if (state === 'menu') {
-      // backdrop: the runner jogs through the empty city
-      R.speed += (6 - R.speed) * Math.min(1, dt * 2); R.dist += R.speed * dt; R.lane = 1;
-    } else if (state === 'over') { R.speed = Math.max(0, R.speed - dt * 6); R.dist += R.speed * dt; hudEls.nudge.classList.remove('show') }
+      R.speed += (5.5 - R.speed) * Math.min(1, dt * 2); R.dist += R.speed * dt; R.lane = 1; R.crashT = 0;
+    } else if (state === 'over') { R.speed = Math.max(0, R.speed - dt * 6); R.dist += R.speed * dt; h.nudge.classList.remove('show'); R.crashT = Math.max(0, R.crashT - dt) }
     // lane slide & jump physics
     R.x += (LANES[R.lane] - R.x) * Math.min(1, dt * 13);
     if (R.air) { R.vy -= (R.duckT > 0 ? 46 : 23) * dt; R.y += R.vy * dt; if (R.y <= 0) { R.y = 0; R.air = false; R.vy = 0 } }
@@ -405,19 +615,9 @@ function startGame() {
     for (const k in R.pw) R.pw[k] = Math.max(0, R.pw[k] - (running ? dt : 0));
 
     if (running) {
-      const f = clamp(R.dist / 2500, 0, 1);
+      const f = clamp(runDist() / 2500, 0, 1) * (story && story.easy ? 0.3 : 1);
       obs.update(R.dist, dt, t, f);
-      for (const ob of obs.live) {
-        if (ob.hit) continue;
-        if (ob.d + ob.len < R.dist - 0.35 || ob.d > R.dist + 0.35) continue;
-        if (!ob.wide && Math.abs(R.x - ob.x) > 1.05) continue;
-        let hit = false;
-        if (ob.kind === 'jump') hit = R.y < ob.top - 0.28;
-        else if (ob.kind === 'duck') hit = !(R.duckT > 0 && R.y < 0.4);
-        else hit = true;
-        if (hit) onHit(ob);
-      }
-      // coins & power-ups
+      collide();
       const mag = R.pw.magnet > 0, py = R.y + 0.9;
       for (const cn of obs.coins) {
         if (!cn.alive) continue;
@@ -429,51 +629,61 @@ function startGame() {
         if (Math.abs(p.d - R.dist) < 1 && Math.abs(LANES[p.lane] - R.x) < 1.05 && R.y < 2.6) {
           p.alive = false; A.power();
           if (p.k === 'shield') { R.shield = true; runner.shield.visible = true } else R.pw[p.k] = POWERS[p.k].dur;
-          toast(p.k === 'magnet' ? '🧲' : p.k === 'x2' ? '✖️2' : p.k === 'shield' ? '🛡️' : '👟', POWERS[p.k].name, p.k === 'shoe' ? 'Jumps go much higher.' : p.k === 'shield' ? 'Saves you from one bump.' : `${POWERS[p.k].dur} seconds`, false, 1800);
+          toast(p.k === 'magnet' ? '🧲' : p.k === 'x2' ? '✖️2' : p.k === 'shield' ? '🛡️' : '👟', POWERS[p.k].name, p.k === 'shoe' ? 'Jumps go much higher.' : p.k === 'shield' ? 'Smashes through one thing.' : `${POWERS[p.k].dur} seconds`, false, 1800);
         }
       }
-      // district names
+      if (story) { const r = storyTick(dt); if (r === 'win') { R.done = true; endRun('win') } else if (r) endRun(r) }
       const k = Math.floor(R.dist / L), dk = Math.floor(k / DIST_LEN);
-      if (dk !== lastD) { lastD = dk; hudEls.district.textContent = districtOf(k).name; hudEls.district.classList.add('show'); setTimeout(() => hudEls.district.classList.remove('show'), 2600) }
-    }
+      if (dk !== lastD) { lastD = dk; h.district.textContent = districtOf(k).name; h.district.classList.add('show'); setTimeout(() => h.district.classList.remove('show'), 2600) }
+    } else if (state !== 'count' && state !== 'pause' && !R.done) obs.update(-1e9, 0, t, 0);
+    else obs.update(R.dist, 0, t, 0);
+    // a finished story run jogs on through the arch
+    if (state === 'over' && R.done) { R.speed = Math.min(6, R.speed + dt * 4); R.dist += R.speed * dt }
+
     runner.shield.material.opacity = 0.14 + Math.sin(t * 6) * 0.05;
-    runner.pose({ speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble });
+    runner.pose({ speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
+    // pedestrians
+    for (const p of peds) {
+      if (!p.init || p.d < R.dist - 10 || p.d > R.dist + 170) placePed(p, !p.init);
+      p.d += p.v * dt; p.r.root.position.set(p.x, 0.18, -p.d);
+      p.r.pose({ speed: Math.abs(p.v), y: 0.18, dt });
+    }
+    for (const p of dust) if (p.t > 0) { p.t -= dt; p.s.position.addScaledVector(p.v, dt); p.v.y -= dt * 1.5; const k = 1 - p.t / 0.7; p.s.scale.setScalar(0.4 + k * 1.4); p.s.material.opacity = Math.max(0, p.t / 0.7) * 0.8; if (p.t <= 0) p.s.visible = false }
 
     // camera
-    const portrait = camera.aspect < 0.8;
+    const pt = portrait();
     R.shake = Math.max(0, R.shake - dt);
-    const sh = R.shake * 0.25;
-    if (state === 'menu' || state === 'over') {
+    const sh = R.shake * 0.3;
+    if (qs.has('look')) {
+      camera.position.set(R.x + 1.7, 1.25, -R.dist - 2.2); camLook.set(R.x, 1.0, -R.dist);
+    } else if (state === 'menu' || (state === 'over' && !R.done) || state === 'chat') {
       const a = t * 0.12;
-      camera.position.set(3.2 + Math.sin(a) * 0.8, 2.0, -R.dist + 5.5);
-      camLook.set(-0.3, 1.25, -R.dist - 4);
+      camera.position.set((pt ? 2.2 : 3.2) + Math.sin(a) * 0.6, pt ? 1.7 : 2.0, -R.dist + (pt ? 4.2 : 5.5));
+      camLook.set(-0.3, pt ? 1.5 : 1.25, -R.dist - 4);
     } else {
-      const cx = R.x * 0.55, cy = (portrait ? 3.4 : 2.9) + R.y * 0.35, cz = -R.dist + (portrait ? 6.6 : 6.0);
+      camOff += ((R.crashT > 0 ? 1 : 0) - camOff) * Math.min(1, dt * 4); const cx = R.x * 0.6, cy = (pt ? 2.75 : 2.85) + R.y * 0.35 + camOff * 0.9, cz = -R.dist + (pt ? 4.9 : 6.0) + camOff * 1.3;
       camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 7); camera.position.y += (cy - camera.position.y) * Math.min(1, dt * 6); camera.position.z = cz;
       camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
-      camLook.set(R.x * 0.7, 1.15 + R.y * 0.3, -R.dist - 10);
+      camLook.set(R.x * 0.7, (pt ? 1.25 : 1.15) + R.y * 0.3, -R.dist - (pt ? 8 : 10));
     }
     camera.lookAt(camLook);
     world.update(-R.dist, camera.position, dt);
-    if (!running) obs.update(state === 'menu' ? -1e9 : R.dist, 0, t, 0);
     renderer.render(scene, camera);
 
     hudT -= dt; if (hudT <= 0 && (running || state === 'count')) { hudT = 0.12; hud() }
-    // adaptive resolution
     fpsAcc += dt; fpsN++; prT += dt;
     if (prT > 2) {
       const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0; prT = 0; let npr = pr;
-      if (avg > 1 / 45 && pr > 0.7) npr = Math.max(0.7, pr - 0.15); else if (avg < 1 / 58 && pr < Math.min(devicePixelRatio, maxPR)) npr = Math.min(devicePixelRatio, maxPR, pr + 0.1);
+      if (avg > 1 / 45 && pr > 0.75) npr = Math.max(0.75, pr - 0.15); else if (avg < 1 / 58 && pr < Math.min(devicePixelRatio, maxPR)) npr = Math.min(devicePixelRatio, maxPR, pr + 0.1);
       if (npr !== pr) { pr = npr; renderer.setPixelRatio(pr); resize() }
     }
   }
-  // the backdrop city must not have obstacles while in the menu
   obs.reset();
   world.prebuild(0);
   frame();
   setTimeout(() => $('loading').classList.add('done'), 300);
   if (location.hash === '#screen') openScreen(); else showMenu();
   if (isTouch && motionPossible()) $('sense').classList.remove('hide');
-  window.__b11 = { R, obs, world, act, F, motion, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner };
+  window.__b11 = { R, obs, world, act, F, motion, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
 }

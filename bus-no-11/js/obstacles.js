@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as T from './tex.js';
 import { LANES } from './world.js';
+import { createRunner } from './runner.js';
 
 const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.75, metalness: 0 }, o));
 const lam = (o) => new THREE.MeshLambertMaterial(o);
@@ -93,6 +94,49 @@ function makeModels() {
     for (const z of [-1.6, -8.8]) for (const s of [-1, 1]) g.add(m(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 16), tyre, s * 1.2, 0.5, z, 0, 0, Math.PI / 2));
     return g;
   };
+  M.cyclist = () => {
+    const g = new THREE.Group(); const frameM = std({ color: '#c0392b', roughness: 0.4, metalness: 0.3 }), steel = std({ color: '#9aa1a8', roughness: 0.35, metalness: 0.6 });
+    const bike = new THREE.Group(); bike.rotation.y = Math.PI / 2; bike.position.z = -0.8; g.add(bike); // built along x, turned to run along z
+    for (const x of [-0.55, 0.55]) { bike.add(m(new THREE.TorusGeometry(0.34, 0.03, 8, 24), tyre, x, 0.36, 0)); bike.add(m(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 6), steel, x, 0.36, 0, Math.PI / 2)) }
+    const bar = (x1, y1, x2, y2) => { const l = Math.hypot(x2 - x1, y2 - y1); const b = m(new THREE.CylinderGeometry(0.022, 0.022, l, 6), frameM, (x1 + x2) / 2, (y1 + y2) / 2, 0, 0, 0, Math.atan2(y2 - y1, x2 - x1) - Math.PI / 2); bike.add(b) };
+    bar(-0.55, 0.36, -0.1, 0.36); bar(-0.1, 0.36, -0.2, 0.8); bar(-0.2, 0.8, 0.42, 0.85); bar(-0.1, 0.36, 0.42, 0.85); bar(0.42, 0.85, 0.55, 0.36); bar(-0.55, 0.36, -0.2, 0.8);
+    bike.add(m(new THREE.BoxGeometry(0.22, 0.05, 0.12), dark, -0.22, 0.86, 0));
+    bike.add(m(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 6), steel, 0.45, 1.0, 0, Math.PI / 2));
+    // a milk can on the carrier, like the morning doodhwala
+    bike.add(m(new THREE.CylinderGeometry(0.13, 0.15, 0.34, 12), steel, -0.62, 0.62, 0.0));
+    const rider = createRunner(2, { lite: true, skin: '#8d5a3b', noBand: true });
+    rider.setOutfit({ shirt: '#f2efe6', shorts: '#4b4f58', band: '#fff', sole: '#333', shoe: '#5a4636' });
+    rider.root.position.set(0, -0.12, -0.6); g.add(rider.root);
+    const J = rider.J; J.pelvis.position.y = 0.98;
+    J.torso.rotation.x = -0.35; J.A.L.sh.rotation.x = J.A.R.sh.rotation.x = 1.1; J.A.L.el.rotation.x = J.A.R.el.rotation.x = 0.3;
+    g.userData.pedal = t => { for (const [k, o] of [['L', 0], ['R', Math.PI]]) { J.G[k].hip.rotation.x = 1.25 + Math.sin(t * 6 + o) * 0.35; J.G[k].knee.rotation.x = -1.55 + Math.cos(t * 6 + o) * 0.35 } };
+    g.userData.pedal(0);
+    return g;
+  };
+  M.tiffin = () => {
+    const g = new THREE.Group(); const steel = std({ color: '#d9dde2', roughness: 0.22, metalness: 0.85 });
+    for (let i = 0; i < 3; i++) { g.add(m(new THREE.CylinderGeometry(0.2, 0.2, 0.15, 20), steel, 0, i * 0.17, 0)); g.add(m(new THREE.TorusGeometry(0.2, 0.012, 6, 20), steel, 0, i * 0.17 + 0.075, 0, Math.PI / 2)) }
+    g.add(m(new THREE.SphereGeometry(0.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), steel, 0, 0.42, 0));
+    const h = m(new THREE.TorusGeometry(0.15, 0.015, 6, 16, Math.PI), steel, 0, 0.55, 0); g.add(h);
+    for (const s of [-1, 1]) g.add(m(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 6), steel, s * 0.21, 0.25, 0));
+    return g;
+  };
+  M.marigold = () => {
+    const g = new THREE.Group(); const a = lam({ color: '#ff9f1c', emissive: '#5a2a00', emissiveIntensity: 0.3 }), b = lam({ color: '#ffd23f', emissive: '#5a4000', emissiveIntensity: 0.3 });
+    for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; g.add(m(new THREE.IcosahedronGeometry(0.075, 0), i % 3 ? a : b, Math.cos(t) * 0.28, 0.3 + Math.sin(t) * 0.28, 0)) }
+    g.add(m(new THREE.ConeGeometry(0.05, 0.18, 6), lam({ color: '#3f8f3a' }), 0, 0.02, 0, Math.PI));
+    return g;
+  };
+  M.arch = (label = 'FINISH') => {
+    const g = new THREE.Group(); const red = lam({ color: '#c4261f' }), white = lam({ color: '#f3efe6' });
+    for (const s of [-1, 1]) { g.add(m(new THREE.BoxGeometry(0.5, 5.2, 0.5), red, s * 4.5, 2.6, 0)); g.add(m(new THREE.BoxGeometry(0.62, 0.3, 0.62), white, s * 4.5, 0.15, 0)) }
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#c4261f'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#fff'; x.font = '900 78px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, 512, 68);
+    for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#111' : '#fff'; x.fillRect(i * 64, 0, 64, 10); x.fillStyle = i % 2 ? '#fff' : '#111'; x.fillRect(i * 64, 118, 64, 10) }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    g.add(m(new THREE.BoxGeometry(9.5, 1.1, 0.4), [red, red, red, red, lam({ map: t }), lam({ map: t })], 0, 4.8, 0));
+    return g;
+  };
   return M;
 }
 
@@ -112,6 +156,13 @@ function iconTex(kind) {
 
 export const POWERS = { magnet: { name: 'Magnet', dur: 10 }, x2: { name: 'Double coins', dur: 12 }, shield: { name: 'Shield', dur: 0 }, shoe: { name: 'Spring shoes', dur: 10 } };
 
+
+const SPEC = {
+  barrier: { len: 0.45, top: 1.05, kind: 'jump' }, pipe: { len: 1.0, top: 0.92, kind: 'jump' },
+  banner: { len: 0.35, bottom: 1.3, kind: 'duck' }, cart: { len: 2.3, kind: 'block' }, cow: { len: 1.4, kind: 'block' },
+  auto: { len: 2.6, kind: 'block' }, bus: { len: 11, kind: 'block' }, cyclist: { len: 1.6, kind: 'block' },
+};
+
 export function createObstacles(scene, Q) {
   const MODELS = makeModels();
   const pools = {}; const live = [];
@@ -119,6 +170,7 @@ export function createObstacles(scene, Q) {
     const key = type + (variant != null ? ':' + variant : '');
     const p = pools[key] || (pools[key] = []);
     const o = p.pop() || (() => { const g = MODELS[type](variant, variant === 'wide'); g.userData.key = key; if (Q === 0) g.traverse(c => { c.castShadow = false }); return g })();
+    o.visible = true; o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
     scene.add(o); return o;
   };
   const put = o => { scene.remove(o); (pools[o.userData.key] || (pools[o.userData.key] = [])).push(o) };
@@ -136,32 +188,32 @@ export function createObstacles(scene, Q) {
     g.fillStyle = '#fff4b8'; g.fillText('₹', 63, 65);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
-  const coinMat = new THREE.MeshPhongMaterial({ map: coinT, color: '#ffffff', specular: '#fff3b8', shininess: 80, emissive: '#5a3a00', emissiveIntensity: 0.35 });
+  const coinMat = new THREE.MeshStandardMaterial({ map: coinT, color: '#ffffff', roughness: 0.28, metalness: 0.75, emissive: '#6a4500', emissiveIntensity: 0.35 });
   const coinsM = new THREE.InstancedMesh(coinGeo, coinMat, MAXC); coinsM.castShadow = Q > 0; coinsM.frustumCulled = false; scene.add(coinsM);
-  const coins = []; // {x,y,d,alive,lane}
+  const coins = [];
   const dummy = new THREE.Object3D();
-  // power-ups: sprites
   const powMats = {}; for (const k of Object.keys(POWERS)) powMats[k] = new THREE.SpriteMaterial({ map: iconTex(k), depthWrite: false });
   const pows = [];
+  const items = []; // story pickups {kind, lane, d, o, alive}
 
-  let nextD = 0, rowN = 0;
+  let nextD = 0, rowN = 0, avoid = new Set(), noSpawnUntil = 0;
   const R = Math.random;
   const laneSet = [0, 1, 2];
   function addObs(type, lane, d, extra = {}) {
     const variant = type === 'banner' ? (extra.wide ? 'wide' : Math.floor(R() * 6)) : undefined;
-    const o = get(type, type === 'banner' ? (extra.wide ? 'wide' : variant) : undefined);
+    const o = get(type, variant);
     const x = extra.wide ? 0 : LANES[lane];
-    o.position.set(x, 0, -d); o.rotation.set(0, 0, 0);
-    const spec = {
-      barrier: { len: 0.45, top: 1.05, kind: 'jump' }, pipe: { len: 1.0, top: 0.92, kind: 'jump' },
-      banner: { len: 0.35, bottom: 1.3, kind: 'duck' }, cart: { len: 2.3, kind: 'block' }, cow: { len: 1.4, kind: 'block' },
-      auto: { len: 2.6, kind: 'block' }, bus: { len: 11, kind: 'block' },
-    }[type];
-    const ob = Object.assign({ type, lane, d, o, x, speed: 0, wide: !!extra.wide, hit: false, passed: false }, spec, extra);
-    if (type === 'cow' && R() < 0.5) { o.rotation.y = Math.PI; o.position.z = -d - 1.2 }
+    o.position.set(x, 0, -d);
+    const ob = Object.assign({ type, lane, d, o, x, speed: 0, vx: 0, wide: !!extra.wide, hit: false, cleared: false, knock: 0, wake: 40 }, SPEC[type], extra);
+    if (type === 'cow') {
+      o.userData.flip = R() < 0.5;
+      if (o.userData.flip) { o.rotation.y = Math.PI; o.position.z = -d - 1.2 }
+    }
+    if (type === 'auto') ob.wake = 48;
     live.push(ob); return ob;
   }
   function coinLine(lane, d0, n, arcAt = null) {
+    if (avoid.has(lane)) return;
     for (let i = 0; i < n; i++) {
       const d = d0 + i * 2.2; let y = 0.9;
       if (arcAt != null) { const u = (d - arcAt) / 5; if (Math.abs(u) < 1) y += 2.1 * (1 - u * u) }
@@ -173,81 +225,105 @@ export function createObstacles(scene, Q) {
     const s = new THREE.Sprite(powMats[k]); s.scale.set(1.1, 1.1, 1); s.position.set(LANES[lane], 1.2, -d); scene.add(s);
     pows.push({ k, lane, d, s, alive: true });
   }
+  function addItem(kind, lane, d) {
+    const o = get(kind); o.position.set(LANES[lane], 0.7, -d);
+    const it = { kind, lane, d, o, alive: true }; items.push(it); return it;
+  }
 
   // one row of the course at distance d, with difficulty f (0..1). Returns the gap to the next row.
   function row(d, f) {
     rowN++;
-    const shuffled = laneSet.slice().sort(() => R() - 0.5);
+    const free = laneSet.filter(l => !avoid.has(l));
+    const sh = free.slice().sort(() => R() - 0.5);
     const p = R();
     const jumpT = () => R() < 0.55 ? 'barrier' : 'pipe';
-    const blockT = () => { const r = R(); return r < 0.35 ? 'cart' : r < 0.65 ? 'cow' : 'auto' };
-    let gap = 16 + R() * 10 - f * 5;
-    if (rowN < 3) { // gentle start: single hurdles
-      addObs(jumpT(), shuffled[0], d); coinLine(shuffled[1], d - 6, 6); return gap + 6;
+    const blockT = () => { const r = R(); return r < 0.3 ? 'cart' : r < 0.55 ? 'cow' : r < 0.8 ? 'auto' : 'cyclist' };
+    let gap = 17 + R() * 10 - f * 5;
+    const place = (t, lane, dd) => {
+      const o = addObs(t, lane, dd);
+      if (t === 'auto') { o.speed = 3.5 + f * 3.5; o.d += 14; o.o.position.z = -o.d }
+      if (t === 'cyclist') { o.speed = -(2.5 + R()); gap += 10 }
+      if (t === 'cow' && R() < 0.35 + f * 0.3) { o.vx = (R() < 0.5 ? -1 : 1) * (0.7 + f * 0.5); o.wander = true }
+      return o;
+    };
+    if (rowN < 3 || free.length < 3) {
+      // gentle start (and story rows that keep a lane clear): single things
+      const t = rowN < 3 ? jumpT() : (R() < 0.5 ? jumpT() : R() < 0.5 ? 'banner' : blockT());
+      place(t, sh[0], d); if (sh[1] != null) coinLine(sh[1], d - 6, 6);
+      return gap + (rowN < 3 ? 6 : 0);
     }
-    if (p < 0.26) {
-      // one thing in one lane, coins in another
-      const r = R(); const t = r < 0.4 ? jumpT() : r < 0.65 ? 'banner' : blockT();
-      const o = addObs(t, shuffled[0], d);
-      if (t === 'auto') { o.speed = 3 + f * 3; o.d += 18 }
-      if (o.kind === 'jump' && R() < 0.5) coinLine(shuffled[0], d - 8, 8, d); else coinLine(shuffled[1], d - 6, 7);
-    } else if (p < 0.5) {
-      // two lanes blocked, one free
-      addObs(blockT(), shuffled[0], d); addObs(R() < 0.5 ? blockT() : jumpT(), shuffled[1], d + (R() < 0.5 ? 0 : 4));
-      coinLine(shuffled[2], d - 4, 7);
-    } else if (p < 0.62) {
-      // hurdles across the whole road: jump!
+    if (p < 0.24) {
+      const r = R(); const t = r < 0.38 ? jumpT() : r < 0.6 ? 'banner' : blockT();
+      const o = place(t, sh[0], d);
+      if (o.kind === 'jump' && R() < 0.5) coinLine(sh[0], d - 8, 8, d); else coinLine(sh[1], d - 6, 7);
+    } else if (p < 0.46) {
+      place(blockT(), sh[0], d); place(R() < 0.5 ? blockT() : jumpT(), sh[1], d + (R() < 0.5 ? 0 : 4));
+      coinLine(sh[2], d - 4, 7);
+    } else if (p < 0.58) {
       for (const l of laneSet) addObs('barrier', l, d);
-      coinLine(shuffled[0], d - 8, 8, d);
-    } else if (p < 0.74) {
-      // one wide banner across the road: duck!
+      coinLine(sh[0], d - 8, 8, d);
+    } else if (p < 0.69) {
       addObs('banner', 1, d, { wide: true });
-      coinLine(shuffled[0], d - 6, 6);
-    } else if (p < 0.86) {
-      // the No. 11 bus parked in a lane, something else beside it
-      addObs('bus', shuffled[0], d);
-      addObs(R() < 0.5 ? jumpT() : 'banner', shuffled[1], d + 4 + R() * 4);
-      coinLine(shuffled[2], d, 9);
+      coinLine(sh[0], d - 6, 6);
+    } else if (p < 0.82) {
+      addObs('bus', sh[0], d);
+      place(R() < 0.5 ? jumpT() : 'banner', sh[1], d + 4 + R() * 4);
+      coinLine(sh[2], d, 9);
       gap += 9;
     } else {
-      // wrong-side autos coming at you
-      const a = addObs('auto', shuffled[0], d + 22); a.speed = 4 + f * 4;
-      if (R() < 0.5 + f * 0.3) { const b = addObs('auto', shuffled[1], d + 40); b.speed = 4 + f * 4 }
-      coinLine(shuffled[2], d - 4, 8);
+      const a = place('auto', sh[0], d + 10);
+      if (R() < 0.5 + f * 0.3) { const b = place('auto', sh[1], d + 26); b.speed = a.speed }
+      coinLine(sh[2], d - 4, 8);
     }
-    if (R() < 0.12) addPow(shuffled[2], d + gap * 0.5);
+    if (R() < 0.12) addPow(sh[sh.length - 1], d + gap * 0.5);
     return gap;
   }
 
-  let blinkT = 0;
   return {
-    live, coins, pows,
-    reset() {
+    live, coins, pows, items, MODELS, get, put, addObs, addItem,
+    setAvoid(lanes) { avoid = new Set(lanes || []) },
+    reset(startD = 0) {
       while (live.length) put(live.pop().o);
       coins.length = 0; for (const p of pows) scene.remove(p.s); pows.length = 0;
-      nextD = 40; rowN = 0;
+      while (items.length) put(items.pop().o);
+      nextD = startD + 40; rowN = 0; avoid = new Set();
     },
+    // stop new rows past a distance (story finish line)
+    stopAt(d) { noSpawnUntil = d },
     update(dist, dt, t, f) {
-      while (nextD < dist + 190) nextD += row(nextD, f);
+      while (nextD < dist + 190 && !(noSpawnUntil && nextD > noSpawnUntil - 25)) nextD += row(nextD, f);
       for (let i = live.length - 1; i >= 0; i--) {
         const ob = live[i];
-        if (ob.speed) { ob.d -= ob.speed * dt; ob.o.position.z = -ob.d }
-        if (ob.d + ob.len < dist - 8) { put(ob.o); live.splice(i, 1) }
+        // moving things wake up when you get close, so they don't drive through other rows
+        if (ob.speed && !ob.stopped && ob.d - dist < ob.wake) { ob.d -= ob.speed * dt; ob.o.position.z = ob.racer ? -(ob.d + ob.len) : -ob.d }
+        if (ob.wander && !ob.stopped && ob.d - dist < 45) {
+          ob.x += ob.vx * dt; if (Math.abs(ob.x) > 3.0) { ob.x = Math.sign(ob.x) * 3.0; ob.vx = -ob.vx }
+          ob.o.position.x = ob.x; ob.o.rotation.y = ob.vx < 0 ? 0 : Math.PI; ob.o.position.z = -ob.d - (ob.vx < 0 ? 0 : 1.2);
+          ob.lane = ob.x < -1.2 ? 0 : ob.x > 1.2 ? 2 : 1;
+        }
+        if (ob.type === 'cyclist' && !ob.stopped) ob.o.userData.pedal(t);
+        if (ob.knock > 0 && ob.knock < 1) { ob.knock = Math.min(1, ob.knock + dt * 3); ob.o.rotation.x = -Math.PI / 2 * ob.knock * ob.knock }
+        if (ob.smash > 0) { ob.smash -= dt; const s = Math.max(0.01, ob.smash / 0.3); ob.o.scale.set(s, s, s); if (ob.smash <= 0) ob.o.visible = false }
+        if (ob.d + ob.len < dist - 10) { put(ob.o); live.splice(i, 1) }
       }
-      blinkT += dt;
       // coins
       let n = 0;
       for (let i = coins.length - 1; i >= 0; i--) { if (coins[i].d < dist - 6 || !coins[i].alive && coins[i].fly <= 0) coins.splice(i, 1) }
       for (const c of coins) {
         if (n >= MAXC) break;
-        let s = 1, y = c.y, x = c.x, z = -c.d;
+        let s = 1, y = c.y;
         if (!c.alive) { c.fly -= dt; s = Math.max(0.01, c.fly / 0.25); y += (0.25 - c.fly) * 6 }
-        dummy.position.set(x, y + Math.sin(t * 3 + c.d) * 0.06, z); dummy.rotation.set(0, t * 3.2 + c.d * 0.3, 0); dummy.scale.setScalar(s); dummy.updateMatrix();
+        dummy.position.set(c.x, y + Math.sin(t * 3 + c.d) * 0.06, -c.d); dummy.rotation.set(0, t * 3.2 + c.d * 0.3, 0); dummy.scale.setScalar(s); dummy.updateMatrix();
         coinsM.setMatrixAt(n++, dummy.matrix);
       }
       coinsM.count = n; coinsM.instanceMatrix.needsUpdate = true;
       for (let i = pows.length - 1; i >= 0; i--) { const p = pows[i]; p.s.position.y = 1.25 + Math.sin(t * 2.5) * 0.15; if (!p.alive || p.d < dist - 6) { scene.remove(p.s); pows.splice(i, 1) } }
-      for (const ob of live) if (ob.type === 'barrier') ob.o.traverse(c => { if (c.userData.blink) c.visible = Math.floor(t * 2.5 + ob.d) % 2 === 0 });
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i]; it.o.rotation.y = t * 1.8; it.o.position.y = 0.6 + Math.sin(t * 2.4 + it.d) * 0.12;
+        if (!it.alive) { it.fly = (it.fly || 0.3) - dt; it.o.scale.setScalar(Math.max(0.01, it.fly / 0.3)); it.o.position.y += (0.3 - it.fly) * 4 }
+        if ((!it.alive && it.fly <= 0) || it.d < dist - 8) { put(it.o); items.splice(i, 1) }
+      }
+      for (const ob of live) if (ob.type === 'barrier' && !ob.knock) ob.o.traverse(c => { if (c.userData.blink) c.visible = Math.floor(t * 2.5 + ob.d) % 2 === 0 });
     },
   };
 }

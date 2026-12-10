@@ -88,6 +88,7 @@ export function createWorld(scene, Q) {
     sea: lam({ map: T.sea(), color: '#8fd0de' }),
     rock: lam({ color: '#7d7a74' }),
     wire: new THREE.LineBasicMaterial({ color: '#1e1f22' }),
+    tyre: lam({ color: '#1b1b1d' }), terra: lam({ color: '#b5653d' }), paint: lam({ color: '#ecebe4' }),
   };
   M.road.map.anisotropy = 8;
   M.sea.map.repeat.set(1, 1);
@@ -164,6 +165,45 @@ export function createWorld(scene, Q) {
     b.add(M.pole, place(new THREE.BoxGeometry(1.6, 0.08, 0.08), x - side * 0.8, 6.9, z));
     b.add(M.lampHead, place(new THREE.BoxGeometry(0.55, 0.12, 0.25), x - side * 1.5, 6.82, z));
   }
+  // composite props: parts are built in local space, then the whole prop is placed
+  const _pm = new THREE.Matrix4();
+  function prop(b, parts, x, z, ry, y = 0) {
+    _e.set(0, ry, 0); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(1, 1, 1); _pm.compose(_p, _q, _s);
+    for (const [mat, g] of parts) { g.applyMatrix4(_pm); b.add(mat, g) }
+  }
+  const SC = ['#d63031', '#0984e3', '#f5f6fa', '#2d3436', '#00b894', '#fdcb6e'].map(c => lam({ color: c }));
+  const P = (g, x, y, z, rx = 0, ry = 0, rz = 0) => place(g, x, y, z, ry, 1, 1, 1, rx, rz);
+  function scooter(b, x, z, ry) {
+    const c = SC[Math.floor(T.rnd() * SC.length)];
+    prop(b, [
+      [M.tyre, P(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 14), 0, 0.22, -0.55, 0, 0, Math.PI / 2)],
+      [M.tyre, P(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 14), 0, 0.22, 0.55, 0, 0, Math.PI / 2)],
+      [c, P(new THREE.BoxGeometry(0.32, 0.3, 0.78), 0, 0.5, 0.25)],
+      [c, P(new THREE.BoxGeometry(0.32, 0.18, 0.5), 0, 0.42, 0.75, 0.25)],
+      [c, P(new THREE.BoxGeometry(0.34, 0.7, 0.14), 0, 0.62, -0.42, -0.22)],
+      [M.tank, P(new THREE.BoxGeometry(0.3, 0.05, 0.5), 0, 0.31, -0.12)],
+      [M.tank, P(new THREE.BoxGeometry(0.3, 0.1, 0.6), 0, 0.71, 0.25)],
+      [M.pole, P(new THREE.CylinderGeometry(0.025, 0.025, 0.62, 6), 0, 1.0, -0.47, 0, 0, Math.PI / 2)],
+      [M.lampHead, P(new THREE.BoxGeometry(0.14, 0.1, 0.05), 0, 0.92, -0.5)],
+    ], x, z, ry, 0.18);
+  }
+  function stall(b, x, z, ry) {
+    const um = SC[Math.floor(T.rnd() * 2)];
+    prop(b, [
+      [M.bench, P(new THREE.BoxGeometry(1.4, 0.9, 0.8), 0, 0.45, 0)],
+      [M.tankB, P(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 10), -0.3, 1.05, 0)],
+      [M.pole, P(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), 0.55, 1.1, 0.3)],
+      [um, P(new THREE.ConeGeometry(1.3, 0.45, 10, 1, true), 0.55, 2.35, 0.3)],
+      [M.rail, P(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 8), 0.2, 0.94, -0.1)],
+      [M.rail, P(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 8), 0.35, 0.94, -0.1)],
+    ], x, z, ry);
+  }
+  function pot(b, x, z) {
+    prop(b, [[M.terra, P(new THREE.CylinderGeometry(0.28, 0.2, 0.45, 10), 0, 0.22, 0)], [M.leaf[0], P(new THREE.IcosahedronGeometry(0.38, 1), 0, 0.68, 0)]], x, z, 0, 0.18);
+  }
+  function zebra(b, z) {
+    for (let x = -3.4; x <= 3.4; x += 0.8) b.add(M.paint, P(new THREE.PlaneGeometry(0.45, 3.2), x, 0.012, z, -Math.PI / 2));
+  }
   function waterTanks(b, x, y, z) {
     const n = 1 + Math.floor(T.rnd() * 3);
     for (let i = 0; i < n; i++) b.add(T.rnd() < 0.7 ? M.tank : M.tankB, place(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 10), x + (i - n / 2) * 1.3, y + 0.55, z + (T.rnd() - .5) * 2));
@@ -227,6 +267,12 @@ export function createWorld(scene, Q) {
       buildings(b, z0, 1, { x: 8.2, floors: [2, 5], shops: true });
       for (const s of [-1, 1]) lamp(b, s * 5.2, z0 - (s > 0 ? 7 : 22), s);
       if (T.rnd() < 0.5) tree(b, (T.rnd() < .5 ? -1 : 1) * 6.4, z0 - 4 - T.rnd() * 20, 0.9, T.rnd() < 0.4 ? 1 : 0);
+      for (const sd of [-1, 1]) {
+        let z = z0 - 2 - T.rnd() * 4;
+        while (z > z0 - L + 2) { const n = 1 + Math.floor(T.rnd() * 3); for (let i = 0; i < n; i++) scooter(b, sd * 5.2, z - i * 0.8, -sd * 0.5 + (T.rnd() - .5) * 0.15); z -= n * 0.75 + 4 + T.rnd() * 8 }
+      }
+      if (T.rnd() < 0.45) stall(b, (T.rnd() < .5 ? -1 : 1) * 7.2, z0 - 8 - T.rnd() * 14, Math.PI / 2);
+      if (T.rnd() < 0.5) pot(b, (T.rnd() < .5 ? -1 : 1) * 7.8, z0 - T.rnd() * L);
     } else if (D === 'sea') {
       sidewalk(b, z0, -1, 4.5, 13, M.paveSea); sidewalk(b, z0, 1, 4.5, 7.6, M.pave);
       // railing along the promenade, then rocks and the sea
@@ -240,6 +286,8 @@ export function createWorld(scene, Q) {
       for (const z of [6, 21]) palm(b, -9.5, z0 - z - T.rnd() * 3);
       if (T.rnd() < 0.6) { b.add(M.bench, place(new THREE.BoxGeometry(0.5, 0.08, 2), -11.6, 0.62, z0 - 13)); b.add(M.pole, place(new THREE.BoxGeometry(0.4, 0.45, 1.8), -11.6, 0.4, z0 - 13)) }
       lamp(b, -5.2, z0 - 14, -1);
+      if (T.rnd() < 0.4) stall(b, -10.5, z0 - 6 - T.rnd() * 16, -Math.PI / 2);
+      for (let i = 0; i < 2; i++) if (T.rnd() < 0.6) scooter(b, 5.2, z0 - 4 - T.rnd() * 22, -0.5);
       buildings(b, z0, 1, { x: 7.6, floors: [3, 6], shops: false });
       tree(b, 6.4, z0 - 10 - T.rnd() * 10, 0.9);
     } else {
@@ -253,7 +301,9 @@ export function createWorld(scene, Q) {
         lamp(b, s * 5.4, z0 - (s > 0 ? 5 : 20), s);
       }
       if (T.rnd() < 0.5) buildings(b, z0, T.rnd() < 0.5 ? -1 : 1, { x: 24, floors: [5, 8], shops: false });
+      for (const sd of [-1, 1]) if (T.rnd() < 0.5) { b.add(M.bench, place(new THREE.BoxGeometry(0.5, 0.08, 1.8), sd * 6.2, 0.6, z0 - 12)); b.add(M.pole, place(new THREE.BoxGeometry(0.4, 0.42, 1.6), sd * 6.2, 0.37, z0 - 12)) }
     }
+    if (k % 6 === 4) zebra(bNoCast, z0 - 10);
     b.build(g, Q > 0); bNoCast.build(g, false);
     // overhead wires (bazaar + sea right side)
     if (D !== 'park') {
@@ -296,6 +346,22 @@ export function createWorld(scene, Q) {
     segs.delete(k);
   }
 
+  // a few birds wheeling over the street
+  const birds = new THREE.Group(); scene.add(birds);
+  const birdM = new THREE.MeshBasicMaterial({ color: '#2a2a30', side: THREE.DoubleSide, fog: true });
+  const birdList = [];
+  for (let i = 0; i < 9; i++) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(18), 3));
+    const m = new THREE.Mesh(g, birdM); m.frustumCulled = false; birds.add(m);
+    birdList.push({ m, a: T.rnd() * 6.28, r: 8 + T.rnd() * 10, h: 16 + T.rnd() * 8, sp: 0.25 + T.rnd() * 0.2, ph: T.rnd() * 6, cz: -40 - T.rnd() * 60 });
+  }
+  function flap(bd, t) {
+    const p = bd.m.geometry.attributes.position, w = Math.sin(t * 9 + bd.ph) * 0.35;
+    // two wings: body point at 0, tips at +/-0.6
+    p.setXYZ(0, 0, 0, 0.12); p.setXYZ(1, 0, 0, -0.12); p.setXYZ(2, -0.6, w, 0);
+    p.setXYZ(3, 0, 0, 0.12); p.setXYZ(4, 0, 0, -0.12); p.setXYZ(5, 0.6, w, 0);
+    p.needsUpdate = true;
+  }
   let t = 0;
   return {
     M, sun, sky, segs,
@@ -309,6 +375,7 @@ export function createWorld(scene, Q) {
       sky.position.copy(camPos);
       ground.position.z = pz - 60; groundT.offset.y = (pz - 60) / 4;
       sun.position.set(-26, 34, pz + 30); sun.target.position.set(0, 0, pz - 22);
+      for (const bd of birdList) { bd.a += bd.sp * dt; flap(bd, t); bd.m.position.set(Math.cos(bd.a) * bd.r, bd.h + Math.sin(bd.a * 2) * 1.5, pz + bd.cz + Math.sin(bd.a) * bd.r); bd.m.rotation.y = -bd.a }
       M.sea.map.offset.x = t * 0.012; M.sea.map.offset.y = Math.sin(t * 0.3) * 0.01;
     },
     prebuild(pz) { for (let i = 0; i < 6; i++) this.update(pz, new THREE.Vector3(0, 3, pz), 0) },

@@ -67,6 +67,8 @@ export function createAudio() {
     jump() { if (ctx) tone(320, ctx.currentTime, 0.18, { f2: 760, type: 'triangle', vol: 0.15 }) },
     duck() { if (ctx) tone(520, ctx.currentTime, 0.16, { f2: 220, type: 'triangle', vol: 0.12 }) },
     lane() { if (ctx) tone(660, ctx.currentTime, 0.06, { f2: 880, vol: 0.06 }) },
+    honk() { if (!ctx) return; const t = ctx.currentTime; for (const d of [0, 0.22]) { tone(415, t + d, 0.18, { type: 'triangle', vol: 0.16 }); tone(523, t + d, 0.18, { type: 'triangle', vol: 0.12 }) } },
+    bump() { if (ctx) tone(160, ctx.currentTime, 0.14, { f2: 70, vol: 0.35 }) },
     hit() { if (!ctx) return; const t = ctx.currentTime; tone(130, t, 0.35, { f2: 45, vol: 0.6 }); tone(220, t, 0.2, { f2: 90, type: 'triangle', vol: 0.2 }) },
     power() { if (!ctx) return; const t = ctx.currentTime; [0, 4, 7, 12].forEach((s, i) => tone(N(76 + s), t + i * 0.06, 0.2, { type: 'triangle', vol: 0.14 })) },
     star() { if (!ctx) return; const t = ctx.currentTime; [0, 7, 12, 16].forEach((s, i) => tone(N(81 + s), t + i * 0.07, 0.35, { vol: 0.16 })) },
