@@ -1,7 +1,7 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=26';
+import * as T from './tex.js?v=27';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];

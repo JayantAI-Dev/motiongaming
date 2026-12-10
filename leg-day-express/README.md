@@ -57,11 +57,12 @@ The phone first tries a direct WebRTC link (PeerJS). If that doesn't open within
 
 ## Camera mode (computers)
 
-On a computer, "Play with: 📷 Camera" (the default) lets you jog on the spot in front of the webcam. MediaPipe Pose Landmarker (lite model, vendored in `vendor/mediapipe/`, Apache 2.0) runs on the device; the video never leaves it. `js/camera.js`:
-- steps: peaks in the height difference between the two legs (knees + ankles), against the player's own range, so both high knees and heel flicks count
-- lanes: where you stand relative to where you started (a side-step of about a shoulder width moves one lane)
-- jump: hips rise (hop); duck: shoulders drop (squat)
-The countdown waits until the camera can see you down to the knees. Arrow keys still work. If there's no camera or access is blocked, it falls back to the keyboard.
+On a computer, "Play with: 📷 Camera" (the default) turns the webcam into the controller. MediaPipe Pose Landmarker (lite model, vendored in `vendor/mediapipe/`, Apache 2.0) runs on the device; the video never leaves it. Head and shoulders in view are enough (sitting close to a laptop works). `js/camera.js`:
+- run: legs taking turns to rise when they're in view, otherwise pumping arms; stop and the runner stops (no auto-jog in camera mode)
+- lanes: lean left or right (shoulder tilt plus sideways shift), one lane per lean; the centre slowly follows where you are
+- jump: shoulders pop up (hop); duck: shoulders drop, and the runner tucks into a forward roll
+- arms: raise a hand and the runner raises the same hand
+Points MediaPipe guesses outside the picture are ignored. Arrow keys still work; no camera falls back to the keyboard.
 
 Module imports carry `?v=N`; bump it (index.html and every import) on each release.
 
