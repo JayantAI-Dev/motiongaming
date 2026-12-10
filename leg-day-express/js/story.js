@@ -43,7 +43,7 @@ export const CHAPTERS = [
     goal: 'Collect 10 marigold garlands for the Ganpati pandal',
     intro: [['priya', 'SOS! The flower seller\'s cart tipped over on Garden Road 😭'], ['priya', 'The pandal needs garlands before the aarti. Can you grab 10?'], ['ravi', 'Already running.']],
     tips: [[30, 'priya', 'Garlands everywhere! Grab them as you go.', null]],
-    win: [['priya', 'The pandal looks AMAZING. Modak on me 🙏'], ['priya', 'Also… everyone is calling you "Bus No. 11" now.']],
+    win: [['priya', 'The pandal looks AMAZING. Modak on me 🙏'], ['priya', 'Also… everyone is calling you "the Leg Day Express" now 🚂']],
     fail: 'Not enough garlands for the pandal.',
     gate: 'GANPATI PANDAL',
   },

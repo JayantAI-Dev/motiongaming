@@ -1,4 +1,4 @@
-// Bus No. 11: a three-lane city runner driven by your own legs.
+// Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
 import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js';
 import { createRunner, OUTFITS } from './runner.js';
@@ -239,14 +239,14 @@ function startGame() {
   // ---------- menu
   function renderToday() {
     const s = mode === 'screen' && remoteToday != null ? remoteToday : F.today();
-    ringSVG($('ring'), s); $('stars').innerHTML = starsHTML(Math.min(20, Math.floor(s / 500)));
+    ringSVG($('ring'), s); $('stars').innerHTML = starsHTML(Math.min(20, Math.floor(s / 500))); $('tSteps').textContent = `${fmt(s)} / ${fmt(GOAL)} steps`; $('tStarsN').textContent = Math.min(20, Math.floor(s / 500));
     $('tKcal').textContent = kcal(s); $('tKm').textContent = km(s).toFixed(1); $('tStreak').textContent = F.streak();
     $('todayBadges').textContent = BADGES.filter(b => s >= b.at).map(b => b.icon).join(' ') || '';
     const done = CHAPTERS.filter(c => SP.stars[c.id]).length, st = CHAPTERS.reduce((a, c) => a + (SP.stars[c.id] || 0), 0);
-    $('storyProg').textContent = done ? `${done} of ${CHAPTERS.length} chapters done · ${st} of ${CHAPTERS.length * 3} ★` : 'Ravi keeps missing Bus No. 11. Six chapters across the city.';
+    $('storyProg').textContent = done ? `${done} of ${CHAPTERS.length} done · ${st} ★` : `${CHAPTERS.length} chapters`;
   }
   function chips(box) {
-    box.innerHTML = [3, 5, 10, 0].map(d => `<button class="chip${d === dur ? ' on' : ''}" data-d="${d}">${d ? d + ' min' : 'Endless'}</button>`).join('');
+    box.innerHTML = (box.id === 'durChips' ? '<span class="lab" style="align-self:center;margin-right:2px">Free run</span>' : '') + [3, 5, 10, 0].map(d => `<button class="chip${d === dur ? ' on' : ''}" data-d="${d}">${d ? d + ' min' : 'Endless'}</button>`).join('');
     box.querySelectorAll('.chip').forEach(b => b.onclick = () => { dur = +b.dataset.d; localStorage.setItem('b11-dur', dur); chips($('durChips')); chips($('durChips2')) });
   }
   chips($('durChips')); chips($('durChips2'));
@@ -267,6 +267,10 @@ function startGame() {
   $('bJoin').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) { location.hash = 'join-' + c; location.reload() } };
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('bJoin').click() });
   $('bScreen').onclick = () => openScreen();
+  $('bJoinOpen').onclick = () => { $('joinOv').classList.remove('hide'); setTimeout(() => $('joinCode').focus(), 50) };
+  $('joinX').onclick = () => $('joinOv').classList.add('hide');
+  $('bHow').onclick = () => $('howOv').classList.remove('hide');
+  $('howX').onclick = () => $('howOv').classList.add('hide');
   $('bLobbyBack').onclick = () => { if (remote) { remote.leave(); remote = null } mode = isTouch ? 'solo' : 'keys'; history.replaceState(null, '', location.pathname + location.search); showMenu() };
   $('bLobbyGo').onclick = () => { A.init(); startRun() };
 

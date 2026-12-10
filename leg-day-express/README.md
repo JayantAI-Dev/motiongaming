@@ -1,6 +1,8 @@
-# Bus No. 11
+# Leg Day Express
 
-"Going by bus number 11" means going on your own two legs. In this game your legs are the bus: a three-lane city runner that only moves when you do.
+(First released as "Bus No. 11"; the old `bus-no-11/` link redirects here.)
+
+"Going by bus number 11" is Indian slang for going on your own two legs. In Leg Day Express your legs are the bus: a three-lane city runner that only moves when you do.
 
 ## Play
 
