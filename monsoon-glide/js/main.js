@@ -1,0 +1,533 @@
+// Monsoon Glide: an endless paper-glider flight over a monsoon city at dusk.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { makeSky, makeSkyline, SKY } from './sky.js';
+import { makeCity } from './city.js';
+import { setPathSeed, pathX, pathY } from './path.js';
+import { makeRain, makeBolt, LensShader } from './fx.js';
+import { makeGlider } from './glider.js';
+import { makeTilt, makeTouch, makeKeys } from './input.js';
+import { audio } from './audio.js';
+import * as net from './net.js';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+const hash = location.hash.slice(1);
+
+// ---------- phone controller page (#join-CODE): no 3D at all ----------
+if (/^join-/i.test(hash)) { runController(hash.slice(5).toUpperCase()) }
+else runGame();
+
+function runGame() {
+  const qs = new URLSearchParams(location.search);
+  const Q = qs.has('q') ? clamp(+qs.get('q'), 0, 2) : (isTouch ? 1 : 2);
+  const NCH = [9, 12, 15][Q];
+
+  // ---------- renderer & scene
+  const renderer = new THREE.WebGLRenderer({ antialias: Q === 2, powerPreference: 'high-performance' });
+  const maxPR = [1, 1.5, 2][Q];
+  let pr = Math.min(devicePixelRatio, maxPR);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.8;
+  $('view').appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(SKY.fog, [0.0058, 0.0048, 0.0042][Q]);
+  const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.2, 4000);
+  const time = { value: 0 };
+
+  const sky = makeSky(); scene.add(sky.mesh);
+  const skyline = makeSkyline(); scene.add(skyline.mesh);
+
+  // reflections for wet roofs, glass and the street come from the sky itself
+  {
+    const envScene = new THREE.Scene();
+    const s2 = makeSky(); s2.mesh.scale.setScalar(50); envScene.add(s2.mesh);
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(envScene, 0.02, 0.1, 200).texture;
+    scene.environmentIntensity = 0.55;
+    pm.dispose();
+  }
+  const hemi = new THREE.HemisphereLight(0x7a74b8, 0xc0683a, 0.75); scene.add(hemi);
+  const dusk = new THREE.DirectionalLight(0xff9a6a, 1.1); dusk.position.set(30, 25, -100); scene.add(dusk); scene.add(dusk.target);
+
+  const city = makeCity(scene, { chunks: NCH, time, pixel: pr });
+  const glider = makeGlider(); scene.add(glider.root); glider.trails.forEach(t => scene.add(t));
+  const rain = makeRain([1800, 3200, 5000][Q]); scene.add(rain.mesh);
+  const bolt = makeBolt(scene);
+
+  // ---------- post
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), [0.45, 0.55, 0.6][Q], 0.5, 0.85);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const lens = new ShaderPass(LensShader);
+  lens.uniforms.uDrops.value = Q > 0 ? 1 : 0;
+  composer.addPass(lens);
+  const resize = () => {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+    lens.uniforms.uRes.value.set(innerWidth * pr, innerHeight * pr);
+  };
+  addEventListener('resize', resize); resize();
+
+  // ---------- input
+  const tilt = makeTilt(), touch = makeTouch($('view')), keys = makeKeys();
+  let src = 'keys';               // keys | tilt | thumb | remote
+  const remote = { bank: 0, pitch: 0, t: 0 };
+  let room = null;
+
+  // ---------- game state
+  const G = {
+    phase: 'menu', pos: new THREE.Vector3(), yaw: 0, th: 0, bank: 0, v: 22, wet: 0, folds: 3,
+    s: 0, lan: 0, pts: 0, combo: 0, comboT: 0, inv: 0, hitT: 0, upd: 0, dead: 0, why: '', near: new Set(), soakT: 0,
+    roll: 0, shake: 0, t: 0, runT: 0,
+  };
+  const best = () => +(localStorage.getItem('mg-best') || 0);
+  const bestDist = () => +(localStorage.getItem('mg-bestd') || 0);
+  const showBest = () => { $('best').textContent = best() ? `${best().toLocaleString()} pts · ${bestDist().toLocaleString()} m` : 'none yet' };
+  showBest();
+
+  // folds (lives) icons
+  const foldSvg = '<svg viewBox="-60 -40 120 80"><path d="M0 -34 L52 26 L4 14 L0 30 L-4 14 L-52 26 Z" fill="#f6efe4"/></svg>';
+  $('folds').innerHTML = foldSvg.repeat(3);
+  const drawFolds = () => [...$('folds').children].forEach((e, i) => e.classList.toggle('lost', i >= G.folds));
+
+  let toastT = 0, warnT = 0;
+  const toast = (msg, dur = 1.6) => { $('toast').textContent = msg; $('toast').classList.add('on'); toastT = dur };
+  const warn = (msg, red) => { $('warn').textContent = msg; $('warn').classList.add('on'); $('warn').classList.toggle('red', !!red); warnT = 0.25 };
+
+  function newRun() {
+    const seed = (Math.random() * 1e6) | 0;
+    setPathSeed(seed);
+    city.reset(seed);
+    Object.assign(G, { yaw: 0, th: 0, bank: 0, v: 22, wet: 0, folds: 3, s: 0, lan: 0, pts: 0, combo: 0, comboT: 0, inv: 0, hitT: 0, upd: 0, dead: 0, why: '', soakT: 0, roll: 0, shake: 0, runT: 0 });
+    G.near.clear();
+    G.pos.set(pathX(0), pathY(0), 0);
+    glider.resetTrails(); drawFolds();
+    placeCamera(true);
+  }
+
+  // ---------- flight
+  const vTrim = () => 21 + 13 * Math.min(1, G.s / 4000);
+  const fwd = new THREE.Vector3(), vel = new THREE.Vector3();
+  function readInput(dt) {
+    if (src === 'remote') return performance.now() - remote.t < 1500 ? remote : { bank: 0, pitch: 0 };
+    if (src === 'tilt') { if (touch.active()) return touch.read(); return tilt.read() }
+    if (src === 'thumb') return touch.read();
+    return keys.read(dt);
+  }
+
+  function fly(dt) {
+    const inp = readInput(dt);
+    const a = 1 - Math.exp(-dt * 5);
+    G.bank += (inp.bank - G.bank) * a;
+    // banking turns the glider; with no input it drifts back to straight
+    G.yaw += G.bank * 1.05 * dt;
+    if (Math.abs(inp.bank) < 0.08) G.yaw -= G.yaw * 0.9 * dt;
+    G.yaw = clamp(G.yaw, -0.95, 0.95);
+    const thT = inp.pitch * 0.5 - G.wet * 0.12;
+    G.th += (thT - G.th) * (1 - Math.exp(-dt * 3.5));
+    // diving trades height for speed, climbing spends it
+    const acc = -9.8 * Math.sin(G.th) * 0.95 - (G.v - vTrim()) * 0.3;
+    G.v = clamp(G.v + acc * dt, 11, 58);
+    fwd.set(Math.sin(G.yaw) * Math.cos(G.th), Math.sin(G.th), -Math.cos(G.yaw) * Math.cos(G.th));
+    let sink = 1.0 + G.wet * 3.6 + (G.v < 14 ? (14 - G.v) * 0.6 : 0);
+    // updraft
+    const u = inUpdraft();
+    if (u) { G.upd = Math.min(1, G.upd + dt * 4) } else G.upd = Math.max(0, G.upd - dt * 2);
+    const lift = G.upd * 12;
+    vel.copy(fwd).multiplyScalar(G.v); vel.y += lift - sink;
+    G.pos.addScaledVector(vel, dt);
+    G.s = Math.max(G.s, -G.pos.z);
+
+    // the monsoon soaks the paper; chai steam dries it
+    const rainAmt = rainLevel();
+    G.wet = clamp(G.wet + dt * (0.0105 + 0.006 * rainAmt + 0.004 * Math.min(1, G.s / 5000)) - G.upd * dt * 0.9, 0, 1);
+    if (G.upd > 0.5 && G.wet < 0.02 && u && !u.told) { u.told = true; toast('Dry and warm ☕') }
+    if (G.wet >= 1) G.soakT += dt; else G.soakT = 0;
+
+    // soft walls: crosswinds push you back toward the city's heart
+    const off = G.pos.x - pathX(G.s);
+    if (Math.abs(off) > 46) { G.yaw -= Math.sign(off) * 1.6 * dt; warn('Crosswind ⟵ turn back'); }
+    if (G.pos.y > 92) { G.pos.y -= (G.pos.y - 92) * 2 * dt; G.th = Math.min(G.th, 0); warn('Storm clouds above', true) }
+    if (G.pos.y < 2.5) { crash('You touched down in a puddle.'); return }
+    if (G.wet > 0.82) warn(G.wet >= 1 ? 'Soaked! Find chai steam ☕' : 'Paper getting heavy, find chai steam ☕');
+
+    collide(dt);
+    // score: distance plus lanterns
+    G.comboT -= dt; if (G.comboT <= 0 && G.combo) { G.combo = 0; $('combo').classList.remove('on') }
+    G.inv = Math.max(0, G.inv - dt);
+    G.runT += dt;
+  }
+
+  function rainLevel() { return 0.55 + 0.45 * Math.sin(G.t * 0.045 + 1.3) * Math.sin(G.t * 0.017) }
+
+  function inUpdraft() {
+    for (const ch of city.chunks) {
+      const u = ch && ch.updraft; if (!u) continue;
+      if (Math.abs(-u.z - G.s) > 20) continue;
+      if (Math.hypot(G.pos.x - u.x, G.pos.z - u.z) < u.r + 0.8 && G.pos.y > u.y0 && G.pos.y < u.y1 + 6) return u;
+    }
+    return null;
+  }
+
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _p = new THREE.Vector3();
+  function segDist(p, a, b) {
+    _b.subVectors(b, a); const l2 = _b.lengthSq();
+    const t = l2 ? clamp(_p.subVectors(p, a).dot(_b) / l2, 0, 1) : 0;
+    return _a.copy(a).addScaledVector(_b, t).distanceTo(p);
+  }
+  function collide() {
+    const p = G.pos, R = 0.65;
+    for (const ch of city.chunks) {
+      if (!ch || ch.s1 < G.s - 12 || ch.s0 > G.s + 12) continue;
+      for (const b of ch.boxes) {
+        const cx = clamp(p.x, b[0], b[1]), cy = clamp(p.y, 0, b[2]), cz = clamp(p.z, b[3], b[4]);
+        const d = Math.hypot(p.x - cx, p.y - cy, p.z - cz);
+        if (d < R) { hit('roof', b); return }
+        if (d < 3.2 && !G.near.has(b)) { G.near.add(b); nearMiss() }
+      }
+      for (const hz of ch.hazards) {
+        if (hz.type === 'wire') {
+          let md = 1e9;
+          for (let i = 1; i < hz.pts.length; i++) md = Math.min(md, segDist(p, hz.pts[i - 1], hz.pts[i]));
+          if (md < 0.9) { hit('lights'); return }
+          if (md < 3.5 && !G.near.has(hz)) { G.near.add(hz); nearMiss() }
+        } else if (hz.type === 'kite') {
+          const k = hz.kite;
+          const dk = k.pos.distanceTo(p);
+          // the string: sample along the droop
+          let ds = 1e9, prev = k.pos;
+          for (let i = 1; i <= 3; i++) { const u = i / 3; const q = new THREE.Vector3().lerpVectors(k.pos, k.anchor, u); q.y -= 12 * u * (1 - u); ds = Math.min(ds, segDist(p, prev, q)); prev = q }
+          if (dk < 2.1) { hit('kite'); return }
+          if (ds < 0.55) { hit('manja'); return }
+          if (Math.min(dk, ds) < 3.5 && !G.near.has(hz)) { G.near.add(hz); nearMiss() }
+        }
+      }
+      for (const ln of ch.lanterns) if (!ln.taken && ln.pos.distanceTo(p) < 2.9) {
+        ln.taken = true; G.lan++; G.combo++; G.comboT = 3.2;
+        const mult = 1 + Math.floor(G.combo / 5);
+        G.pts += 25 * mult; G.wet = Math.max(0, G.wet - 0.005);
+        audio.chime(G.combo);
+        $('combo').textContent = mult > 1 ? `×${mult}  ${G.combo} in a row` : `${G.combo} in a row`;
+        $('combo').classList.toggle('on', G.combo >= 3);
+        if (G.combo % 10 === 0) toast(`${G.combo} lanterns in a row!`);
+      }
+      for (const pg of ch.pages) if (!pg.taken && pg.pos.distanceTo(p) < 2.9) {
+        pg.taken = true; audio.page();
+        if (G.folds < 3) { G.folds++; drawFolds(); toast('Fresh paper: a crease mended ✦') } else { G.pts += 250; toast('Golden page +250') }
+      }
+    }
+  }
+  function nearMiss() {
+    if (G.inv > 0) return;
+    G.pts += 40; audio.swish();
+    if (Math.random() < 0.6) toast(['Close shave!', 'Whoosh!', 'Threaded it!', 'Just missed!'][Math.floor(Math.random() * 4)], 0.9);
+  }
+  const HITS = { roof: ['Bonk! Roof edge', 'You clipped a rooftop.'], lights: ['Tangled in the lights', 'Wedding lights caught your wing.'], kite: ['Kite collision', 'A kite folded you in half.'], manja: ['Caught a kite string', 'Sharp manja cut through the paper.'] };
+  function hit(kind, box) {
+    if (G.inv > 0) {
+      // still push out of buildings while invulnerable
+      if (box) pushOut(box);
+      return;
+    }
+    G.folds--; drawFolds();
+    G.inv = 1.8; G.hitT = 1; G.shake = 1; G.combo = 0; $('combo').classList.remove('on');
+    G.v *= 0.75;
+    audio.crumple();
+    if (room) room.emit('buzz', {});
+    if (navigator.vibrate && src !== 'remote') try { navigator.vibrate([60, 40, 90]) } catch (e) {}
+    if (box) pushOut(box);
+    if (G.folds <= 0) { crash(HITS[kind][1]); return }
+    toast(`${HITS[kind][0]} · ${G.folds} ${G.folds === 1 ? 'crease' : 'creases'} left`, 2);
+  }
+  function pushOut(b) {
+    const p = G.pos;
+    const opts = [[p.y - b[2], 0, 1, 0], [p.x - b[0], -1, 0, 0], [b[1] - p.x, 1, 0, 0], [p.z - b[3], 0, 0, -1], [b[4] - p.z, 0, 0, 1]];
+    // nearest face: top is distance from top, sides use how deep we are
+    let bestF = null, bd = 1e9;
+    for (const [d, nx, ny, nz] of opts) {
+      const depth = ny ? b[2] - p.y : nx < 0 ? p.x - b[0] : nx > 0 ? b[1] - p.x : nz < 0 ? p.z - b[3] : b[4] - p.z;
+      if (depth < bd) { bd = depth; bestF = [nx, ny, nz] }
+    }
+    p.x += bestF[0] * (bd + 0.9); p.y += bestF[1] * (bd + 0.9); p.z += bestF[2] * (bd + 0.9);
+    if (bestF[1]) G.th = Math.max(G.th, 0.15);
+    if (bestF[0]) G.yaw = -G.yaw * 0.5 + bestF[0] * 0.3;
+  }
+  function crash(why) {
+    if (G.phase !== 'play') return;
+    G.phase = 'dying'; G.dead = 0; G.why = why;
+    audio.crumple();
+    if (navigator.vibrate && src !== 'remote') try { navigator.vibrate(200) } catch (e) {}
+    if (room) room.emit('buzz', { big: 1 });
+  }
+  function gameOver() {
+    G.phase = 'over';
+    const dist = Math.floor(G.s), score = G.pts + dist;
+    const nb = score > best();
+    if (nb) { localStorage.setItem('mg-best', score); }
+    if (dist > bestDist()) localStorage.setItem('mg-bestd', dist);
+    showBest();
+    $('overT').textContent = G.wet >= 1 && G.why.includes('puddle') ? 'Soaked through' : G.why.includes('puddle') ? 'Splashdown' : 'Crumpled';
+    $('overWhy').textContent = G.why + (nb ? ' But that is your best flight yet!' : '');
+    $('oDist').textContent = `${dist.toLocaleString()} m`; $('oLan').textContent = G.lan; $('oPts').textContent = score.toLocaleString();
+    $('stScore').classList.toggle('new', nb);
+    $('over').classList.remove('hide'); $('hud').classList.add('hide');
+    if (window.gtag) gtag('event', 'mg_over', { dist, score });
+  }
+
+  // ---------- camera
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _o = new THREE.Vector3();
+  function placeCamera(snap, dt = 0.016) {
+    const back = 4.6 + (G.v - 20) * 0.035, up = 1.35;
+    _o.set(-Math.sin(G.yaw) * back, up - Math.sin(G.th) * back * 0.5, Math.cos(G.yaw) * back);
+    const target = _o.add(G.pos);
+    if (snap) camPos.copy(target); else camPos.lerp(target, 1 - Math.exp(-dt * 6));
+    camera.position.copy(camPos);
+    if (G.shake > 0) camera.position.add(_a.set((Math.random() - 0.5), (Math.random() - 0.5), 0).multiplyScalar(G.shake * 0.5));
+    camLook.copy(G.pos).addScaledVector(fwd.set(Math.sin(G.yaw), Math.sin(G.th) * 0.6, -Math.cos(G.yaw)), 12); camLook.y += 0.8;
+    camera.lookAt(camLook);
+    camera.rotateZ(-G.bank * 0.22);
+    camera.fov = 64 + clamp((G.v - 20) * 0.55, -4, 16) + (camera.aspect < 1 ? 20 : 0);
+    camera.updateProjectionMatrix();
+  }
+  function placeGlider(dt) {
+    const g = glider.root;
+    g.position.copy(G.pos);
+    G.roll += (-G.bank * 0.95 - G.roll) * (1 - Math.exp(-dt * 6));
+    const wob = Math.sin(G.t * 9) * 0.015 + (G.upd ? Math.sin(G.t * 23) * 0.04 * G.upd : 0);
+    g.rotation.set(0, 0, 0); g.rotation.order = 'YXZ';
+    g.rotation.y = -G.yaw; g.rotation.x = G.th; g.rotation.z = G.roll + wob;
+    if (G.phase === 'dying') { g.rotation.x = G.th - G.dead * 3; g.rotation.z += G.dead * 7 }
+    glider.mesh.visible = !(G.inv > 0 && Math.floor(G.t * 14) % 2 === 0 && G.phase === 'play');
+    glider.setWet(G.wet);
+  }
+
+  // ---------- lightning
+  let nextBolt = 5, flash = 0, flashSeq = [];
+  function lightning() {
+    const ahead = 550 + Math.random() * 400, side = (Math.random() - 0.5) * 900;
+    const from = new THREE.Vector3(G.pos.x + side, 320, G.pos.z - ahead);
+    bolt.strike(from, camera.position);
+    sky.uni.uFlashDir.value.copy(from).sub(camera.position).normalize();
+    flashSeq = [[0, 1], [0.08, 0.2], [0.14, 0.85], [0.3, 0.1]];
+    audio.thunder(1 + Math.hypot(ahead, side) / 600);
+  }
+
+  // ---------- HUD
+  let hudT = 0;
+  function hud(dt) {
+    hudT -= dt; if (hudT > 0) return; hudT = 0.1;
+    $('hDist').innerHTML = `${Math.floor(G.s).toLocaleString()}<small>m</small>`;
+    $('hPts').textContent = (G.pts + Math.floor(G.s)).toLocaleString();
+    $('hLan').textContent = G.lan;
+    $('wetBar').style.width = `${Math.round((1 - G.wet) * 100)}%`;
+    $('wetM').classList.toggle('bad', G.wet > 0.7);
+    $('wetTxt').textContent = G.wet < 0.25 ? 'dry' : G.wet < 0.55 ? 'damp' : G.wet < 0.85 ? 'wet' : 'soaked';
+    if (room && G.phase === 'play') room.emit('st', { d: Math.floor(G.s), f: G.folds, w: G.wet });
+  }
+
+  // ---------- main loop
+  let last = performance.now(), frames = 0, ftAcc = 0, adaptT = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (G.phase === 'paused') { return }
+    G.t += dt; time.value = G.t;
+
+    if (G.phase === 'play') fly(dt);
+    else if (G.phase === 'dying') {
+      G.dead += dt;
+      G.pos.addScaledVector(fwd.set(Math.sin(G.yaw), -0.6, -Math.cos(G.yaw)), G.v * dt * 0.6);
+      G.pos.y = Math.max(0.5, G.pos.y - dt * 10);
+      if (G.dead > 1.6) gameOver();
+    } else if (G.phase === 'menu' || G.phase === 'ready' || G.phase === 'over' || G.phase === 'lobby') {
+      // attract mode: the glider follows the line on its own
+      const s = G.s + dt * 20, ax = pathX(s + 30), ay = pathY(s + 30) - 2;
+      G.s = s; G.pos.set(G.pos.x + (pathX(s) - G.pos.x) * dt, G.pos.y + (ay - G.pos.y) * dt * 0.5, -s);
+      G.bank = clamp((ax - G.pos.x) * 0.06, -0.6, 0.6);
+      G.yaw += ((ax - G.pos.x) / 30 * 0.6 - G.yaw) * dt; G.th = 0.0; G.v = 20;
+    }
+
+    city.update(G.s, G.t, dt, camera.position);
+    placeGlider(dt);
+    placeCamera(false, dt);
+    glider.updateTrails(clamp((G.v - 18) / 20, 0.15, 0.9) * (G.phase === 'play' ? 1 : 0.6));
+
+    // weather
+    const rl = rainLevel();
+    rain.uni.uCam.value.copy(camera.position); rain.uni.uTime.value = G.t; rain.uni.uVel.value.copy(vel.lengthSq() ? vel : fwd.set(0, 0, -20));
+    rain.uni.uAmt.value = 0.45 + 0.55 * rl;
+    if (G.phase !== 'play') vel.set(Math.sin(G.yaw) * 20, 0, -Math.cos(G.yaw) * 20);
+    nextBolt -= dt; if (nextBolt <= 0) { nextBolt = 7 + Math.random() * 12 * (1.4 - rl); lightning() }
+    flash = Math.max(0, flash - dt * 4);
+    flashSeq = flashSeq.filter(([t0, v]) => { if (t0 <= 0) { flash = Math.max(flash, v); return false } return true }).map(([t0, v]) => [t0 - dt, v]);
+    const fl = flash;
+    sky.uni.uFlash.value = fl; skyline.uni.uFlash.value = fl; rain.uni.uFlash.value = fl;
+    sky.uni.uTime.value = G.t; skyline.uni.uTime.value = G.t; sky.uni.uDrift.value = G.s * 0.1;
+    hemi.intensity = 0.75 + fl * 3.5;
+    bolt.update(dt);
+    sky.mesh.position.copy(camera.position); skyline.mesh.position.set(camera.position.x, -40, camera.position.z);
+    dusk.position.copy(G.pos).add(_b.set(60, 50, -200)); dusk.target.position.copy(G.pos);
+
+    // lens
+    G.hitT = Math.max(0, G.hitT - dt * 1.8); G.shake = Math.max(0, G.shake - dt * 2.5);
+    lens.uniforms.uTime.value = G.t; lens.uniforms.uWet.value = 0.4 + 0.6 * rl; lens.uniforms.uHit.value = G.hitT; lens.uniforms.uDry.value = G.phase === 'play' ? Math.max(0, G.wet - 0.6) / 0.4 : 0;
+
+    audio.mix({ speed: G.v, rain: rl, updraft: G.upd, playing: G.phase === 'play' });
+    if (G.phase === 'play') hud(dt);
+    toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on');
+    warnT -= dt; if (warnT <= 0) $('warn').classList.remove('on');
+
+    composer.render();
+
+    // adaptive resolution keeps phones smooth
+    frames++; ftAcc += dt; adaptT += dt;
+    if (adaptT > 2.5) {
+      const avg = ftAcc / frames;
+      let npr = pr;
+      if (avg > 1 / 45 && pr > 0.6) npr = Math.max(0.6, pr - 0.15);
+      else if (avg < 1 / 58 && pr < Math.min(devicePixelRatio, maxPR)) npr = Math.min(Math.min(devicePixelRatio, maxPR), pr + 0.1);
+      if (npr !== pr) { pr = npr; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize() }
+      frames = 0; ftAcc = 0; adaptT = 0;
+    }
+  }
+
+  // ---------- flow
+  const show = (id, on) => $(id).classList.toggle('hide', !on);
+  function toMenu() {
+    if (G.phase === 'paused') audio.pause(false);
+    G.phase = 'menu'; ['hud', 'over', 'ready', 'paused', 'lobby'].forEach(i => show(i, false)); show('menu', true);
+    if (room) { room.leave(); room = null }
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }
+  function toReady() {
+    show('menu', false); show('over', false);
+    if (src === 'keys' || src === 'remote') { launch(); return }
+    G.phase = 'ready'; show('ready', true);
+    $('readyAlt').classList.toggle('hide', src !== 'tilt');
+    $('readyPhone').classList.toggle('hide', src !== 'tilt');
+    if (src === 'thumb') { $('readyT').textContent = 'Steer with your thumb'; $('readyP').textContent = 'Put a thumb anywhere and slide it: sideways to bank, up to climb, down to dive.' }
+    else { $('readyT').textContent = 'Hold your phone sideways'; $('readyP').textContent = 'Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.' }
+  }
+  function launch() {
+    audio.init();
+    newRun();
+    if (src === 'tilt') tilt.recenter();
+    G.phase = 'play';
+    ['menu', 'over', 'ready', 'lobby', 'paused'].forEach(i => show(i, false)); show('hud', true);
+    toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : 'Follow the lanterns', 2.6);
+    setTimeout(() => { if (G.phase === 'play' && G.runT < 9) toast('Ride the glowing chai steam to dry your wings ☕', 3) }, 6000);
+    if (window.gtag) gtag('event', 'mg_start', { src });
+  }
+  function pause(p) {
+    if (p && G.phase === 'play') { G.phase = 'paused'; show('paused', true); audio.pause(true) }
+    else if (!p && G.phase === 'paused') { G.phase = 'play'; show('paused', false); audio.pause(false); last = performance.now(); if (src === 'tilt') tilt.recenter() }
+  }
+
+  $('pickSolo').onclick = () => { src = 'keys'; audio.init(); toReady() };
+  $('pickPhone').onclick = async () => {
+    audio.init();
+    const ok = await tilt.start();
+    src = ok ? 'tilt' : 'thumb';
+    toReady();
+    // if no tilt readings arrive, fall back to thumb steering
+    if (ok) setTimeout(() => { if (!tilt.live() && G.phase === 'ready') { src = 'thumb'; toReady() } }, 1200);
+  };
+  $('pickJoin').onclick = e => { if (e.target.closest('#joinRow')) return; $('joinRow').classList.remove('hide'); $('joinCode').focus() };
+  const goJoin = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) { location.hash = 'join-' + c; location.reload() } };
+  $('joinGo').onclick = e => { e.stopPropagation(); goJoin() };
+  $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') goJoin() });
+  $('pickScreen').onclick = () => hostRoom();
+  $('ready').addEventListener('pointerup', e => {
+    if (e.target.id === 'useThumb') { src = 'thumb'; toReady(); return }
+    if (G.phase === 'ready') launch();
+  });
+  $('againB').onclick = () => { if (src === 'keys' || src === 'remote') launch(); else toReady() };
+  $('menuB').onclick = toMenu; $('pMenuB').onclick = toMenu;
+  $('pauseB').onclick = () => pause(true); $('resumeB').onclick = () => pause(false);
+  $('muteB').onclick = () => { audio.setMuted(!audio.isMuted()); $('muteB').style.opacity = audio.isMuted() ? 0.45 : 1 };
+  $('muteB').style.opacity = audio.isMuted() ? 0.45 : 1;
+  $('invChk').checked = tilt.st.invert; $('invChk').onchange = e => tilt.setInvert(e.target.checked);
+  addEventListener('keydown', e => {
+    if (e.code === 'Escape' || e.code === 'KeyP') { if (G.phase === 'play') pause(true); else if (G.phase === 'paused') pause(false) }
+    if ((e.code === 'Space' || e.code === 'Enter') && G.phase === 'over') { $('againB').click() }
+    if (e.code === 'KeyK' && G.phase === 'lobby') { src = 'keys'; launch() }
+    if (e.code === 'KeyM') $('muteB').click();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true) });
+
+  // ---------- big screen room
+  async function hostRoom() {
+    audio.init();
+    show('menu', false); show('lobby', true); G.phase = 'lobby';
+    const code = net.newCode();
+    $('codeOut').textContent = code;
+    $('joinUrl').textContent = location.host + location.pathname.replace(/index\.html$/, '');
+    $('lobbyStatus').textContent = 'Opening the room…';
+    try { room = await net.host(code) } catch (e) { $('lobbyStatus').textContent = 'Could not open a room (' + (e.code || 'error') + '). Press K to fly with the keyboard.'; return }
+    $('lobbyStatus').textContent = 'Waiting for a phone…';
+    room.on('in', d => { remote.bank = clamp(+d.b || 0, -1, 1); remote.pitch = clamp(+d.p || 0, -1, 1); remote.t = performance.now() });
+    room.on('go', () => {
+      if (G.phase === 'lobby' || G.phase === 'over') { src = 'remote'; launch() }
+      else if (G.phase === 'paused') pause(false);
+    });
+    room.on('pause', () => pause(G.phase === 'play'));
+    room.onPeers(peers => {
+      const n = peers.length;
+      $('lobbyStatus').textContent = n ? 'Phone connected ✓ Tap Launch on the phone' : 'Waiting for a phone…';
+      $('lobbyStatus').classList.toggle('ok', !!n);
+      $('lobbyStart').disabled = !n;
+    });
+    $('lobbyStart').onclick = () => { src = 'remote'; launch() };
+    setInterval(() => { if (room) room.emit('ph', { p: G.phase }) }, 1000);
+  }
+
+  // ---------- start
+  setPathSeed(7); city.reset(7);
+  G.pos.set(pathX(0), pathY(0), 0); placeCamera(true);
+  requestAnimationFrame(t => { last = t; loop(t) });
+  setTimeout(() => { $('loading').classList.add('done'); show('menu', true) }, 150);
+  if (hash === 'screen') hostRoom();
+  window.__mg = { G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s };
+}
+
+// ---------- phone as controller ----------
+async function runController(code) {
+  document.getElementById('loading').classList.add('done');
+  const pad = $('pad'); pad.classList.remove('hide');
+  const tilt = makeTilt(), touch = makeTouch($('wheel'));
+  let room = null, tiltOk = false, phase = 'lobby';
+  const status = (t, ok) => { $('padStatus').textContent = t; $('padStatus').classList.toggle('ok', !!ok) };
+  status(`Joining room ${code}…`);
+  try { room = await net.join(code) } catch (e) { status(`Could not join ${code}: ${e.code || 'error'}`); $('padGo').textContent = 'Try again'; $('padGo').onclick = () => location.reload(); return }
+  status(`Connected to ${code} ✓`, true);
+  room.presence({ name: 'phone' });
+  room.on('buzz', d => { if (navigator.vibrate) try { navigator.vibrate(d.big ? 220 : [50, 30, 80]) } catch (e) {} });
+  room.on('ph', d => {
+    phase = d.p;
+    $('padGo').textContent = phase === 'play' ? 'Pause' : phase === 'paused' ? 'Resume' : phase === 'over' ? 'Fly again' : 'Launch';
+  });
+  room.on('st', d => { $('padInfo').textContent = `${d.d.toLocaleString()} m · ${d.f} creases · paper ${d.w < 0.5 ? 'dry' : d.w < 0.85 ? 'wet' : 'soaked'}` });
+  $('padGo').onclick = async () => {
+    if (!tiltOk) { tiltOk = await tilt.start(); if (!tiltOk) status('No tilt access: drag on the circle to steer', true) }
+    if (phase === 'play') room.emit('pause', {}); else { tilt.recenter(); room.emit('go', {}) }
+  };
+  $('padCal').onclick = async () => { if (!tiltOk) tiltOk = await tilt.start(); tilt.recenter() };
+  const plane = $('wheelPlane');
+  setInterval(() => {
+    const t = touch.active() || !tilt.live() ? touch.read() : tilt.read();
+    room.emit('in', { b: +t.bank.toFixed(3), p: +t.pitch.toFixed(3) });
+    plane.style.transform = `translate(-50%,${-50 - t.pitch * 30}%) rotate(${t.bank * 40}deg)`;
+  }, 33);
+}

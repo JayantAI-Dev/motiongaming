@@ -7,6 +7,7 @@ Browser games you play with your phone as a motion controller. One device is the
 | Folder | Game | Players |
 |---|---|---|
 | [`dead-signal/`](dead-signal/) | **The Cure Signal**: your phone is the cure gun that turns the Hollow back into people | 1–2 |
+| [`monsoon-glide/`](monsoon-glide/) | **Monsoon Glide**: fly a paper glider over a rain-soaked city at dusk; tilt the phone to steer, on the phone alone or with a big screen. Endless | 1 |
 | [`lantern-run/`](lantern-run/) | **Lantern Run**: carry a candle through a windy 3D cave; your phone is the candle, and any jolt can blow it out | 1–2 |
 
 ## Adding a game

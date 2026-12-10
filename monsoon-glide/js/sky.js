@@ -1,0 +1,108 @@
+// Dusk monsoon sky: gradient with a sunset glow ahead, heavy moving clouds lit from below,
+// lightning flashes, and a far skyline ring of lit towers that follows the camera.
+import * as THREE from 'three';
+
+const NOISE = `
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+`;
+
+export const SKY = {
+  zenith: new THREE.Color('#0d1230'),
+  mid: new THREE.Color('#3a2b55'),
+  horizon: new THREE.Color('#e8634a'),
+  glow: new THREE.Color('#ff9a5c'),
+  fog: new THREE.Color('#3b2c48'),
+};
+
+export function makeSky() {
+  const uni = {
+    uTime: { value: 0 }, uFlash: { value: 0 }, uFlashDir: { value: new THREE.Vector3(0.3, 0.3, -1).normalize() },
+    uZen: { value: SKY.zenith }, uMid: { value: SKY.mid }, uHor: { value: SKY.horizon }, uGlow: { value: SKY.glow },
+    uFog: { value: SKY.fog }, uDrift: { value: 0 },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: uni, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }`,
+    fragmentShader: NOISE + `
+      uniform float uTime,uFlash,uDrift; uniform vec3 uFlashDir,uZen,uMid,uHor,uGlow,uFog; varying vec3 vDir;
+      void main(){
+        vec3 d = normalize(vDir);
+        float y = d.y;
+        // sun sits just below the horizon straight ahead (-Z)
+        vec3 sun = normalize(vec3(0.15,-0.04,-1.));
+        float sd = max(dot(d,sun),0.);
+        vec3 col = mix(uHor, uMid, smoothstep(0.0,0.16,y));
+        col = mix(col, uZen, smoothstep(0.18,0.75,y));
+        col += uGlow*pow(sd,8.)*0.7 + uHor*pow(sd,2.)*0.15;
+        // below horizon: city haze
+        col = mix(col, uFog*1.1, smoothstep(0.02,-0.12,y));
+        // clouds on a dome
+        if (y > -0.05) {
+          vec2 cp = d.xz/(y+0.18)*1.4 + vec2(uDrift*0.02, uDrift*0.05);
+          float n = fbm(cp*1.1 + vec2(uTime*0.004,0.));
+          float n2 = fbm(cp*3.1 - vec2(uTime*0.01,uTime*0.006));
+          float c = smoothstep(0.38,0.78, n*0.75+n2*0.35);
+          float under = pow(sd,3.)*1.3 + 0.15;
+          vec3 cloudCol = mix(vec3(0.05,0.05,0.10), uHor*0.55, clamp(under*(1.-smoothstep(0.,0.5,y)),0.,1.));
+          cloudCol += uGlow*pow(sd,10.)*0.6*(1.-n2);
+          // lightning lights the clouds
+          float fl = uFlash * (0.35 + 1.4*pow(max(dot(d,uFlashDir),0.),5.));
+          cloudCol += vec3(0.75,0.8,1.0)*fl*(0.5+n2);
+          float fade = smoothstep(-0.05,0.12,y);
+          col = mix(col, cloudCol, c*0.92*fade);
+          col += vec3(0.5,0.55,0.75)*uFlash*0.12;
+        }
+        gl_FragColor = vec4(col,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
+  mesh.scale.setScalar(1800);
+  mesh.frustumCulled = false; mesh.renderOrder = -10;
+  return { mesh, uni };
+}
+
+// A tall ring of far-off towers drawn in a shader. It rides with the camera so it never ends.
+export function makeSkyline() {
+  const uni = { uFog: { value: SKY.fog }, uHor: { value: SKY.horizon }, uFlash: { value: 0 }, uTime: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: uni, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `varying vec2 vUv; varying vec3 vDir; void main(){ vUv=uv; vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: NOISE + `
+      uniform vec3 uFog,uHor; uniform float uFlash,uTime; varying vec2 vUv; varying vec3 vDir;
+      void main(){
+        float x = vUv.x*170.;
+        float col = floor(x);
+        float h = 0.12 + 0.36*pow(h21(vec2(col,3.)),3.);
+        h *= 0.55 + 0.45*vn(vec2(col*0.07,1.));
+        float x2 = vUv.x*90.;
+        float h2 = 0.10 + 0.3*pow(h21(vec2(floor(x2),9.)),2.);
+        float y = vUv.y;
+        float a1 = step(y,h), a2 = step(y,h2);
+        if (a1+a2 < 0.5) discard;
+        bool front = a2 > 0.5;
+        vec3 sil = front ? mix(uFog*0.55, uFog*0.8, y/h2) : mix(uFog*0.75, mix(uFog,uHor,0.25), y/h);
+        // tiny lit windows
+        vec2 w = front ? vec2(x2*7., y*160.) : vec2(x*3., y*220.);
+        vec2 wc = floor(w); vec2 wf = fract(w);
+        float lit = step(0.72, h21(wc + (front?17.:0.))) * step(0.25,wf.x)*step(wf.x,0.75)*step(0.3,wf.y)*step(wf.y,0.7);
+        vec3 wcol = mix(vec3(1.,0.72,0.4), vec3(0.75,0.9,1.), step(0.8,h21(wc+3.)));
+        sil += wcol*lit*(front?0.55:0.35);
+        // red aircraft lamps on the tallest
+        if (!front && h > 0.5 && y > h-0.008) sil += vec3(1.,0.1,0.05)*step(0.5,sin(uTime*3.+col));
+        sil += vec3(0.6,0.65,0.9)*uFlash*0.15;
+        gl_FragColor = vec4(sil,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const g = new THREE.CylinderGeometry(1, 1, 1, 96, 1, true);
+  g.translate(0, 0.5, 0);
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.scale.set(1500, 900, 1500);
+  mesh.position.y = -40;
+  mesh.frustumCulled = false; mesh.renderOrder = -9;
+  return { mesh, uni };
+}
