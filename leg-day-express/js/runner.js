@@ -1,7 +1,7 @@
 // The runner: a jointed athlete with shaped (lathe-turned) limbs, cloth and skin materials,
 // and run, walk, jump, duck, stumble and fall poses. Built facing -z; the camera sits behind (+z).
 import * as THREE from 'three';
-import { soft } from './tex.js?v=26';
+import { soft } from './tex.js?v=27';
 
 export const OUTFITS = [
   { id: 'mint', name: 'Mint', shirt: '#22b07d', shorts: '#1f2a3a', band: '#f2f2f2', sole: '#22b07d', shoe: '#f4f4f2' },
@@ -131,6 +131,7 @@ export function createRunner(Q, opts = {}) {
 
   const lerp = (a, b, t) => a + (b - a) * t;
   let ph = Math.random() * 6, duckW = 0, airW = 0, fallW = 0, flash = 0;
+  const armW = { L: 0, R: 0 }, armA = { L: 0, R: 0 };
   function pose(o) {
     // o: {speed, y, air, duck, dt, lean (-1..1), stumble (0..1), fall (0..1), fallDir (-1 back, 1 forward)}
     const dt = o.dt;
@@ -161,6 +162,18 @@ export function createRunner(Q, opts = {}) {
       A[k].el.rotation.x = lerp(lerp(0.25, 1.55 + s * 0.15 * run, walk), 0.4, Math.max(airW * 0.6, fallW));
       A[k].wr.rotation.x = 0.15;
     }
+    // copy the player's raised arms (camera mode): blend each arm toward the pose it sees
+    for (const k of ['L', 'R']) {
+      const a = o.arms && o.arms[k];
+      armW[k] = lerp(armW[k], a != null && a > 0.7 ? 1 : 0, 1 - Math.exp(-dt * 10));
+      if (a != null) armA[k] = lerp(armA[k], a, 1 - Math.exp(-dt * 14));
+      if (armW[k] > 0.01) {
+        const sg = k === 'L' ? -1 : 1, w = armW[k];
+        A[k].sh.rotation.z = lerp(A[k].sh.rotation.z, sg * Math.min(3.0, armA[k]), w);
+        A[k].sh.rotation.x = lerp(A[k].sh.rotation.x, 0, w);
+        A[k].el.rotation.x = lerp(A[k].el.rotation.x, 0.15, w);
+      }
+    }
     // body bob: highest in the flight phase, twice per stride
     const bob = Math.pow(Math.abs(Math.sin(ph)), 1.5) * 0.065 * amp * (0.4 + 0.6 * run);
     body.position.y = bob + lerp(0, -0.5, duckW) + Math.sin(performance.now() / 650) * 0.005 * (1 - walk);
@@ -172,6 +185,11 @@ export function createRunner(Q, opts = {}) {
     const fd = o.fallDir || -1;
     body.rotation.x = -fd * fallW * 1.4;
     body.position.z = -fd * fallW * 0.15;
+    if (o.roll > 0 && fallW < 0.2) {
+      // a tucked forward roll under the obstacle: one turn, pivoting about the tucked body's middle
+      const e = Math.min(1, o.roll * 1.15), a = (e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2) * Math.PI * 2;
+      body.rotation.x = -a; body.position.y += 0.9 * (1 - Math.cos(a)); body.position.z = 0.9 * Math.sin(a);
+    }
     body.rotation.z = lerp(body.rotation.z, -(o.lean || 0) * 0.28, 1 - Math.exp(-dt * 12));
     root.position.y = o.y;
     blob.position.y = 0.02 - o.y; const bs = 1 - Math.min(0.6, o.y / 3); blob.scale.set(bs * (1 + fallW * 0.5), bs, bs * (1 + fallW * 1.5)); blob.material.opacity = bs;

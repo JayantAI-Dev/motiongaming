@@ -1,14 +1,14 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=26';
-import { createRunner, OUTFITS } from './runner.js?v=26';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=26';
-import { createMotion, motionPossible } from './motion.js?v=26';
-import { createCamera } from './camera.js?v=26';
-import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js?v=26';
-import { createAudio } from './audio.js?v=26';
-import * as net from './net.js?v=26';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=26';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=27';
+import { createRunner, OUTFITS } from './runner.js?v=27';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=27';
+import { createMotion, motionPossible } from './motion.js?v=27';
+import { createCamera } from './camera.js?v=27';
+import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js?v=27';
+import { createAudio } from './audio.js?v=27';
+import * as net from './net.js?v=27';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=27';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -209,7 +209,7 @@ function startGame() {
   let camLane = null, camWait = 0;
   const cam = createCamera({
     step: n => { const evs = F.add(n); fitEvents(evs); if (state === 'run') { R.steps += n; A.step() } },
-    lane: l => { camLane = l },
+    lane: d => act(d > 0 ? 'right' : 'left'),
     jump: () => act('jump'),
     duck: () => act('duck'),
   });
@@ -449,9 +449,9 @@ function startGame() {
     state = 'count'; countT = mode === 'keys' ? 2.4 : 4.2; camWait = 0;
     $('calib').classList.remove('hide');
     $('calib').querySelector('h2').textContent = story ? story.title : 'Get ready';
-    $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'cam' ? 'Stand 2 to 3 metres back so the camera sees you from head to knees, in the middle of the picture.' : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
+    $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'cam' ? 'Face the camera so it sees at least your head, shoulders and arms. Further back (head to knees) works best.' : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
     $('calib').querySelector('.gdemo').classList.toggle('hide', mode === 'keys');
-    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Step left or right to change lanes</div><div><b>⤒</b>Hop to jump, squat to duck</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
+    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Jog on the spot, or pump your arms, to run. Stop and the runner stops</div><div><b>↔</b>Lean left or right to change lanes</div><div><b>⤒</b>Hop to jump, duck down to roll. Raise a hand and so does the runner</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
     cam.preview.classList.toggle('show', mode === 'cam'); cam.preview.classList.add('big');
     if (remote) remote.emit('state', { s: 'count' });
     awake(true); A.startMusic(); A.setTempo(0);
@@ -676,14 +676,15 @@ function startGame() {
       if (mode === 'cam' && !cam.st.full && countT < 3.2 && (camWait += dt) < 20) countT = 3.2;
       const n = Math.ceil(countT - 0.2);
       $('count').textContent = n > 0 ? n : 'GO!';
-      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? 'I can see you. Start jogging on the spot!' : 'Step back a little so I can see your knees.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
+      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.view === 'upper' ? 'I can see you. Pump your arms (or step back and jog) to run!' : 'I can see you. Start jogging on the spot!') : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
       if (countT <= 0) beginRun();
     }
     const running = state === 'run';
     if (running) {
       R.time += dt;
       if (!story && dur && R.time >= dur * 60) endRun('time');
-      const auto = mode === 'keys' || (!sensorsLive() && R.time > 3);
+      // with the camera the runner only moves when you do; no auto-jog
+      const auto = mode === 'keys' || (mode !== 'cam' && !sensorsLive() && R.time > 3);
       let target = auto ? 8 + Math.min(5, runDist() / 450) : spmToSpeed(c);
       // energy: running drains it, snacks refill it. Low energy slows you down (never to a stop).
       R.energy = Math.max(0, R.energy - R.speed * dt * ENERGY_PER_M * (story && story.easy ? 0.6 : 1));
@@ -700,10 +701,10 @@ function startGame() {
       R.blockedT = R.isBlocked ? R.blockedT + dt : Math.max(0, R.blockedT - dt * 2); R.isBlocked = false;
       if (!auto && R.speed < 0.5 && R.crashT <= 0) R.stoodT += dt; else R.stoodT = 0;
       let nud = '';
-      if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Step left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
+      if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Lean left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
-      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? 'Jog on the spot!<small>Lift your knees. The faster you step, the faster you go.</small>' : 'I can\'t see you<small>Stand 2 to 3 metres from the camera, facing it.</small>';
+      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? 'Jog on the spot!<small>Or pump your arms. The faster you go, the faster the runner goes.</small>' : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
       h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
@@ -714,7 +715,6 @@ function startGame() {
     R.x += (LANES[R.lane] - R.x) * Math.min(1, dt * 13);
     if (Math.abs(LANES[R.lane] - R.x) < 0.12) R.moving = false;
     if (R.queued && R.crashT <= 0.35 && state === 'run') { const k = R.queued; R.queued = null; act(k) }
-    if (mode === 'cam' && state === 'run' && camLane != null && camLane !== R.lane && !R.moving && R.crashT <= 0.35) act(camLane > R.lane ? 'right' : 'left');
     if (R.air) { R.vy -= (R.duckT > 0 ? 46 : 23) * dt; R.y += R.vy * dt; if (R.y <= 0) { R.y = 0; R.air = false; R.vy = 0 } }
     R.duckT = Math.max(0, R.duckT - dt);
     R.inv = Math.max(0, R.inv - dt);
@@ -755,7 +755,7 @@ function startGame() {
     if (state === 'over' && R.done) { R.speed = Math.min(6, R.speed + dt * 4); R.dist += R.speed * dt }
 
     runner.shield.material.opacity = 0.14 + Math.sin(t * 6) * 0.05;
-    runner.pose({ speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
+    runner.pose({ arms: mode === 'cam' && state === 'run' ? cam.arms() : null, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
     // pedestrians
     for (const p of peds) {
