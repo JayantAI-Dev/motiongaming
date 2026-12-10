@@ -1,13 +1,14 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=25';
-import { createRunner, OUTFITS } from './runner.js?v=25';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=25';
-import { createMotion, motionPossible } from './motion.js?v=25';
-import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js?v=25';
-import { createAudio } from './audio.js?v=25';
-import * as net from './net.js?v=25';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=25';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=26';
+import { createRunner, OUTFITS } from './runner.js?v=26';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=26';
+import { createMotion, motionPossible } from './motion.js?v=26';
+import { createCamera } from './camera.js?v=26';
+import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js?v=26';
+import { createAudio } from './audio.js?v=26';
+import * as net from './net.js?v=26';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=26';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -204,9 +205,26 @@ function startGame() {
     jump: () => act('jump'),
     duck: () => act('duck'),
   });
-  const sensorsLive = () => mode === 'solo' ? motion.live() : mode === 'screen' ? (remote && remoteLive) : false;
+  // webcam on computers: jog on the spot in front of it
+  let camLane = null, camWait = 0;
+  const cam = createCamera({
+    step: n => { const evs = F.add(n); fitEvents(evs); if (state === 'run') { R.steps += n; A.step() } },
+    lane: l => { camLane = l },
+    jump: () => act('jump'),
+    duck: () => act('duck'),
+  });
+  document.body.appendChild(cam.preview);
+  let ctl = localStorage.getItem('b11-ctl') || 'cam';
+  function ctlChips() {
+    const box = $('ctlChips');
+    box.innerHTML = '<span class="lab" style="align-self:center;margin-right:2px">Play with</span>' + [['cam', '📷 Camera'], ['keys', '⌨️ Keyboard']].map(([k, l]) => `<button class="chip${k === ctl ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
+    box.querySelectorAll('.chip').forEach(b => b.onclick = () => { ctl = b.dataset.c; localStorage.setItem('b11-ctl', ctl); ctlChips() });
+    $('keysSub').textContent = ctl === 'cam' ? 'Jog on the spot' : 'Keyboard';
+  }
+  const sensorsLive = () => mode === 'solo' ? motion.live() : mode === 'screen' ? (remote && remoteLive) : mode === 'cam' ? cam.live() : false;
   function cadence() {
     if (mode === 'solo') return motion.cadence();
+    if (mode === 'cam') return cam.cadence();
     if (mode === 'screen') return performance.now() - remoteSpmT < 1500 ? remoteSpm : 0;
     return 0;
   }
@@ -230,7 +248,7 @@ function startGame() {
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     const k = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck' }[e.code];
-    if (k && state === 'run') { e.preventDefault(); if (!e.repeat) act(k) }
+    if (k && state === 'run') { e.preventDefault(); if (!e.repeat) { act(k); camLane = null } }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'run') pause(); else if (state === 'pause') resume() }
   });
   {
@@ -260,10 +278,11 @@ function startGame() {
     box.innerHTML = (box.id === 'durChips' ? '<span class="lab" style="align-self:center;margin-right:2px">Free run</span>' : '') + [3, 5, 10, 0].map(d => `<button class="chip${d === dur ? ' on' : ''}" data-d="${d}">${d ? d + ' min' : 'Endless'}</button>`).join('');
     box.querySelectorAll('.chip').forEach(b => b.onclick = () => { dur = +b.dataset.d; localStorage.setItem('b11-dur', dur); chips($('durChips')); chips($('durChips2')) });
   }
-  chips($('durChips')); chips($('durChips2'));
+  chips($('durChips')); chips($('durChips2')); ctlChips();
   function showMenu() {
     state = 'menu'; story = null; renderToday();
     ['hud', 'over', 'pause', 'calib', 'chat', 'chapters'].forEach(i => $(i).classList.add('hide'));
+    cam.preview.classList.remove('show');
     if (mode === 'screen' && remote) { $('lobby').classList.remove('hide'); $('menu').classList.add('hide') }
     else { $('menu').classList.remove('hide'); $('lobby').classList.add('hide') }
     obs.reset(); if (finishArch) { obs.put(finishArch); finishArch = null } A.stopMusic(); awake(false);
@@ -271,7 +290,19 @@ function startGame() {
   }
   $('today').onclick = openSheet;
   // which input to use for a run started from the menu
-  async function pickInput() { if (mode !== 'screen') { mode = isTouch ? 'solo' : 'keys'; if (mode === 'solo') await motion.start() } A.init() }
+  async function pickInput() {
+    if (mode !== 'screen') {
+      mode = isTouch ? 'solo' : ctl === 'cam' ? 'cam' : 'keys';
+      if (mode === 'solo') await motion.start();
+      if (mode === 'cam') {
+        $('camLoad').classList.remove('hide');
+        try { await cam.start(t => { $('camLoadT').textContent = t }) }
+        catch (e) { mode = 'keys'; toast('📷', 'No camera', e && e.name === 'NotAllowedError' ? 'Camera access was blocked. Playing with the keyboard.' : 'Playing with the keyboard instead.', false, 3200) }
+        $('camLoad').classList.add('hide');
+      }
+    }
+    A.init();
+  }
   // the first time anyone plays, ask who they are
   const askName = f => { if (F.meta.name) return f(); heroThen = f; openHero(); setTimeout(() => $('heroName').focus(), 60) };
   $('bSolo').onclick = () => askName(async () => { mode = 'solo'; await pickInput(); startRun() });
@@ -415,11 +446,13 @@ function startGame() {
         R.bus = b; R.nextStop = sd + story.race.stopEvery;
       }
     }
-    state = 'count'; countT = mode === 'keys' ? 2.4 : 4.2;
+    state = 'count'; countT = mode === 'keys' ? 2.4 : 4.2; camWait = 0;
     $('calib').classList.remove('hide');
     $('calib').querySelector('h2').textContent = story ? story.title : 'Get ready';
-    $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
+    $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'cam' ? 'Stand 2 to 3 metres back so the camera sees you from head to knees, in the middle of the picture.' : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
     $('calib').querySelector('.gdemo').classList.toggle('hide', mode === 'keys');
+    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Step left or right to change lanes</div><div><b>⤒</b>Hop to jump, squat to duck</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
+    cam.preview.classList.toggle('show', mode === 'cam'); cam.preview.classList.add('big');
     if (remote) remote.emit('state', { s: 'count' });
     awake(true); A.startMusic(); A.setTempo(0);
     lastD = -1; hud();
@@ -427,10 +460,11 @@ function startGame() {
   function beginRun() {
     $('calib').classList.add('hide'); state = 'run';
     if (mode === 'solo') motion.calibrate();
+    if (mode === 'cam') { cam.calibrate(); camLane = null; cam.preview.classList.remove('big') }
     if (remote) { remote.emit('state', { s: 'calib' }); remote.emit('state', { s: 'run' }) }
   }
   function pause() { if (state !== 'run') return; state = 'pause'; $('pause').classList.remove('hide'); A.stopMusic(); if (remote) remote.emit('state', { s: 'pause' }) }
-  function resume() { if (state !== 'pause') return; $('pause').classList.add('hide'); state = 'run'; A.startMusic(); if (mode === 'solo') motion.calibrate(); if (remote) remote.emit('state', { s: 'run' }) }
+  function resume() { if (state !== 'pause') return; $('pause').classList.add('hide'); state = 'run'; A.startMusic(); if (mode === 'solo') motion.calibrate(); if (mode === 'cam') { cam.calibrate(); camLane = null } if (remote) remote.emit('state', { s: 'run' }) }
   $('bPause').onclick = pause; $('bResume').onclick = resume;
   $('bQuit').onclick = () => { $('pause').classList.add('hide'); endRun('quit') };
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pause() });
@@ -473,7 +507,7 @@ function startGame() {
     }
     F.save();
     $('oToday').textContent = todayTxt;
-    $('over').classList.remove('hide');
+    $('over').classList.remove('hide'); cam.preview.classList.remove('show');
     if (remote) remote.emit('state', { s: 'over' });
   }
   $('bAgain').onclick = () => { A.init(); startRun() };
@@ -509,7 +543,7 @@ function startGame() {
     const opts = [R.lane - 1, R.lane + 1].filter(l => l >= 0 && l <= 2).sort(() => Math.random() - 0.5);
     const l = opts.find(laneClear) ?? opts.find(l => !obs.live.some(o => !o.cleared && o.kind === 'block' && Math.abs(o.x - LANES[l]) < 1.0 && o.d + o.len > R.dist - 0.5 && o.d < R.dist + 1.5));
     if (l == null) return;
-    R.prevLane = R.lane; R.lane = l; R.moving = true; R.blockedT = 0; A.lane();
+    R.prevLane = R.lane; R.lane = l; R.moving = true; R.blockedT = 0; A.lane(); camLane = null;
   }
   function collide() {
     for (const ob of obs.live) {
@@ -621,7 +655,7 @@ function startGame() {
     h.efill.style.width = R.energy + '%'; h.energy.className = 'pill' + (R.energy < 22 ? ' low' : R.energy < 45 ? ' mid' : '');
     h.powers.innerHTML = (R.rush > 0 ? `<div class="pill">⚡ Glucose rush ${Math.ceil(R.rush)}s</div>` : '') + Object.entries(R.pw).filter(([k, v]) => v > 0).map(([k, v]) => `<div class="pill">${POWERS[k].name} ${Math.ceil(v)}s</div>`).join('') + (R.shield ? '<div class="pill">🛡️ Shield</div>' : '');
     const live = sensorsLive(); h.dot.classList.toggle('on', !!live);
-    h.stxt.textContent = mode === 'screen' ? (remote && remote.peers().length ? (live ? 'phone sensors on' : 'phone connected, no motion yet') : 'phone not connected') : (live ? 'motion sensors on' : 'no motion data: swipe to play');
+    h.stxt.textContent = mode === 'cam' ? (live ? 'camera sees you' : 'camera: no one in view') : mode === 'screen' ? (remote && remote.peers().length ? (live ? 'phone sensors on' : 'phone connected, no motion yet') : 'phone not connected') : (live ? 'motion sensors on' : 'no motion data: swipe to play');
     if (story) {
       const p = clamp(rd / story.target, 0, 1);
       let g = `${story.gate.charAt(0) + story.gate.slice(1).toLowerCase()} · ${Math.max(0, Math.round(story.target - rd))} m`;
@@ -637,9 +671,12 @@ function startGame() {
     const dt = Math.min(clock.getDelta(), 1 / 20); t += dt;
     const c = cadence(); A.setTempo(c);
     if (state === 'count') {
-      countT -= dt; const n = Math.ceil(countT - 0.2);
+      countT -= dt;
+      // with the camera, hold the count at 3 until it can see you (up to 20 s)
+      if (mode === 'cam' && !cam.st.full && countT < 3.2 && (camWait += dt) < 20) countT = 3.2;
+      const n = Math.ceil(countT - 0.2);
       $('count').textContent = n > 0 ? n : 'GO!';
-      $('calLive').textContent = mode === 'keys' ? '' : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
+      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? 'I can see you. Start jogging on the spot!' : 'Step back a little so I can see your knees.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
       if (countT <= 0) beginRun();
     }
     const running = state === 'run';
@@ -663,9 +700,10 @@ function startGame() {
       R.blockedT = R.isBlocked ? R.blockedT + dt : Math.max(0, R.blockedT - dt * 2); R.isBlocked = false;
       if (!auto && R.speed < 0.5 && R.crashT <= 0) R.stoodT += dt; else R.stoodT = 0;
       let nud = '';
-      if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
+      if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Step left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
+      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? 'Jog on the spot!<small>Lift your knees. The faster you step, the faster you go.</small>' : 'I can\'t see you<small>Stand 2 to 3 metres from the camera, facing it.</small>';
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
       h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
@@ -676,6 +714,7 @@ function startGame() {
     R.x += (LANES[R.lane] - R.x) * Math.min(1, dt * 13);
     if (Math.abs(LANES[R.lane] - R.x) < 0.12) R.moving = false;
     if (R.queued && R.crashT <= 0.35 && state === 'run') { const k = R.queued; R.queued = null; act(k) }
+    if (mode === 'cam' && state === 'run' && camLane != null && camLane !== R.lane && !R.moving && R.crashT <= 0.35) act(camLane > R.lane ? 'right' : 'left');
     if (R.air) { R.vy -= (R.duckT > 0 ? 46 : 23) * dt; R.y += R.vy * dt; if (R.y <= 0) { R.y = 0; R.air = false; R.vy = 0 } }
     R.duckT = Math.max(0, R.duckT - dt);
     R.inv = Math.max(0, R.inv - dt);
@@ -760,5 +799,5 @@ function startGame() {
   setTimeout(() => $('loading').classList.add('done'), 300);
   if (location.hash === '#screen') openScreen(); else showMenu();
   if (isTouch && motionPossible()) $('sense').classList.remove('hide');
-  window.__b11 = { R, obs, world, act, F, motion, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
+  window.__b11 = { R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
 }

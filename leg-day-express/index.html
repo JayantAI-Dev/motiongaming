@@ -91,6 +91,10 @@ body.touch .onlyDesk{display:none}
 .badge sup{position:absolute;top:6px;right:8px;color:var(--gold);font-weight:800;font-size:11px}
 #outfits,#heroOutfits{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .heroes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.camPrev{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:110px;width:168px;height:126px;border-radius:14px;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;display:none;pointer-events:none}
+.camPrev.show{display:block}
+.camPrev.big{z-index:31;left:max(16px,env(safe-area-inset-left));bottom:auto;top:max(16px,env(safe-area-inset-top));width:240px;height:180px}
+#ctlChips{margin-top:8px}
 .meChip{margin-top:10px;background:rgba(124,240,168,.12);border:1px solid rgba(124,240,168,.45);color:var(--ink);border-radius:999px;padding:7px 16px;font-size:15px;font-weight:700}
 .meChip.set{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
 .nameIn{width:100%;margin-top:8px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:var(--ink);font-size:18px;font-weight:700;text-align:center;outline:none}
@@ -348,9 +352,10 @@ body.touch .onlyDesk{display:none}
     <div class="play">
       <button class="pbtn story" id="bStory"><span class="ic">📖</span><b>Story</b><small id="storyProg">6 chapters</small></button>
       <button class="pbtn run onlyTouch" id="bSolo"><span class="ic">🏃</span><b>Free run</b><small>Run on this phone</small></button>
-      <button class="pbtn run onlyDesk" id="bKeys"><span class="ic">🏃</span><b>Free run</b><small>Keyboard</small></button>
+      <button class="pbtn run onlyDesk" id="bKeys"><span class="ic">🏃</span><b>Free run</b><small id="keysSub">Jog on the spot</small></button>
     </div>
     <div class="chips" id="durChips"></div>
+    <div class="chips onlyDesk" id="ctlChips"></div>
     <div class="tools">
       <button class="tool" id="bScreen">📺 Big screen</button>
       <button class="tool onlyTouch" id="bJoinOpen">🔗 Join a screen</button>
@@ -472,6 +477,8 @@ body.touch .onlyDesk{display:none}
 </div>
 <div id="toasts"></div>
 
+<section id="camLoad" class="ov hide"><div class="card panel"><h2>📷 Camera</h2><p id="camLoadT">Starting…</p><p style="font-size:13px;color:var(--mute)">Body tracking runs on this computer. The video never leaves it.</p></div></section>
+
 <section id="calib" class="ov hide">
   <div class="card panel">
     <h2>Get ready</h2>
@@ -529,6 +536,6 @@ body.touch .onlyDesk{display:none}
   <div style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.45">Hold the phone at your chest and jog on the spot. Lean to switch lanes, hop to jump. The buttons work too.</div>
 </section>
 
-<script type="module" src="js/main.js?v=25"></script>
+<script type="module" src="js/main.js?v=26"></script>
 </body>
 </html>

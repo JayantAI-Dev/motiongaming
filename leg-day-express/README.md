@@ -55,3 +55,13 @@ Open 🏃 Runner on the home screen to type your own name and pick a male or fem
 
 The phone first tries a direct WebRTC link (PeerJS). If that doesn't open within a few seconds, for example because the phone is on mobile data or the Wi-Fi keeps devices apart, it also tries a backup link through a free public MQTT broker (`js/relay.js`, broker.emqx.io, then broker.hivemq.com). Only the room code, steps and button presses go over it. For testing: `?peer=host:port` points at a local PeerJS server and `?relay=ws://host:port` at a local MQTT broker.
 
+## Camera mode (computers)
+
+On a computer, "Play with: 📷 Camera" (the default) lets you jog on the spot in front of the webcam. MediaPipe Pose Landmarker (lite model, vendored in `vendor/mediapipe/`, Apache 2.0) runs on the device; the video never leaves it. `js/camera.js`:
+- steps: peaks in the height difference between the two legs (knees + ankles), against the player's own range, so both high knees and heel flicks count
+- lanes: where you stand relative to where you started (a side-step of about a shoulder width moves one lane)
+- jump: hips rise (hop); duck: shoulders drop (squat)
+The countdown waits until the camera can see you down to the knees. Arrow keys still work. If there's no camera or access is blocked, it falls back to the keyboard.
+
+Module imports carry `?v=N`; bump it (index.html and every import) on each release.
+
