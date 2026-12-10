@@ -241,7 +241,7 @@ export function busFront() {
 
 export function soft(colA = 'rgba(255,255,255,1)') {
   const [c, g] = cv(64, 64);
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, colA); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, colA); gr.addColorStop(1, colA.replace(/[\d.]+\)$/, '0)'));
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return tex(c, false);
 }
