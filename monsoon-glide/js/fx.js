@@ -122,3 +122,56 @@ export const LensShader = {
       gl_FragColor = vec4(col, 1.);
     }`,
 };
+
+// Diwali fireworks: bursts of coloured sparks far ahead that fall and fade.
+export function makeFireworks(scene, glowTex, N = 2400) {
+  const pos = new Float32Array(N * 3).fill(-9999), col = new Float32Array(N * 3);
+  const vel = new Float32Array(N * 3), life = new Float32Array(N), base = new Float32Array(N * 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 4.5, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+  let head = 0, next = 0.5;
+  const c = new THREE.Color();
+  return {
+    set on(v) { pts.visible = v; if (!v) { life.fill(0); pos.fill(-9999); g.attributes.position.needsUpdate = true } },
+    get on() { return pts.visible },
+    update(dt, cam, onBurst) {
+      if (!pts.visible) return;
+      next -= dt;
+      if (next <= 0) {
+        next = 0.35 + Math.random() * 1.1;
+        const ahead = 170 + Math.random() * 330, side = (Math.random() - 0.5) * 520;
+        const cx = cam.x + side, cy = cam.y + 25 + Math.random() * 90, cz = cam.z - ahead;
+        const n = 140 + Math.floor(Math.random() * 120), sp = 22 + Math.random() * 22;
+        const kind = Math.random();
+        c.setHSL(Math.random(), 1, 0.6);
+        const c2 = new THREE.Color().setHSL(Math.random(), 1, 0.65);
+        for (let i = 0; i < n; i++) {
+          const k = head; head = (head + 1) % N;
+          // even spread on a sphere; some bursts are rings
+          let u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2;
+          if (kind < 0.25) u = (Math.random() - 0.5) * 0.15;
+          const r = Math.sqrt(1 - u * u), s = sp * (0.85 + Math.random() * 0.3);
+          vel[k * 3] = r * Math.cos(a) * s; vel[k * 3 + 1] = u * s; vel[k * 3 + 2] = r * Math.sin(a) * s;
+          pos[k * 3] = cx; pos[k * 3 + 1] = cy; pos[k * 3 + 2] = cz;
+          life[k] = 1.6 + Math.random() * 0.9;
+          const cc = (kind > 0.6 && i % 2) ? c2 : c;
+          base[k * 3] = cc.r * 2.4; base[k * 3 + 1] = cc.g * 2.4; base[k * 3 + 2] = cc.b * 2.4;
+        }
+        if (onBurst) onBurst(Math.hypot(ahead, side));
+      }
+      for (let k = 0; k < N; k++) {
+        if (life[k] <= 0) continue;
+        life[k] -= dt;
+        const i = k * 3, drag = Math.exp(-dt * 1.6);
+        vel[i] *= drag; vel[i + 1] = vel[i + 1] * drag - 9 * dt; vel[i + 2] *= drag;
+        pos[i] += vel[i] * dt; pos[i + 1] += vel[i + 1] * dt; pos[i + 2] += vel[i + 2] * dt;
+        const f = Math.max(0, Math.min(1, life[k] / 1.2)) * (0.75 + 0.25 * Math.random());
+        col[i] = base[i] * f; col[i + 1] = base[i + 1] * f; col[i + 2] = base[i + 2] * f;
+        if (life[k] <= 0) pos[i + 1] = -9999;
+      }
+      g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+    },
+  };
+}

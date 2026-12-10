@@ -5,10 +5,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { makeSky, makeSkyline, SKY } from './sky.js';
-import { makeCity } from './city.js';
+import { makeSky, makeSkyline, SKY, SKYU } from './sky.js';
+import { makeCity, glowTexture } from './city.js';
+import { THEMES, skies } from './themes.js';
 import { setPathSeed, pathX, pathY } from './path.js';
-import { makeRain, makeBolt, LensShader } from './fx.js';
+import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider } from './glider.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
 import { audio } from './audio.js';
@@ -47,22 +48,47 @@ function runGame() {
   const sky = makeSky(); scene.add(sky.mesh);
   const skyline = makeSkyline(); scene.add(skyline.mesh);
 
-  // reflections for wet roofs, glass and the street come from the sky itself
-  {
-    const envScene = new THREE.Scene();
-    const s2 = makeSky(); s2.mesh.scale.setScalar(50); envScene.add(s2.mesh);
-    const pm = new THREE.PMREMGenerator(renderer);
-    scene.environment = pm.fromScene(envScene, 0.02, 0.1, 200).texture;
-    scene.environmentIntensity = 0.55;
-    pm.dispose();
+  // reflections for wet roofs, glass, the street and the sea come from the sky itself
+  const envScene = new THREE.Scene(); envScene.add(makeSky(50).mesh);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let envRT = null;
+  function rebuildEnv() {
+    const f = SKYU.uFlash.value; SKYU.uFlash.value = 0;
+    if (envRT) envRT.dispose();
+    envRT = pmrem.fromScene(envScene, 0.02, 0.1, 200);
+    scene.environment = envRT.texture; scene.environmentIntensity = 0.55;
+    SKYU.uFlash.value = f;
   }
   const hemi = new THREE.HemisphereLight(0x7a74b8, 0xc0683a, 0.75); scene.add(hemi);
   const dusk = new THREE.DirectionalLight(0xff9a6a, 1.1); dusk.position.set(30, 25, -100); scene.add(dusk); scene.add(dusk.target);
 
-  const city = makeCity(scene, { chunks: NCH, time, pixel: pr });
+  const litU = { value: 1 };
+  const city = makeCity(scene, { chunks: NCH, time, pixel: pr, lit: litU });
   const glider = makeGlider(); scene.add(glider.root); glider.trails.forEach(t => scene.add(t));
   const rain = makeRain([1800, 3200, 5000][Q]); scene.add(rain.mesh);
   const bolt = makeBolt(scene);
+  const fireworks = makeFireworks(scene, glowTexture(), [1200, 2000, 2800][Q]);
+  const FOG0 = [0.0058, 0.0048, 0.0042][Q];
+
+  // ---------- skies (themes)
+  let TH = THEMES[0], runSeed = 7;
+  function applyTheme(t, rebuild = true) {
+    TH = t;
+    SKY.zenith.set(t.zen); SKY.mid.set(t.mid); SKY.horizon.set(t.hor); SKY.glow.set(t.glow); SKY.fog.set(t.fog);
+    SKYU.uSunDir.value.set(...t.sun).normalize(); SKYU.uSunDisc.value = t.sunDisc;
+    SKYU.uStars.value = t.stars; SKYU.uMoon.value = t.moon; SKYU.uCloudAmt.value = t.clouds;
+    SKYU.uCloudDark.value.setRGB(...t.cloudDark); SKYU.uCloudLit.value = t.cloudLit;
+    scene.fog.density = FOG0 * t.fogMul;
+    renderer.toneMappingExposure = t.exposure;
+    hemi.color.set(t.hemiSky); hemi.groundColor.set(t.hemiGround);
+    dusk.color.set(t.light); dusk.intensity = t.lightI;
+    litU.value = t.lit; skyline.uni.uLit.value = t.lit; skyline.uni.uSea.value = t.sea;
+    fireworks.on = !!t.fireworks;
+    city.setTheme(t);
+    rebuildEnv();
+    audio.music(t.music);
+    if (rebuild) { city.reset(runSeed) }
+  }
 
   // ---------- post
   const composer = new EffectComposer(renderer);
@@ -90,7 +116,7 @@ function runGame() {
   const G = {
     phase: 'menu', pos: new THREE.Vector3(), yaw: 0, th: 0, bank: 0, v: 22, wet: 0, folds: 3,
     s: 0, lan: 0, pts: 0, combo: 0, comboT: 0, inv: 0, hitT: 0, upd: 0, dead: 0, why: '', near: new Set(), soakT: 0,
-    roll: 0, shake: 0, t: 0, runT: 0,
+    roll: 0, shake: 0, t: 0, runT: 0, steams: 0, maxCombo: 0, lastU: null, opened: [], chkT: 0,
   };
   const best = () => +(localStorage.getItem('mg-best') || 0);
   const bestDist = () => +(localStorage.getItem('mg-bestd') || 0);
@@ -108,10 +134,11 @@ function runGame() {
 
   function newRun() {
     const seed = (Math.random() * 1e6) | 0;
+    runSeed = seed;
     setPathSeed(seed);
     city.reset(seed);
     Object.assign(G, { yaw: 0, th: 0, bank: 0, v: 22, wet: 0, folds: 3, s: 0, lan: 0, pts: 0, combo: 0, comboT: 0, inv: 0, hitT: 0, upd: 0, dead: 0, why: '', soakT: 0, roll: 0, shake: 0, runT: 0 });
-    G.near.clear();
+    G.near.clear(); G.steams = 0; G.maxCombo = 0; G.lastU = null; G.opened = []; G.chkT = 0;
     G.pos.set(pathX(0), pathY(0), 0);
     glider.resetTrails(); drawFolds();
     placeCamera(true);
@@ -144,7 +171,7 @@ function runGame() {
     let sink = 1.0 + G.wet * 3.6 + (G.v < 14 ? (14 - G.v) * 0.6 : 0);
     // updraft
     const u = inUpdraft();
-    if (u) { G.upd = Math.min(1, G.upd + dt * 4) } else G.upd = Math.max(0, G.upd - dt * 2);
+    if (u) { G.upd = Math.min(1, G.upd + dt * 4); if (u !== G.lastU) { G.lastU = u; G.steams++ } } else G.upd = Math.max(0, G.upd - dt * 2);
     const lift = G.upd * 12;
     vel.copy(fwd).multiplyScalar(G.v); vel.y += lift - sink;
     G.pos.addScaledVector(vel, dt);
@@ -152,7 +179,7 @@ function runGame() {
 
     // the monsoon soaks the paper; chai steam dries it
     const rainAmt = rainLevel();
-    G.wet = clamp(G.wet + dt * (0.0105 + 0.006 * rainAmt + 0.004 * Math.min(1, G.s / 5000)) - G.upd * dt * 0.9, 0, 1);
+    G.wet = clamp(G.wet + dt * (0.0105 + 0.006 * rainAmt + 0.004 * Math.min(1, G.s / 5000)) * (0.7 + 0.3 * TH.rain) - G.upd * dt * 0.9, 0, 1);
     if (G.upd > 0.5 && G.wet < 0.02 && u && !u.told) { u.told = true; toast('Dry and warm ☕') }
     if (G.wet >= 1) G.soakT += dt; else G.soakT = 0;
 
@@ -168,6 +195,12 @@ function runGame() {
     G.comboT -= dt; if (G.comboT <= 0 && G.combo) { G.combo = 0; $('combo').classList.remove('on') }
     G.inv = Math.max(0, G.inv - dt);
     G.runT += dt;
+    // sky challenges
+    G.chkT -= dt;
+    if (G.chkT <= 0) {
+      G.chkT = 0.5;
+      for (const t of skies.check(runStats())) { G.opened.push(t); toast(`New sky unlocked: ${t.name} ✦`, 3); audio.page() }
+    }
   }
 
   function rainLevel() { return 0.55 + 0.45 * Math.sin(G.t * 0.045 + 1.3) * Math.sin(G.t * 0.017) }
@@ -215,7 +248,7 @@ function runGame() {
         }
       }
       for (const ln of ch.lanterns) if (!ln.taken && ln.pos.distanceTo(p) < 2.9) {
-        ln.taken = true; G.lan++; G.combo++; G.comboT = 3.2;
+        ln.taken = true; G.lan++; G.combo++; G.comboT = 3.2; G.maxCombo = Math.max(G.maxCombo, G.combo);
         const mult = 1 + Math.floor(G.combo / 5);
         G.pts += 25 * mult; G.wet = Math.max(0, G.wet - 0.005);
         audio.chime(G.combo);
@@ -271,8 +304,15 @@ function runGame() {
     if (navigator.vibrate && src !== 'remote') try { navigator.vibrate(200) } catch (e) {}
     if (room) room.emit('buzz', { big: 1 });
   }
+  function runStats() { return { dist: Math.floor(G.s), lan: G.lan, combo: G.maxCombo, steam: G.steams } }
   function gameOver() {
     G.phase = 'over';
+    for (const t of skies.check(runStats())) G.opened.push(t);
+    let skyMsg = '';
+    if (G.opened.length) skyMsg = `<b>New sky unlocked: ${G.opened.map(t => t.name).join(', ')}!</b> Pick it from the menu.`;
+    else { const nx = THEMES.find(t => !skies.isOpen(t.id)); if (nx) skyMsg = `Next sky, <b>${nx.name}</b>: ${nx.goal.text.toLowerCase()} (best ${skies.best(nx.goal.stat).toLocaleString()} / ${nx.goal.n.toLocaleString()}).` }
+    $('overSky').innerHTML = skyMsg;
+    drawSkies();
     const dist = Math.floor(G.s), score = G.pts + dist;
     const nb = score > best();
     if (nb) { localStorage.setItem('mg-best', score); }
@@ -367,25 +407,28 @@ function runGame() {
     // weather
     const rl = rainLevel();
     rain.uni.uCam.value.copy(camera.position); rain.uni.uTime.value = G.t; rain.uni.uVel.value.copy(vel.lengthSq() ? vel : fwd.set(0, 0, -20));
-    rain.uni.uAmt.value = 0.45 + 0.55 * rl;
+    rain.uni.uAmt.value = (0.45 + 0.55 * rl) * TH.rain;
     if (G.phase !== 'play') vel.set(Math.sin(G.yaw) * 20, 0, -Math.cos(G.yaw) * 20);
-    nextBolt -= dt; if (nextBolt <= 0) { nextBolt = 7 + Math.random() * 12 * (1.4 - rl); lightning() }
+    nextBolt -= dt; if (nextBolt <= 0) { nextBolt = (7 + Math.random() * 12 * (1.4 - rl)) / Math.max(0.2, TH.lightning); if (TH.lightning) lightning() }
+    fireworks.update(dt, camera.position, d => audio.firework(1 + d / 300));
     flash = Math.max(0, flash - dt * 4);
     flashSeq = flashSeq.filter(([t0, v]) => { if (t0 <= 0) { flash = Math.max(flash, v); return false } return true }).map(([t0, v]) => [t0 - dt, v]);
     const fl = flash;
-    sky.uni.uFlash.value = fl; skyline.uni.uFlash.value = fl; rain.uni.uFlash.value = fl;
+    SKYU.uFlash.value = fl; skyline.uni.uFlash.value = fl; rain.uni.uFlash.value = fl;
     sky.uni.uTime.value = G.t; skyline.uni.uTime.value = G.t; sky.uni.uDrift.value = G.s * 0.1;
-    hemi.intensity = 0.75 + fl * 3.5;
+    hemi.intensity = TH.hemi + fl * 3.5;
     bolt.update(dt);
     sky.mesh.position.copy(camera.position); skyline.mesh.position.set(camera.position.x, -40, camera.position.z);
     dusk.position.copy(G.pos).add(_b.set(60, 50, -200)); dusk.target.position.copy(G.pos);
 
     // lens
     G.hitT = Math.max(0, G.hitT - dt * 1.8); G.shake = Math.max(0, G.shake - dt * 2.5);
-    lens.uniforms.uTime.value = G.t; lens.uniforms.uWet.value = 0.4 + 0.6 * rl; lens.uniforms.uHit.value = G.hitT; lens.uniforms.uDry.value = G.phase === 'play' ? Math.max(0, G.wet - 0.6) / 0.4 : 0;
+    lens.uniforms.uTime.value = G.t; lens.uniforms.uWet.value = (0.4 + 0.6 * rl) * Math.min(1, TH.rain * 1.5); lens.uniforms.uHit.value = G.hitT; lens.uniforms.uDry.value = G.phase === 'play' ? Math.max(0, G.wet - 0.6) / 0.4 : 0;
 
-    audio.mix({ speed: G.v, rain: rl, updraft: G.upd, playing: G.phase === 'play' });
+    audio.mix({ speed: G.v, rain: (0.45 + 0.55 * rl) * TH.rain, updraft: G.upd, playing: G.phase === 'play' });
     if (G.phase === 'play') hud(dt);
+    if (G.phase === 'ready' && src === 'tilt') readyTilt();
+    if (G.phase === 'play' && (src === 'tilt' || src === 'thumb')) { const i = readInput(0); $('steer').style.transform = `translate(-50%,${-i.pitch * 14}px) rotate(${i.bank * 35}deg)` }
     toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on');
     warnT -= dt; if (warnT <= 0) $('warn').classList.remove('on');
 
@@ -414,16 +457,25 @@ function runGame() {
   function toReady() {
     show('menu', false); show('over', false);
     if (src === 'keys' || src === 'remote') { launch(); return }
-    G.phase = 'ready'; show('ready', true);
+    G.phase = 'ready'; show('ready', true); readyT0 = performance.now();
     $('readyAlt').classList.toggle('hide', src !== 'tilt');
     $('readyPhone').classList.toggle('hide', src !== 'tilt');
+    $('tiltStat').classList.toggle('hide', src !== 'tilt');
     if (src === 'thumb') { $('readyT').textContent = 'Steer with your thumb'; $('readyP').textContent = 'Put a thumb anywhere and slide it: sideways to bank, up to climb, down to dive.' }
     else { $('readyT').textContent = 'Hold your phone sideways'; $('readyP').textContent = 'Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.' }
   }
   function launch() {
     audio.init();
     newRun();
-    if (src === 'tilt') tilt.recenter();
+    if (src === 'tilt') {
+      tilt.recenter();
+      // full screen and hold the current orientation so tilting the phone can't spin the screen (Android)
+      const el = document.documentElement;
+      if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock(screen.orientation.type).catch(() => {});
+      }).catch(() => {});
+    }
+    $('steer').classList.toggle('hide', !(src === 'tilt' || src === 'thumb'));
     G.phase = 'play';
     ['menu', 'over', 'ready', 'lobby', 'paused'].forEach(i => show(i, false)); show('hud', true);
     toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : 'Follow the lanterns', 2.6);
@@ -441,8 +493,7 @@ function runGame() {
     const ok = await tilt.start();
     src = ok ? 'tilt' : 'thumb';
     toReady();
-    // if no tilt readings arrive, fall back to thumb steering
-    if (ok) setTimeout(() => { if (!tilt.live() && G.phase === 'ready') { src = 'thumb'; toReady() } }, 1200);
+    if (!ok) $('readyP').textContent = 'Motion access was not allowed, so steer with your thumb: slide it sideways to bank, up to climb, down to dive. (On iPhone, close and reopen Safari to be asked again.)';
   };
   $('pickJoin').onclick = e => { if (e.target.closest('#joinRow')) return; $('joinRow').classList.remove('hide'); $('joinCode').focus() };
   const goJoin = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) { location.hash = 'join-' + c; location.reload() } };
@@ -456,8 +507,25 @@ function runGame() {
   $('againB').onclick = () => { if (src === 'keys' || src === 'remote') launch(); else toReady() };
   $('menuB').onclick = toMenu; $('pMenuB').onclick = toMenu;
   $('pauseB').onclick = () => pause(true); $('resumeB').onclick = () => pause(false);
-  $('muteB').onclick = () => { audio.setMuted(!audio.isMuted()); $('muteB').style.opacity = audio.isMuted() ? 0.45 : 1 };
-  $('muteB').style.opacity = audio.isMuted() ? 0.45 : 1;
+  const musicUI = () => { $('muteB').style.opacity = audio.isMusic() ? 1 : 0.4; $('musChk').checked = audio.isMusic() };
+  $('muteB').onclick = () => { audio.setMusic(!audio.isMusic()); musicUI(); toast(audio.isMusic() ? 'Music on' : 'Music off', 1) };
+  $('musChk').onchange = e => { audio.setMusic(e.target.checked); musicUI() };
+  musicUI();
+  // sky picker
+  function drawSkies() {
+    $('skies').innerHTML = THEMES.map(t => {
+      const open = skies.isOpen(t.id), p = skies.progress(t);
+      const sw = `background:linear-gradient(180deg,${t.swatch[0]},${t.swatch[1]} 55%,${t.swatch[2]})`;
+      return `<button class="sky${open ? '' : ' locked'}${t.id === TH.id ? ' sel' : ''}" data-id="${t.id}"><i style="${sw}">${open ? '' : '🔒'}</i><b>${t.name}</b>`
+        + (open ? `<span>${t.blurb}</span>` : `<span>${t.goal.text}</span><em><u style="width:${Math.round(p * 100)}%"></u></em><small>${skies.best(t.goal.stat).toLocaleString()} / ${t.goal.n.toLocaleString()}</small>`) + '</button>';
+    }).join('');
+  }
+  $('skies').addEventListener('click', e => {
+    const b = e.target.closest('.sky'); if (!b) return;
+    const t = THEMES.find(x => x.id === b.dataset.id);
+    if (!skies.isOpen(t.id)) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return }
+    skies.sel = t.id; applyTheme(t); drawSkies(); audio.init(); audio.music(t.music);
+  });
   $('invChk').checked = tilt.st.invert; $('invChk').onchange = e => tilt.setInvert(e.target.checked);
   addEventListener('keydown', e => {
     if (e.code === 'Escape' || e.code === 'KeyP') { if (G.phase === 'play') pause(true); else if (G.phase === 'paused') pause(false) }
@@ -466,6 +534,22 @@ function runGame() {
     if (e.code === 'KeyM') $('muteB').click();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true) });
+
+  // live tilt check on the launch screen, so you can see the sensors are working before you fly
+  let readyT0 = 0;
+  function readyTilt() {
+    const ph = $('readyPhone'), st = $('tiltStat');
+    if (tilt.live()) {
+      ph.style.animation = 'none';
+      ph.style.transform = `rotate(${clamp(tilt.st.roll, -45, 45)}deg)`;
+      st.textContent = `Tilt is working ✓ (${tilt.st.src === 'gyro' ? 'gyro' : 'accelerometer'}). Turn the phone and watch it move.`;
+      st.className = 'ok';
+    } else if (performance.now() - readyT0 > 1500) {
+      ph.style.animation = ''; ph.style.transform = '';
+      st.textContent = tilt.st.perm === 'denied' ? 'Motion access was not allowed. On iPhone, close Safari fully and open the game again to be asked, or steer with your thumb.' : 'No motion data from this browser. Apps like WhatsApp and Instagram block it: open the link in Chrome or Safari, or steer with your thumb.';
+      st.className = 'bad';
+    } else { st.textContent = 'Checking motion sensors…'; st.className = '' }
+  }
 
   // ---------- big screen room
   async function hostRoom() {
@@ -494,12 +578,12 @@ function runGame() {
   }
 
   // ---------- start
-  setPathSeed(7); city.reset(7);
+  setPathSeed(7); applyTheme(skies.theme(), false); city.reset(7); drawSkies();
   G.pos.set(pathX(0), pathY(0), 0); placeCamera(true);
   requestAnimationFrame(t => { last = t; loop(t) });
   setTimeout(() => { $('loading').classList.add('done'); show('menu', true) }, 150);
   if (hash === 'screen') hostRoom();
-  window.__mg = { G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s };
+  window.__mg = { G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s, applyTheme, THEMES, skies, tilt };
 }
 
 // ---------- phone as controller ----------

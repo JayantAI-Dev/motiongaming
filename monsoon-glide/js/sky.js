@@ -17,63 +17,84 @@ export const SKY = {
   fog: new THREE.Color('#3b2c48'),
 };
 
-export function makeSky() {
-  const uni = {
-    uTime: { value: 0 }, uFlash: { value: 0 }, uFlashDir: { value: new THREE.Vector3(0.3, 0.3, -1).normalize() },
-    uZen: { value: SKY.zenith }, uMid: { value: SKY.mid }, uHor: { value: SKY.horizon }, uGlow: { value: SKY.glow },
-    uFog: { value: SKY.fog }, uDrift: { value: 0 },
-  };
+// Shared sky settings; themes write into these.
+export const SKYU = {
+  uTime: { value: 0 }, uFlash: { value: 0 }, uFlashDir: { value: new THREE.Vector3(0.3, 0.3, -1).normalize() },
+  uZen: { value: SKY.zenith }, uMid: { value: SKY.mid }, uHor: { value: SKY.horizon }, uGlow: { value: SKY.glow },
+  uFog: { value: SKY.fog }, uDrift: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(0.15, -0.04, -1).normalize() }, uSunDisc: { value: 0 },
+  uStars: { value: 0 }, uMoon: { value: 0 }, uMoonDir: { value: new THREE.Vector3(-0.35, 0.32, -1).normalize() },
+  uCloudAmt: { value: 1 }, uCloudDark: { value: new THREE.Color(0.05, 0.05, 0.10) }, uCloudLit: { value: 0.55 },
+};
+
+export function makeSky(scale = 1800) {
+  const uni = SKYU;
   const mat = new THREE.ShaderMaterial({
     uniforms: uni, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }`,
     fragmentShader: NOISE + `
-      uniform float uTime,uFlash,uDrift; uniform vec3 uFlashDir,uZen,uMid,uHor,uGlow,uFog; varying vec3 vDir;
+      uniform float uTime,uFlash,uDrift,uSunDisc,uStars,uMoon,uCloudAmt,uCloudLit; uniform vec3 uFlashDir,uZen,uMid,uHor,uGlow,uFog,uSunDir,uMoonDir,uCloudDark; varying vec3 vDir;
       void main(){
         vec3 d = normalize(vDir);
         float y = d.y;
-        // sun sits just below the horizon straight ahead (-Z)
-        vec3 sun = normalize(vec3(0.15,-0.04,-1.));
+        vec3 sun = normalize(uSunDir);
         float sd = max(dot(d,sun),0.);
         vec3 col = mix(uHor, uMid, smoothstep(0.0,0.16,y));
         col = mix(col, uZen, smoothstep(0.18,0.75,y));
         col += uGlow*pow(sd,8.)*0.7 + uHor*pow(sd,2.)*0.15;
-        // below horizon: city haze
+        // stars
+        if (uStars > 0. && y > 0.) {
+          vec2 sp = vec2(atan(d.x,d.z)*120., d.y*190.);
+          vec2 id = floor(sp); vec2 f = fract(sp)-0.5;
+          float h = h21(id);
+          float star = step(0.985, h) * smoothstep(0.32, 0.0, length(f)) * (0.5+0.5*sin(uTime*(1.5+h*4.)+h*40.));
+          col += vec3(0.85,0.9,1.)*star*uStars*smoothstep(0.02,0.25,y)*1.6;
+          // a faint milky band
+          col += vec3(0.25,0.28,0.4)*uStars*0.12*smoothstep(0.35,0.,abs(d.x*0.6+d.y-0.55))*vn(sp*0.05);
+        }
+        // moon
+        if (uMoon > 0.) {
+          float md = dot(d, normalize(uMoonDir));
+          col += vec3(1.,0.97,0.88)*smoothstep(0.99955,0.9997,md)*2.2*uMoon;
+          col += vec3(0.45,0.5,0.7)*pow(max(md,0.),300.)*0.6*uMoon + vec3(0.2,0.25,0.4)*pow(max(md,0.),12.)*0.25*uMoon;
+        }
+        // visible sun disc for sunsets and dawns
+        if (uSunDisc > 0.) col += vec3(1.,0.85,0.6)*smoothstep(0.9993,0.9996,sd)*3.*uSunDisc + uGlow*pow(sd,60.)*0.8*uSunDisc;
         col = mix(col, uFog*1.1, smoothstep(0.02,-0.12,y));
-        // clouds on a dome
-        if (y > -0.05) {
+        if (y > -0.05 && uCloudAmt > 0.) {
           vec2 cp = d.xz/(y+0.18)*1.4 + vec2(uDrift*0.02, uDrift*0.05);
           float n = fbm(cp*1.1 + vec2(uTime*0.004,0.));
           float n2 = fbm(cp*3.1 - vec2(uTime*0.01,uTime*0.006));
-          float c = smoothstep(0.38,0.78, n*0.75+n2*0.35);
+          float c = smoothstep(0.38 + (1.-uCloudAmt)*0.3, 0.78 + (1.-uCloudAmt)*0.15, n*0.75+n2*0.35);
           float under = pow(sd,3.)*1.3 + 0.15;
-          vec3 cloudCol = mix(vec3(0.05,0.05,0.10), uHor*0.55, clamp(under*(1.-smoothstep(0.,0.5,y)),0.,1.));
+          vec3 cloudCol = mix(uCloudDark, uHor*uCloudLit, clamp(under*(1.-smoothstep(0.,0.5,y)),0.,1.));
           cloudCol += uGlow*pow(sd,10.)*0.6*(1.-n2);
-          // lightning lights the clouds
           float fl = uFlash * (0.35 + 1.4*pow(max(dot(d,uFlashDir),0.),5.));
           cloudCol += vec3(0.75,0.8,1.0)*fl*(0.5+n2);
           float fade = smoothstep(-0.05,0.12,y);
           col = mix(col, cloudCol, c*0.92*fade);
-          col += vec3(0.5,0.55,0.75)*uFlash*0.12;
         }
+        col += vec3(0.5,0.55,0.75)*uFlash*0.12;
         gl_FragColor = vec4(col,1.);
         #include <colorspace_fragment>
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
-  mesh.scale.setScalar(1800);
+  mesh.scale.setScalar(scale);
   mesh.frustumCulled = false; mesh.renderOrder = -10;
   return { mesh, uni };
 }
 
 // A tall ring of far-off towers drawn in a shader. It rides with the camera so it never ends.
 export function makeSkyline() {
-  const uni = { uFog: { value: SKY.fog }, uHor: { value: SKY.horizon }, uFlash: { value: 0 }, uTime: { value: 0 } };
+  const uni = { uFog: { value: SKY.fog }, uHor: { value: SKY.horizon }, uFlash: { value: 0 }, uTime: { value: 0 }, uSea: { value: 0 }, uLit: { value: 1 } };
   const mat = new THREE.ShaderMaterial({
     uniforms: uni, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
     vertexShader: `varying vec2 vUv; varying vec3 vDir; void main(){ vUv=uv; vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: NOISE + `
-      uniform vec3 uFog,uHor; uniform float uFlash,uTime; varying vec2 vUv; varying vec3 vDir;
+      uniform vec3 uFog,uHor; uniform float uFlash,uTime,uSea,uLit; varying vec2 vUv; varying vec3 vDir;
       void main(){
+        if (uSea > 0.5 && vDir.x > 0.12 + 0.25*smoothstep(-1.,0.,vDir.z)) discard;
         float x = vUv.x*170.;
         float col = floor(x);
         float h = 0.12 + 0.36*pow(h21(vec2(col,3.)),3.);
@@ -88,7 +109,7 @@ export function makeSkyline() {
         // tiny lit windows
         vec2 w = front ? vec2(x2*7., y*160.) : vec2(x*3., y*220.);
         vec2 wc = floor(w); vec2 wf = fract(w);
-        float lit = step(0.72, h21(wc + (front?17.:0.))) * step(0.25,wf.x)*step(wf.x,0.75)*step(0.3,wf.y)*step(wf.y,0.7);
+        float lit = step(1. - 0.28*uLit, h21(wc + (front?17.:0.))) * step(0.25,wf.x)*step(wf.x,0.75)*step(0.3,wf.y)*step(wf.y,0.7);
         vec3 wcol = mix(vec3(1.,0.72,0.4), vec3(0.75,0.9,1.), step(0.8,h21(wc+3.)));
         sil += wcol*lit*(front?0.55:0.35);
         // red aircraft lamps on the tallest
