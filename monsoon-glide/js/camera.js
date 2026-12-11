@@ -33,7 +33,26 @@ export function preloadTracker() {
   getModel().catch(() => {});
 }
 
+// One-euro filter: smooths hard when the hand is still (no jitter), barely at all when it moves fast (no lag)
+function oneEuro(minCut = 1.2, beta = 2.5, dCut = 1.0) {
+  let x = null, dx = 0, lt = 0;
+  const a = (cut, dt) => 1 / (1 + 1 / (2 * Math.PI * cut * dt));
+  return {
+    f(v, t) {
+      if (x == null) { x = v; lt = t; return v }
+      const dt = Math.max(1e-3, (t - lt) / 1000); lt = t;
+      const ad = a(dCut, dt); dx += ((v - x) / dt - dx) * ad;
+      x += (v - x) * a(minCut + beta * Math.abs(dx), dt);
+      return x;
+    },
+    reset() { x = null; dx = 0 },
+  };
+}
+// gentle near the middle for fine control, full strength at the ends
+const curve = v => Math.sign(v) * (0.45 * Math.abs(v) + 0.55 * v * v);
+
 export function makeCamera() {
+  const fRoll = oneEuro(), fPit = oneEuro();
   const st = { on: false, lastSeen: 0, cal: null, bank: 0, pitch: 0, hands: 0, err: '', invert: false, lean: 0, rise: 0 };
   let video = null, stream = null, landmarker = null, running = false, lastT = -1, lm = null;
   const preview = document.createElement('canvas'); preview.width = 240; preview.height = 180; preview.className = 'camPrev';
@@ -80,10 +99,14 @@ export function makeCamera() {
     }
     if (st.cal.roll == null) { st.cal.roll = roll; st.cal.pit = pit }
     const d = Math.atan2(Math.sin(roll - st.cal.roll), Math.cos(roll - st.cal.roll)); // the shortest turn, so pointing the fingers down doesn't jump
-    st.lean += (d / 0.5 - st.lean) * 0.35;
-    st.rise += ((pit - st.cal.pit) / 0.45 - st.rise) * 0.35;
-    st.bank = clamp(dz(st.lean, 0.1), -1, 1);
-    st.pitch = clamp(dz(st.rise, 0.1), -1, 1);
+    st.lean = fRoll.f(d / 0.45, t);                 // about 25 degrees of wrist roll = full turn
+    st.rise = fPit.f((pit - st.cal.pit) / 0.4, t);  // about 23 degrees of wrist bend = full climb or dive
+    // while you hold roughly level, "level" slowly follows your hand, so a tired wrist doesn't leave the glider turning
+    if (Math.abs(st.lean) < 0.12) st.cal.roll += Math.atan2(Math.sin(roll - st.cal.roll), Math.cos(roll - st.cal.roll)) * 0.01;
+    if (Math.abs(st.rise) < 0.12) st.cal.pit += (pit - st.cal.pit) * 0.01;
+    st.bank = clamp(curve(clamp(dz(st.lean, 0.08), -1, 1)), -1, 1);
+    st.pitch = clamp(curve(clamp(dz(st.rise, 0.1), -1, 1)), -1, 1);
+    st.held = { bank: st.bank, pitch: st.pitch, t };
   }
 
   function draw() {
@@ -152,10 +175,13 @@ export function makeCamera() {
     stop() { running = false; landmarker = null; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video = null; lm = null },
     live() { return st.on && now() - st.lastSeen < 800 && st.hands > 0 },
     // where you sit right now becomes level flight
-    recenter() { st.cal = null; st.lean = 0; st.rise = 0 },
+    recenter() { st.cal = null; st.lean = 0; st.rise = 0; fRoll.reset(); fPit.reset() },
     read() {
-      if (!this.live()) return { bank: 0, pitch: 0 };
-      return { bank: st.bank, pitch: st.invert ? -st.pitch : st.pitch };
+      // a dropped frame or two shouldn't jerk the glider: hold the last steering, then ease it out
+      const h = st.held, age = h ? now() - h.t : 1e9;
+      if (!st.on || age > 900) return { bank: 0, pitch: 0 };
+      const k = age < 250 ? 1 : Math.max(0, 1 - (age - 250) / 650);
+      return { bank: h.bank * k, pitch: (st.invert ? -h.pitch : h.pitch) * k };
     },
     // testing: feed landmarks with a timestamp
     feed(p, t = now(), w) { lm = p; analyse(p, t, w) },
