@@ -13,7 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
-import { makeCamera } from './camera.js?v=3';
+import { makeCamera, preloadTracker } from './camera.js?v=4';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -535,7 +535,7 @@ function runGame() {
   function toMenu() {
     if (G.phase === 'paused') audio.pause(false);
     G.phase = 'menu'; ['hud', 'over', 'ready', 'paused', 'lobby'].forEach(i => show(i, false)); show('menu', true);
-    if (cam.st.on) cam.stop(); camView('off');
+    cam.stop(); camView('off');
     if (room) { room.leave(); room = null }
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   }
@@ -604,10 +604,11 @@ function runGame() {
     const st = $('tiltStat');
     try { await cam.start(m => { st.textContent = m; st.className = '' }) }
     catch (e) {
-      console.warn(e);
+      console.warn(e); cam.stop();
+      if (G.phase !== 'ready') return; // left the launch screen while it loaded
       src = 'keys'; camView('off');
-      $('readyT').textContent = 'The camera is not available';
-      $('readyP').textContent = (e && e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it from the camera icon in the address bar, then pick camera again.' : 'No camera was found, or another app is using it.') + ' You can fly with the arrow keys or the mouse instead.';
+      $('readyT').textContent = e && e.name === 'Timeout' ? 'Hand tracking did not load' : 'The camera is not available';
+      $('readyP').textContent = (e && e.name === 'Timeout' ? 'Hand tracking took too long to load on this connection. Try again in a moment.' : e && e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it from the camera icon in the address bar, then pick camera again.' : 'No camera was found, or another app is using it.') + ' You can fly with the arrow keys or the mouse instead.';
       $('readyTap').textContent = 'Click to fly with keys'; show('readyCam', false); $('tiltStat').classList.add('hide');
     }
   };
@@ -618,10 +619,13 @@ function runGame() {
     if (cam.live()) {
       if (!camOkT) camOkT = performance.now();
       const i = cam.read();
-      $('readyGlider').style.transform = `translateY(${-i.pitch * 16}px) rotate(${i.bank * 35}deg)`;
+      // the practice glider flies around its little sky as your hands move
+      const box = $('camPlay'), w = box.clientWidth, h = box.clientHeight;
+      $('readyGlider').style.transform = `translate(${i.bank * w * 0.36}px,${-i.pitch * h * 0.34}px) rotate(${i.bank * 40}deg) scale(${1 + i.pitch * 0.12})`;
       st.textContent = cam.st.hands === 2 ? 'I can see both hands ✓ Tip them like a wheel and watch the glider.' : 'I can see one hand ✓ Move it around, or show both hands to steer like a wheel.';
       st.className = 'ok';
     } else { camOkT = 0; $('readyGlider').style.transform = ''; st.textContent = 'Looking for your hands… hold them up in front of the camera.'; st.className = 'bad' }
+    $('camPlay').classList.toggle('live', cam.live());
   }
   const readyGo = () => {
     if (src !== 'cam') { launch(); return }
@@ -761,6 +765,7 @@ function runGame() {
   G.pos.set(pathX(0), pathY(0), 0); placeCamera(true);
   requestAnimationFrame(t => { last = t; loop(t) });
   setTimeout(() => { $('loading').classList.add('done'); show('menu', true) }, 150);
+  if (!isTouch) setTimeout(preloadTracker, 2500);
   if (hash === 'screen') hostRoom();
   window.__mg = { terrainH, G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s, applyTheme, THEMES, skies, tilt, cam };
 }

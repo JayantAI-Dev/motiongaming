@@ -106,10 +106,15 @@ body.touch .onlyDesk{display:none}
 @keyframes wheel{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
 #readyCam{display:flex;align-items:center;justify-content:center;gap:22px;margin:0 auto 16px}
 #readyCam .camPrev{position:static;display:block;width:240px;height:180px}
-#readyGlider{width:90px;height:60px;transition:transform .08s linear}
+#camPlay{position:relative;width:240px;height:180px;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#2a2350,#6b3a5e 60%,#c06a5a);border:1px solid rgba(255,255,255,.18);display:grid;place-items:center;opacity:.55;transition:opacity .3s}
+#camPlay.live{opacity:1;border-color:var(--accent)}
+#camPlay span{position:absolute;left:10px;top:8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+#camPlay:before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed rgba(255,255,255,.22)}
+#readyGlider{width:80px;height:54px;transition:transform .1s linear;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
 .camPrev{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:168px;height:126px;border-radius:14px;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;display:none;pointer-events:none}
 .camPrev.show{display:block}
-@media (max-height:460px){#readyCam .camPrev{width:160px;height:120px}}
+@media (max-height:460px){#readyCam .camPrev,#camPlay{width:160px;height:120px}}
+@media (max-width:600px){#readyCam{gap:10px}#readyCam .camPrev,#camPlay{width:44vw;height:33vw}}
 #ready .tap{display:inline-block;font-weight:700;color:#062420;background:var(--accent);border-radius:999px;padding:12px 28px;font-size:18px}
 #ready .alt{display:block;margin-top:14px;font-size:14px;color:#d6ccda}
 #ready .alt button{background:none;border:0;color:var(--accent);text-decoration:underline;padding:4px}
@@ -280,7 +285,7 @@ body.touch .onlyDesk{display:none}
 
 <div id="ready" class="hide"><div class="in">
   <div class="phone" id="readyPhone"></div>
-  <div id="readyCam" class="hide"><svg id="readyGlider" viewBox="-60 -40 120 80"><path d="M0 -34 L52 26 L4 14 L0 30 L-4 14 L-52 26 Z" fill="rgba(246,239,228,.85)" stroke="#6fe3d4" stroke-width="3" stroke-linejoin="round"/></svg></div>
+  <div id="readyCam" class="hide"><div id="camPlay"><span>Practice sky</span><svg id="readyGlider" viewBox="-60 -40 120 80"><path d="M0 -34 L52 26 L4 14 L0 30 L-4 14 L-52 26 Z" fill="rgba(246,239,228,.85)" stroke="#6fe3d4" stroke-width="3" stroke-linejoin="round"/></svg></div></div>
   <h2 class="serif" id="readyT">Hold your phone sideways</h2>
   <p id="readyP">Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.</p>
   <div id="tiltStat"></div>
@@ -312,6 +317,6 @@ body.touch .onlyDesk{display:none}
   <div id="padBtns"><button class="big" id="padGo">Launch</button><button class="ghost" id="padCal">Recenter</button></div>
 </div>
 
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

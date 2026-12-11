@@ -7,6 +7,13 @@ const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 const now = () => performance.now();
 const base = new URL('../../leg-day-express/vendor/mediapipe/', import.meta.url).href;
 
+// fetch the tracker files early (while you're on the menu) so the camera starts fast
+let preloaded = false;
+export function preloadTracker() {
+  if (preloaded) return; preloaded = true;
+  for (const f of ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm', 'pose_landmarker_lite.task']) fetch(base + f).catch(() => {});
+}
+
 export function makeCamera() {
   const st = { on: false, lastSeen: 0, cal: null, bank: 0, pitch: 0, hands: 0, err: '', invert: false, lean: 0, rise: 0 };
   let video = null, stream = null, landmarker = null, running = false, lastT = -1, lm = null;
@@ -62,7 +69,8 @@ export function makeCamera() {
   function loop() {
     if (!running) return;
     requestAnimationFrame(loop);
-    if (!landmarker || !video || video.readyState < 2 || video.currentTime === lastT) return;
+    if (!landmarker) { draw(); return } // show the live picture while the tracker loads
+    if (!video || video.readyState < 2 || video.currentTime === lastT) return;
     lastT = video.currentTime;
     const t = now();
     try {
@@ -81,15 +89,23 @@ export function makeCamera() {
       onStatus('Asking for the camera…');
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
       video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play();
-      onStatus('Loading body tracking…');
-      const { FilesetResolver, PoseLandmarker } = await import(base + 'vision_bundle.mjs');
-      const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
-      const opts = d => ({ baseOptions: { modelAssetPath: base + 'pose_landmarker_lite.task', delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-      try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')) } catch (e) { landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')) }
-      st.on = true; running = true; loop();
+      running = true; loop();
+      const t0 = now(), tick = setInterval(() => onStatus(`Loading hand tracking… ${Math.round((now() - t0) / 1000)} s (only slow the first time)`), 1000);
+      onStatus('Loading hand tracking…');
+      try {
+        const load = (async () => {
+          const { FilesetResolver, PoseLandmarker } = await import(base + 'vision_bundle.mjs');
+          const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
+          const opts = d => ({ baseOptions: { modelAssetPath: base + 'pose_landmarker_lite.task', delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+          try { return await PoseLandmarker.createFromOptions(fs, opts('GPU')) } catch (e) { return await PoseLandmarker.createFromOptions(fs, opts('CPU')) }
+        })();
+        landmarker = await Promise.race([load, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('slow'), { name: 'Timeout' })), 60000))]);
+      } finally { clearInterval(tick) }
+      if (!running) return false;
+      st.on = true;
       return true;
     },
-    stop() { running = false; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video = null; lm = null },
+    stop() { running = false; landmarker = null; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video = null; lm = null },
     live() { return st.on && now() - st.lastSeen < 800 && st.hands > 0 },
     // where you sit right now becomes level flight
     recenter() { st.cal = null; st.lean = 0; st.rise = 0 },
