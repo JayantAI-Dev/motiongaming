@@ -90,16 +90,22 @@ export function makeCamera() {
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
       video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play();
       running = true; loop();
-      const t0 = now(), tick = setInterval(() => onStatus(`Loading hand tracking… ${Math.round((now() - t0) / 1000)} s (only slow the first time)`), 1000);
-      onStatus('Loading hand tracking…');
+      let stage = 'Loading hand tracking (1/3)';
+      const t0 = now(), tick = setInterval(() => onStatus(`${stage}… ${Math.round((now() - t0) / 1000)} s`), 1000);
+      onStatus(stage + '…');
+      const wait = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(why), { name: 'Timeout' })), ms))]);
       try {
         const load = (async () => {
           const { FilesetResolver, PoseLandmarker } = await import(base + 'vision_bundle.mjs');
+          stage = 'Loading hand tracking (2/3)';
           const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
           const opts = d => ({ baseOptions: { modelAssetPath: base + 'pose_landmarker_lite.task', delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-          try { return await PoseLandmarker.createFromOptions(fs, opts('GPU')) } catch (e) { return await PoseLandmarker.createFromOptions(fs, opts('CPU')) }
+          stage = 'Starting hand tracking (3/3)';
+          // the graphics-card tracker is fastest, but on some computers it never starts: give it 8 s, then use the processor
+          try { const l = await wait(PoseLandmarker.createFromOptions(fs, opts('GPU')), 8000, 'gpu'); st.delegate = 'GPU'; return l }
+          catch (e) { console.warn('camera: GPU tracker failed, using CPU', e); stage = 'Starting hand tracking (3/3, slower mode)'; st.delegate = 'CPU'; return await PoseLandmarker.createFromOptions(fs, opts('CPU')) }
         })();
-        landmarker = await Promise.race([load, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('slow'), { name: 'Timeout' })), 60000))]);
+        landmarker = await wait(load, 75000, 'slow');
       } finally { clearInterval(tick) }
       if (!running) return false;
       st.on = true;
