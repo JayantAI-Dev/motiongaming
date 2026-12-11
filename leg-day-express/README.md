@@ -35,7 +35,7 @@ Free run workouts: 3, 5 or 10 minutes (a crash costs time) or Endless (3 hearts)
 
 ## Fitness
 
-Steps are saved on the device that senses them (localStorage `b11-days`): a star every 500 steps (20 a day), a badge every 1,000 (10 badges, counted each time you earn them), 10,000 a day is the goal, a streak for days with 1,000+ steps, and a 7-day chart. Five runner outfits unlock with badges. Calories (0.04 kcal/step) and distance (0.75 m/step) are rough estimates.
+Steps are saved on the device that senses them (localStorage `b11-days`): the player picks a daily goal (3k to 15k presets or a custom number, `meta.goal`, default 10,000) and 20 stars fill it, a badge every 1,000 (10 badges, counted each time you earn them), a streak for days with 1,000+ steps, and a 7-day chart. Five runner outfits unlock with badges. Calories (0.04 kcal/step) and distance (0.75 m/step) are rough estimates.
 
 Browsers cannot count steps while the screen is off or the page is in the background, so the game keeps the screen awake while it runs.
 
@@ -43,9 +43,17 @@ Browsers cannot count steps while the screen is off or the page is in the backgr
 
 `js/world.js` street segments and districts, `js/tex.js` painted textures, `js/runner.js` the runner, `js/obstacles.js` obstacles/coins/power-ups and course rows, `js/motion.js` pedometer and gestures, `js/fitness.js` step log, `js/audio.js` tones and a beat that follows your cadence, `js/net.js` PeerJS room (prefix `busno11-v1-`). `?q=0/1/2` sets quality; `?peer=host:port` uses a local PeerJS server for testing.
 
-## Energy and snacks
+## Stamina and snacks
 
-Running drains an energy bar (a full bar lasts about 700 m; crashes cost a little). Below 30% the runner slows down, never to a stop. Snacks on the road refill it: 💧 water (+22), 🍌 banana (+32) and ⚡ glucose (+45 plus a 5-second speed rush). More snacks show up when you're tired.
+Running drains a stamina meter (a full bar lasts about 700 m at a jog, less when sprinting; crashes cost a little). The HUD shows the percentage and a state (Fresh, Warming up, Tired, Exhausted, Catching breath, Water break). As stamina drops the runner slumps, swings its arms less and slows down. Standing still refills it: the runner catches its breath, puts its hands on its knees when exhausted, then sips from a water bottle. In keyboard mode the runner takes a water break by itself when it runs out. Snacks on the road refill it: 💧 water (+22), 🍌 banana (+32), 🧃 electrolytes (+35 and slower tiring for 12 s) and ⚡ glucose (+45 plus a 5-second speed rush). More snacks show up when you're tired.
+
+## Jumping
+
+A jump peaks at about 2.2 m and lasts about 0.9 s. Barriers and pipes count as cleared above 62% of their height, and low blockers (carts, cows, cyclists) can be hopped over. Autos and buses still need a lane change.
+
+## Share card
+
+`js/share.js` draws a 1080×1350 card of today's steps, goal, km, kcal, streak and badges. On phones it opens the share sheet with the picture (WhatsApp and others); elsewhere it saves the picture and opens WhatsApp with the text. Buttons are on the results screen and in Your steps.
 
 ## Runner
 

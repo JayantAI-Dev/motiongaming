@@ -1,7 +1,7 @@
 // The runner: a jointed athlete with shaped (lathe-turned) limbs, cloth and skin materials,
 // and run, walk, jump, duck, stumble and fall poses. Built facing -z; the camera sits behind (+z).
 import * as THREE from 'three';
-import { soft } from './tex.js?v=28';
+import { soft } from './tex.js?v=29';
 
 export const OUTFITS = [
   { id: 'mint', name: 'Mint', shirt: '#22b07d', shorts: '#1f2a3a', band: '#f2f2f2', sole: '#22b07d', shoe: '#f4f4f2' },
@@ -122,6 +122,11 @@ export function createRunner(Q, opts = {}) {
     return { hip, knee: kn, ankle: an };
   };
   const A = { L: arm(-1), R: arm(1) }, G = { L: leg(-1), R: leg(1) };
+  // water bottle for breaks, held in the right hand
+  const bottle = new THREE.Group(); bottle.visible = false; A.R.wr.add(bottle);
+  { const pl = new THREE.MeshStandardMaterial({ color: '#8fd3ff', roughness: 0.15, transparent: true, opacity: 0.85 }), capM = std('#1f6fd0', 0.4);
+    mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.17, 12), pl, 0, 0, 0, bottle); mesh(new THREE.CylinderGeometry(0.018, 0.032, 0.04, 12), pl, 0, 0.105, 0, bottle); mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.03, 10), capM, 0, 0.14, 0, bottle);
+    bottle.position.set(0, -0.05, -0.02); bottle.rotation.x = -1.2 }
 
   // soft contact shadow so the runner sits on the road even without shadow maps
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: soft('rgba(0,0,0,0.5)'), transparent: true, depthWrite: false }));
@@ -132,6 +137,7 @@ export function createRunner(Q, opts = {}) {
   const lerp = (a, b, t) => a + (b - a) * t;
   let ph = Math.random() * 6, duckW = 0, airW = 0, fallW = 0, flash = 0;
   const armW = { L: 0, R: 0 }, armA = { L: 0, R: 0 };
+  let tiredW = 0, kneesW = 0, drinkW = 0, restW = 0;
   function pose(o) {
     // o: {speed, y, air, duck, dt, lean (-1..1), stumble (0..1), fall (0..1), fallDir (-1 back, 1 forward)}
     const dt = o.dt;
@@ -142,6 +148,11 @@ export function createRunner(Q, opts = {}) {
     duckW = lerp(duckW, o.duck ? 1 : 0, 1 - Math.exp(-dt * 16));
     fallW = lerp(fallW, o.fall || 0, 1 - Math.exp(-dt * 12));
     const amp = walk * (1 - fallW);
+    // stamina: o.tired 0..1 slumps the runner; o.rest = 'breathe' | 'knees' | 'drink' while standing
+    const ke = 1 - Math.exp(-dt * 5);
+    tiredW = lerp(tiredW, o.tired || 0, 1 - Math.exp(-dt * 2)); kneesW = lerp(kneesW, o.rest === 'knees' ? 1 : 0, ke);
+    drinkW = lerp(drinkW, o.rest === 'drink' ? 1 : 0, ke); restW = lerp(restW, o.rest ? 1 : 0, ke);
+    const now = performance.now() / 1000, breath = Math.sin(now * (2.2 + 3.5 * Math.max(tiredW, kneesW)));
     for (const [k, sg] of [['L', 1], ['R', -1]]) {
       const p = ph + (sg > 0 ? 0 : Math.PI);
       const s = Math.sin(p), c = Math.cos(p);
@@ -156,12 +167,24 @@ export function createRunner(Q, opts = {}) {
       G[k].hip.rotation.x = hip; G[k].knee.rotation.x = knee; G[k].ankle.rotation.x = ank;
       G[k].hip.rotation.z = (k === 'L' ? -1 : 1) * (0.02 + fallW * 0.25);
       // arms swing opposite the leg on the same side, elbows bent near 90 degrees
-      let arm = (-s * (0.3 + 0.55 * run) + 0.08) * amp;
+      let arm = (-s * (0.3 + 0.55 * run) * (1 - 0.4 * tiredW) + 0.08) * amp;
       arm = lerp(arm, 2.5 - sg * 0.25, airW * 0.9); arm = lerp(arm, 0.6 - s * 0.25, duckW); arm = lerp(arm, 1.6 + sg * 0.6, fallW);
       A[k].sh.rotation.x = arm; A[k].sh.rotation.z = (k === 'L' ? -1 : 1) * (0.08 + airW * 0.3 + fallW * 0.6);
       A[k].el.rotation.x = lerp(lerp(0.25, 1.55 + s * 0.15 * run, walk), 0.4, Math.max(airW * 0.6, fallW));
       A[k].wr.rotation.x = 0.15;
+      // hands on knees, catching breath
+      if (kneesW > 0.01) {
+        G[k].hip.rotation.x = lerp(G[k].hip.rotation.x, 0.5, kneesW); G[k].knee.rotation.x = lerp(G[k].knee.rotation.x, -0.6, kneesW); G[k].ankle.rotation.x = lerp(G[k].ankle.rotation.x, 0.12, kneesW);
+        A[k].sh.rotation.x = lerp(A[k].sh.rotation.x, 1.2 + breath * 0.04, kneesW); A[k].sh.rotation.z = lerp(A[k].sh.rotation.z, (k === 'L' ? 1 : -1) * 0.12, kneesW); A[k].el.rotation.x = lerp(A[k].el.rotation.x, 0.15, kneesW);
+      }
+      // water break: right hand brings the bottle up, left hand rests on the hip
+      if (drinkW > 0.01) {
+        const sip = 0.5 + 0.5 * Math.sin(now * 1.3);
+        if (k === 'R') { A[k].sh.rotation.x = lerp(A[k].sh.rotation.x, 0.75 + sip * 0.45, drinkW); A[k].sh.rotation.z = lerp(A[k].sh.rotation.z, -0.2, drinkW); A[k].el.rotation.x = lerp(A[k].el.rotation.x, 2.1 + sip * 0.2, drinkW); A[k].wr.rotation.x = lerp(0.15, 0.4, drinkW) }
+        else { A[k].sh.rotation.x = lerp(A[k].sh.rotation.x, -0.15, drinkW); A[k].sh.rotation.z = lerp(A[k].sh.rotation.z, -0.55, drinkW); A[k].el.rotation.x = lerp(A[k].el.rotation.x, 1.7, drinkW) }
+      }
     }
+    bottle.visible = drinkW > 0.35;
     // copy the player's raised arms (camera mode): blend each arm toward the pose it sees
     for (const k of ['L', 'R']) {
       const a = o.arms && o.arms[k];
@@ -176,11 +199,12 @@ export function createRunner(Q, opts = {}) {
     }
     // body bob: highest in the flight phase, twice per stride
     const bob = Math.pow(Math.abs(Math.sin(ph)), 1.5) * 0.065 * amp * (0.4 + 0.6 * run);
-    body.position.y = bob + lerp(0, -0.5, duckW) + Math.sin(performance.now() / 650) * 0.005 * (1 - walk);
+    body.position.y = bob + lerp(0, -0.5, duckW) + Math.sin(performance.now() / 650) * 0.005 * (1 - walk) - kneesW * 0.1 + breath * 0.006 * restW;
     pelvis.rotation.y = -Math.sin(ph) * 0.12 * amp; pelvis.rotation.z = Math.cos(ph * 2) * 0.03 * amp;
     torso.rotation.y = Math.sin(ph) * 0.2 * amp;
-    torso.rotation.x = -0.05 - 0.17 * run * (1 - fallW) + lerp(0, -0.6, duckW) - airW * 0.15 + (o.stumble || 0) * Math.sin(performance.now() / 70) * 0.18;
-    headJ.rotation.y = -Math.sin(ph) * 0.14 * amp; headJ.rotation.x = 0.06 + 0.15 * run + duckW * 0.5 - fallW * 0.3;
+    torso.rotation.x = -0.05 - 0.17 * run * (1 - fallW) + lerp(0, -0.6, duckW) - airW * 0.15 + (o.stumble || 0) * Math.sin(performance.now() / 70) * 0.18
+      - 0.16 * tiredW * (1 - restW) + breath * 0.03 * Math.max(tiredW, restW) - kneesW * 0.85 + drinkW * 0.06;
+    headJ.rotation.y = -Math.sin(ph) * 0.14 * amp; headJ.rotation.x = 0.06 + 0.15 * run + duckW * 0.5 - fallW * 0.3 + 0.16 * tiredW * (1 - restW) - kneesW * 0.35 - drinkW * (0.2 + 0.2 * (0.5 + 0.5 * Math.sin(now * 1.3)));
     // falling: tip the whole body over the feet (backward after a crash, forward after a trip)
     const fd = o.fallDir || -1;
     body.rotation.x = -fd * fallW * 1.4;

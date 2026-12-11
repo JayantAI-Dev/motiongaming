@@ -1,6 +1,7 @@
 // Daily step log kept on this device: a star for every 500 steps, a badge for every 1,000, 10,000 a day is the goal.
 const KEY = 'b11-days', META = 'b11-meta';
-export const GOAL = 10000;
+export const GOAL = 10000; // default; the player picks their own (meta.goal)
+export const GOALS = [3000, 5000, 7500, 10000, 12000, 15000];
 export const BADGES = [
   { at: 1000, id: 'chai', name: 'Chai Break', icon: '☕' },
   { at: 2000, id: 'gully', name: 'Gully Runner', icon: '🏏' },
@@ -24,10 +25,14 @@ export function createFitness() {
   const save = () => { if (!dirty) return; dirty = false; try { localStorage.setItem(KEY, JSON.stringify(days)); localStorage.setItem(META, JSON.stringify(meta)) } catch (e) {} };
   setInterval(save, 3000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', save);
   const today = () => days[dayKey()] || 0;
+  const goal = () => Math.max(500, Math.min(50000, Math.round(meta.goal || GOAL)));
+  const starStep = () => goal() / 20;
   const api = {
     meta, days, save: () => { dirty = true; save() },
-    today,
-    stars: (s = today()) => Math.min(20, Math.floor(s / 500)),
+    today, goal,
+    setGoal(g) { meta.goal = Math.max(500, Math.min(50000, Math.round(g / 100) * 100)); dirty = true; save() },
+    // 20 stars fill your own daily goal
+    stars: (s = today()) => Math.min(20, Math.floor(s / starStep())),
     badgesToday: (s = today()) => BADGES.filter(b => s >= b.at),
     totalBadges: () => Object.values(meta.badges).reduce((a, b) => a + b, 0),
     // add steps; returns the stars and badges this crossed
@@ -35,9 +40,9 @@ export function createFitness() {
       const k = dayKey(), before = days[k] || 0, after = before + n;
       days[k] = after; dirty = true;
       const ev = [];
-      if (Math.floor(after / 500) > Math.floor(before / 500) && after <= GOAL + 499) ev.push({ type: 'star', n: Math.min(20, Math.floor(after / 500)) });
+      const st = starStep(); if (Math.floor(after / st) > Math.floor(before / st) && before < goal()) ev.push({ type: 'star', n: Math.min(20, Math.floor(after / st)) });
       for (const b of BADGES) if (before < b.at && after >= b.at) { meta.badges[b.id] = (meta.badges[b.id] || 0) + 1; ev.push({ type: 'badge', b }) }
-      if (before < GOAL && after >= GOAL) ev.push({ type: 'goal' });
+      if (before < goal() && after >= goal()) ev.push({ type: 'goal' });
       return ev;
     },
     week() {

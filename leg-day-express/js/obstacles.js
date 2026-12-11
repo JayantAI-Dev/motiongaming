@@ -1,9 +1,9 @@
 // Things on the road: hurdles to jump, banners to duck, carts, cows, wrong-side autos and the No. 11 bus
 // to dodge; coins and power-ups to collect. Distances are "metres run" (world z = -distance).
 import * as THREE from 'three';
-import * as T from './tex.js?v=28';
-import { LANES } from './world.js?v=28';
-import { createRunner } from './runner.js?v=28';
+import * as T from './tex.js?v=29';
+import { LANES } from './world.js?v=29';
+import { createRunner } from './runner.js?v=29';
 
 const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.75, metalness: 0 }, o));
 const lam = (o) => new THREE.MeshLambertMaterial(o);
@@ -167,8 +167,20 @@ function makeModels() {
     g.add(m(new THREE.BoxGeometry(0.42, 0.52, 0.12), [side, side, side, side, front, front], 0, 0.3, 0));
     return g;
   };
+  M.electro = () => {
+    // a sports-drink bottle: green liquid, white sports cap
+    const g = new THREE.Group();
+    const liquid = std({ color: '#36c98a', roughness: 0.25, metalness: 0 }), cap = std({ color: '#f4f4f0', roughness: 0.5 });
+    const label = lam({ map: snackLabel('ELECTRO', '#0f7a5c', '#ffffff') });
+    g.add(m(new THREE.CylinderGeometry(0.12, 0.12, 0.4, 18), liquid, 0, 0.2, 0));
+    g.add(m(new THREE.CylinderGeometry(0.124, 0.124, 0.17, 18), label, 0, 0.2, 0));
+    g.add(m(new THREE.CylinderGeometry(0.06, 0.12, 0.1, 18), liquid, 0, 0.45, 0));
+    g.add(m(new THREE.CylinderGeometry(0.06, 0.06, 0.07, 14), cap, 0, 0.53, 0));
+    g.add(m(new THREE.CylinderGeometry(0.025, 0.035, 0.06, 10), cap, 0, 0.59, 0));
+    return g;
+  };
   // snacks show a bit bigger than life so you can spot them at speed
-  for (const k of ['water', 'banana', 'glucose']) { const f = M[k]; M[k] = () => { const g = new THREE.Group(), in_ = f(); in_.scale.setScalar(1.6); g.add(in_); return g } }
+  for (const k of ['water', 'banana', 'electro', 'glucose']) { const f = M[k]; M[k] = () => { const g = new THREE.Group(), in_ = f(); in_.scale.setScalar(1.6); g.add(in_); return g } }
   M.arch = (label = 'FINISH') => {
     const g = new THREE.Group(); const red = lam({ color: '#c4261f' }), white = lam({ color: '#f3efe6' });
     for (const s of [-1, 1]) { g.add(m(new THREE.BoxGeometry(0.5, 5.2, 0.5), red, s * 4.5, 2.6, 0)); g.add(m(new THREE.BoxGeometry(0.62, 0.3, 0.62), white, s * 4.5, 0.15, 0)) }
@@ -201,15 +213,16 @@ export const POWERS = { magnet: { name: 'Magnet', dur: 10 }, x2: { name: 'Double
 
 // snacks that refill the energy bar
 export const SNACKS = {
-  water: { name: 'Water', icon: '💧', e: 22, msg: 'Sip sip. +22 energy' },
-  banana: { name: 'Banana', icon: '🍌', e: 32, msg: 'Potassium power. +32 energy' },
-  glucose: { name: 'Glucose', icon: '⚡', e: 45, rush: 5, msg: '+45 energy and a 5 s rush' },
+  water: { name: 'Water', icon: '💧', e: 22, msg: 'Sip sip. +22 stamina' },
+  banana: { name: 'Banana', icon: '🍌', e: 32, msg: 'Potassium power. +32 stamina' },
+  electro: { name: 'Electrolytes', icon: '🧃', e: 35, slow: 12, msg: '+35 stamina, and you tire slower for 12 s' },
+  glucose: { name: 'Glucose', icon: '⚡', e: 45, rush: 5, msg: '+45 stamina and a 5 s rush' },
 };
 
 const SPEC = {
   barrier: { len: 0.45, top: 1.05, kind: 'jump' }, pipe: { len: 1.0, top: 0.92, kind: 'jump' },
-  banner: { len: 0.35, bottom: 1.3, kind: 'duck' }, cart: { len: 2.3, kind: 'block' }, cow: { len: 1.4, kind: 'block' },
-  auto: { len: 2.6, kind: 'block' }, bus: { len: 11, kind: 'block' }, cyclist: { len: 1.6, kind: 'block' },
+  banner: { len: 0.35, bottom: 1.3, kind: 'duck' }, cart: { len: 2.3, top: 1.25, kind: 'block' }, cow: { len: 1.4, top: 1.45, kind: 'block' },
+  auto: { len: 2.6, kind: 'block' }, bus: { len: 11, kind: 'block' }, cyclist: { len: 1.6, top: 1.6, kind: 'block' },
 };
 
 export function createObstacles(scene, Q) {
@@ -282,7 +295,7 @@ export function createObstacles(scene, Q) {
   // a snack between rows: more of them when the runner is tired
   function snack(lane, d) {
     if (lane == null || R() > 0.16 + hunger * 0.34) return;
-    const r = R(); const k = r < 0.45 ? 'water' : r < 0.8 ? 'banana' : 'glucose';
+    const r = R(); const k = r < 0.35 ? 'water' : r < 0.63 ? 'banana' : r < 0.85 ? 'electro' : 'glucose';
     addItem(k, lane, d).snack = true;
   }
   // one row of the course at distance d, with difficulty f (0..1). Returns the gap to the next row.
