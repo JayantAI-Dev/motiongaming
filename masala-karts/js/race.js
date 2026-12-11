@@ -1,7 +1,7 @@
 // The race: kart physics (arcade), drifting and mini-turbos, ramps, AI drivers, items, laps and places.
 import * as THREE from 'three';
-import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=1';
-import { makeKart } from './kart.js?v=1';
+import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=2';
+import { makeKart } from './kart.js?v=2';
 
 export const ITEMS = {
   chilli: { name: 'Chilli Turbo', icon: '🌶️' },
@@ -42,6 +42,7 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
     const s = N - 9 - i * 5.5, d = (i % 2 ? 3.6 : -3.6);
     const a = track.at(s);
     const model = makeKart(e.R, i + 1);
+    model.night = !!track.theme.night;
     scene.add(model.root); scene.add(model.blob);
     const k = {
       i, R: e.R, name: e.name || e.R.name, human: !!e.human, pid: e.pid ?? -1,
@@ -58,6 +59,10 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
 
   const R = { karts, LAPS, state: 'countdown', t: -4, finishedCount: 0, projectiles, slicks };
 
+  // precomputed: the sharpest bend in the next 50 m from every point (AI speed planning without per-frame work)
+  const curvAhead = new Float32Array(N);
+  for (let i = 0; i < N; i++) { let m = 0; for (let u = 6; u < 50; u += 3) m = Math.max(m, Math.abs(track.curv[(i + u) % N])); curvAhead[i] = m }
+  const hStat = { n: 0, best: 0, worst: 0 };
   const vmaxOf = k => (24.5 + k.R.spd * 3.5) * (k.human ? 1 : (0.9 + k.ai.skill * 0.09));
 
   function hit(k, big, by) {
@@ -238,14 +243,13 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
     const err = wrapAng(want - k.h);
     inp.steer = clamp(-err * 2.6, -1, 1);
     // speed for the bend ahead
-    let maxC = 0; for (let u = 6; u < 50; u += 6) maxC = Math.max(maxC, Math.abs(track.at(k.s + u).curv));
+    const maxC = curvAhead[Math.floor(k.s) % N];
     const vt = Math.min(60, Math.sqrt(32 / Math.max(maxC, 0.004)));
     inp.gas = sp < vt ? 1 : 0.3; inp.brake = sp > vt + 4 ? 0.6 : 0;
     inp.drift = 0;
     // rubber band: keep them near the humans
-    const humans = karts.filter(o => o.human);
-    if (humans.length) {
-      const best = Math.max(...humans.map(o => o.prog)), worst = Math.min(...humans.map(o => o.prog));
+    if (hStat.n) {
+      const best = hStat.best, worst = hStat.worst;
       const gapA = k.prog - best, gapB = k.prog - worst;
       a.skill = clamp((a.base ?? (a.base = a.skill)) + (gapA > 0.06 ? -0.35 : 0) + (gapB < -0.08 ? 0.6 : 0), 0, 1.2);
     }
@@ -265,6 +269,8 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
     R.t += dt;
     if (R.state === 'countdown' && R.t >= 0) { R.state = 'race'; for (const k of karts) { if (k.human && k.input.gas && k.gasEarly > 0.2 && k.gasEarly < 1.2) { k.boost = 1.1; k.boostLvl = 2; hooks.sfx && hooks.sfx('turbo2', k) } k.lapStart = 0 } }
     if (R.state === 'countdown') for (const k of karts) { if (k.human) k.gasEarly = k.input.gas ? k.gasEarly + dt : 0 }
+    hStat.n = 0; hStat.best = -1e9; hStat.worst = 1e9;
+    for (const k of karts) if (k.human) { hStat.n++; if (k.prog > hStat.best) hStat.best = k.prog; if (k.prog < hStat.worst) hStat.worst = k.prog }
     for (const k of karts) { if (!k.human || k.finished) ai(k, dt) }
     for (const k of karts) stepKart(k, dt);
     // kart vs kart
@@ -310,9 +316,8 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
       if (gone) { scene.remove(s.m); slicks.splice(i, 1) }
     }
     // places
-    const order = [...karts].sort((a, b) => (a.finished && b.finished) ? a.time - b.time : a.finished ? -1 : b.finished ? 1 : b.prog - a.prog);
+    const order = R.order || (R.order = karts.slice()); order.sort((a, b) => (a.finished && b.finished) ? a.time - b.time : a.finished ? -1 : b.finished ? 1 : b.prog - a.prog);
     order.forEach((k, i) => { k.place = i + 1 });
-    R.order = order;
     if (R.state === 'race' && karts.some(k => k.human) && karts.filter(k => k.human).every(k => k.finished)) { R.state = 'done'; R.doneT = R.t }
   }
 
@@ -340,12 +345,16 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
           if (Math.random() < 0.5) fx.dust(x, k.y, z, k.vx, k.vz, fx.COL.smoke, 0.8);
         }
       }
+      // tyre marks while drifting, braking hard or sliding sideways
+      const slide = Math.abs(k.vx * r.x + k.vz * r.z);
+      const marking = !k.air && !k.offroad && (k.drift || k.spin > 0 || slide > 3.5 || (k.input.brake && sp > 12));
+      for (const [j, sx] of [[0, -0.8], [1, 0.8]]) fx.skid.mark(k.i * 2 + j, k.x - f.x * 0.95 + r.x * sx, k.y, k.z - f.z * 0.95 + r.z * sx, marking);
       if (k.offroad && sp > 6 && !k.air && Math.random() < 0.6) fx.dust(k.x - f.x, k.y, k.z - f.z, k.vx, k.vz, track.theme.night ? fx.COL.smoke : fx.COL.dust, 1.2);
-      if (k.boost > 0) for (const sx of [-0.22, 0.22]) fx.flame(k.x - f.x * 1.75 + r.x * sx, k.y + 0.55, k.z - f.z * 1.75 + r.z * sx, -f.x * 6 + k.vx * 0.8, -f.z * 6 + k.vz * 0.8, k.boostLvl >= 2 ? fx.COL.pink : fx.COL.teal);
+      if (k.boost > 0) for (const sx of [-0.22, 0.22]) fx.flame(k.x - f.x * 1.75 + r.x * sx, k.y + 0.55, k.z - f.z * 1.75 + r.z * sx, -f.x * 6 + k.vx * 0.8, -f.z * 6 + k.vz * 0.8, k.boostLvl >= 2 ? fx.COL.pink : fx.COL.teal, 0.6);
     }
   }
 
   R.step = step; R.sync = sync; R.hit = hit; R.useItem = useItem;
-  R.dispose = () => { for (const k of karts) { scene.remove(k.model.root); scene.remove(k.model.blob) } for (const p of projectiles) scene.remove(p.m); for (const s of slicks) scene.remove(s.m) };
+  R.dispose = () => { fx.skid.clear(); for (const k of karts) { scene.remove(k.model.root); scene.remove(k.model.blob) } for (const p of projectiles) scene.remove(p.m); for (const s of slicks) scene.remove(s.m) };
   return R;
 }

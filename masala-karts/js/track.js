@@ -1,7 +1,7 @@
 // Tracks: a closed spline sampled every metre, the road and its curbs, walls, terrain,
 // scenery, item gems, boost pads, ramps and the start gantry.
 import * as THREE from 'three';
-import { clamp, lerp, smooth, rng, fbm, vnoise, merge, canvasTex, glowTex } from './util.js?v=1';
+import { clamp, lerp, smooth, rng, fbm, vnoise, merge, canvasTex, glowTex } from './util.js?v=2';
 
 export const TRACKS = [
   {
@@ -326,7 +326,7 @@ export function buildTrack(def, scene, renderer, opts = {}) {
   }
   const inst = (geo, mat, list, fn, shadow = true) => {
     const m = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach((p, i) => { fn(p, dummy, i); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix) });
+    list.forEach((p, i) => { dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); fn(p, dummy, i); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix) });
     m.castShadow = shadow; m.receiveShadow = true; group.add(m); return m;
   };
   const vcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
@@ -399,16 +399,18 @@ export function buildTrack(def, scene, renderer, opts = {}) {
     const s0 = N - 40, s1 = 45;
     const stand = new THREE.Group(); group.add(stand);
     const stepMat = new THREE.MeshStandardMaterial({ color: TH.night ? '#5a5f7a' : '#c9ced6', roughness: 0.8 });
-    const crowdList = [];
+    const crowdList = [], steps = [];
     for (let s = s0; s < N + s1; s += 4) {
       const a = at(s), ang = Math.atan2(a.tx, a.tz);
       for (let row = 0; row < 7; row++) {
         const d = side * (WALL + 3 + row * 1.6);
-        const st = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8 + row * 0.8, 4.05), stepMat);
-        st.position.set(a.x + a.nx * d, a.y + (0.8 + row * 0.8) / 2 - 0.3, a.z + a.nz * d); st.rotation.y = ang; st.receiveShadow = true; stand.add(st);
+        steps.push({ x: a.x + a.nx * d, y: a.y - 0.3, z: a.z + a.nz * d, h: 0.8 + row * 0.8, ang });
         for (let c = 0; c < 3; c++) if (R() < 0.85) crowdList.push({ x: a.x + a.nx * d + a.tx * (c - 1) * 1.3, y: a.y + 0.8 + row * 0.8 - 0.3, z: a.z + a.nz * d + a.tz * (c - 1) * 1.3, ang });
       }
     }
+    // all the stand's steps in one draw call
+    const stepGeo = new THREE.BoxGeometry(1.6, 1, 4.05); stepGeo.translate(0, 0.5, 0);
+    inst(stepGeo, stepMat, steps, (p, o) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.ang, 0); o.scale.set(1, p.h, 1) }, false);
     // roof
     const a = at(0), ang = Math.atan2(a.tx, a.tz);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(14, 0.4, 90), new THREE.MeshStandardMaterial({ color: TH.night ? '#7b4dff' : '#2b6fd6', roughness: 0.5 }));
@@ -458,16 +460,18 @@ export function buildTrack(def, scene, renderer, opts = {}) {
     const spots = [];
     for (let k = 0; k < (TH.night ? 26 : 12); k++) spots.push((k + 0.5) / (TH.night ? 26 : 12) * N);
     const poleMat = new THREE.MeshStandardMaterial({ color: '#3a3a44', roughness: 0.5, metalness: 0.5 });
-    const poleGeo = new THREE.CylinderGeometry(0.12, 0.15, 7.5, 6); poleGeo.translate(0, 3.75, 0);
+    const poleGeo = new THREE.CylinderGeometry(0.12, 0.15, 9, 6); poleGeo.translate(0, 4.5, 0);
+    const poles = [];
     for (const s of spots) {
       const A = point(s, -WALL - 0.6), B = point(s, WALL + 0.6);
-      for (const P of [A, B]) { const p = new THREE.Mesh(poleGeo, poleMat); p.position.copy(P); group.add(p) }
+      poles.push(A, B);
       const n = 22;
       for (let i = 0; i <= n; i++) {
-        const t = i / n, x = lerp(A.x, B.x, t), z = lerp(A.z, B.z, t), y = lerp(A.y, B.y, t) + 7.2 - Math.sin(t * Math.PI) * 1.4;
+        const t = i / n, x = lerp(A.x, B.x, t), z = lerp(A.z, B.z, t), y = lerp(A.y, B.y, t) + 8.7 - Math.sin(t * Math.PI) * 1.2;
         (TH.night ? bulbs : flags).push({ x, y, z, ang: Math.atan2(B.x - A.x, B.z - A.z), i });
       }
     }
+    inst(poleGeo, poleMat, poles, (p, o) => o.position.copy(p), false);
     if (flags.length) {
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute([-0.45, 0, 0, 0.45, 0, 0, 0, -0.9, 0], 3)); fg.computeVertexNormals();
       const fm = inst(fg, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }), flags, (p, o) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.ang + Math.PI / 2, 0) }, false);
@@ -480,6 +484,62 @@ export function buildTrack(def, scene, renderer, opts = {}) {
       bulbs.forEach((p, i) => bm.setColorAt(i, new THREE.Color(bc[i % bc.length]).multiplyScalar(2.2)));
     }
   }
+  // tyre stacks just outside the wall on the outside of every bend
+  {
+    const tyres = [];
+    for (let i = 0; i < N; i += 3) {
+      const c = curv[i]; if (Math.abs(c) < 1 / 70) continue;
+      // outside of the bend is the side the road turns away from
+      const a0 = at(i - 3), a1 = at(i + 3), turn = (a1.tx - a0.tx) * a0.nx + (a1.tz - a0.tz) * a0.nz;
+      const side = turn > 0 ? -1 : 1;
+      const P = point(i, side * (WALL + 0.75));
+      for (let h = 0; h < 4; h++) tyres.push({ x: P.x, y: P.y - 0.3 + h * 0.36, z: P.z, c: (Math.floor(i / 3) + h) % 3 });
+    }
+    const tg = new THREE.TorusGeometry(0.42, 0.17, 8, 16); tg.rotateX(Math.PI / 2); tg.translate(0, 0.17, 0);
+    const tm = inst(tg, new THREE.MeshStandardMaterial({ roughness: 0.85 }), tyres, (p, o) => o.position.set(p.x, p.y, p.z));
+    const tc = [new THREE.Color('#1c1c20'), new THREE.Color('#f2f2f2'), new THREE.Color(TH.night ? '#7b4dff' : '#d8323a')];
+    tyres.forEach((p, i) => tm.setColorAt(i, tc[p.c]));
+  }
+  // billboards on the straights: ads for the other games in this collection
+  {
+    const ads = [
+      ['MONSOON GLIDE', 'Fly a paper glider over the rain', '#16233f', '#6fe3d4'],
+      ['LEG DAY EXPRESS', 'Run the city with your legs', '#1f5fd1', '#ffd34d'],
+      ['RALLY CLUB', 'Your phone is the racket', '#0f3b2a', '#b6ff6a'],
+      ['LANTERN RUN', 'Keep the candle alive', '#1b1222', '#ffcf6a'],
+      ['CUTTING CHAI', 'Fuel for the fast lane · ₹10', '#5a2b18', '#ffe8c8'],
+      ['MASALA KARTS', 'Turn the wheel. Win the cup.', '#0b1424', '#3fe0c5'],
+    ];
+    const tex = ads.map(([t, sub, bg, fg]) => canvasTex(512, 192, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, bg); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = fg; g.fillRect(0, h - 12, w, 12);
+      g.font = '900 italic 64px system-ui,sans-serif'; g.textBaseline = 'middle'; g.fillStyle = fg; g.fillText(t, 26, h * 0.4, w - 52);
+      g.font = '600 28px system-ui,sans-serif'; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(sub, 28, h * 0.74, w - 56);
+    }, { aniso }));
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#2a2d35', roughness: 0.5, metalness: 0.6 });
+    let n = 0;
+    for (let i = 20; i < N; i += 9) {
+      if (Math.abs(curv[i]) > 1 / 300 || i % 90 > 9) continue;
+      const side = (n % 2) ? 1 : -1, a = at(i), P = point(i, side * (WALL + 4));
+      const g = new THREE.Group(); g.position.copy(P); g.rotation.y = Math.atan2(a.tx, a.tz) + (side > 0 ? -1 : 1) * Math.PI / 2 * 0.6 + (side > 0 ? Math.PI : 0); group.add(g);
+      const m = TH.night ? new THREE.MeshStandardMaterial({ map: tex[n % tex.length], emissiveMap: tex[n % tex.length], emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.5 }) : new THREE.MeshStandardMaterial({ map: tex[n % tex.length], roughness: 0.45 });
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), m); board.position.y = 4.6; g.add(board);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(9.3, 3.7, 0.25), frameMat); back.position.set(0, 4.6, -0.15); back.castShadow = true; g.add(back);
+      for (const x of [-3, 3]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3, 0.25), frameMat); leg.position.set(x, 1.5, -0.15); g.add(leg) }
+      n++;
+    }
+  }
+  // grass tufts on the verges (day track)
+  if (!TH.night && Q > 0) {
+    const tuftTex = canvasTex(64, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      for (let i = 0; i < 26; i++) { const x = 6 + Math.random() * 52, l = 24 + Math.random() * 36; g.strokeStyle = `rgba(${70 + Math.random() * 40 | 0},${120 + Math.random() * 50 | 0},${40 + Math.random() * 20 | 0},1)`; g.lineWidth = 2 + Math.random() * 2; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + (Math.random() - 0.5) * 10, h - l / 2, x + (Math.random() - 0.5) * 18, h - l); g.stroke() }
+    }, { aniso });
+    const tg = merge([[new THREE.PlaneGeometry(1.4, 0.9).translate(0, 0.45, 0)], [new THREE.PlaneGeometry(1.4, 0.9).translate(0, 0.45, 0).rotateY(Math.PI / 2)]]);
+    const tufts = scatter(Q === 2 ? 3500 : 1600, WALL + 1.5, 70, (x, z, y) => y > 0.5 && !(sea && z > maxZ + 20), 6);
+    inst(tg, new THREE.MeshStandardMaterial({ map: tuftTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), tufts, (p, o) => { o.position.set(p.x, p.y - 0.15, p.z); o.rotation.set(0, R() * 3, 0); o.scale.setScalar(0.7 + R() * 0.8) }, false);
+  }
+
   // night: street lamps along the walls with pools of light on the road
   if (TH.night) {
     const lampsL = [];
