@@ -1,17 +1,20 @@
-// Webcam steering for computers, with your hands only (your body can stay still).
-// MediaPipe Pose runs on this computer (the same vendored copy Leg Day Express uses); no video leaves it.
-//  - two hands: hold an invisible steering wheel. Tip it to turn, raise both hands to climb, lower them to dive.
-//  - one hand: it works like a joystick from where it started.
+// Webcam steering for computers with one palm, flown like a little plane.
+// MediaPipe Hand Landmarker runs on this computer (engine shared with Leg Day Express, hand model in ../vendor); no video leaves it.
+//  - hold your palm flat: the glider flies level
+//  - tilt the palm right or left: the glider banks and turns that way
+//  - move the palm up or down: the glider climbs or dives
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 const now = () => performance.now();
 const base = new URL('../../leg-day-express/vendor/mediapipe/', import.meta.url).href;
+const handModel = new URL('../vendor/mediapipe/hand_landmarker.task', import.meta.url).href;
 
 // fetch the tracker files early (while you're on the menu) so the camera starts fast
 let preloaded = false;
 export function preloadTracker() {
   if (preloaded) return; preloaded = true;
-  for (const f of ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm', 'pose_landmarker_lite.task']) fetch(base + f).catch(() => {});
+  for (const f of ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm']) fetch(base + f).catch(() => {});
+  fetch(handModel).catch(() => {});
 }
 
 export function makeCamera() {
@@ -20,34 +23,31 @@ export function makeCamera() {
   const preview = document.createElement('canvas'); preview.width = 240; preview.height = 180; preview.className = 'camPrev';
   const pg = preview.getContext('2d');
 
+  // angle of a line on screen as you see it (mirror view), folded so a line and its reverse read the same
+  const lineAng = (a, b, ar) => { let g = Math.atan2(b.y - a.y, -(b.x - a.x) * ar); if (g > Math.PI / 2) g -= Math.PI; if (g < -Math.PI / 2) g += Math.PI; return g };
+  const wrap = g => { while (g > Math.PI / 2) g -= Math.PI; while (g < -Math.PI / 2) g += Math.PI; return g };
+
+  // p: 21 hand points (0 wrist, 5 index knuckle, 9 middle knuckle, 17 little-finger knuckle, 12 middle tip)
   function analyse(p, t) {
-    const L = i => p[i];
-    const vis = i => (p[i].visibility ?? 1) > 0.5 && p[i].y > 0.01 && p[i].y < 0.99 && p[i].x > 0.01 && p[i].x < 0.99;
     const ar = (video && video.videoWidth / video.videoHeight) || 4 / 3;
-    // hands only: the wrists (15 = your left, 16 = your right; mirror view)
-    const hL = vis(15), hR = vis(16);
-    st.hands = (hL ? 1 : 0) + (hR ? 1 : 0);
-    if (!st.hands) return;
-    st.lastSeen = t;
-    // a size to measure against: shoulder width when the shoulders are in view, else a guess from the picture
-    const shW = vis(11) && vis(12) ? Math.max(0.05, Math.hypot((L(11).x - L(12).x) * ar, L(11).y - L(12).y)) : 0.3;
-    if (st.hands === 2) {
-      const mid = { x: (L(15).x + L(16).x) / 2, y: (L(15).y + L(16).y) / 2 };
-      if (!st.cal || st.cal.n !== 2) st.cal = { n: 2, y: mid.y, x: mid.x, w: shW };
-      // steering wheel: the line between your hands. Right hand lower = turn right.
-      const ang = Math.atan2(L(16).y - L(15).y, Math.max(0.02, Math.abs(L(15).x - L(16).x) * ar));
-      st.lean += (ang / 0.5 - st.lean) * 0.5;
-      // both hands higher than where you started = climb, lower = dive
-      st.rise += ((st.cal.y - mid.y) / st.cal.w - st.rise) * 0.5;
-    } else {
-      // one hand: it works like a joystick from where it started
-      const h = hL ? L(15) : L(16);
-      if (!st.cal || st.cal.n !== 1) st.cal = { n: 1, y: h.y, x: h.x, w: shW };
-      st.lean += (((1 - h.x) - (1 - st.cal.x)) * ar / st.cal.w / 0.6 - st.lean) * 0.5;
-      st.rise += ((st.cal.y - h.y) / st.cal.w - st.rise) * 0.5;
-    }
+    st.hands = 1; st.lastSeen = t;
+    const P = i => p[i];
+    const cx = (P(0).x + P(5).x + P(9).x + P(17).x) / 4, cy = (P(0).y + P(5).y + P(9).y + P(17).y) / 4;
+    const len = (a, b) => Math.hypot((P(b).x - P(a).x) * ar, P(b).y - P(a).y);
+    // the palm's long line on screen: wrist to fingers, or across the knuckles if that looks longer (palm pointing at the camera)
+    // (with some stickiness, so it doesn't flip back and forth)
+    const r = len(0, 9) / Math.max(0.01, len(5, 17));
+    const along = !st.cal ? r >= 1 : st.cal.along ? r > 0.7 : r > 1.4;
+    const ang = along ? lineAng(P(0), P(9), ar) : lineAng(P(5), P(17), ar);
+    const size = Math.max(0.04, len(0, 9));
+    if (!st.cal) st.cal = { y: cy, ang, along, w: size };
+    else if (st.cal.along !== along) { st.cal.ang = wrap(ang - st.lean * 0.45); st.cal.along = along } // keep the current tilt when the measuring line changes
+    // tilt: turning the palm clockwise (right side down) banks right
+    st.lean += (wrap(ang - st.cal.ang) / 0.45 - st.lean) * 0.35;
+    // height: palm higher than where it started = climb
+    st.rise += ((st.cal.y - cy) / st.cal.w - st.rise) * 0.35;
     st.bank = clamp(dz(st.lean, 0.1), -1, 1);
-    st.pitch = clamp(dz(st.rise / 0.45, 0.12), -1, 1);
+    st.pitch = clamp(dz(st.rise / 0.9, 0.1), -1, 1);
   }
 
   function draw() {
@@ -56,11 +56,10 @@ export function makeCamera() {
     if (video && video.readyState >= 2) pg.drawImage(video, 0, 0, w, h); else { pg.fillStyle = '#111'; pg.fillRect(0, 0, w, h) }
     if (lm) {
       pg.strokeStyle = '#6fe3d4'; pg.lineWidth = 3; pg.lineCap = 'round';
-      for (const [a, b] of [[11, 13], [13, 15], [12, 14], [14, 16], [15, 16]]) {
-        if ((lm[a].visibility ?? 1) < 0.5 || (lm[b].visibility ?? 1) < 0.5) continue;
+      for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]]) {
         pg.beginPath(); pg.moveTo(lm[a].x * w, lm[a].y * h); pg.lineTo(lm[b].x * w, lm[b].y * h); pg.stroke();
       }
-      // where "level" is: a faint line at the starting hand height
+      // where "level" is: a faint line at the starting palm height
       if (st.cal) { pg.strokeStyle = 'rgba(255,255,255,.35)'; pg.lineWidth = 1; pg.setLineDash([4, 4]); pg.beginPath(); pg.moveTo(0, st.cal.y * h); pg.lineTo(w, st.cal.y * h); pg.stroke(); pg.setLineDash([]) }
     }
     pg.restore();
@@ -76,7 +75,7 @@ export function makeCamera() {
     try {
       const r = landmarker.detectForVideo(video, t);
       lm = r.landmarks && r.landmarks[0] || null;
-      if (lm) analyse(lm, t);
+      if (lm) analyse(lm, t); else st.hands = 0;
     } catch (e) { st.err = String(e) }
     draw();
   }
@@ -96,14 +95,14 @@ export function makeCamera() {
       const wait = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(why), { name: 'Timeout' })), ms))]);
       try {
         const load = (async () => {
-          const { FilesetResolver, PoseLandmarker } = await import(base + 'vision_bundle.mjs');
+          const { FilesetResolver, HandLandmarker } = await import(base + 'vision_bundle.mjs');
           stage = 'Loading hand tracking (2/3)';
           const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
-          const opts = d => ({ baseOptions: { modelAssetPath: base + 'pose_landmarker_lite.task', delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+          const opts = d => ({ baseOptions: { modelAssetPath: handModel, delegate: d }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
           stage = 'Starting hand tracking (3/3)';
           // the graphics-card tracker is fastest, but on some computers it never starts: give it 8 s, then use the processor
-          try { const l = await wait(PoseLandmarker.createFromOptions(fs, opts('GPU')), 8000, 'gpu'); st.delegate = 'GPU'; return l }
-          catch (e) { console.warn('camera: GPU tracker failed, using CPU', e); stage = 'Starting hand tracking (3/3, slower mode)'; st.delegate = 'CPU'; return await PoseLandmarker.createFromOptions(fs, opts('CPU')) }
+          try { const l = await wait(HandLandmarker.createFromOptions(fs, opts('GPU')), 8000, 'gpu'); st.delegate = 'GPU'; return l }
+          catch (e) { console.warn('camera: GPU tracker failed, using CPU', e); stage = 'Starting hand tracking (3/3, slower mode)'; st.delegate = 'CPU'; return await HandLandmarker.createFromOptions(fs, opts('CPU')) }
         })();
         landmarker = await wait(load, 75000, 'slow');
       } finally { clearInterval(tick) }

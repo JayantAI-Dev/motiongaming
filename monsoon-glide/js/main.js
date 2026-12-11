@@ -13,7 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
-import { makeCamera, preloadTracker } from './camera.js?v=5';
+import { makeCamera, preloadTracker } from './camera.js?v=6';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -510,7 +510,7 @@ function runGame() {
     if (G.phase === 'play') hud(dt);
     if (G.phase === 'ready' && src === 'tilt') readyTilt();
     if (G.phase === 'ready' && src === 'cam') readyCam();
-    if (G.phase === 'play' && src === 'cam' && cam.st.on && !cam.live()) warn('Can\u2019t see your hands: hold them up in front of the camera');
+    if (G.phase === 'play' && src === 'cam' && cam.st.on && !cam.live()) warn('Can\u2019t see your palm: hold your hand up in front of the camera');
     if (G.phase === 'play' && (src === 'tilt' || src === 'thumb' || src === 'cam')) { const i = readInput(0); $('steer').style.transform = `translate(-50%,${-i.pitch * 14}px) rotate(${i.bank * 35}deg)` }
     toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on');
     if (banT > 0) { banT -= dt; if (banT <= 0) nextBanner() }
@@ -550,7 +550,7 @@ function runGame() {
     $('readyCam').classList.toggle('hide', src !== 'cam');
     $('readyTap').textContent = src === 'cam' ? 'Click or press Space to launch' : 'Tap to launch';
     camView(src === 'cam' ? 'ready' : 'off');
-    if (src === 'cam') { $('readyT').textContent = 'Steer with your hands'; $('readyP').innerHTML = 'Hold both hands up in front of the camera, like gripping a steering wheel.<br><b>Tip the wheel</b> to turn, <b>raise both hands</b> to climb, <b>lower them</b> to dive. Your body can stay still. One hand works too: move it like a joystick.' }
+    if (src === 'cam') { $('readyT').textContent = 'Fly with your palm'; $('readyP').innerHTML = 'Hold one hand up, palm flat, like a little plane. Keep it flat to fly level.<br><b>Tilt it right or left</b> to turn, <b>move it up</b> to climb, <b>move it down</b> to dive.' }
     else if (src === 'thumb') { $('readyT').textContent = 'Steer with your thumb'; $('readyP').textContent = 'Put a thumb anywhere and slide it: sideways to bank, up to climb, down to dive.' }
     else { $('readyT').textContent = 'Hold your phone sideways'; $('readyP').textContent = 'Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.' }
   }
@@ -570,7 +570,7 @@ function runGame() {
     tiltUI();
     G.phase = 'play';
     ['menu', 'over', 'ready', 'lobby', 'paused'].forEach(i => show(i, false)); show('hud', true);
-    toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : src === 'cam' ? 'Tip your hands to turn · raise to climb · lower to dive' : 'Follow the lanterns', 2.6);
+    toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : src === 'cam' ? 'Tilt your palm to turn · up to climb · down to dive' : 'Follow the lanterns', 2.6);
     setTimeout(() => { if (G.phase === 'play' && G.runT < 9) toast('Fly through the glowing warm air to dry your wings', 3) }, 6000);
     if (window.gtag) gtag('event', 'mg_start', { src });
   }
@@ -622,9 +622,9 @@ function runGame() {
       // the practice glider flies around its little sky as your hands move
       const box = $('camPlay'), w = box.clientWidth, h = box.clientHeight;
       $('readyGlider').style.transform = `translate(${i.bank * w * 0.36}px,${-i.pitch * h * 0.34}px) rotate(${i.bank * 40}deg) scale(${1 + i.pitch * 0.12})`;
-      st.textContent = cam.st.hands === 2 ? 'I can see both hands ✓ Tip them like a wheel and watch the glider.' : 'I can see one hand ✓ Move it around, or show both hands to steer like a wheel.';
+      st.textContent = 'I can see your palm ✓ Tilt it and move it up and down, and watch the glider.';
       st.className = 'ok';
-    } else { camOkT = 0; $('readyGlider').style.transform = ''; st.textContent = 'Looking for your hands… hold them up in front of the camera.'; st.className = 'bad' }
+    } else { camOkT = 0; $('readyGlider').style.transform = ''; st.textContent = 'Looking for your palm… hold one hand up in front of the camera.'; st.className = 'bad' }
     $('camPlay').classList.toggle('live', cam.live());
   }
   const readyGo = () => {
@@ -713,7 +713,7 @@ function runGame() {
     if ((e.code === 'Space' || e.code === 'Enter') && G.phase === 'over') { $('againB').click() }
     if (e.code === 'KeyK' && G.phase === 'lobby') { src = 'keys'; launch() }
     if ((e.code === 'Space' || e.code === 'Enter') && G.phase === 'ready' && src === 'cam') { e.preventDefault(); readyGo() }
-    if (e.code === 'KeyC' && G.phase === 'play' && src === 'cam') { cam.recenter(); toast('Level flight set to where your hands are now', 1.6) }
+    if (e.code === 'KeyC' && G.phase === 'play' && src === 'cam') { cam.recenter(); toast('Level flight set to how your palm is now', 1.6) }
     if (e.code === 'KeyM') $('muteB').click();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true) });
