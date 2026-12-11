@@ -1,6 +1,6 @@
 // Room link between the big screen and a phone, over PeerJS .
 // The screen hosts peer id PFX+code; phones connect to it. Messages: {t:'p',p:{...}} presence, {t:'e',topic,data} events.
-import { relayConnect } from './relay.js?v=1';
+import { relayConnect } from './relay.js?v=2';
 const PFX = 'masalakarts-v1-';
 const TOPIC = code => 'masalakarts/v1/' + code.toLowerCase() + '/';
 let peerLoad = null;

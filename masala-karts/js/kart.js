@@ -1,6 +1,6 @@
 // Karts and their drivers, built from primitives with glossy paint.
 import * as THREE from 'three';
-import { canvasTex, glowTex } from './util.js?v=1';
+import { canvasTex, glowTex } from './util.js?v=2';
 
 // Eight original racers. Stats: spd (top speed), acc (acceleration), han (handling); 0..1 nudges.
 export const RACERS = [
@@ -71,9 +71,44 @@ export function makeKart(R, num = 1) {
   const plate = new THREE.Mesh(new THREE.CircleGeometry(0.17, 24), new THREE.MeshStandardMaterial({ map: numTex, roughness: 0.5 }));
   plate.position.set(0, 0.66, 0.86); plate.rotation.x = -1.05; body.add(plate);
   // side pods with stripe
+  // shaped side fairings (side profile extruded sideways) with the racer's number on a panel
+  const podShape = new THREE.Shape();
+  podShape.moveTo(-0.62, 0); podShape.lineTo(0.5, 0); podShape.quadraticCurveTo(0.68, 0.02, 0.66, 0.12);
+  podShape.quadraticCurveTo(0.5, 0.3, 0.05, 0.32); podShape.lineTo(-0.5, 0.3); podShape.quadraticCurveTo(-0.66, 0.28, -0.62, 0);
+  const podGeo = new THREE.ExtrudeGeometry(podShape, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 3, curveSegments: 10 });
+  podGeo.rotateY(Math.PI / 2); podGeo.translate(-0.1, 0.27, 0);
+  const sideTex = canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = R.paint; g.fillRect(0, 0, w, h);
+    g.fillStyle = R.stripe; g.beginPath(); g.moveTo(0, h * 0.62); g.lineTo(w, h * 0.42); g.lineTo(w, h * 0.58); g.lineTo(0, h * 0.78); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(w * 0.36, h * 0.12, w * 0.28, h * 0.5, 12); g.fill();
+    g.fillStyle = '#111'; g.font = '900 56px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(num), w * 0.5, h * 0.39);
+  });
+  const sideMat = new THREE.MeshPhysicalMaterial({ map: sideTex, metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 });
+  { // map the side faces of the fairing to the decal
+    const pos = podGeo.attributes.position, uv = podGeo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 - pos.getZ(i) / 1.4, (pos.getY(i) - 0.22) / 0.42);
+  }
+  // the left one is a mirror image, so flip its decal back to read the right way
+  const podGeoL = podGeo.clone(); { const uv = podGeoL.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)) }
   for (const sx of [-1, 1]) {
-    const pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.9, 6, 14), paint2);
-    pod.rotation.x = Math.PI / 2; pod.position.set(sx * 0.7, 0.42, -0.25); pod.scale.set(1, 1, 0.8); body.add(pod);
+    const pod = new THREE.Mesh(sx < 0 ? podGeoL : podGeo, [sideMat, paint2]);
+    if (sx < 0) pod.scale.x = -1;
+    pod.position.set(sx * 0.74, 0, -0.22); body.add(pod);
+  }
+  // low front wing with end plates
+  const fw = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.28), paint2); fw.position.set(0, 0.2, 1.12); fw.rotation.x = -0.08; body.add(fw);
+  for (const sx of [-1, 1]) { const ep = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.32), paint); ep.position.set(sx * 0.75, 0.24, 1.12); body.add(ep) }
+  // roll hoop behind the seat
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 20, Math.PI), P.chrome); hoop.position.set(0, 0.92, -0.9); body.add(hoop);
+  // tail lights and headlights (they glow, and light up the night race)
+  const tailMat = new THREE.MeshStandardMaterial({ color: '#400', emissive: '#ff2b3a', emissiveIntensity: 1.6 });
+  for (const sx of [-0.42, 0.42]) { const tl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.03), tailMat); tl.position.set(sx, 0.62, -1.39); body.add(tl) }
+  const headMat = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff6e0', emissiveIntensity: 1.2 });
+  const heads = [];
+  for (const sx of [-0.3, 0.3]) {
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), headMat); hl.position.set(sx, 0.52, 1.02); body.add(hl);
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: P.glow, color: '#fff3d6', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    gl.position.set(sx, 0.52, 1.1); gl.scale.setScalar(0.9); body.add(gl); heads.push(gl);
   }
   // front bumper bar
   const bump = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 8, 24, Math.PI), P.chrome);
@@ -130,9 +165,13 @@ export function makeKart(R, num = 1) {
   const wheels = [], steerers = [];
   const mkWheel = (r, w) => {
     const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 28, 1, true), P.tire); tire.rotation.z = Math.PI / 2; spin.add(tire);
-    const tg = new THREE.TorusGeometry(r - 0.02, 0.05, 8, 28);
-    for (const sx of [-1, 1]) { const t = new THREE.Mesh(tg, P.tireSide); t.rotation.y = Math.PI / 2; t.position.x = sx * w / 2; spin.add(t) }
+    // a rounded tyre: lathe a soft square profile around the axle
+    const prof = []; const ri = r * 0.6;
+    for (let k = 0; k <= 12; k++) { const a = -Math.PI / 2 + k / 12 * Math.PI; prof.push(new THREE.Vector2(r - 0.06 + Math.cos(a) * 0.06 * 1.0, Math.sin(a) * w / 2 * 0.98)) }
+    prof.unshift(new THREE.Vector2(ri, -w / 2 * 0.9)); prof.push(new THREE.Vector2(ri, w / 2 * 0.9));
+    const tg = new THREE.LatheGeometry(prof, 30);
+    { const uv = tg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i)) }
+    const tire = new THREE.Mesh(tg, P.tire); tire.rotation.z = Math.PI / 2; spin.add(tire);
     const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, w * 1.02, 16), P.rim); rim.rotation.z = Math.PI / 2; spin.add(rim);
     const hub = new THREE.Mesh(new THREE.BoxGeometry(w * 1.06, r * 1.0, 0.06), P.metal); spin.add(hub);
     const hub2 = hub.clone(); hub2.rotation.x = Math.PI / 2; spin.add(hub2);
@@ -159,7 +198,7 @@ export function makeKart(R, num = 1) {
   shield.position.y = 0.7; shield.visible = false; root.add(shield);
 
   return {
-    root, body, wheels, steerers, exhausts, drv, head, arms, blob, shield, sw, paint,
+    root, body, wheels, steerers, exhausts, heads, drv, head, arms, blob, shield, sw, paint,
     // anim: speed m/s, steer -1..1, dt
     animate(speed, steer, dt, t, boost) {
       for (const w of wheels) w.rotation.x += speed * dt / 0.28;
@@ -170,6 +209,7 @@ export function makeKart(R, num = 1) {
       const on = boost > 0;
       exhausts.forEach((e, k) => { e.material.opacity = on ? 0.9 : 0.12 + Math.min(speed / 30, 1) * 0.1; e.scale.setScalar(on ? 0.9 + Math.sin(t * 50 + k) * 0.25 : 0.4); e.material.color.set(boost > 1.5 ? '#ff6ad5' : '#59f5ff') });
       if (shield.visible) shield.material.uniforms.uT.value = t;
+      if (this.night !== undefined) heads.forEach(h => h.material.opacity = this.night ? 0.85 : 0);
     },
   };
 }

@@ -66,6 +66,7 @@ body.touch .onlyDesk{display:none}
 .racer[disabled]{opacity:.3}
 @media (max-height:520px){.sheet{padding:8px}.sheet .card{padding:12px 14px}.sheet h2{font-size:19px}.sheet p{margin-bottom:8px;font-size:13px}.racers{gap:6px}.racer{padding:5px}.racer i{width:26px;height:26px;margin-bottom:3px}.racer b{font-size:13px}.racer small{font-size:10.5px}.go{padding:10px;margin-top:8px}}
 .go{display:block;width:100%;margin-top:14px;background:var(--accent);color:#04241f;border-radius:14px;padding:14px;font-weight:900;font-size:18px}
+.go:disabled{opacity:.4;cursor:default}
 .ghost{display:inline-block;margin-top:10px;color:var(--dim);text-decoration:underline;font-size:14px}
 
 /* lobby on the big screen */
@@ -155,6 +156,20 @@ body.padOn #topbar{bottom:max(26px,env(safe-area-inset-bottom))}
 @media (orientation:portrait){#ctrl .rot{display:block}}
 #ctrl .rot{display:none;color:var(--accent);font-size:14px;margin-top:6px}
 
+em.new{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--accent);color:#04241f;border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+.camCard{max-width:860px!important}
+.camRow{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:center}
+@media (max-width:700px){.camRow{grid-template-columns:1fr}}
+#camBox canvas{width:100%;aspect-ratio:4/3;border-radius:14px;display:block;background:#000}
+.camHow p{color:var(--dim);font-size:15px;line-height:1.45;margin:0 0 10px}
+.camHow b{color:var(--ink)}
+.camWheelRow{display:flex;gap:12px;align-items:center;margin-top:8px}
+#camWheel{width:54px;height:54px;border-radius:50%;border:7px solid #2a3a55;position:relative;flex:none}
+#camWheel::after{content:"";position:absolute;left:50%;top:-7px;width:6px;height:9px;margin-left:-3px;background:var(--accent);border-radius:2px}
+#camStat{color:var(--dim);font-size:14px}
+#camStat.ok{color:var(--accent)}
+#camStat.bad{color:var(--accent2)}
+canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 40px);transform:translateX(-50%) scaleX(1);width:176px;height:132px;border-radius:12px;border:2px solid rgba(255,255,255,.35);pointer-events:none;opacity:.92}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:40;color:var(--dim);font-size:17px;letter-spacing:.06em;transition:opacity .6s}
 #loading.done{opacity:0;pointer-events:none}
 #toast{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:rgba(10,20,36,.85);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:92vw}
@@ -174,6 +189,7 @@ body.padOn #topbar{bottom:max(26px,env(safe-area-inset-bottom))}
     <div class="btns">
       <button class="big primary" id="hScreen"><b>Big screen + phones</b><span>Open this on a TV or laptop. Each phone joins as a wheel. 1 to 4 players.</span></button>
       <button class="big onlyTouch" id="hSolo"><b>Play on this phone</b><span>Hold it sideways and tilt to steer.</span></button>
+      <button class="big onlyDesk" id="hCam"><b>Steer with your camera <em class="new">New</em></b><span>Hold your hands up like a steering wheel in front of the webcam.</span></button>
       <button class="big onlyDesk" id="hKeys"><b>Play here</b><span>Keyboard, 1 or 2 players split screen.</span></button>
       <div class="big onlyTouch"><b>Join a big screen</b><span>Type the code shown on the screen.</span>
         <div id="joinRow"><input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE"><button id="joinGo">Join</button></div></div>
@@ -205,6 +221,21 @@ body.padOn #topbar{bottom:max(26px,env(safe-area-inset-bottom))}
   <button class="ghost" data-close>Back</button>
 </div></div>
 
+<div id="camSheet" class="sheet hide"><div class="card camCard">
+  <h2>Steer with your camera</h2>
+  <div class="camRow">
+    <div id="camBox"></div>
+    <div class="camHow">
+      <p><b>Hold both hands up</b> as if you're gripping a steering wheel, about a forearm's length in front of you, then <b>turn the wheel</b>.</p>
+      <p><b>Make a fist</b> with either hand to <b>drift</b>. Open it to fire the turbo.</p>
+      <p>Items fire by themselves a second after you get one. One hand works too: tilt your knuckles.</p>
+      <div class="camWheelRow"><div id="camWheel"></div><span id="camStat">Starting…</span></div>
+    </div>
+  </div>
+  <button class="go" id="camGo" disabled>Race!</button>
+  <button class="ghost" id="camBack">Back</button>
+</div></div>
+
 <div id="lobby" class="hide">
   <div class="top">
     <div><div class="lab">Room code</div><div id="codeOut">····</div><div class="url" id="urlOut"></div></div>
@@ -212,7 +243,7 @@ body.padOn #topbar{bottom:max(26px,env(safe-area-inset-bottom))}
   </div>
   <div class="row">
     <div class="chips" id="lobbyTracks" style="margin:0"></div>
-    <div style="display:flex;gap:10px;align-items:center"><span class="url" id="lobbyHint">Waiting for phones…</span><button class="go" id="lobbyStart" disabled>Start race</button></div>
+    <div style="display:flex;gap:10px;align-items:center"><span class="url" id="lobbyHint">Waiting for phones…</span><button class="chip" id="lobbyCam">📷 Add a camera driver</button><button class="go" id="lobbyStart" disabled>Start race</button></div>
   </div>
 </div>
 
@@ -243,6 +274,6 @@ body.padOn #topbar{bottom:max(26px,env(safe-area-inset-bottom))}
 
 <div id="toast"></div>
 <div id="loading">Warming up the engines…</div>
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

@@ -4,14 +4,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { TRACKS, buildTrack } from './track.js?v=1';
-import { RACERS } from './kart.js?v=1';
-import { createRace, ITEMS } from './race.js?v=1';
-import { makeFx } from './fx.js?v=1';
-import { createAudio } from './audio.js?v=1';
-import { makeTilt } from './tilt.js?v=1';
-import { host, join, newCode } from './net.js?v=1';
-import { clamp, lerp, smooth, wrapAng } from './util.js?v=1';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { TRACKS, buildTrack } from './track.js?v=2';
+import { RACERS } from './kart.js?v=2';
+import { createRace, ITEMS } from './race.js?v=2';
+import { makeFx } from './fx.js?v=2';
+import { createAudio } from './audio.js?v=2';
+import { makeTilt } from './tilt.js?v=2';
+import { host, join, newCode } from './net.js?v=2';
+import { makeCamera, preloadTracker } from './camera.js?v=2';
+import { clamp, lerp, smooth, wrapAng } from './util.js?v=2';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && innerWidth < 1100);
@@ -181,13 +183,34 @@ function startGame(mode) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envRT = null;
 
-  const composer = new EffectComposer(renderer);
+  // multisampled HDR target so edges stay smooth through the post effects
+  const rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: Q >= 1 ? 4 : 0 });
+  const composer = new EffectComposer(renderer, rt);
   const multi = new MultiPass(scene); composer.addPass(multi);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.45, 0.88);
   bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.); texel = min(texel, vec4(64.));');
   bloom.materialHighPassFilter.needsUpdate = true;
   if (Q > 0) composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  // finishing touch per view: a little contrast and colour, a soft vignette, and speed streaks at the edges on a boost
+  const grade = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uN: { value: 1 }, uR: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uB: { value: [0, 0, 0, 0] }, uT: { value: 0 }, uSat: { value: 1.08 }, uCon: { value: 1.06 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform int uN; uniform vec4 uR[4]; uniform float uB[4]; uniform float uT,uSat,uCon; varying vec2 vUv;
+      float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      void main(){
+        vec4 c=texture2D(tDiffuse,vUv);
+        vec2 q=vec2(0.5); float b=0.;
+        for(int i=0;i<4;i++){ if(i>=uN) break; vec4 r=uR[i]; if(vUv.x>=r.x&&vUv.x<=r.x+r.z&&vUv.y>=r.y&&vUv.y<=r.y+r.w){ q=(vUv-r.xy)/r.zw; b=uB[i]; } }
+        vec2 d=q-0.5; float rr=length(d*vec2(1.25,1.));
+        // speed streaks: radial lines near the edges when boosting
+        if(b>0.01){ float a=atan(d.y,d.x); float l=step(0.86,h(vec2(floor(a*60.),floor(uT*14.)))); c.rgb=mix(c.rgb,vec3(1.),l*smoothstep(0.36,0.66,rr)*0.13*b); }
+        float g=dot(c.rgb,vec3(0.299,0.587,0.114)); c.rgb=mix(vec3(g),c.rgb,uSat); c.rgb=(c.rgb-0.5)*uCon+0.5;
+        c.rgb*=1.0-smoothstep(0.45,0.95,rr)*0.32;
+        gl_FragColor=vec4(clamp(c.rgb,0.,1.),c.a);
+      }`,
+  });
+  composer.addPass(grade);
   multi.onView = (v, hpx) => fx.setScale(hpx * 0.5 * v.cam.projectionMatrix.elements[5]);
 
   // ---------- track
@@ -293,6 +316,36 @@ function startGame(mode) {
   const kbSm = {};
   const tilt = makeTilt(); let pad = null;
   const remote = new Map(); // peer id -> {s,g,b,d,i,t}
+  // ---------- webcam steering
+  const cam = makeCamera(); let camAsk = null;
+  function camTo(where) {
+    const c = cam.preview; c.classList.remove('camCorner');
+    if (where === 'sheet') $('camBox').appendChild(c);
+    else if (where === 'corner') { document.body.appendChild(c); c.classList.add('camCorner') }
+    else if (c.parentNode) c.parentNode.removeChild(c);
+  }
+  // show the camera sheet, start tracking, resolve when the player presses Race (null if they go back)
+  function askCamera(go = 'Race!') {
+    return new Promise(res => {
+      $('camSheet').classList.remove('hide'); camTo('sheet'); $('camGo').textContent = go; $('camGo').disabled = true;
+      const stat = $('camStat');
+      const tick = setInterval(() => {
+        if (!cam.st.on) return;
+        const r = cam.read();
+        $('camWheel').style.transform = `rotate(${r.steer * 90}deg)`;
+        if (cam.live()) { $('camGo').disabled = false; stat.className = 'ok'; stat.textContent = (cam.st.hands >= 2 ? 'Wheel found: turn it! ' : 'One hand found: tilt your knuckles, or show both hands. ') + (r.drift ? 'Fist = drift' : '') }
+        else { stat.className = 'bad'; stat.textContent = 'Looking for your hands… hold them up in front of the camera.' }
+      }, 60);
+      const done = v => { clearInterval(tick); $('camSheet').classList.add('hide'); res(v) };
+      $('camGo').onclick = () => { cam.recenter(); done(true) };
+      $('camBack').onclick = () => { cam.stop(); camTo('off'); done(null) };
+      cam.start(m => { stat.className = ''; stat.textContent = m }).catch(e => {
+        console.warn(e); cam.stop();
+        stat.className = 'bad';
+        stat.textContent = e && e.name === 'Timeout' ? 'Hand tracking took too long to load. Try again in a moment.' : e && e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it from the camera icon in the address bar, then try again.' : 'No camera was found, or another app is using it.';
+      });
+    });
+  }
 
   function readInput(k, src, dt) {
     const inp = k.input;
@@ -306,6 +359,14 @@ function startGame(mode) {
       let s = pad.touchOn ? pad.touchSteer : tiltSteer(tilt); if (s === null) s = pad.touchSteer;
       inp.steer = s; inp.brake = pad.brake; inp.gas = pad.brake ? 0 : 1; inp.drift = pad.drift; inp.item = pad.item;
       $('tiltBar').firstElementChild.style.left = (50 + s * 48) + '%';
+    } else if (src === 'cam') {
+      const c = cam.read(), m = KB.kbAll; const ks = (anyK(m.r) ? 1 : 0) - (anyK(m.l) ? 1 : 0);
+      inp.steer = ks || c.steer; inp.brake = anyK(m.b) ? 1 : 0; inp.gas = inp.brake ? 0 : 1; inp.drift = c.drift || (anyK(m.d) ? 1 : 0);
+      // items go off by themselves a moment after you get one (or press E / Enter)
+      k._camItem = k.item && !k.roulette ? (k._camItem || 0) + dt : 0;
+      inp.item = anyK(m.i) || k._camItem > 1.1 ? 1 : 0; if (k._camItem > 1.2) k._camItem = 0;
+      const v = humanOf(k) && humanOf(k).view;
+      if (v && cam.st.on && !cam.live() && race.t > -3 && v.msgT <= 0) msg(v, 'Show your hands to the camera', 0.9, true);
     } else if (src.startsWith('r:')) {
       const r = remote.get(src.slice(2));
       if (!r) { inp.steer = 0; inp.gas = 0; return }
@@ -333,12 +394,13 @@ function startGame(mode) {
     layoutViews();
     mapC.classList.remove('hide'); $('topbar').classList.remove('hide');
     resultsShown = false;
+    camTo(hs.some(h => h.src === 'cam') ? 'corner' : 'off');
     A.init(); A.music(A.musicOn); A.engine(true);
     lastCount = 99;
     for (const v of views) if (v.k) v.c.h = v.k.h;
     if (room) { lobbyState = 'race'; pushLobby() }
   }
-  function endRace() { if (race) { race.dispose(); race = null } clearViews(); mapC.classList.add('hide'); $('topbar').classList.add('hide'); $('results').classList.add('hide'); A.engine(false); attractView(); T.setLamps(0); $('pad').classList.add('hide'); document.body.classList.remove('padOn') }
+  function endRace() { if (race) { race.dispose(); race = null } clearViews(); mapC.classList.add('hide'); $('topbar').classList.add('hide'); $('results').classList.add('hide'); A.engine(false); attractView(); T.setLamps(0); camTo('off'); if (!players.has('cam')) cam.stop(); $('pad').classList.add('hide'); document.body.classList.remove('padOn') }
 
   const hookSfx = { boost: () => A.sfx.boost(), pad: () => A.sfx.turbo(2), turbo1: () => A.sfx.turbo(1), turbo2: () => A.sfx.turbo(2), trick: () => A.sfx.turbo(1), gem: () => A.sfx.gem(), hop: () => A.sfx.hop(), jump: () => A.sfx.jump(), throw: () => A.sfx.throw(), drop: () => A.sfx.throw(), cracker: () => A.sfx.cracker(), pop: () => A.sfx.pop(), shield: () => A.sfx.shield(), shieldPop: () => A.sfx.pop() };
   const humanOf = k => humans.find(h => h.k === k);
@@ -346,9 +408,9 @@ function startGame(mode) {
   let bumpT = 0;
   const hooks = {
     sfx(name, k) { if (k && !k.human) { if (name !== 'pop') return } hookSfx[name] && hookSfx[name](); if (k && k.human && (name === 'pad' || name === 'turbo2' || name === 'boost')) buzzK(k, 25) },
-    onHit(k, big) { if (!k.human) return; A.sfx.hit(); buzzK(k, big ? [160, 60, 220] : [120, 50, 120]); const h = humanOf(k); h && msg(h.view, big ? 'BOOM!' : 'SPLAT!', 1, true) },
+    onHit(k, big) { if (!k.human) return; A.sfx.hit(); { const hh = humanOf(k); if (hh && hh.view) hh.view.c.shake = big ? 1.1 : 0.7 } buzzK(k, big ? [160, 60, 220] : [120, 50, 120]); const h = humanOf(k); h && msg(h.view, big ? 'BOOM!' : 'SPLAT!', 1, true) },
     onBump(k, imp) { if (!k.human) return; const now = performance.now(); if (now - (k._bt || 0) < 250) return; k._bt = now; if (now - bumpT > 120) { A.sfx.bump(); bumpT = now } buzzK(k, Math.min(90, 20 + imp * 5)) },
-    onLand(k) { if (k.human) buzzK(k, 30) },
+    onLand(k, fall) { if (k.human) { buzzK(k, 30); const hh = humanOf(k); if (hh && hh.view) hh.view.c.shake = Math.min(0.6, fall * 0.06) } },
     onGem(k) { if (k.human) buzzK(k, 20) },
     onItem(k) { if (k.human) { A.sfx.item(); buzzK(k, [30, 40, 30]) } },
     onLap(k) { const h = humanOf(k); if (!h) return; A.sfx.lap(); msg(h.view, k.lap === race.LAPS ? 'FINAL LAP' : 'LAP ' + k.lap + '/' + race.LAPS, 1.6, true); buzzK(k, 60) },
@@ -436,6 +498,7 @@ function startGame(mode) {
     }
     // keep the camera above the ground
     const q = T.query(px, pz, k.s); py = Math.max(py, T.groundY(q.s, clamp(q.d, -T.WALL, T.WALL)) + 1.1);
+    if (c.shake > 0) { c.shake = Math.max(0, c.shake - dt * 1.8); const a = c.shake * c.shake * 0.35; px += (Math.random() - 0.5) * a; py += (Math.random() - 0.5) * a; pz += (Math.random() - 0.5) * a }
     cam.position.set(px, py, pz); cam.lookAt(lx, ly, lz);
     c.fov = lerp(c.fov, 68 + boost * 9 + Math.min(sp, 34) * 0.18, 1 - Math.exp(-dt * 4));
     if (Math.abs(cam.fov - c.fov) > 0.05) { cam.fov = c.fov; cam.updateProjectionMatrix() }
@@ -450,6 +513,11 @@ function startGame(mode) {
   $('hScreen').onclick = () => { location.hash = '#screen' };
   $('joinGo').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) location.hash = '#join-' + c; else toast('Type the 4-letter code from the big screen') };
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinGo').click() });
+  $('hCam').onclick = () => { preloadTracker(); racerPicker({
+    title: 'Pick your racer', sub: 'Next you\'ll turn on the camera and hold your hands up like a steering wheel.', go: 'Next',
+    onGo: async R => { A.init(); const ok = await askCamera('Race!'); if (ok) startRace([{ R, src: 'cam' }]) },
+  }) };
+  $('hCam').addEventListener('pointerenter', preloadTracker);
   $('hKeys').onclick = () => racerPicker({
     title: 'Pick your racer', sub: 'Player 1: W A S D, Space drift, E item. Player 2: arrows, Right Shift drift, Enter item.', go: 'Race!', players: true,
     onGo: (R, n) => {
@@ -480,7 +548,7 @@ function startGame(mode) {
     let h = '';
     for (let s = 0; s < 4; s++) {
       const p = list.find(x => x.slot === s), r = p && RACERS.find(x => x.id === p.racer);
-      h += p ? `<div class="slot full"><i style="background:${r ? r.paint : '#556'}"></i><b>P${s + 1} · ${r ? r.name : '…'}</b>${r ? 'Ready' : 'Picking a racer'}</div>` : `<div class="slot">P${s + 1}<br>Open</div>`;
+      h += p ? `<div class="slot full"><i style="background:${r ? r.paint : '#556'}"></i><b>P${s + 1} · ${r ? r.name : '…'}</b>${p.id === 'cam' ? '📷 Camera' : r ? 'Ready' : 'Picking a racer'}</div>` : `<div class="slot">P${s + 1}<br>Open</div>`;
     }
     $('slots').innerHTML = h;
     const ready = list.filter(p => p.racer).length;
@@ -490,14 +558,24 @@ function startGame(mode) {
   function pushLobby() {
     if (!room) return;
     const taken = {}; for (const p of players.values()) if (p.racer) taken[p.racer] = p.id;
-    for (const p of players.values()) room.emit('lobby', { state: lobbyState, taken, you: p.id, racer: p.racer, full: p.slot >= 4 }, p.id);
+    for (const p of players.values()) if (p.id !== 'cam') room.emit('lobby', { state: lobbyState, taken, you: p.id, racer: p.racer, full: p.slot >= 4 }, p.id);
   }
   function startFromLobby() {
     const list = [...players.values()].filter(p => p.racer && p.slot < 4).sort((a, b) => a.slot - b.slot);
     if (!list.length) return toast('Join with a phone first');
-    startRace(list.map(p => ({ R: RACERS.find(r => r.id === p.racer), src: 'r:' + p.id, label: 'P' + (p.slot + 1), pid: p.id })));
+    startRace(list.map(p => ({ R: RACERS.find(r => r.id === p.racer), src: p.id === 'cam' ? 'cam' : 'r:' + p.id, label: 'P' + (p.slot + 1), pid: p.id })));
   }
   $('lobbyStart').onclick = () => { A.init(); startFromLobby() };
+  $('lobbyCam').onclick = async () => {
+    if (players.has('cam')) { players.delete('cam'); cam.stop(); $('lobbyCam').textContent = '📷 Add a camera driver'; drawSlots(); pushLobby(); return }
+    preloadTracker();
+    const ok = await askCamera('Add to the race'); camTo('off'); if (!ok) return;
+    const used = new Set([...players.values()].map(x => x.slot)); let sl = 0; while (used.has(sl)) sl++;
+    if (sl >= 4) { toast('The race is full'); return }
+    const taken = new Set([...players.values()].map(x => x.racer));
+    players.set('cam', { id: 'cam', slot: sl, racer: (RACERS.find(r => !taken.has(r.id)) || RACERS[0]).id });
+    $('lobbyCam').textContent = '📷 Remove camera driver'; drawSlots(); pushLobby();
+  };
   async function openRoom() {
     showLobby();
     for (let tries = 0; tries < 3 && !room; tries++) {
@@ -509,7 +587,7 @@ function startGame(mode) {
     $('urlOut').innerHTML = `On each phone open <b>${base.replace(/^https?:\/\//, '')}</b> and tap <b>Join a big screen</b>`;
     room.onPeers(list => {
       const ids = new Set(list.map(p => p.id));
-      for (const [id, p] of players) if (!ids.has(id)) {
+      for (const [id, p] of players) if (!ids.has(id) && id !== 'cam') {
         players.delete(id); remote.delete(id);
         if (race) { const h = humans.find(h => h.src === 'r:' + id); if (h && h.k) { h.k.human = false; toast(h.label + ' left: a computer driver takes over') } }
       }
@@ -536,7 +614,7 @@ function startGame(mode) {
   loadTrack(trackId);
   attractView();
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); layoutViews() });
-  let last = performance.now(), t = 0, hudT = 0;
+  let last = performance.now(), t = 0, hudT = 0; const perf = { acc: 0, n: 0, scale: 1 };
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
@@ -565,11 +643,21 @@ function startGame(mode) {
     fx.update(dt);
     renderer.shadowMap.needsUpdate = true;
     multi.views = views;
+    grade.uniforms.uN.value = views.length; grade.uniforms.uT.value = t;
+    views.forEach((v, i) => { if (i < 4 && v.r) { grade.uniforms.uR.value[i].set(v.r.x, 1 - v.r.y - v.r.h, v.r.w, v.r.h); const k = v.k; grade.uniforms.uB.value[i] = lerp(grade.uniforms.uB.value[i], k && k.boost > 0 ? 1 : 0, 0.12) } });
     composer.render(dt);
+    // keep the frame rate up: render at a lower resolution when the computer struggles, sharper when it copes
+    perf.acc += dt; perf.n++;
+    if (perf.acc > 1.5 && !qs.has('fixres')) {
+      const ms = perf.acc / perf.n * 1000; perf.acc = 0; perf.n = 0;
+      let sc = perf.scale;
+      if (ms > 24 && sc > 0.6) sc = Math.max(0.6, sc * 0.85); else if (ms < 15 && sc < 1) sc = Math.min(1, sc * 1.12);
+      if (sc !== perf.scale && !document.hidden) { perf.scale = sc; renderer.setPixelRatio(pr * sc); composer.setPixelRatio(pr * sc) }
+    }
   }
   requestAnimationFrame(frame);
   setTimeout(() => $('loading').classList.add('done'), 200);
-  window.__mk = { get race() { return race }, get T() { return T }, startRace, loadTrack, RACERS, views: () => views, keys, renderer };
+  window.__mk = { cam, get race() { return race }, get T() { return T }, startRace, loadTrack, RACERS, views: () => views, keys, renderer };
 
   if (mode === 'screen') openRoom();
   else if (mode === 'solo' && isTouch) { showHome(); $('hSolo').click() }
