@@ -13,7 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
-import { makeCamera, preloadTracker } from './camera.js?v=4';
+import { makeCamera, preloadTracker } from './camera.js?v=5';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
