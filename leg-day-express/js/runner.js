@@ -1,7 +1,7 @@
 // The runner: a jointed athlete with shaped (lathe-turned) limbs, cloth and skin materials,
 // and run, walk, jump, duck, stumble and fall poses. Built facing -z; the camera sits behind (+z).
 import * as THREE from 'three';
-import { soft } from './tex.js?v=27';
+import { soft } from './tex.js?v=28';
 
 export const OUTFITS = [
   { id: 'mint', name: 'Mint', shirt: '#22b07d', shorts: '#1f2a3a', band: '#f2f2f2', sole: '#22b07d', shoe: '#f4f4f2' },
@@ -190,7 +190,7 @@ export function createRunner(Q, opts = {}) {
       const e = Math.min(1, o.roll * 1.15), a = (e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2) * Math.PI * 2;
       body.rotation.x = -a; body.position.y += 0.9 * (1 - Math.cos(a)); body.position.z = 0.9 * Math.sin(a);
     }
-    body.rotation.z = lerp(body.rotation.z, -(o.lean || 0) * 0.28, 1 - Math.exp(-dt * 12));
+    body.rotation.z = lerp(body.rotation.z, -(o.lean || 0) * 0.28 - (o.tilt || 0) * 0.9, 1 - Math.exp(-dt * 12));
     root.position.y = o.y;
     blob.position.y = 0.02 - o.y; const bs = 1 - Math.min(0.6, o.y / 3); blob.scale.set(bs * (1 + fallW * 0.5), bs, bs * (1 + fallW * 1.5)); blob.material.opacity = bs;
     flash = Math.max(0, flash - dt);

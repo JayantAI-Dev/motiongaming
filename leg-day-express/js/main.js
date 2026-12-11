@@ -1,14 +1,14 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=27';
-import { createRunner, OUTFITS } from './runner.js?v=27';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=27';
-import { createMotion, motionPossible } from './motion.js?v=27';
-import { createCamera } from './camera.js?v=27';
-import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js?v=27';
-import { createAudio } from './audio.js?v=27';
-import * as net from './net.js?v=27';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=27';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=28';
+import { createRunner, OUTFITS } from './runner.js?v=28';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=28';
+import { createMotion, motionPossible } from './motion.js?v=28';
+import { createCamera } from './camera.js?v=28';
+import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js?v=28';
+import { createAudio } from './audio.js?v=28';
+import * as net from './net.js?v=28';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=28';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -704,7 +704,7 @@ function startGame() {
       if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Lean left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
-      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? 'Jog on the spot!<small>Or pump your arms. The faster you go, the faster the runner goes.</small>' : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
+      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (cam.st.view === 'head' ? 'Jog on the spot!<small>Or sit back a little so I can see your arms, then pump them.</small>' : 'Jog on the spot!<small>Or pump your arms. The faster you go, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
       h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
@@ -755,7 +755,7 @@ function startGame() {
     if (state === 'over' && R.done) { R.speed = Math.min(6, R.speed + dt * 4); R.dist += R.speed * dt }
 
     runner.shield.material.opacity = 0.14 + Math.sin(t * 6) * 0.05;
-    runner.pose({ arms: mode === 'cam' && state === 'run' ? cam.arms() : null, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
+    runner.pose({ arms: mode === 'cam' && state === 'run' ? cam.arms() : null, tilt: mode === 'cam' && state === 'run' ? Math.max(-0.5, Math.min(0.5, cam.tilt())) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
     // pedestrians
     for (const p of peds) {
