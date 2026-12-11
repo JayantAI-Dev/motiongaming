@@ -118,8 +118,11 @@ export function makeCamera() {
           const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
           stage = 'Starting hand tracking (3/3)';
           // the graphics-card tracker is fastest, but on some computers it never starts: give it 8 s, then use the processor
-          try { const l = await wait(HandLandmarker.createFromOptions(fs, opts('GPU')), 8000, 'gpu'); st.delegate = 'GPU'; return l }
-          catch (e) { console.warn('camera: GPU tracker failed, using CPU', e); stage = 'Starting hand tracking (3/3, slower mode)'; st.delegate = 'CPU'; return await HandLandmarker.createFromOptions(fs, opts('CPU')) }
+          // and remember which one worked on this computer, so next time it goes straight there
+          const cpu = async () => { stage = 'Starting hand tracking (3/3, slower mode, can take ~30 s the first time)'; st.delegate = 'CPU'; const l = await HandLandmarker.createFromOptions(fs, opts('CPU')); try { localStorage.setItem('mg-camdel', 'CPU') } catch (e) {} return l };
+          if (localStorage.getItem('mg-camdel') === 'CPU') return await cpu();
+          try { const l = await wait(HandLandmarker.createFromOptions(fs, opts('GPU')), 8000, 'gpu'); st.delegate = 'GPU'; try { localStorage.setItem('mg-camdel', 'GPU') } catch (e) {} return l }
+          catch (e) { console.warn('camera: GPU tracker failed, using CPU', e); return await cpu() }
         })();
         landmarker = await wait(load, 150000, 'slow');
       } finally { clearInterval(tick) }
