@@ -1,8 +1,9 @@
 // Webcam steering for computers with one palm, flown like a little plane.
 // MediaPipe Hand Landmarker runs on this computer (engine shared with Leg Day Express, hand model in ../vendor); no video leaves it.
 //  - hold your palm flat: the glider flies level
-//  - tilt the palm right or left: the glider banks and turns that way
-//  - move the palm up or down: the glider climbs or dives
+//  - roll your wrist right or left: the glider banks and turns that way
+//  - bend your wrist so the fingers point up or down: the glider climbs or dives
+// Moving the whole hand around does nothing; only how the wrist turns it.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 const now = () => performance.now();
@@ -42,27 +43,47 @@ export function makeCamera() {
   const lineAng = (a, b, ar) => { let g = Math.atan2(b.y - a.y, -(b.x - a.x) * ar); if (g > Math.PI / 2) g -= Math.PI; if (g < -Math.PI / 2) g += Math.PI; return g };
   const wrap = g => { while (g > Math.PI / 2) g -= Math.PI; while (g < -Math.PI / 2) g += Math.PI; return g };
 
-  // p: 21 hand points (0 wrist, 5 index knuckle, 9 middle knuckle, 17 little-finger knuckle, 12 middle tip)
-  function analyse(p, t) {
-    const ar = (video && video.videoWidth / video.videoHeight) || 4 / 3;
+  // 3D helpers (hand "world" points are in metres, y down; x is flipped so +x is the player's right)
+  const V = q => ({ x: -q.x, y: q.y, z: q.z });
+  const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const nrm = a => { const l = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l } };
+  const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+  const asin = v => Math.asin(clamp(v, -1, 1));
+
+  // p: 21 hand points on the picture, w: the same points in 3D (0 wrist, 5 index knuckle, 9 middle knuckle, 17 little-finger knuckle)
+  // Only the wrist steers: how the hand is turned, not where it is.
+  //  - roll the wrist (one side of the hand down): bank that way
+  //  - bend the wrist (fingers up or down): climb or dive
+  function analyse(p, t, w) {
     st.hands = 1; st.lastSeen = t;
-    const P = i => p[i];
-    const cx = (P(0).x + P(5).x + P(9).x + P(17).x) / 4, cy = (P(0).y + P(5).y + P(9).y + P(17).y) / 4;
-    const len = (a, b) => Math.hypot((P(b).x - P(a).x) * ar, P(b).y - P(a).y);
-    // the palm's long line on screen: wrist to fingers, or across the knuckles if that looks longer (palm pointing at the camera)
-    // (with some stickiness, so it doesn't flip back and forth)
-    const r = len(0, 9) / Math.max(0.01, len(5, 17));
-    const along = !st.cal ? r >= 1 : st.cal.along ? r > 0.7 : r > 1.4;
-    const ang = along ? lineAng(P(0), P(9), ar) : lineAng(P(5), P(17), ar);
-    const size = Math.max(0.04, len(0, 9));
-    if (!st.cal) st.cal = { y: cy, ang, along, w: size };
-    else if (st.cal.along !== along) { st.cal.ang = wrap(ang - st.lean * 0.45); st.cal.along = along } // keep the current tilt when the measuring line changes
-    // tilt: turning the palm clockwise (right side down) banks right
-    st.lean += (wrap(ang - st.cal.ang) / 0.45 - st.lean) * 0.35;
-    // height: palm higher than where it started = climb
-    st.rise += ((st.cal.y - cy) / st.cal.w - st.rise) * 0.35;
+    let roll, pit;
+    if (w && w.length >= 18) {
+      const f = nrm(sub(V(w[9]), V(w[0])));      // wrist to fingers
+      const sd = nrm(sub(V(w[17]), V(w[5])));    // across the knuckles
+      let n = nrm(cross(f, sd));                 // out of the palm
+      // palm facing the camera (like a wave) or held flat (like a plane)? decided when you start
+      if (!st.cal) st.cal = { sgn: Math.abs(n.y) > 0.3 ? Math.sign(n.y) : Math.sign(n.z) || 1, face: Math.abs(n.z) > 0.7 };
+      n = { x: n.x * st.cal.sgn, y: n.y * st.cal.sgn, z: n.z * st.cal.sgn };
+      if (st.cal.face) {
+        roll = Math.atan2(f.x, -f.y);             // turn the hand like a clock hand: clockwise = right
+        pit = asin(f.z);                          // fingers tipping toward you = climb, toward the screen = dive
+      } else {
+        roll = asin(-n.x);                        // palm normal swings left when the right side dips
+        pit = asin(-f.y);                         // fingers pointing up = climb
+      }
+    } else {
+      // no 3D: the tilt of the hand on the picture, and the wrist bend from how the fingers sit above the wrist
+      const ar = (video && video.videoWidth / video.videoHeight) || 4 / 3;
+      roll = Math.atan2(p[17].y - p[5].y, Math.abs(p[17].x - p[5].x) * ar + 1e-3) * Math.sign(p[5].x - p[17].x || 1);
+      pit = asin((p[0].y - p[9].y) / (Math.hypot((p[9].x - p[0].x) * ar, p[9].y - p[0].y) || 1));
+      if (!st.cal) st.cal = { sgn: 1 };
+    }
+    if (st.cal.roll == null) { st.cal.roll = roll; st.cal.pit = pit }
+    const d = Math.atan2(Math.sin(roll - st.cal.roll), Math.cos(roll - st.cal.roll)); // the shortest turn, so pointing the fingers down doesn't jump
+    st.lean += (d / 0.5 - st.lean) * 0.35;
+    st.rise += ((pit - st.cal.pit) / 0.45 - st.rise) * 0.35;
     st.bank = clamp(dz(st.lean, 0.1), -1, 1);
-    st.pitch = clamp(dz(st.rise / 0.9, 0.1), -1, 1);
+    st.pitch = clamp(dz(st.rise, 0.1), -1, 1);
   }
 
   function draw() {
@@ -74,8 +95,6 @@ export function makeCamera() {
       for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]]) {
         pg.beginPath(); pg.moveTo(lm[a].x * w, lm[a].y * h); pg.lineTo(lm[b].x * w, lm[b].y * h); pg.stroke();
       }
-      // where "level" is: a faint line at the starting palm height
-      if (st.cal) { pg.strokeStyle = 'rgba(255,255,255,.35)'; pg.lineWidth = 1; pg.setLineDash([4, 4]); pg.beginPath(); pg.moveTo(0, st.cal.y * h); pg.lineTo(w, st.cal.y * h); pg.stroke(); pg.setLineDash([]) }
     }
     pg.restore();
   }
@@ -90,7 +109,7 @@ export function makeCamera() {
     try {
       const r = landmarker.detectForVideo(video, t);
       lm = r.landmarks && r.landmarks[0] || null;
-      if (lm) analyse(lm, t); else st.hands = 0;
+      if (lm) analyse(lm, t, r.worldLandmarks && r.worldLandmarks[0]); else st.hands = 0;
     } catch (e) { st.err = String(e) }
     draw();
   }
@@ -139,6 +158,6 @@ export function makeCamera() {
       return { bank: st.bank, pitch: st.invert ? -st.pitch : st.pitch };
     },
     // testing: feed landmarks with a timestamp
-    feed(p, t = now()) { lm = p; analyse(p, t) },
+    feed(p, t = now(), w) { lm = p; analyse(p, t, w) },
   };
 }
