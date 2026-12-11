@@ -79,7 +79,8 @@ export function makeCamera() {
       if (!st.cal) st.cal = { sgn: 1 };
     }
     if (st.cal.roll == null) { st.cal.roll = roll; st.cal.pit = pit }
-    st.lean += ((roll - st.cal.roll) / 0.5 - st.lean) * 0.35;
+    const d = Math.atan2(Math.sin(roll - st.cal.roll), Math.cos(roll - st.cal.roll)); // the shortest turn, so pointing the fingers down doesn't jump
+    st.lean += (d / 0.5 - st.lean) * 0.35;
     st.rise += ((pit - st.cal.pit) / 0.45 - st.rise) * 0.35;
     st.bank = clamp(dz(st.lean, 0.1), -1, 1);
     st.pitch = clamp(dz(st.rise, 0.1), -1, 1);
