@@ -12,8 +12,8 @@ import { setPathSeed, pathX, pathY } from './path.js';
 import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
-import { makeTilt, makeTouch, makeKeys } from './input.js';
-import { makeCamera, preloadTracker } from './camera.js?v=8';
+import { makeTilt, makeTouch, makeKeys } from './input.js?v=9';
+import { makeCamera, preloadTracker } from './camera.js?v=9';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -190,13 +190,16 @@ function runGame() {
     Object.assign(G, { nearN: 0, pages: 0, cleanT: 0, cleanBest: 0, lowT: 0, misT: 0, allM: false, goalSaid: null, planeSeen: new Set(PLANES.filter(planeOpen).map(p => p.id)) });
     if (!misFresh) missions.pick(); misFresh = false;
     drawMis();
+    if (src === 'cam') G.v = 16;
     G.pos.set(pathX(0), pathY(0), 0);
     glider.resetTrails(); drawFolds();
     placeCamera(true);
   }
 
   // ---------- flight
-  const vTrim = () => 21 + PL.trim + 13 * Math.min(1, G.s / 4000);
+  // camera flying starts gentler (slower), and eases up to the normal speed over the first 2.5 km
+  const camEase = () => src === 'cam' ? Math.min(1, G.s / 2500) : 1;
+  const vTrim = () => 21 + PL.trim + 13 * Math.min(1, G.s / 4000) - 6 * (1 - camEase());
   const fwd = new THREE.Vector3(), vel = new THREE.Vector3();
   function readInput(dt) {
     if (src === 'remote') return performance.now() - remote.t < 1500 ? remote : { bank: 0, pitch: 0 };
@@ -204,7 +207,8 @@ function runGame() {
     if (src === 'thumb') return touch.read();
     if (src === 'cam') {
       // keys still work as a backup while the camera steers
-      const k = keys.read(dt); if (Math.abs(k.bank) > 0.05 || Math.abs(k.pitch) > 0.05) return k;
+      // only real key presses, never the mouse: the mouse pointer resting off-centre used to steer instead of the camera
+      if (keys.pressed()) return keys.read(dt, true);
       return cam.read();
     }
     return keys.read(dt);
@@ -224,7 +228,8 @@ function runGame() {
     const acc = -9.8 * Math.sin(G.th) * 0.95 - (G.v - vTrim()) * 0.3;
     G.v = clamp(G.v + acc * dt, 11, 58);
     fwd.set(Math.sin(G.yaw) * Math.cos(G.th), Math.sin(G.th), -Math.cos(G.yaw) * Math.cos(G.th));
-    let sink = (1.0 + G.wet * 3.6) * PL.sink + (G.v < 14 ? (14 - G.v) * 0.6 : 0);
+    const stall = 14 - 3.5 * (1 - camEase());
+    let sink = (1.0 + G.wet * 3.6) * PL.sink + (G.v < stall ? (stall - G.v) * 0.6 : 0);
     // updraft
     const u = inUpdraft();
     if (u) { G.upd = Math.min(1, G.upd + dt * 4); if (u !== G.lastU) { G.lastU = u; G.steams++ } } else G.upd = Math.max(0, G.upd - dt * 2);
