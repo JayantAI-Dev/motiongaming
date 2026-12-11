@@ -4,7 +4,7 @@ Fly a paper glider over a rain-soaked Indian city at dusk, then unlock the deser
 
 - **Steer:** tilt the phone like a steering wheel (hold it sideways). Tip the top away to dive and gain speed, pull it back to climb. No tilt? Slide a thumb anywhere.
 - **Desktop:** arrow keys / WASD, or steer with the mouse.
-- **Camera (computers):** pick *Fly with your camera* and fly with one palm. Hold it flat to fly level, tilt it right or left to turn, move it up to climb and down to dive. Press **C** in flight to reset level to how your palm is now. Hand tracking runs on your computer (MediaPipe Hand Landmarker: model in `vendor/mediapipe/`, engine shared from `../leg-day-express/vendor/mediapipe/`); no video leaves it.
+- **Camera (computers):** pick *Fly with your camera* and steer with your wrist. Hold one hand up flat like a little plane: roll your wrist right or left to turn, tip your fingers up to climb and down to dive (moving the whole hand does nothing). Press **C** in flight to reset level to how your hand is now. Hand tracking runs on your computer (MediaPipe Hand Landmarker: model in `vendor/mediapipe/`, engine shared from `../leg-day-express/vendor/mediapipe/`); no video leaves it.
 - **Big screen + phone:** pick *Big screen + phone* on a laptop or TV, then on the phone tap *Join a big screen* and type the 4-letter code (`#screen` opens the room directly, `#join-CODE` joins it).
 
 ## How to play
