@@ -122,14 +122,15 @@ export function makeKeys() {
   const sm = { bank: 0, pitch: 0 };
   return {
     keys: k, mouse,
-    read(dt) {
+    pressed() { return ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].some(c => k.has(c)) },
+    read(dt, keysOnly) {
       let b = 0, p = 0;
       if (k.has('ArrowLeft') || k.has('KeyA')) b -= 1;
       if (k.has('ArrowRight') || k.has('KeyD')) b += 1;
       if (k.has('ArrowUp') || k.has('KeyW')) p += 1;
       if (k.has('ArrowDown') || k.has('KeyS')) p -= 1;
       const any = b || p || k.size;
-      if (!any && mouse.on) { b = clamp(dz(mouse.x, 0.05) * 1.6, -1, 1); p = clamp(-dz(mouse.y, 0.08) * 1.8, -1, 1); return { bank: b, pitch: p } }
+      if (!any && mouse.on && !keysOnly) { b = clamp(dz(mouse.x, 0.05) * 1.6, -1, 1); p = clamp(-dz(mouse.y, 0.08) * 1.8, -1, 1); return { bank: b, pitch: p } }
       const a = 1 - Math.exp(-dt * 7);
       sm.bank += (b - sm.bank) * a; sm.pitch += (p - sm.pitch) * a;
       return { bank: sm.bank, pitch: sm.pitch };
