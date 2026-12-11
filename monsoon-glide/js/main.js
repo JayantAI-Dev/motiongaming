@@ -13,6 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
+import { makeCamera } from './camera.js';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -121,8 +122,9 @@ function runGame() {
   addEventListener('resize', resize); resize();
 
   // ---------- input
-  const tilt = makeTilt(), touch = makeTouch($('view')), keys = makeKeys();
-  let src = 'keys';               // keys | tilt | thumb | remote
+  const tilt = makeTilt(), touch = makeTouch($('view')), keys = makeKeys(), cam = makeCamera();
+  document.body.appendChild(cam.preview);
+  let src = 'keys';               // keys | tilt | thumb | remote | cam
   const remote = { bank: 0, pitch: 0, t: 0 };
   let room = null;
 
@@ -200,6 +202,11 @@ function runGame() {
     if (src === 'remote') return performance.now() - remote.t < 1500 ? remote : { bank: 0, pitch: 0 };
     if (src === 'tilt') { if (touch.active()) return touch.read(); return tilt.read() }
     if (src === 'thumb') return touch.read();
+    if (src === 'cam') {
+      // keys still work as a backup while the camera steers
+      const k = keys.read(dt); if (Math.abs(k.bank) > 0.05 || Math.abs(k.pitch) > 0.05) return k;
+      return cam.read();
+    }
     return keys.read(dt);
   }
 
@@ -502,7 +509,9 @@ function runGame() {
     audio.mix({ speed: G.v, rain: (0.45 + 0.55 * rl) * TH.rain, updraft: G.upd, playing: G.phase === 'play' });
     if (G.phase === 'play') hud(dt);
     if (G.phase === 'ready' && src === 'tilt') readyTilt();
-    if (G.phase === 'play' && (src === 'tilt' || src === 'thumb')) { const i = readInput(0); $('steer').style.transform = `translate(-50%,${-i.pitch * 14}px) rotate(${i.bank * 35}deg)` }
+    if (G.phase === 'ready' && src === 'cam') readyCam();
+    if (G.phase === 'play' && src === 'cam' && cam.st.on && !cam.live()) warn('Can\u2019t see you: sit so the camera sees your shoulders');
+    if (G.phase === 'play' && (src === 'tilt' || src === 'thumb' || src === 'cam')) { const i = readInput(0); $('steer').style.transform = `translate(-50%,${-i.pitch * 14}px) rotate(${i.bank * 35}deg)` }
     toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on');
     if (banT > 0) { banT -= dt; if (banT <= 0) nextBanner() }
     warnT -= dt; if (warnT <= 0) $('warn').classList.remove('on');
@@ -526,6 +535,7 @@ function runGame() {
   function toMenu() {
     if (G.phase === 'paused') audio.pause(false);
     G.phase = 'menu'; ['hud', 'over', 'ready', 'paused', 'lobby'].forEach(i => show(i, false)); show('menu', true);
+    if (cam.st.on) cam.stop(); camView('off');
     if (room) { room.leave(); room = null }
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   }
@@ -536,8 +546,12 @@ function runGame() {
     missions.pick(); misFresh = true; $('readyM').innerHTML = misList('Missions this flight');
     $('readyAlt').classList.toggle('hide', src !== 'tilt');
     $('readyPhone').classList.toggle('hide', src !== 'tilt');
-    $('tiltStat').classList.toggle('hide', src !== 'tilt');
-    if (src === 'thumb') { $('readyT').textContent = 'Steer with your thumb'; $('readyP').textContent = 'Put a thumb anywhere and slide it: sideways to bank, up to climb, down to dive.' }
+    $('tiltStat').classList.toggle('hide', src !== 'tilt' && src !== 'cam');
+    $('readyCam').classList.toggle('hide', src !== 'cam');
+    $('readyTap').textContent = src === 'cam' ? 'Click or press Space to launch' : 'Tap to launch';
+    camView(src === 'cam' ? 'ready' : 'off');
+    if (src === 'cam') { $('readyT').textContent = 'You are the glider'; $('readyP').innerHTML = 'Sit the way you will fly, with your head and shoulders in view.<br><b>Lean</b> left or right to turn, <b>sit up tall</b> to climb, <b>lean in</b> toward the screen to dive. Standing up? Hold your arms out like wings and tip them to turn.' }
+    else if (src === 'thumb') { $('readyT').textContent = 'Steer with your thumb'; $('readyP').textContent = 'Put a thumb anywhere and slide it: sideways to bank, up to climb, down to dive.' }
     else { $('readyT').textContent = 'Hold your phone sideways'; $('readyP').textContent = 'Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.' }
   }
   function launch() {
@@ -551,17 +565,18 @@ function runGame() {
         if (screen.orientation && screen.orientation.lock) screen.orientation.lock(screen.orientation.type).catch(() => {});
       }).catch(() => {});
     }
-    $('steer').classList.toggle('hide', !(src === 'tilt' || src === 'thumb'));
+    if (src === 'cam') { cam.st.invert = tilt.st.invert; cam.recenter(); camView('play') }
+    $('steer').classList.toggle('hide', !(src === 'tilt' || src === 'thumb' || src === 'cam'));
     tiltUI();
     G.phase = 'play';
     ['menu', 'over', 'ready', 'lobby', 'paused'].forEach(i => show(i, false)); show('hud', true);
-    toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : 'Follow the lanterns', 2.6);
+    toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : src === 'cam' ? 'Lean to turn · sit up to climb · lean in to dive' : 'Follow the lanterns', 2.6);
     setTimeout(() => { if (G.phase === 'play' && G.runT < 9) toast('Fly through the glowing warm air to dry your wings', 3) }, 6000);
     if (window.gtag) gtag('event', 'mg_start', { src });
   }
   function pause(p) {
     if (p && G.phase === 'play') { G.phase = 'paused'; $('pauseM').innerHTML = misList('Missions'); show('paused', true); $('banner').classList.remove('on'); banQ.length = 0; banT = 0; audio.pause(true) }
-    else if (!p && G.phase === 'paused') { G.phase = 'play'; show('paused', false); audio.pause(false); last = performance.now(); if (src === 'tilt') tilt.recenter() }
+    else if (!p && G.phase === 'paused') { G.phase = 'play'; show('paused', false); audio.pause(false); last = performance.now(); if (src === 'tilt') tilt.recenter(); if (src === 'cam') cam.recenter() }
   }
 
   // tilt on/off during play (phone alone): off means steer with a thumb
@@ -577,6 +592,42 @@ function runGame() {
     tiltUI();
   };
   $('pickSolo').onclick = () => { src = 'keys'; audio.init(); toReady() };
+  // ---------- camera steering (computers)
+  // where the camera picture sits: big on the launch screen, small in a corner while flying
+  function camView(where) {
+    const c = cam.preview;
+    if (where === 'ready') { $('readyCam').prepend(c); c.classList.add('show') }
+    else { document.body.appendChild(c); c.classList.toggle('show', where === 'play') }
+  }
+  $('pickCam').onclick = async () => {
+    src = 'cam'; audio.init(); toReady();
+    const st = $('tiltStat');
+    try { await cam.start(m => { st.textContent = m; st.className = '' }) }
+    catch (e) {
+      console.warn(e);
+      src = 'keys'; camView('off');
+      $('readyT').textContent = 'The camera is not available';
+      $('readyP').textContent = (e && e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it from the camera icon in the address bar, then pick camera again.' : 'No camera was found, or another app is using it.') + ' You can fly with the arrow keys or the mouse instead.';
+      $('readyTap').textContent = 'Click to fly with keys'; show('readyCam', false); $('tiltStat').classList.add('hide');
+    }
+  };
+  let camOkT = 0;
+  function readyCam() {
+    const st = $('tiltStat');
+    if (!cam.st.on) return;
+    if (cam.live()) {
+      if (!camOkT) camOkT = performance.now();
+      const i = cam.read();
+      $('readyGlider').style.transform = `translateY(${-i.pitch * 16}px) rotate(${i.bank * 35}deg)`;
+      st.textContent = cam.st.wings ? 'I can see your wings ✓ Tip them to turn.' : 'I can see you ✓ Lean and sit up to see the glider move.';
+      st.className = 'ok';
+    } else { camOkT = 0; $('readyGlider').style.transform = ''; st.textContent = 'Looking for you… make sure your head and shoulders are in the picture.'; st.className = 'bad' }
+  }
+  const readyGo = () => {
+    if (src !== 'cam') { launch(); return }
+    if (!cam.live()) { const st = $('tiltStat'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake'); return }
+    launch();
+  };
   $('pickPhone').onclick = async () => {
     audio.init();
     if (localStorage.getItem('mg-tilt') === '0') { src = 'thumb'; toReady(); return }
@@ -592,7 +643,7 @@ function runGame() {
   $('pickScreen').onclick = () => hostRoom();
   $('ready').addEventListener('pointerup', e => {
     if (e.target.id === 'useThumb') { src = 'thumb'; toReady(); return }
-    if (G.phase === 'ready') launch();
+    if (G.phase === 'ready') readyGo();
   });
   $('againB').onclick = () => { if (src === 'keys' || src === 'remote') launch(); else toReady() };
   $('menuB').onclick = toMenu; $('pMenuB').onclick = toMenu;
@@ -657,6 +708,8 @@ function runGame() {
     if (e.code === 'Escape' || e.code === 'KeyP') { if (G.phase === 'play') pause(true); else if (G.phase === 'paused') pause(false) }
     if ((e.code === 'Space' || e.code === 'Enter') && G.phase === 'over') { $('againB').click() }
     if (e.code === 'KeyK' && G.phase === 'lobby') { src = 'keys'; launch() }
+    if ((e.code === 'Space' || e.code === 'Enter') && G.phase === 'ready' && src === 'cam') { e.preventDefault(); readyGo() }
+    if (e.code === 'KeyC' && G.phase === 'play' && src === 'cam') { cam.recenter(); toast('Level flight set to how you sit now', 1.6) }
     if (e.code === 'KeyM') $('muteB').click();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true) });
@@ -709,7 +762,7 @@ function runGame() {
   requestAnimationFrame(t => { last = t; loop(t) });
   setTimeout(() => { $('loading').classList.add('done'); show('menu', true) }, 150);
   if (hash === 'screen') hostRoom();
-  window.__mg = { terrainH, G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s, applyTheme, THEMES, skies, tilt };
+  window.__mg = { terrainH, G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s, applyTheme, THEMES, skies, tilt, cam };
 }
 
 // ---------- phone as controller ----------
