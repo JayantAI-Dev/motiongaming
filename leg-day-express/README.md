@@ -60,9 +60,11 @@ The phone first tries a direct WebRTC link (PeerJS). If that doesn't open within
 On a computer, "Play with: 📷 Camera" (the default) turns the webcam into the controller. MediaPipe Pose Landmarker (lite model, vendored in `vendor/mediapipe/`, Apache 2.0) runs on the device; the video never leaves it. Head and shoulders in view are enough (sitting close to a laptop works). `js/camera.js`:
 - run: legs taking turns to rise when they're in view, otherwise pumping arms; stop and the runner stops (no auto-jog in camera mode)
 - lanes: lean left or right (shoulder tilt plus sideways shift), one lane per lean; the centre slowly follows where you are
+- with only head and shoulders in view, the bob of jogging on the spot counts the steps
 - jump: shoulders pop up (hop); duck: shoulders drop, and the runner tucks into a forward roll
+- the runner leans as you lean
 - arms: raise a hand and the runner raises the same hand
 Points MediaPipe guesses outside the picture are ignored. Arrow keys still work; no camera falls back to the keyboard.
 
-Module imports carry `?v=N`; bump it (index.html and every import) on each release.
+Module imports carry `?v=N`; on each release bump it in index.html (also `window.LDE_V`), every import, and `version.json`. A page that finds a newer `version.json` (on load, or when its tab comes back into view) reloads itself, unless a run is in progress.
 
