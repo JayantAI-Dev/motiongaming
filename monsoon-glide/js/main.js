@@ -13,7 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
-import { makeCamera, preloadTracker } from './camera.js?v=6';
+import { makeCamera, preloadTracker } from './camera.js?v=7';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -765,7 +765,7 @@ function runGame() {
   G.pos.set(pathX(0), pathY(0), 0); placeCamera(true);
   requestAnimationFrame(t => { last = t; loop(t) });
   setTimeout(() => { $('loading').classList.add('done'); show('menu', true) }, 150);
-  if (!isTouch) setTimeout(preloadTracker, 2500);
+  if (!isTouch) setTimeout(preloadTracker, 800);
   if (hash === 'screen') hostRoom();
   window.__mg = { terrainH, G, city, renderer, launch, remote, pathX, pathY, setSrc: s => src = s, applyTheme, THEMES, skies, tilt, cam };
 }
