@@ -10,11 +10,26 @@ const base = new URL('../../leg-day-express/vendor/mediapipe/', import.meta.url)
 const handModel = new URL('../vendor/mediapipe/hand_landmarker.task', import.meta.url).href;
 
 // fetch the tracker files early (while you're on the menu) so the camera starts fast
-let preloaded = false;
+let preloaded = false, modelP = null, modelPct = 0;
+// the hand model is downloaded once, by us, so we can show progress and hand it over from memory
+function getModel() {
+  if (modelP) return modelP;
+  modelP = (async () => {
+    const r = await fetch(handModel); if (!r.ok) throw new Error('hand model ' + r.status);
+    const total = +r.headers.get('content-length') || 0, enc = r.headers.get('content-encoding');
+    if (!r.body || !r.body.getReader) return new Uint8Array(await r.arrayBuffer());
+    const rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; modelPct = total && !enc ? got / total : Math.min(0.99, got / 7.8e6) }
+    const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length }
+    modelPct = 1; return out;
+  })();
+  modelP.catch(() => { modelP = null });
+  return modelP;
+}
 export function preloadTracker() {
   if (preloaded) return; preloaded = true;
   for (const f of ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm']) fetch(base + f).catch(() => {});
-  fetch(handModel).catch(() => {});
+  getModel().catch(() => {});
 }
 
 export function makeCamera() {
@@ -90,21 +105,23 @@ export function makeCamera() {
       video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play();
       running = true; loop();
       let stage = 'Loading hand tracking (1/3)';
-      const t0 = now(), tick = setInterval(() => onStatus(`${stage}… ${Math.round((now() - t0) / 1000)} s`), 1000);
+      const t0 = now(), tick = setInterval(() => onStatus(stage.startsWith('Downloading') ? `${stage}… ${Math.round(modelPct * 100)}%` : `${stage}… ${Math.round((now() - t0) / 1000)} s`), 500);
       onStatus(stage + '…');
       const wait = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(why), { name: 'Timeout' })), ms))]);
       try {
         const load = (async () => {
           const { FilesetResolver, HandLandmarker } = await import(base + 'vision_bundle.mjs');
-          stage = 'Loading hand tracking (2/3)';
+          stage = 'Loading hand tracking (1/3)';
           const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
-          const opts = d => ({ baseOptions: { modelAssetPath: handModel, delegate: d }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+          stage = 'Downloading the hand model (2/3)';
+          const model = await getModel();
+          const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
           stage = 'Starting hand tracking (3/3)';
           // the graphics-card tracker is fastest, but on some computers it never starts: give it 8 s, then use the processor
           try { const l = await wait(HandLandmarker.createFromOptions(fs, opts('GPU')), 8000, 'gpu'); st.delegate = 'GPU'; return l }
           catch (e) { console.warn('camera: GPU tracker failed, using CPU', e); stage = 'Starting hand tracking (3/3, slower mode)'; st.delegate = 'CPU'; return await HandLandmarker.createFromOptions(fs, opts('CPU')) }
         })();
-        landmarker = await wait(load, 75000, 'slow');
+        landmarker = await wait(load, 150000, 'slow');
       } finally { clearInterval(tick) }
       if (!running) return false;
       st.on = true;
