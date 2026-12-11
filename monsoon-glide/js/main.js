@@ -13,7 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js?v=10';
-import { makeCamera, preloadTracker } from './camera.js?v=10';
+import { makeCamera, preloadTracker } from './camera.js?v=11';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -216,7 +216,7 @@ function runGame() {
 
   function fly(dt) {
     const inp = readInput(dt);
-    const a = 1 - Math.exp(-dt * 5);
+    const a = 1 - Math.exp(-dt * (src === 'cam' ? 8 : 5)); // the camera input is already smoothed, so follow it more closely
     G.bank += (inp.bank - G.bank) * a;
     // banking turns the glider; with no input it drifts back to straight
     G.yaw += G.bank * 1.05 * PL.turn * dt;
