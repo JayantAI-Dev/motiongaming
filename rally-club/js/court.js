@@ -2,7 +2,7 @@
 // grain, a sagging net with real mesh, chain-link fence and windscreens, umpire chair, benches,
 // pine and broadleaf trees, misty hills and a soft sky. Lit by a low, warm sun (no glare).
 import * as THREE from 'three';
-import { C } from './physics.js?v=1';
+import { C } from './physics.js?v=2';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')] }
@@ -15,16 +15,17 @@ function tex(c, rep, srgb = true) {
 export function merge(list) {
   const parts = list.map(({ g, color }) => { const n = g.index ? g.toNonIndexed() : g; return { n, color } });
   let count = 0; for (const p of parts) count += p.n.attributes.position.count;
-  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
+  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), uv = new Float32Array(count * 2);
   let o = 0;
   for (const { n, color } of parts) {
     pos.set(n.attributes.position.array, o * 3); nor.set(n.attributes.normal.array, o * 3);
-    const c = new THREE.Color(color || '#ffffff');
-    for (let i = 0; i < n.attributes.position.count; i++) col.set([c.r, c.g, c.b], (o + i) * 3);
+    if (n.attributes.uv) uv.set(n.attributes.uv.array, o * 2);
+    if (n.attributes.color) col.set(n.attributes.color.array, o * 3);
+    else { const c = new THREE.Color(color || '#ffffff'); for (let i = 0; i < n.attributes.position.count; i++) col.set([c.r, c.g, c.b], (o + i) * 3) }
     o += n.attributes.position.count;
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
 const at = (g, x, y, z, rx = 0, ry = 0, rz = 0, s = null) => {
@@ -133,7 +134,75 @@ function makeSky() {
   return m;
 }
 
-// ---------- trees
+// ---------- trees: trunks plus foliage made of many leaf cards (alpha-cut leaf sprays), shaded darker inside the crown
+function leafTex(pine) {
+  const [c, g] = canvas(512, 512); g.clearRect(0, 0, 512, 512);
+  if (pine) {
+    // drooping sprays of needles along a few twigs
+    for (let k = 0; k < 16; k++) {
+      const x0 = rnd(40, 470), y0 = rnd(20, 220), len = rnd(220, 330), ang = Math.PI / 2 + rnd(-0.45, 0.45);
+      g.strokeStyle = '#3a2c1f'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len); g.stroke();
+      for (let i = 0; i < 150; i++) {
+        const u = Math.random(), px = x0 + Math.cos(ang) * len * u, py = y0 + Math.sin(ang) * len * u, a = ang + (Math.random() < 0.5 ? -1 : 1) * rnd(0.5, 1.2), l = rnd(18, 34) * (1 - u * 0.4);
+        const sh = rnd(-14, 14); g.strokeStyle = `rgb(${38 + sh},${78 + sh * 1.3},${52 + sh})`; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); g.stroke();
+      }
+    }
+  } else {
+    for (let i = 0; i < 260; i++) {
+      const x = rnd(30, 482), y = rnd(30, 482), dx = x - 256, dy = y - 256; if (dx * dx + dy * dy > 230 * 230) continue;
+      const a = rnd(0, Math.PI * 2), l = rnd(16, 28), w = l * rnd(0.4, 0.55), sh = rnd(-22, 22), lit = rnd(0, 1);
+      g.save(); g.translate(x, y); g.rotate(a);
+      const gr = g.createLinearGradient(-w, 0, w, 0);
+      gr.addColorStop(0, `rgb(${58 + sh},${96 + sh * 1.2 + lit * 20},${44 + sh * 0.7})`); gr.addColorStop(1, `rgb(${84 + sh},${124 + sh * 1.2 + lit * 22},${56 + sh * 0.7})`);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, -l); g.quadraticCurveTo(w, 0, 0, l); g.quadraticCurveTo(-w, 0, 0, -l); g.fill();
+      g.strokeStyle = 'rgba(30,50,20,0.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -l); g.lineTo(0, l); g.stroke();
+      g.restore();
+    }
+  }
+  const t = tex(c); t.anisotropy = 4; return t;
+}
+function barkTex() {
+  const [c, g] = canvas(128, 256); g.fillStyle = '#4a3a2c'; g.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 140; i++) { const x = rnd(0, 128), sh = rnd(-18, 18); g.strokeStyle = `rgb(${60 + sh},${48 + sh},${36 + sh})`; g.lineWidth = rnd(1, 4); g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rnd(-8, 8), 80, x + rnd(-8, 8), 170, x + rnd(-6, 6), 256); g.stroke() }
+  return tex(c, [2, 2]);
+}
+// leaf cards placed in a crown; normals point out of the crown so it lights like a soft volume
+function crownGeo(pine) {
+  const parts = [], center = new THREE.Vector3(0, pine ? 5.2 : 5.0, 0), n = new THREE.Vector3(), p = new THREE.Vector3();
+  const N = pine ? 120 : 70;
+  for (let i = 0; i < N; i++) {
+    let size;
+    if (pine) {
+      const h = Math.random(), r = (1 - h) * 2.2 + 0.2, a = rnd(0, Math.PI * 2);
+      p.set(Math.cos(a) * r * rnd(0.4, 1), 1.4 + h * 7.2, Math.sin(a) * r * rnd(0.4, 1)); size = 2.6 - h * 1.4;
+    } else {
+      do { p.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)) } while (p.lengthSq() > 1);
+      p.multiply(new THREE.Vector3(2.5, 1.9, 2.5)).add(center); size = rnd(1.5, 2.2);
+    }
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(-1.2, 1.2), rnd(0, 6.3), rnd(-0.6, 0.6)));
+    if (pine) { const a = Math.atan2(p.x, p.z); q.setFromEuler(new THREE.Euler(-0.5 + rnd(-0.3, 0.3), a, 0, 'YXZ')) }
+    const g = new THREE.PlaneGeometry(size, size);
+    g.applyQuaternion(q); g.translate(p.x, p.y, p.z);
+    // outward normals and darker colour deeper inside the crown (cheap ambient occlusion)
+    const cen = pine ? new THREE.Vector3(0, p.y, 0) : center;
+    const out = n.copy(p).sub(cen).normalize(); out.y += pine ? 0.4 : 0.25; out.normalize();
+    const nn = g.attributes.normal, cols = new Float32Array(nn.count * 3);
+    const depth = pine ? Math.min(1, Math.hypot(p.x, p.z) / 1.8) : Math.min(1, p.clone().sub(center).length() / 2.3);
+    const k = 0.55 + 0.45 * depth + (p.y - 3) * 0.02;
+    for (let j = 0; j < nn.count; j++) { nn.setXYZ(j, out.x, out.y, out.z); cols.set([k, k * rnd(0.97, 1.03), k], j * 3) }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    parts.push({ g });
+  }
+  return merge(parts);
+}
+function trunkGeo(pine) {
+  const parts = [{ g: at(new THREE.CylinderGeometry(pine ? 0.1 : 0.14, pine ? 0.22 : 0.26, pine ? 8.5 : 4.2, 8), 0, pine ? 4.25 : 2.1, 0) }];
+  if (!pine) for (let i = 0; i < 4; i++) { const a = i * 1.6 + rnd(0, 0.5); parts.push({ g: at(new THREE.CylinderGeometry(0.05, 0.1, 2.2, 6), Math.cos(a) * 0.6, 4.2, Math.sin(a) * 0.6, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7) }) }
+  return merge(parts);
+}
+
+// ---------- old solid trees (kept for the far distance, where cards would shimmer)
 function pineGeo() {
   const parts = [{ g: at(new THREE.CylinderGeometry(0.12, 0.22, 3.2, 7), 0, 1.6, 0), color: '#4a3526' }];
   for (let i = 0; i < 6; i++) {
@@ -277,25 +346,82 @@ export function buildWorld(scene, renderer, Q) {
     box(23, 0.3, 3.4, new THREE.MeshStandardMaterial({ color: '#9a9488', roughness: 0.9 }), 0, 0.15, 5.3);
   }
 
+  // a small stand along the right side with spectators who cheer the good points
+  const crowd = (() => {
+    const g = new THREE.Group(); scene.add(g);
+    const conc = new THREE.MeshStandardMaterial({ color: '#8e8a82', roughness: 0.95 }), seatM = new THREE.MeshStandardMaterial({ color: '#2a6f68', roughness: 0.6 });
+    const rows = 5, L = 22, x0 = 11.2;
+    for (let r = 0; r < rows; r++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45 * (r + 1), L), conc); step.position.set(x0 + r * 0.85 + 0.42, 0.225 * (r + 1), 0); step.castShadow = step.receiveShadow = true; g.add(step);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, L - 0.4), seatM); seat.position.set(x0 + r * 0.85 + 0.3, 0.45 * (r + 1) + 0.03, 0); seat.receiveShadow = true; g.add(seat);
+    }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.2, L), conc); back.position.set(x0 + rows * 0.85 + 0.1, 1.6, 0); back.castShadow = true; g.add(back);
+    const roofM = new THREE.MeshStandardMaterial({ color: '#e9e6dc', roughness: 0.7, side: THREE.DoubleSide });
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(5.2, L + 0.6), roofM); roof.rotation.set(0, 0, 0); roof.rotation.z = Math.PI / 2 - 0.12; roof.rotation.y = 0;
+    roof.rotation.set(-Math.PI / 2, 0.12, 0); roof.position.set(x0 + 2.3, 4.6, 0); roof.castShadow = true; g.add(roof);
+    for (const z of [-L / 2 + 0.3, 0, L / 2 - 0.3]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 8), conc); c.position.set(x0 + 0.2, 2.3, z); g.add(c) }
+    // people: instanced bodies and heads
+    const seats = [];
+    for (let r = 0; r < rows; r++) for (let z = -L / 2 + 0.6; z < L / 2 - 0.4; z += rnd(0.55, 0.8)) if (Math.random() < (Q >= 1 ? 0.62 : 0.4)) seats.push([x0 + r * 0.85 + 0.35, 0.45 * (r + 1) + 0.06, z + rnd(-0.08, 0.08)]);
+    const bodyG = new THREE.CapsuleGeometry(0.19, 0.36, 4, 10); bodyG.scale(1, 1, 0.72);
+    const headG = new THREE.SphereGeometry(0.11, 12, 10);
+    const armG = new THREE.CapsuleGeometry(0.055, 0.42, 3, 6);
+    const hairG = new THREE.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); hairG.rotateZ(-0.5);
+    const bodyM = new THREE.MeshStandardMaterial({ roughness: 0.85 }), skinM = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+    const hairs = new THREE.InstancedMesh(hairG, new THREE.MeshStandardMaterial({ roughness: 0.8 }), seats.length);
+    const bodies = new THREE.InstancedMesh(bodyG, bodyM, seats.length), heads = new THREE.InstancedMesh(headG, skinM, seats.length), armsL = new THREE.InstancedMesh(armG, bodyM, seats.length * 2);
+    const shirt = ['#e9e6dc', '#2c4b8e', '#b8283b', '#1f9d8f', '#f0d34a', '#4b4f58', '#8fb8de', '#f2f2ee', '#6a3d6e', '#2f6b3f', '#d97a8b', '#222'];
+    const skin = ['#a8694a', '#c88a63', '#8a5436', '#d9a682', '#6e412b', '#b97a57'];
+    const c = new THREE.Color(), ph = seats.map(() => rnd(0, 6.3)), m = new THREE.Matrix4(), qq = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+    seats.forEach((s0, i) => { bodies.setColorAt(i, c.set(shirt[(Math.random() * shirt.length) | 0])); heads.setColorAt(i, c.set(skin[(Math.random() * skin.length) | 0])); armsL.setColorAt(i * 2, c.set(shirt[i % shirt.length])); armsL.setColorAt(i * 2 + 1, c); hairs.setColorAt(i, c.set(['#16110d', '#2a1d14', '#3b2a1c', '#5a5a58', '#c9c3b5'][(Math.random() * 5) | 0])) });
+    for (const im of [bodies, heads, armsL, hairs]) { im.castShadow = true; im.receiveShadow = true; g.add(im) }
+    let cheer = 0, t = 0;
+    const pose = () => {
+      seats.forEach(([x, y, z], i) => {
+        const hop = cheer > 0 ? Math.max(0, Math.sin(t * 9 + ph[i])) * 0.12 * Math.min(1, cheer) : Math.sin(t * 0.7 + ph[i]) * 0.008;
+        m.compose(v.set(x, y + 0.38 + hop, z), qq.identity(), sc); bodies.setMatrixAt(i, m);
+        m.compose(v.set(x - 0.03, y + 0.83 + hop, z), qq.identity(), sc); heads.setMatrixAt(i, m); m.compose(v.set(x - 0.02, y + 0.85 + hop, z), qq.identity(), sc); hairs.setMatrixAt(i, m);
+        for (const sd of [-1, 1]) {
+          const up = cheer > 0.2 ? 2.6 + Math.sin(t * 12 + ph[i] + sd) * 0.3 : 0.25;
+          qq.setFromEuler(new THREE.Euler(sd * up, 0, 0)); const off = new THREE.Vector3(0, -0.2, 0).applyQuaternion(qq);
+          m.compose(v.set(x + off.x, y + 0.62 + hop + off.y, z + sd * 0.22 + off.z), qq, sc); armsL.setMatrixAt(i * 2 + (sd > 0 ? 1 : 0), m);
+        }
+      });
+      hairs.instanceMatrix.needsUpdate = bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = armsL.instanceMatrix.needsUpdate = true;
+    };
+    pose();
+    return {
+      cheer(k = 1) { cheer = Math.max(cheer, 1.6 * k) },
+      update(dt) { t += dt; if (cheer > 0 || Math.floor(t * 4) !== Math.floor((t - dt) * 4)) { cheer = Math.max(0, cheer - dt); pose() } },
+    };
+  })();
+
   // trees around the club, and hills
   {
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: false });
-    const kinds = [pineGeo(), broadGeo(), pineGeo(), broadGeo()];
-    const spots = [[], [], [], []];
+    const leafM = [false, true].map(pine => new THREE.MeshStandardMaterial({ map: leafTex(pine), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85 }));
+    const barkM = new THREE.MeshStandardMaterial({ map: barkTex(), roughness: 0.95, vertexColors: true });
+    const solidM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    // near trees: leaf cards (two broadleaf, two pine variants); far trees: solid shapes
+    const kinds = [{ pine: false }, { pine: true }, { pine: false }, { pine: true }].map(k => ({ ...k, crown: crownGeo(k.pine), trunk: trunkGeo(k.pine) }));
+    const far = [pineGeo(), broadGeo()];
+    const spots = [[], [], [], []], farSpots = [[], []];
     const N = Q >= 2 ? 120 : Q === 1 ? 80 : 45;
     for (let i = 0; i < N; i++) {
-      let x, z; do { x = rnd(-90, 90); z = rnd(-110, 60) } while ((Math.abs(x) < 16 && Math.abs(z) < 26) || (Math.abs(x + 4) < 16 && z < -26 && z > -42) || (z > 20 && Math.abs(x) < 26));
-      spots[i % 4].push([x, z, rnd(0.8, 1.5)]);
+      let x, z; do { x = rnd(-90, 90); z = rnd(-110, 60) } while ((Math.abs(x) < 18 && Math.abs(z) < 26) || (Math.abs(x + 4) < 16 && z < -26 && z > -42) || (z > 20 && Math.abs(x) < 26));
+      const d = Math.hypot(x, z);
+      if (d < 55) spots[i % 4].push([x, z, rnd(0.8, 1.3)]); else farSpots[i % 2].push([x, z, rnd(0.9, 1.5)]);
     }
-    // a row of tall trees framing the far end
-    for (let i = 0; i < 12; i++) spots[i % 2 ? 0 : 2].push([-30 + i * 5.5 + rnd(-1, 1), -46 + rnd(-3, 3), rnd(1.2, 1.7)]);
-    for (let i = 0; i < 8; i++) spots[1].push([(i < 4 ? -1 : 1) * rnd(14, 20), -12 + (i % 4) * 9, rnd(1, 1.4)]);
+    // a row of tall trees framing the far end, and some along the sides
+    for (let i = 0; i < 12; i++) spots[i % 2 ? 1 : 3].push([-30 + i * 5.5 + rnd(-1, 1), -46 + rnd(-3, 3), rnd(1.0, 1.35)]);
+    for (let i = 0; i < 8; i++) spots[i % 2 ? 0 : 2].push([(i < 4 ? -1 : 1) * rnd(20, 25), -12 + (i % 4) * 9, rnd(0.9, 1.2)]);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    kinds.forEach((g, k) => {
-      const im = new THREE.InstancedMesh(g, mat, spots[k].length);
-      spots[k].forEach(([x, z, sc], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6); s.set(sc, sc * rnd(0.9, 1.2), sc); m4.compose(p.set(x, -0.05, z), q, s); im.setMatrixAt(i, m4) });
-      im.castShadow = true; im.receiveShadow = true; scene.add(im);
-    });
+    const inst = (g, m, list, shadow) => {
+      const im = new THREE.InstancedMesh(g, m, list.length);
+      list.forEach(([x, z, sc, r], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r); s.set(sc, sc, sc); m4.compose(p.set(x, -0.05, z), q, s); im.setMatrixAt(i, m4) });
+      im.castShadow = shadow; im.receiveShadow = true; scene.add(im);
+    };
+    kinds.forEach((k, i) => { const list = spots[i].map(a => [...a, Math.random() * 6.3]); inst(k.crown, leafM[k.pine ? 1 : 0], list, true); inst(k.trunk, barkM, list, true) });
+    far.forEach((g, i) => inst(g, solidM, farSpots[i].map(a => [...a, Math.random() * 6.3]), false));
     // misty hills: displaced rings
     const hillM = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, fog: true });
     [[180, 40, '#59705a'], [260, 70, '#6f8679'], [340, 95, '#8ea3a2']].forEach(([r, h, c], k) => {
@@ -310,5 +436,5 @@ export function buildWorld(scene, renderer, Q) {
     });
   }
 
-  return { sun, sunDir };
+  return { sun, sunDir, crowd };
 }
