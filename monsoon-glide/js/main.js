@@ -13,7 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js?v=10';
-import { makeCamera, preloadTracker } from './camera.js?v=11';
+import { makeCamera, preloadTracker } from './camera.js?v=12';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -557,7 +557,7 @@ function runGame() {
     $('readyCam').classList.toggle('hide', src !== 'cam');
     $('readyTap').textContent = src === 'cam' ? 'Click or press Space to launch' : 'Tap to launch';
     camView(src === 'cam' ? 'ready' : 'off');
-    if (src === 'cam') { $('readyT').textContent = 'Fly with your wrist'; $('readyP').innerHTML = 'Hold one hand up, flat like a little plane, and keep your arm still. Only your wrist steers:<br><b>roll it right or left</b> to turn, <b>tip your fingers up</b> to climb, <b>tip them down</b> to dive.' }
+    if (src === 'cam') { $('readyT').textContent = 'Your hand is the joystick'; $('readyP').innerHTML = 'Hold one hand up in front of you, where it feels comfortable. That spot is the middle.<br><b>Move it left or right</b> to turn, <b>up</b> to climb, <b>down</b> to dive. Bring it back to the middle to fly straight.' }
     else if (src === 'thumb') { $('readyT').textContent = 'Steer with your thumb'; $('readyP').textContent = 'Put a thumb anywhere and slide it: sideways to bank, up to climb, down to dive.' }
     else { $('readyT').textContent = 'Hold your phone sideways'; $('readyP').textContent = 'Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.' }
   }
@@ -577,7 +577,7 @@ function runGame() {
     tiltUI();
     G.phase = 'play';
     ['menu', 'over', 'ready', 'lobby', 'paused'].forEach(i => show(i, false)); show('hud', true);
-    toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : src === 'cam' ? 'Roll your wrist to turn · fingers up to climb · down to dive' : 'Follow the lanterns', 2.6);
+    toast(src === 'keys' ? '← → to steer · ↑ climb · ↓ dive' : src === 'remote' ? 'Tilt your phone to steer' : src === 'cam' ? 'Move your hand: left/right to turn · up to climb · down to dive' : 'Follow the lanterns', 2.6);
     setTimeout(() => { if (G.phase === 'play' && G.runT < 9) toast('Fly through the glowing warm air to dry your wings', 3) }, 6000);
     if (window.gtag) gtag('event', 'mg_start', { src });
   }
@@ -629,7 +629,7 @@ function runGame() {
       // the practice glider flies around its little sky as your hands move
       const box = $('camPlay'), w = box.clientWidth, h = box.clientHeight;
       $('readyGlider').style.transform = `translate(${i.bank * w * 0.36}px,${-i.pitch * h * 0.34}px) rotate(${i.bank * 40}deg) scale(${1 + i.pitch * 0.12})`;
-      st.textContent = 'I can see your hand ✓ Turn your wrist and watch the glider.';
+      st.textContent = 'I can see your hand ✓ Move it around and watch the glider.';
       st.className = 'ok';
     } else { camOkT = 0; $('readyGlider').style.transform = ''; st.textContent = 'Looking for your palm… hold one hand up in front of the camera.'; st.className = 'bad' }
     $('camPlay').classList.toggle('live', cam.live());
