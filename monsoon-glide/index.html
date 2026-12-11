@@ -38,6 +38,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .role:hover,.role:focus-visible{border-color:var(--accent);background:rgba(111,227,212,.12);outline:none;transform:translateY(-2px)}
 .role b{display:block;font-size:19px;margin-bottom:5px}
 .role span{color:var(--dim);font-size:14.5px;line-height:1.4}
+.newTag{display:inline-block;vertical-align:3px;margin-left:8px;padding:3px 9px;border-radius:999px;background:var(--accent);color:#062420;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 0 0 0 rgba(111,227,212,.6);animation:newPulse 2.2s ease-out infinite}
+@keyframes newPulse{0%{box-shadow:0 0 0 0 rgba(111,227,212,.55)}70%,100%{box-shadow:0 0 0 10px rgba(111,227,212,0)}}
+@media (prefers-reduced-motion:reduce){.newTag{animation:none}}
 .role.primary{background:linear-gradient(135deg,rgba(70,200,200,.26),rgba(110,110,255,.18));border-color:rgba(111,227,212,.55)}
 body:not(.touch) .onlyTouch{display:none}
 body.touch .onlyDesk{display:none}
@@ -101,6 +104,12 @@ body.touch .onlyDesk{display:none}
 #ready .phone{width:120px;height:66px;margin:0 auto 18px;border:3px solid var(--ink);border-radius:12px;position:relative;animation:wheel 2.6s ease-in-out infinite}
 #ready .phone:after{content:"";position:absolute;right:6px;top:50%;width:4px;height:16px;margin-top:-8px;border-radius:3px;background:var(--ink)}
 @keyframes wheel{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
+#readyCam{display:flex;align-items:center;justify-content:center;gap:22px;margin:0 auto 16px}
+#readyCam .camPrev{position:static;display:block;width:240px;height:180px}
+#readyGlider{width:90px;height:60px;transition:transform .08s linear}
+.camPrev{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:168px;height:126px;border-radius:14px;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;display:none;pointer-events:none}
+.camPrev.show{display:block}
+@media (max-height:460px){#readyCam .camPrev{width:160px;height:120px}}
 #ready .tap{display:inline-block;font-weight:700;color:#062420;background:var(--accent);border-radius:999px;padding:12px 28px;font-size:18px}
 #ready .alt{display:block;margin-top:14px;font-size:14px;color:#d6ccda}
 #ready .alt button{background:none;border:0;color:var(--accent);text-decoration:underline;padding:4px}
@@ -140,7 +149,7 @@ body.touch .onlyDesk{display:none}
 .pl-dart svg{fill:#efe6d2}.pl-swallow svg{fill:#b9cdf0}.pl-patang svg{fill:#ff5a96}.pl-crane svg{fill:#e0444c}.pl-jet svg{fill:#f0c24a}
 .sky.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .sky:hover{transform:translateY(-2px)}
-.sky.shake{animation:shake .4s}
+.sky.shake,#tiltStat.shake{animation:shake .4s}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 #tiltStat{font-size:14px;margin:-6px auto 16px;max-width:440px;color:var(--dim);min-height:20px}
 #tiltStat.ok{color:#9be15d}
@@ -224,7 +233,8 @@ body.touch .onlyDesk{display:none}
       <button class="role primary onlyTouch" id="pickPhone"><b>Fly on this phone</b><span>Hold it sideways like a steering wheel and tilt to steer.</span></button>
       <div class="role onlyTouch" id="pickJoin" role="button" tabindex="0"><b>Join a big screen</b><span>Your phone becomes the controller for a TV or laptop.</span>
         <div id="joinRow" class="hide"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" inputmode="latin" aria-label="Room code"><button id="joinGo">Join</button></div></div>
-      <button class="role primary onlyDesk" id="pickSolo"><b>Fly here</b><span>Arrow keys or WASD, or steer with the mouse.</span></button>
+      <button class="role primary onlyDesk" id="pickCam"><b>Fly with your camera <em class="newTag">New</em></b><span>Be the glider: lean to turn, sit up to climb, lean in to dive.</span></button>
+      <button class="role onlyDesk" id="pickSolo"><b>Fly with keys</b><span>Arrow keys or WASD, or steer with the mouse.</span></button>
       <button class="role onlyDesk" id="pickScreen"><b>Big screen + phone</b><span>Show the city here and steer by tilting your phone.</span></button>
     </div>
     <div class="picks">
@@ -270,6 +280,7 @@ body.touch .onlyDesk{display:none}
 
 <div id="ready" class="hide"><div class="in">
   <div class="phone" id="readyPhone"></div>
+  <div id="readyCam" class="hide"><svg id="readyGlider" viewBox="-60 -40 120 80"><path d="M0 -34 L52 26 L4 14 L0 30 L-4 14 L-52 26 Z" fill="rgba(246,239,228,.85)" stroke="#6fe3d4" stroke-width="3" stroke-linejoin="round"/></svg></div>
   <h2 class="serif" id="readyT">Hold your phone sideways</h2>
   <p id="readyP">Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.</p>
   <div id="tiltStat"></div>
@@ -301,6 +312,6 @@ body.touch .onlyDesk{display:none}
   <div id="padBtns"><button class="big" id="padGo">Launch</button><button class="ghost" id="padCal">Recenter</button></div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>
