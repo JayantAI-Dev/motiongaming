@@ -1,11 +1,12 @@
 // Rally Club: screens, modes, camera, big-screen room and the phone controller.
 // Hashes: #join-CODE opens the phone controller for a room. ?q=0/1/2 sets graphics quality.
 import * as THREE from 'three';
-import { buildWorld } from './court.js?v=1';
-import { createGame, DIFF } from './game.js?v=1';
-import { createAudio } from './audio.js?v=1';
-import { askMotion, createRacketSensor, buzz } from './motion.js?v=1';
-import { host as hostRoom, join as joinRoom, newCode } from './net.js?v=1';
+import { buildWorld } from './court.js?v=2';
+import { createGame, DIFF } from './game.js?v=2';
+import { createAudio } from './audio.js?v=2';
+import { askMotion, createRacketSensor, buzz } from './motion.js?v=2';
+import { makeWebcam, preloadCamera } from './webcam.js?v=2';
+import { host as hostRoom, join as joinRoom, newCode } from './net.js?v=2';
 
 const $ = id => document.getElementById(id);
 const show = (el, v = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !v);
@@ -36,7 +37,8 @@ function resize() {
 }
 
 // ---------- state
-let game = null, demo = null, mode = 'home', setup = { where: 'big', mode: 's-cpu', diff: 1, games: 3 };
+let game = null, demo = null, mode = 'home', setup = { where: 'big', mode: 's-cpu', diff: 1, games: 3, ctrl: touch ? 'keys' : 'cam' };
+let cam = null;
 let room = null, slots = [null, null], roomCode = '';
 let last = performance.now(), camT = 0;
 const camPos = new THREE.Vector3(0, 6, 22), camLook = new THREE.Vector3(0, 0.8, -2);
@@ -44,7 +46,10 @@ const camPos = new THREE.Vector3(0, 6, 22), camLook = new THREE.Vector3(0, 0.8, 
 function frame() {
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   const g = game || demo;
+  // webcam players: the racket follows each person's arm
+  if (game && cam && setup.ctrl === 'cam' && setup.where === 'here') for (const s of [0, 1]) if (cam.live(s)) game.setRacket(s, cam.arms[s].q);
   if (g) g.update(dt);
+  world.crowd.update(dt);
   camT += dt;
   // camera: broadcast view from behind the near baseline; the home screen drifts around the court
   const portrait = camera.aspect < 1;
@@ -62,6 +67,7 @@ function frame() {
   const k = 1 - Math.exp(-dt * (game ? 3 : 1.2));
   camPos.lerp(p, k); camLook.lerp(l, k);
   camera.position.copy(camPos); camera.lookAt(camLook);
+  if (window.__rc && window.__rc.view) { const v = window.__rc.view; camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]) }
   renderer.render(scene, camera);
 }
 
@@ -79,7 +85,8 @@ const MODES = {
   'd-friend': { label: 'Doubles, you + a friend', teams: s => [[H(0), H(1)], [cpu(1), cpu(2)]], names: ['P1 & P2', 'CPU'], humans: 2, mode: 'doubles', big: true },
   's-friend': { label: 'Friend vs friend', teams: s => [[H(0)], [H(1)]], names: ['P1', 'P2'], humans: 2, mode: 'singles', big: true },
 };
-const H = slot => ({ kind: 'human', slot, kit: slot === 0 ? 0 : 4, phone: setup.where === 'big', name: 'P' + (slot + 1) });
+const H = slot => ({ kind: 'human', slot, kit: slot === 0 ? 0 : 4, phone: setup.where === 'big' || setup.ctrl === 'cam', name: 'P' + (slot + 1) });
+const canUse = m => !m.big || setup.where === 'big' || setup.ctrl === 'cam';
 const cpu = kit => ({ kind: 'cpu', kit });
 function chips(el, items, get, set) {
   el.innerHTML = '';
@@ -90,9 +97,12 @@ function chips(el, items, get, set) {
 }
 function openSetup(where) {
   setup.where = where;
-  if (where === 'here' && MODES[setup.mode].big) setup.mode = 's-cpu';
   $('setupTitle').textContent = where === 'big' ? 'Big screen match' : 'Match on this device';
-  chips($('cMode'), Object.entries(MODES).filter(([, m]) => where === 'big' || !m.big).map(([k, m]) => [k, m.label]), () => setup.mode, v => setup.mode = v);
+  const modeChips = () => { if (!canUse(MODES[setup.mode])) setup.mode = 's-cpu'; chips($('cMode'), Object.entries(MODES).filter(([, m]) => canUse(m)).map(([k, m]) => [k, m.label]), () => setup.mode, v => setup.mode = v) };
+  show('ctrlBox', where === 'here');
+  chips($('cCtrl'), [['cam', 'Camera (swing your arm)'], ['keys', touch ? 'Tap the screen' : 'Keyboard']], () => setup.ctrl, v => { setup.ctrl = v; modeChips(); if (v === 'cam') preloadCamera() });
+  if (where === 'here' && setup.ctrl === 'cam') preloadCamera();
+  modeChips();
   chips($('cDiff'), DIFF.map((d, i) => [i, d.name]), () => setup.diff, v => setup.diff = v);
   chips($('cLen'), [[2, 'Quick: 2 games'], [3, 'Short: 3 games'], [6, 'Full set: 6 games']], () => setup.games, v => setup.games = v);
   $('bSetupGo').textContent = where === 'big' ? 'Continue' : 'Play';
@@ -103,7 +113,27 @@ $('bBig').onclick = () => { audio.init(); openSetup('big') };
 $('bHere').onclick = () => { audio.init(); openSetup('here') };
 $('bHow').onclick = () => show('howS');
 $('bJoin').onclick = () => { show('joinS'); setTimeout(() => $('jCode').focus(), 50) };
-$('bSetupGo').onclick = () => { audio.init(); show('setup', false); if (setup.where === 'big') openLobby(); else startMatch() };
+$('bSetupGo').onclick = () => { audio.init(); show('setup', false); if (setup.where === 'big') openLobby(); else if (setup.ctrl === 'cam') openCam(); else startMatch() };
+
+// ---------- webcam check before a camera match
+async function openCam() {
+  show('camS'); mode = 'cam';
+  if (!cam) cam = makeWebcam({ onSwing: (slot, s) => { if (game && mode === 'play') game.swing(slot, s, 0.12) } });
+  $('camBox').appendChild(cam.preview);
+  const go = $('bCamGo'); go.disabled = !cam.st.on;
+  const need = MODES[setup.mode].humans;
+  const watch = setInterval(() => {
+    if (mode !== 'cam') return clearInterval(watch);
+    if (!cam.st.on) return;
+    const n = [0, 1].filter(s => cam.live(s)).length;
+    $('camStat').textContent = n >= need ? (need > 1 ? 'Both players found. Ready!' : 'Found you. Ready!') : (n ? 'Found one player. ' + (need > 1 ? 'The second player should step in.' : '') : 'Step back until your shoulders and arms are in the picture.');
+    go.disabled = false; go.textContent = n >= need ? 'Play' : 'Play anyway';
+  }, 300);
+  try { await cam.start(t => $('camStat').textContent = t) }
+  catch (e) { $('camStat').textContent = (e && e.name === 'NotAllowedError') ? 'The camera was blocked. Allow it in the address bar, or go back and pick Keyboard.' : 'The camera could not start (' + (e && (e.message || e.name)) + '). Go back and pick Keyboard.' }
+}
+$('bCamBack').onclick = () => { show('camS', false); mode = 'home'; if (cam) cam.stop(); openSetup('here') };
+$('bCamGo').onclick = () => { show('camS', false); startMatch() };
 
 // ---------- big screen room
 async function openLobby() {
@@ -179,14 +209,16 @@ function startMatch() {
         const t = d.early ? 'Too early' : d.q > 0.85 ? 'Perfect' : d.e < 0 ? 'Early' : 'Late';
         timing(t, d.q > 0.85 ? '#7ff0d8' : '#f3f1ea');
       } else if (type === 'call') { if (!d.soft || d.text !== 'Net') call(d.text, d.soft ? 900 : 1300) }
-      else if (type === 'point') { board(d.score); call(d.call ? d.call + ' · ' + scoreLine(d.score) : scoreLine(d.score), 1600); sendInfo() }
+      else if (type === 'point') { world.crowd.cheer(/Winner|Ace/.test(d.call) ? 1 : 0.5); board(d.score); call(d.call ? d.call + ' · ' + scoreLine(d.score) : scoreLine(d.score), 1600); sendInfo() }
       else if (type === 'game') { board(d.score); if (!d.match) setTimeout(() => call('Game ' + d.score.names[d.winner] + ' · ' + d.score.games[0] + '–' + d.score.games[1], 1700), 1500) }
       else if (type === 'match') setTimeout(() => endMatch(d), 1800);
     },
   });
   board(game.score());
   show('home', false); show('hud');
-  $('hint').textContent = room ? 'Swing your phone when the ball reaches you' : (touch ? 'Tap to swing · two-finger tap for a lob' : 'Space to swing · Shift + Space for a lob');
+  const camOn = setup.where === 'here' && setup.ctrl === 'cam' && cam && cam.st.on;
+  show('camDock', camOn); if (camOn) { $('camDock').prepend(cam.preview); $('camDockT').textContent = MODES[setup.mode].humans > 1 ? 'Right of picture = P1' : 'Camera' }
+  $('hint').textContent = camOn ? 'Swing your arm like a racket when the ball reaches you' : room ? 'Swing your phone when the ball reaches you' : (touch ? 'Tap to swing · two-finger tap for a lob' : 'Space to swing · Shift + Space for a lob');
   $('joinchip').textContent = room ? 'Room ' + roomCode : ''; show('joinchip', !!room);
   setTimeout(() => $('hint').style.opacity = '0.55', 6000);
   lockWake();
@@ -217,7 +249,7 @@ function quit() {
   if (room) show('lobby');
   startDemo();
 }
-$('bQuit').onclick = quit; $('bEndHome').onclick = () => { closeRoom(); quit(); show('lobby', false) };
+$('bQuit').onclick = () => { if (cam && !room) cam.stop(); quit() }; $('bEndHome').onclick = () => { if (cam) cam.stop(); closeRoom(); quit(); show('lobby', false) };
 $('bAgain').onclick = () => { show('endS', false); startMatch() };
 const setSoundIcon = () => $('bSound').style.opacity = audio.on ? '1' : '0.45';
 $('bSound').onclick = () => { audio.set(!audio.on); setSoundIcon() }; setSoundIcon();
@@ -304,4 +336,4 @@ const m = location.hash.match(/^#join-([a-z]{4})$/i);
 if (m) controller(m[1].toUpperCase());
 else { initGfx(); startDemo() }
 // test hooks
-window.__rc = { get game() { return game }, get demo() { return demo }, startMatch: (o = {}) => { Object.assign(setup, o); startMatch() } };
+window.__rc = { get cam() { return cam }, get game() { return game }, get demo() { return demo }, startMatch: (o = {}) => { Object.assign(setup, o); startMatch() } };

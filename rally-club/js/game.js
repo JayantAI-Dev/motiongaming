@@ -1,8 +1,8 @@
 // The match: players, ball, rules (serve boxes, faults, lets, outs, double bounce), tennis scoring,
 // computer players, and the swing timing that turns your phone swing into a shot.
 import * as THREE from 'three';
-import { C, R, DT, step, bounce, netHit, predict, solveShot, inCourt, inBox } from './physics.js?v=1';
-import { createPlayer, KITS } from './player.js?v=1';
+import { C, R, DT, step, bounce, netHit, predict, solveShot, inCourt, inBox } from './physics.js?v=2';
+import { createPlayer, KITS } from './player.js?v=2';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
