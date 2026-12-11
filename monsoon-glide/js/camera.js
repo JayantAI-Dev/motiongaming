@@ -1,6 +1,9 @@
-// Webcam steering for computers: one hand is a joystick.
+// Webcam steering for computers with one palm, flown like a little plane.
 // MediaPipe Hand Landmarker runs on this computer (engine shared with Leg Day Express, hand model in ../vendor); no video leaves it.
-//  - move it left or right of where it started: turn;  up or down: climb or dive
+//  - hold your palm flat: the glider flies level
+//  - roll your wrist right or left: the glider banks and turns that way
+//  - bend your wrist so the fingers point up or down: the glider climbs or dives
+// Moving the whole hand around does nothing; only how the wrist turns it.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 const now = () => performance.now();
@@ -59,26 +62,47 @@ export function makeCamera() {
   const lineAng = (a, b, ar) => { let g = Math.atan2(b.y - a.y, -(b.x - a.x) * ar); if (g > Math.PI / 2) g -= Math.PI; if (g < -Math.PI / 2) g += Math.PI; return g };
   const wrap = g => { while (g > Math.PI / 2) g -= Math.PI; while (g < -Math.PI / 2) g += Math.PI; return g };
 
-  // p: 21 hand points on the picture (0 wrist, 5 index knuckle, 9 middle knuckle, 17 little-finger knuckle)
-  // The hand is a joystick: where it sits on the picture, measured from where it was when you started.
-  //  - left or right of the middle: turn that way
-  //  - above or below the middle: climb or dive
-  // The two directions are kept apart, so lifting your hand never turns you.
-  function analyse(p, t) {
+  // 3D helpers (hand "world" points are in metres, y down; x is flipped so +x is the player's right)
+  const V = q => ({ x: -q.x, y: q.y, z: q.z });
+  const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const nrm = a => { const l = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l } };
+  const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+  const asin = v => Math.asin(clamp(v, -1, 1));
+
+  // p: 21 hand points on the picture, w: the same points in 3D (0 wrist, 5 index knuckle, 9 middle knuckle, 17 little-finger knuckle)
+  // Only the wrist steers: how the hand is turned, not where it is.
+  //  - roll the wrist (one side of the hand down): bank that way
+  //  - bend the wrist (fingers up or down): climb or dive
+  function analyse(p, t, w) {
     st.hands = 1; st.lastSeen = t;
     const ar = (video && video.videoWidth / video.videoHeight) || 4 / 3;
-    const cx = (p[0].x + p[5].x + p[9].x + p[17].x) / 4, cy = (p[0].y + p[5].y + p[9].y + p[17].y) / 4;
-    const size = Math.max(0.03, Math.hypot((p[9].x - p[0].x) * ar, p[9].y - p[0].y), Math.hypot((p[17].x - p[5].x) * ar, p[17].y - p[5].y));
-    if (!st.cal) st.cal = { x: cx, y: cy, w: size };
-    // in hand-lengths, as you see yourself (mirror): + = to your right / up
-    let x = fRoll.f(-(cx - st.cal.x) * ar / st.cal.w, t);
-    let y = fPit.f(-(cy - st.cal.y) / st.cal.w, t);
-    st.lean = x; st.rise = y;
-    // keep the axes apart: the stronger direction mutes a little of the weaker one
-    const gx = Math.max(0, Math.abs(x) - 0.35 * Math.abs(y)) * Math.sign(x);
-    const gy = Math.max(0, Math.abs(y) - 0.35 * Math.abs(x)) * Math.sign(y);
-    st.bank = clamp(curve(clamp(dz(gx / 1.5, 0.15), -1, 1)), -1, 1);   // 1.5 hand-lengths sideways = full turn
-    st.pitch = clamp(curve(clamp(dz(gy / 1.2, 0.15), -1, 1)), -1, 1);  // 1.2 hand-lengths up or down = full climb or dive
+    // TURN: the tilt of your knuckle line (index knuckle to little-finger knuckle) on the picture, like the wings of
+    // a plane. The tracker sees this line very sharply. Tipping the fingers up or down, or lifting the whole hand,
+    // leaves it level, so they don't turn the glider. (The tracker's 3D guess of the hand's roll swung by 10 to 25
+    // degrees when the fingers tipped, which is what made lifting the hand turn the glider right.)
+    const roll = lineAng(p[5], p[17], ar);
+    let pit;
+    if (w && w.length >= 18) {
+      const f = nrm(sub(V(w[9]), V(w[0])));      // wrist to fingers
+      const sd = nrm(sub(V(w[17]), V(w[5])));    // across the knuckles
+      // palm facing the camera (like a wave) or held flat (like a plane)? decided when you start
+      if (!st.cal) { const n = cross(f, sd); st.cal = { face: Math.abs(n.z) > 0.7 } }
+      pit = st.cal.face ? asin(f.z) : asin(-f.y); // fingers tipping toward you / fingers pointing up = climb
+    } else {
+      pit = asin((p[0].y - p[9].y) / (Math.hypot((p[9].x - p[0].x) * ar, p[9].y - p[0].y) || 1));
+      if (!st.cal) st.cal = {};
+    }
+    if (st.cal.roll == null) { st.cal.roll = roll; st.cal.pit = pit }
+    const d = wrap(roll - st.cal.roll); // a line has no front or back, so compare within half a turn
+    st.lean = fRoll.f(d / 0.45, t);                 // about 25 degrees of wrist roll = full turn
+    st.rise = fPit.f((pit - st.cal.pit) / 0.4, t);  // about 23 degrees of wrist bend = full climb or dive
+    // while you hold roughly level, "level" slowly follows your hand, so a tired wrist doesn't leave the glider turning
+    if (Math.abs(st.lean) < 0.12) st.cal.roll = wrap(st.cal.roll + d * 0.01);
+    if (Math.abs(st.rise) < 0.12) st.cal.pit += (pit - st.cal.pit) * 0.01;
+    // a clear climb or dive soaks up a little stray roll, so a tired or angled hand doesn't drift sideways
+    const gl = Math.max(0, Math.abs(st.lean) - 0.3 * Math.abs(st.rise)) * Math.sign(st.lean);
+    st.bank = clamp(curve(clamp(dz(gl, 0.12), -1, 1)), -1, 1);
+    st.pitch = clamp(curve(clamp(dz(st.rise, 0.1), -1, 1)), -1, 1);
     st.held = { bank: st.bank, pitch: st.pitch, t };
   }
 
@@ -90,12 +114,6 @@ export function makeCamera() {
       pg.strokeStyle = '#6fe3d4'; pg.lineWidth = 3; pg.lineCap = 'round';
       for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]]) {
         pg.beginPath(); pg.moveTo(lm[a].x * w, lm[a].y * h); pg.lineTo(lm[b].x * w, lm[b].y * h); pg.stroke();
-      }
-      // the middle (level flight) and the calm zone around it
-      if (st.cal) {
-        const ar = (video && video.videoWidth / video.videoHeight) || 4 / 3, cw = st.cal.w * 1.5 * 0.15 / ar * w, ch = st.cal.w * 1.2 * 0.15 * h;
-        pg.strokeStyle = 'rgba(255,255,255,.55)'; pg.lineWidth = 1.5; pg.setLineDash([4, 3]);
-        pg.strokeRect(st.cal.x * w - cw, st.cal.y * h - ch, cw * 2, ch * 2); pg.setLineDash([]);
       }
     }
     pg.restore();
@@ -111,7 +129,7 @@ export function makeCamera() {
     try {
       const r = landmarker.detectForVideo(video, t);
       lm = r.landmarks && r.landmarks[0] || null;
-      if (lm) analyse(lm, t); else st.hands = 0;
+      if (lm) analyse(lm, t, r.worldLandmarks && r.worldLandmarks[0]); else st.hands = 0;
     } catch (e) { st.err = String(e) }
     draw();
   }
@@ -163,6 +181,6 @@ export function makeCamera() {
       return { bank: h.bank * k, pitch: (st.invert ? -h.pitch : h.pitch) * k };
     },
     // testing: feed landmarks with a timestamp
-    feed(p, t = now()) { lm = p; analyse(p, t) },
+    feed(p, t = now(), w) { lm = p; analyse(p, t, w) },
   };
 }
