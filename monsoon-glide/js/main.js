@@ -13,7 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js';
-import { makeCamera, preloadTracker } from './camera.js?v=7';
+import { makeCamera, preloadTracker } from './camera.js?v=8';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -516,7 +516,9 @@ function runGame() {
     if (banT > 0) { banT -= dt; if (banT <= 0) nextBanner() }
     warnT -= dt; if (warnT <= 0) $('warn').classList.remove('on');
 
-    composer.render();
+    // while hand tracking starts up, the 3D city stays frozen behind the launch card so the tracker gets the graphics card to itself
+    const camBusy = G.phase === 'ready' && src === 'cam' && !cam.st.on;
+    if (!camBusy) composer.render();
 
     // adaptive resolution keeps phones smooth
     frames++; ftAcc += dt; adaptT += dt;
