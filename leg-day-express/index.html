@@ -18,7 +18,7 @@
 if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
 <script>
 // keep up to date: if a newer release is out (say a tab left open overnight), load it
-window.LDE_V = 28;
+window.LDE_V = 29;
 (function () {
   const check = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     const busy = window.__b11 && ['run', 'count', 'pause', 'chat'].includes(window.__b11.state());
@@ -139,8 +139,16 @@ body.touch .onlyDesk{display:none}
 .hright{display:flex;gap:8px;align-items:center;pointer-events:auto}
 .ib{width:42px;height:42px;border-radius:13px;background:rgba(10,18,26,.62);border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;font-size:18px;color:var(--ink)}
 #hearts{letter-spacing:2px;font-size:18px}
-#energy{margin-top:6px;padding:5px 9px;font-size:13px;gap:6px}
-.ebar{width:84px;height:8px;border-radius:8px;background:rgba(255,255,255,.14);overflow:hidden}
+#energy{margin-top:6px;padding:6px 10px;font-size:13px;gap:8px;align-items:center}
+#energy .elab{display:flex;flex-direction:column;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);line-height:1.15}
+#energy .elab b{white-space:nowrap;font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--ink)}
+#ePct{font-size:13px;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+#energy.rest .ebar i{background:linear-gradient(90deg,#3aa6d8,#8fdcff)}
+.goalPick{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.goalPick .chip{padding:7px 12px;font-size:13.5px}
+.goalPick input{width:96px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 12px;color:var(--ink);font-size:13.5px}
+.shareB{width:100%;margin:10px 0 4px}
+.ebar{width:110px;height:10px;border-radius:8px;background:rgba(255,255,255,.14);overflow:hidden}
 .ebar i{display:block;height:100%;width:100%;border-radius:8px;background:linear-gradient(90deg,#3cc9a0,#9ff7c2);transition:width .3s}
 #energy.mid .ebar i{background:linear-gradient(90deg,#d8c23a,#f3e27a)}
 #energy.low .ebar i{background:linear-gradient(90deg,#d8343c,#ff7a80)}
@@ -397,6 +405,8 @@ body.touch .onlyDesk{display:none}
     </div>
     <div style="font-size:13px;color:var(--dim);margin:12px 0 8px">Outfit (more unlock as you collect badges)</div>
     <div id="heroOutfits"></div>
+    <div style="font-size:13px;color:var(--dim);margin:14px 0 8px">Daily step goal</div>
+    <div class="goalPick" id="heroGoal"></div>
     <button class="big" id="heroX" style="margin-top:14px">Done</button>
   </div>
 </section>
@@ -411,8 +421,8 @@ body.touch .onlyDesk{display:none}
       <div><b>⤒</b><span><em>Hop</em> to jump, or tip the top of the phone toward you.</span></div>
       <div><b>⤓</b><span><em>Tip the top away</em> to duck under banners.</span></div>
       <div><b>👆</b><span>Swiping works too. On a computer: arrow keys and Space.</span></div>
-      <div><b>⚡</b><span>Running uses <em>energy</em>. Grab 💧 water, 🍌 bananas and ⚡ glucose on the road to refill it. Run empty and you slow down.</span></div>
-      <div><b>⭐</b><span>A star for every 500 steps, a badge for every 1,000. 10,000 a day is the goal.</span></div>
+      <div><b>⚡</b><span>Running uses <em>stamina</em>. As it drops your runner tires and slows. Stop to catch your breath and take a water break, or grab 💧 water, 🍌 bananas, 🧃 electrolytes and ⚡ glucose on the road.</span></div>
+      <div><b>⭐</b><span>Pick your own daily step goal. Twenty stars fill it, and there's a badge for every 1,000 steps.</span></div>
     </div>
     <button class="big" id="howX" style="margin-top:14px">Got it</button>
   </div>
@@ -422,6 +432,9 @@ body.touch .onlyDesk{display:none}
   <div class="in panel">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2>Your steps</h2><button class="ib" id="sheetX" aria-label="Close">✕</button></div>
     <div class="facts" id="lifeFacts"></div>
+    <button class="big shareB" id="bShare2">📤 Share today's steps</button>
+    <h3>Daily step goal</h3>
+    <div class="goalPick" id="sheetGoal"></div>
     <h3>This week</h3>
     <div id="week"></div>
     <h3>Badges</h3>
@@ -473,7 +486,7 @@ body.touch .onlyDesk{display:none}
 
 <div id="hud" class="hide">
   <div class="hrow">
-    <div class="hcol"><div class="pill"><i class="coin"></i><span id="hCoins">0</span></div><div id="hScore">0 m</div><div class="pill" id="energy" title="Energy"><span>⚡</span><div class="ebar"><i id="eFill"></i></div></div></div>
+    <div class="hcol"><div class="pill"><i class="coin"></i><span id="hCoins">0</span></div><div id="hScore">0 m</div><div class="pill" id="energy" title="Stamina"><span class="elab">Stamina<b id="eTxt">Fresh</b></span><div class="ebar"><i id="eFill"></i></div><b id="ePct">100%</b></div></div>
     <div class="hright"><div class="pill" id="hTime">3:00</div><div class="pill hide" id="hearts">❤❤❤</div><button class="ib" id="bPause" aria-label="Pause">❚❚</button></div>
   </div>
   <div id="goal" class="pill hide"><span id="goalTxt"></span><div class="gbar"><i id="goalFill"></i><b id="goalBus"></b></div></div>
@@ -521,6 +534,7 @@ body.touch .onlyDesk{display:none}
       <div><b id="oKcal">0</b><small>kcal (approx.)</small></div>
     </div>
     <p id="oToday"></p>
+    <button class="ghost shareB" id="bShare">📤 Share today's steps</button>
     <div class="row2"><button class="ghost" id="bMenu">Menu</button><button class="big" id="bAgain">Run again</button></div>
     <button class="big hide" id="bNext" style="margin-top:10px">Next chapter ›</button>
   </div>
@@ -548,6 +562,6 @@ body.touch .onlyDesk{display:none}
   <div style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.45">Hold the phone at your chest and jog on the spot. Lean to switch lanes, hop to jump. The buttons work too.</div>
 </section>
 
-<script type="module" src="js/main.js?v=28"></script>
+<script type="module" src="js/main.js?v=29"></script>
 </body>
 </html>

@@ -1,14 +1,15 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=28';
-import { createRunner, OUTFITS } from './runner.js?v=28';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=28';
-import { createMotion, motionPossible } from './motion.js?v=28';
-import { createCamera } from './camera.js?v=28';
-import { createFitness, GOAL, BADGES, kcal, km } from './fitness.js?v=28';
-import { createAudio } from './audio.js?v=28';
-import * as net from './net.js?v=28';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=28';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=29';
+import { createRunner, OUTFITS } from './runner.js?v=29';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=29';
+import { createMotion, motionPossible } from './motion.js?v=29';
+import { createCamera } from './camera.js?v=29';
+import { shareCard } from './share.js?v=29';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=29';
+import { createAudio } from './audio.js?v=29';
+import * as net from './net.js?v=29';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=29';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -16,12 +17,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
 if (isTouch) document.body.classList.add('touch');
 const F = createFitness();
+const GOAL_ = () => F.goal();
 const A = createAudio();
 const fmt = n => Math.round(n).toLocaleString('en-IN');
 
 // ---------- shared UI bits
 function ringSVG(el, steps) {
-  const p = clamp(steps / GOAL, 0, 1), r = 44, C = 2 * Math.PI * r;
+  const GOAL = GOAL_(), p = clamp(steps / GOAL, 0, 1), r = 44, C = 2 * Math.PI * r;
   const ticks = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2; return `<line x1="${50 + Math.cos(a) * 38}" y1="${50 + Math.sin(a) * 38}" x2="${50 + Math.cos(a) * 41}" y2="${50 + Math.sin(a) * 41}" stroke="rgba(255,255,255,.25)" stroke-width="1"/>` }).join('');
   el.innerHTML = `<svg viewBox="0 0 100 100"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#3cc9a0"/><stop offset="1" stop-color="${p >= 1 ? '#ffd23f' : '#9ff7c2'}"/></linearGradient></defs>
     <circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="8"/>${ticks}
@@ -38,9 +40,9 @@ function toast(e, title, sub = '', gold = false, ms = 3200) {
 }
 function fitEvents(evs) {
   for (const ev of evs) {
-    if (ev.type === 'star') { toast('⭐', `Star ${ev.n} of 20`, `${fmt(ev.n * 500)} steps today`); A.star() }
+    if (ev.type === 'star') { toast('⭐', `Star ${ev.n} of 20`, `${fmt(ev.n * GOAL_() / 20)} steps today`); A.star() }
     else if (ev.type === 'badge') { toast(ev.b.icon, `New badge: ${ev.b.name}`, `${fmt(ev.b.at)} steps today`, true, 4200); A.badge() }
-    else if (ev.type === 'goal') { toast('🏆', '10,000 steps today!', 'Daily goal reached. Legend.', true, 5000) }
+    else if (ev.type === 'goal') { toast('🏆', `${fmt(GOAL_())} steps today!`, 'Daily goal reached. Legend.', true, 5000); setTimeout(() => toast('📤', 'Share your card', 'Tap Share on the results screen.', false, 3500), 1500) }
   }
 }
 let wakeLock = null;
@@ -60,7 +62,7 @@ async function runPad(code) {
   $('loading').classList.add('done'); $('pad').classList.remove('hide');
   $('padCode').textContent = code;
   let conn = null, runSteps = 0, state = 'menu';
-  const showToday = () => { const s = F.today(); $('padToday').style.width = (clamp(s / GOAL, 0, 1) * 100) + '%'; $('padTodayN').textContent = fmt(s) + ' today'; $('padStars').textContent = F.stars() + ' ★' };
+  const showToday = () => { const s = F.today(); $('padToday').style.width = (clamp(s / GOAL_(), 0, 1) * 100) + '%'; $('padTodayN').textContent = fmt(s) + ' today'; $('padStars').textContent = F.stars() + ' ★' };
   showToday();
   const send = (t, d) => conn && conn.emit(t, d);
   const M = createMotion({
@@ -191,7 +193,7 @@ function startGame() {
   const SP = loadStory();
   const R = {};
   function resetRun(startD = 0) {
-    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, moving: false, queued: null, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, energy: 100, rush: 0, lowWarned: false, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
+    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, moving: false, queued: null, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, energy: 100, rush: 0, electro: 0, restT: 0, breakT: 0, autoBreak: false, breakToast: false, lowWarned: false, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
     runner.shield.visible = false;
     for (const p of peds) p.init = false;
   }
@@ -240,7 +242,7 @@ function startGame() {
       const nl = clamp(R.lane + (k === 'left' ? -1 : 1), 0, 2);
       if (nl !== R.lane) { R.prevLane = R.lane; R.lane = nl; R.moving = true; A.lane() }
     } else if (k === 'jump') {
-      if (!R.air) { R.air = true; R.vy = R.pw.shoe > 0 ? 10.8 : 7.6; R.duckT = 0; A.jump() }
+      if (!R.air) { R.air = true; R.vy = R.pw.shoe > 0 ? 11.5 : 9.2; R.duckT = 0; A.jump() }
     } else if (k === 'duck') {
       R.duckT = 0.95; if (R.air) R.vy = Math.min(R.vy, -11); A.duck();
     }
@@ -268,7 +270,7 @@ function startGame() {
   // ---------- menu
   function renderToday() {
     const s = mode === 'screen' && remoteToday != null ? remoteToday : F.today();
-    ringSVG($('ring'), s); $('stars').innerHTML = starsHTML(Math.min(20, Math.floor(s / 500))); $('tSteps').textContent = `${fmt(s)} / ${fmt(GOAL)} steps`; $('tStarsN').textContent = Math.min(20, Math.floor(s / 500));
+    ringSVG($('ring'), s); $('stars').innerHTML = starsHTML(F.stars(s)); $('tSteps').textContent = `${fmt(s)} / ${fmt(GOAL_())} steps`; $('tStarsN').textContent = F.stars(s);
     $('tKcal').textContent = kcal(s); $('tKm').textContent = km(s).toFixed(1); $('tStreak').textContent = F.streak();
     $('todayBadges').textContent = BADGES.filter(b => s >= b.at).map(b => b.icon).join(' ') || '';
     const done = CHAPTERS.filter(c => SP.stars[c.id]).length, st = CHAPTERS.reduce((a, c) => a + (SP.stars[c.id] || 0), 0);
@@ -328,9 +330,29 @@ function startGame() {
     document.querySelectorAll('.hero').forEach(b => { b.classList.toggle('on', b.dataset.h === (F.meta.hero || 'm')); b.onclick = () => { setRunner(b.dataset.h); openHero() } });
     $('heroOutfits').innerHTML = outfitButtons();
     $('heroOutfits').querySelectorAll('.outfit').forEach(b => b.onclick = () => { F.meta.outfit = b.dataset.o; F.save(); runner.setOutfit(outfit()); openHero() });
+    goalPick($('heroGoal'));
     $('heroOv').classList.remove('hide');
   }
   $('meChip').onclick = openHero;
+  // daily step goal: presets plus your own number
+  function goalPick(box) {
+    const g = F.goal(), custom = !GOALS.includes(g);
+    box.innerHTML = GOALS.map(v => `<button class="chip${v === g ? ' on' : ''}" data-g="${v}">${v >= 1000 ? (v / 1000) + 'k' : v}</button>`).join('') +
+      `<input type="number" inputmode="numeric" min="500" max="50000" step="500" placeholder="Custom" value="${custom ? g : ''}" class="${custom ? 'on' : ''}" aria-label="Custom daily step goal">`;
+    const after = () => { renderToday(); ['heroGoal', 'sheetGoal'].forEach(id => id !== box.id && goalPick($(id))) };
+    box.querySelectorAll('.chip').forEach(b => b.onclick = () => { F.setGoal(+b.dataset.g); goalPick(box); after() });
+    const inp = box.querySelector('input');
+    inp.onchange = () => { const v = +inp.value; if (v >= 500) { F.setGoal(v); goalPick(box); after() } };
+  }
+  function shareData() {
+    const s = mode === 'screen' && remoteToday != null ? remoteToday : F.today();
+    return { name: F.meta.name || '', steps: s, goal: F.goal(), km: km(s), kcal: kcal(s), streak: F.streak(), badges: BADGES.filter(b => s >= b.at).map(b => b.icon) };
+  }
+  async function doShare() {
+    const r = await shareCard(shareData());
+    if (r === 'fallback') toast('📤', 'Card saved', 'Attach the picture in WhatsApp to share it.', false, 3200);
+  }
+  $('bShare').onclick = doShare; $('bShare2').onclick = doShare;
   $('heroX').onclick = () => { $('heroOv').classList.add('hide'); const f = heroThen; heroThen = null; if (f) { if (!F.meta.name) { F.meta.name = 'Runner'; F.save(); applyHero() } f() } };
   $('bHow').onclick = () => $('howOv').classList.remove('hide');
   $('howX').onclick = () => $('howOv').classList.add('hide');
@@ -478,7 +500,7 @@ function startGame() {
     $('oSteps').textContent = mode === 'keys' ? '—' : fmt(R.steps); $('oCoins').textContent = fmt(R.coins);
     $('oDist').textContent = fmtD(runDist()); $('oKcal').textContent = mode === 'keys' ? '—' : kcal(R.steps);
     const s = mode === 'screen' && remoteToday != null ? remoteToday : F.today();
-    const todayTxt = mode === 'keys' ? 'Play on your phone to count real steps toward stars and badges.' : `Today: ${fmt(s)} steps, ${Math.min(20, Math.floor(s / 500))} of 20 stars. ${s >= GOAL ? 'Daily goal done!' : fmt(GOAL - s) + ' to go for 10,000.'}`;
+    const todayTxt = mode === 'keys' ? 'Play on your phone to count real steps toward stars and badges.' : `Today: ${fmt(s)} steps, ${F.stars(s)} of 20 stars. ${s >= GOAL_() ? 'Daily goal done!' : fmt(GOAL_() - s) + ' to go for your ' + fmt(GOAL_()) + ' goal.'}`;
     if (story) {
       const c = story, won = why === 'win';
       if (won) {
@@ -552,7 +574,8 @@ function startGame() {
       if (far < R.dist - 0.3 || near > R.dist + 0.36) continue;
       if (!ob.wide && Math.abs(R.x - ob.x) > 1.05) continue;
       let pass = false;
-      if (ob.kind === 'jump') pass = R.y > ob.top - 0.28;
+      if (ob.kind === 'jump') pass = R.y > ob.top * 0.62;
+      else if (ob.kind === 'block' && ob.top) pass = R.y > ob.top * 0.8;
       else if (ob.kind === 'duck') pass = R.duckT > 0 && R.y < 0.4;
       if (pass) continue;
       const depth = R.dist - (near - 0.36);
@@ -577,13 +600,14 @@ function startGame() {
   }
   function openSheet() {
     $('lifeFacts').innerHTML = `<span><b>${fmt(F.lifetime())}</b> steps all time</span><span><b>${F.totalBadges()}</b> badges</span><span>Best score <b>${fmt(F.meta.best || 0)}</b></span>`;
-    const wk = F.week(); const mx = Math.max(GOAL, ...wk.map(d => d.steps));
+    const wk = F.week(); const GOAL = GOAL_(); const mx = Math.max(GOAL, ...wk.map(d => d.steps));
     $('week').innerHTML = wk.map(d => `<div><span>${d.steps >= 1000 ? (d.steps / 1000).toFixed(1) + 'k' : d.steps}</span><i class="${d.steps >= GOAL ? 'goal' : ''}" style="height:${Math.max(2, d.steps / mx * 100)}px"></i>${d.day}</div>`).join('');
     $('badgeGrid').innerHTML = BADGES.map(b => { const n = F.meta.badges[b.id] || 0; return `<div class="badge${n ? ' got' : ''}">${n > 1 ? `<sup>×${n}</sup>` : ''}<span class="e">${b.icon}</span>${b.name}<br><small style="color:var(--mute)">${fmt(b.at)} steps</small></div>` }).join('');
     const tb = F.totalBadges();
     $('outfits').innerHTML = outfitButtons();
     $('outfits').querySelectorAll('.outfit').forEach(b => b.onclick = () => { F.meta.outfit = b.dataset.o; F.save(); runner.setOutfit(outfit()); openSheet() });
     $('sMusic').checked = A.musicOn; $('sSfx').checked = A.sfxOn; $('sGest').checked = motion.st.gestures; $('sFlip').checked = motion.st.flip;
+    goalPick($('sheetGoal'));
     $('sheet').classList.remove('hide');
   }
   $('sMusic').onchange = e => A.setMusic(e.target.checked);
@@ -638,7 +662,7 @@ function startGame() {
   const clock = new THREE.Clock();
   let t = 0, lastD = -1, nudgeT = 0, fpsAcc = 0, fpsN = 0, prT = 0;
   const camLook = new THREE.Vector3(); let camOff = 0;
-  const h = { coins: $('hCoins'), score: $('hScore'), time: $('hTime'), hearts: $('hearts'), steps: $('hSteps'), spm: $('hSpm'), pace: $('hPace'), fill: $('todayFill'), todayN: $('hTodayN'), starsN: $('hStarsN'), nudge: $('nudge'), powers: $('powers'), district: $('district'), dot: $('senseDot'), stxt: $('senseTxt'), goal: $('goalTxt'), gfill: $('goalFill'), gbus: $('goalBus'), energy: $('energy'), efill: $('eFill') };
+  const h = { coins: $('hCoins'), score: $('hScore'), time: $('hTime'), hearts: $('hearts'), steps: $('hSteps'), spm: $('hSpm'), pace: $('hPace'), fill: $('todayFill'), todayN: $('hTodayN'), starsN: $('hStarsN'), nudge: $('nudge'), powers: $('powers'), district: $('district'), dot: $('senseDot'), stxt: $('senseTxt'), goal: $('goalTxt'), gfill: $('goalFill'), gbus: $('goalBus'), energy: $('energy'), efill: $('eFill'), epct: $('ePct'), etxt: $('eTxt') };
   let hudT = 0;
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   function hud() {
@@ -651,8 +675,11 @@ function startGame() {
     h.steps.innerHTML = (mode === 'keys' ? '—' : fmt(R.steps)) + '<small>steps this run</small>';
     const c = cadence(); h.spm.textContent = Math.round(c); h.pace.textContent = mode === 'keys' ? 'Auto' : paceName(c);
     const s = mode === 'screen' && remoteToday != null ? remoteToday : F.today();
-    h.fill.style.width = (clamp(s / GOAL, 0, 1) * 100) + '%'; h.todayN.textContent = fmt(s) + ' today'; h.starsN.textContent = Math.min(20, Math.floor(s / 500));
-    h.efill.style.width = R.energy + '%'; h.energy.className = 'pill' + (R.energy < 22 ? ' low' : R.energy < 45 ? ' mid' : '');
+    h.fill.style.width = (clamp(s / GOAL_(), 0, 1) * 100) + '%'; h.todayN.textContent = fmt(s) + ' today'; h.starsN.textContent = F.stars(s);
+    h.efill.style.width = R.energy + '%'; const rest = R.breakT > 0 || (R.restT > 0.4 && R.energy < 100);
+    h.energy.className = 'pill' + (rest ? ' rest' : R.energy < 22 ? ' low' : R.energy < 45 ? ' mid' : '');
+    h.epct.textContent = Math.round(R.energy) + '%';
+    h.etxt.textContent = R.breakT > 0 ? 'Water break' : rest ? 'Catching breath' : R.energy >= 75 ? 'Fresh' : R.energy >= 45 ? 'Warming up' : R.energy >= 20 ? 'Tired' : 'Exhausted';
     h.powers.innerHTML = (R.rush > 0 ? `<div class="pill">⚡ Glucose rush ${Math.ceil(R.rush)}s</div>` : '') + Object.entries(R.pw).filter(([k, v]) => v > 0).map(([k, v]) => `<div class="pill">${POWERS[k].name} ${Math.ceil(v)}s</div>`).join('') + (R.shield ? '<div class="pill">🛡️ Shield</div>' : '');
     const live = sensorsLive(); h.dot.classList.toggle('on', !!live);
     h.stxt.textContent = mode === 'cam' ? (live ? 'camera sees you' : 'camera: no one in view') : mode === 'screen' ? (remote && remote.peers().length ? (live ? 'phone sensors on' : 'phone connected, no motion yet') : 'phone not connected') : (live ? 'motion sensors on' : 'no motion data: swipe to play');
@@ -686,12 +713,26 @@ function startGame() {
       // with the camera the runner only moves when you do; no auto-jog
       const auto = mode === 'keys' || (mode !== 'cam' && !sensorsLive() && R.time > 3);
       let target = auto ? 8 + Math.min(5, runDist() / 450) : spmToSpeed(c);
-      // energy: running drains it, snacks refill it. Low energy slows you down (never to a stop).
-      R.energy = Math.max(0, R.energy - R.speed * dt * ENERGY_PER_M * (story && story.easy ? 0.6 : 1));
-      if (R.energy < 30) target *= 0.55 + 0.45 * R.energy / 30;
+      // stamina: running drains it (sprinting more), stopping lets you catch your breath, snacks refill it.
+      // Low stamina makes the runner tire and slow down.
+      const sprint = 1 + Math.max(0, R.speed - 9) / 7;
+      R.electro = Math.max(0, R.electro - dt);
+      R.energy = Math.max(0, R.energy - R.speed * dt * ENERGY_PER_M * sprint * (story && story.easy ? 0.6 : 1) * (R.electro > 0 ? 0.45 : 1));
+      // a keyboard (auto-running) runner stops for a water break when it's spent
+      if (auto && R.energy < 6 && R.crashT <= 0) { R.autoBreak = true }
+      if (R.autoBreak) { target = 0; if (R.energy >= 65) R.autoBreak = false }
+      const resting = R.speed < 1.2 && R.crashT <= 0;
+      R.restT = resting ? R.restT + dt : 0;
+      if (resting && R.restT > 0.4) R.energy = Math.min(100, R.energy + (R.energy < 40 ? 9 : 6) * dt);
+      else if (R.speed < 4.5 && R.crashT <= 0) R.energy = Math.min(100, R.energy + 1.5 * dt);
+      // a water break: stand still while tired and the runner drinks
+      R.breakT = resting && R.restT > 0.8 && R.energy < 85 ? R.breakT + dt : 0;
+      if (R.breakT > 0 && !R.breakToast) { R.breakToast = true; toast('💧', 'Water break', R.autoBreak ? 'Out of breath. Back in a moment.' : 'Stamina refilling. Jog when you\'re ready.', false, 2200) }
+      if (!resting) R.breakToast = false;
+      target *= 0.5 + 0.5 * Math.min(1, R.energy / 35);
       if (R.rush > 0) { R.rush -= dt; target *= 1.18 }
       obs.setHunger(clamp((60 - R.energy) / 50, 0, 1));
-      if (R.energy < 22 && !R.lowWarned) { R.lowWarned = true; toast('🥵', 'Running low on energy', 'Grab water, a banana or glucose.', false, 2200) }
+      if (R.energy < 22 && !R.lowWarned) { R.lowWarned = true; toast('🥵', 'Getting tired', mode === 'keys' ? 'Grab water, a banana or electrolytes.' : 'Stop for a water break, or grab a snack on the road.', false, 2600) }
       if (R.energy > 45) R.lowWarned = false;
       if (R.crashT > 0) { R.crashT -= dt; target = 0; R.speed = 0 }
       R.speed += clamp(target - R.speed, -4.5 * dt, (R.speed < 3 ? 7 : 5) * dt);
@@ -704,6 +745,7 @@ function startGame() {
       if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Lean left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
+      else if (R.breakT > 0 && !(mode === 'cam' && !cam.live())) nud = '';
       else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (cam.st.view === 'head' ? 'Jog on the spot!<small>Or sit back a little so I can see your arms, then pump them.</small>' : 'Jog on the spot!<small>Or pump your arms. The faster you go, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
@@ -715,7 +757,7 @@ function startGame() {
     R.x += (LANES[R.lane] - R.x) * Math.min(1, dt * 13);
     if (Math.abs(LANES[R.lane] - R.x) < 0.12) R.moving = false;
     if (R.queued && R.crashT <= 0.35 && state === 'run') { const k = R.queued; R.queued = null; act(k) }
-    if (R.air) { R.vy -= (R.duckT > 0 ? 46 : 23) * dt; R.y += R.vy * dt; if (R.y <= 0) { R.y = 0; R.air = false; R.vy = 0 } }
+    if (R.air) { R.vy -= (R.duckT > 0 ? 46 : R.vy > 0 ? 19 : 22) * dt; R.y += R.vy * dt; if (R.y <= 0) { R.y = 0; R.air = false; R.vy = 0 } }
     R.duckT = Math.max(0, R.duckT - dt);
     R.inv = Math.max(0, R.inv - dt);
     for (const k in R.pw) R.pw[k] = Math.max(0, R.pw[k] - (running ? dt : 0));
@@ -742,7 +784,7 @@ function startGame() {
         if (!it.alive || !it.snack) continue;
         if (Math.abs(it.d - R.dist) < 0.95 && Math.abs(LANES[it.lane] - R.x) < 1.05 && R.y < 2.2) {
           const sn = SNACKS[it.kind]; it.alive = false; A.power();
-          R.energy = Math.min(100, R.energy + sn.e); if (sn.rush) R.rush = sn.rush;
+          R.energy = Math.min(100, R.energy + sn.e); if (sn.rush) R.rush = sn.rush; if (sn.slow) R.electro = sn.slow;
           toast(sn.icon, sn.name, sn.msg, false, 1500);
         }
       }
@@ -755,7 +797,8 @@ function startGame() {
     if (state === 'over' && R.done) { R.speed = Math.min(6, R.speed + dt * 4); R.dist += R.speed * dt }
 
     runner.shield.material.opacity = 0.14 + Math.sin(t * 6) * 0.05;
-    runner.pose({ arms: mode === 'cam' && state === 'run' ? cam.arms() : null, tilt: mode === 'cam' && state === 'run' ? Math.max(-0.5, Math.min(0.5, cam.tilt())) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
+    const running_ = state === 'run';
+    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: mode === 'cam' && state === 'run' ? cam.arms() : null, tilt: mode === 'cam' && state === 'run' ? Math.max(-0.5, Math.min(0.5, cam.tilt())) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
     // pedestrians
     for (const p of peds) {
