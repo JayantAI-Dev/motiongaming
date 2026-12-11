@@ -38,6 +38,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .role:hover,.role:focus-visible{border-color:var(--accent);background:rgba(111,227,212,.12);outline:none;transform:translateY(-2px)}
 .role b{display:block;font-size:19px;margin-bottom:5px}
 .role span{color:var(--dim);font-size:14.5px;line-height:1.4}
+.newTag{display:inline-block;vertical-align:3px;margin-left:8px;padding:3px 9px;border-radius:999px;background:var(--accent);color:#062420;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 0 0 0 rgba(111,227,212,.6);animation:newPulse 2.2s ease-out infinite}
+@keyframes newPulse{0%{box-shadow:0 0 0 0 rgba(111,227,212,.55)}70%,100%{box-shadow:0 0 0 10px rgba(111,227,212,0)}}
+@media (prefers-reduced-motion:reduce){.newTag{animation:none}}
 .role.primary{background:linear-gradient(135deg,rgba(70,200,200,.26),rgba(110,110,255,.18));border-color:rgba(111,227,212,.55)}
 body:not(.touch) .onlyTouch{display:none}
 body.touch .onlyDesk{display:none}
@@ -230,7 +233,7 @@ body.touch .onlyDesk{display:none}
       <button class="role primary onlyTouch" id="pickPhone"><b>Fly on this phone</b><span>Hold it sideways like a steering wheel and tilt to steer.</span></button>
       <div class="role onlyTouch" id="pickJoin" role="button" tabindex="0"><b>Join a big screen</b><span>Your phone becomes the controller for a TV or laptop.</span>
         <div id="joinRow" class="hide"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" inputmode="latin" aria-label="Room code"><button id="joinGo">Join</button></div></div>
-      <button class="role primary onlyDesk" id="pickCam"><b>Fly with your camera</b><span>Be the glider: lean to turn, sit up to climb, lean in to dive.</span></button>
+      <button class="role primary onlyDesk" id="pickCam"><b>Fly with your camera <em class="newTag">New</em></b><span>Be the glider: lean to turn, sit up to climb, lean in to dive.</span></button>
       <button class="role onlyDesk" id="pickSolo"><b>Fly with keys</b><span>Arrow keys or WASD, or steer with the mouse.</span></button>
       <button class="role onlyDesk" id="pickScreen"><b>Big screen + phone</b><span>Show the city here and steer by tilting your phone.</span></button>
     </div>
@@ -309,6 +312,6 @@ body.touch .onlyDesk{display:none}
   <div id="padBtns"><button class="big" id="padGo">Launch</button><button class="ghost" id="padCal">Recenter</button></div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>
