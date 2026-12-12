@@ -1,8 +1,8 @@
 // The match: players, ball, rules (serve boxes, faults, lets, outs, double bounce), tennis scoring,
 // computer players, and the swing timing that turns your phone swing into a shot.
 import * as THREE from 'three';
-import { C, R, DT, step, bounce, netHit, predict, solveShot, inCourt, inBox } from './physics.js?v=1';
-import { createPlayer, KITS } from './player.js?v=1';
+import { C, R, DT, step, bounce, netHit, predict, solveShot, inCourt, inBox } from './physics.js?v=5';
+import { createPlayer, KITS } from './player.js?v=5';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -294,6 +294,8 @@ export function createGame(scene, opts) {
     const pl = p.plan;
     if (pl) {
       const e = ts - pl.t;
+      const far = p.body && performance.now() - p.body.t < 700 && Math.hypot(p.pos.x - pl.sx, p.pos.z - pl.sz) > 1.7;
+      if (far && Math.abs(e) <= WIN) { emit('timing', { pl: p, e, q: 0, far: true }); return }
       if (Math.abs(e) <= WIN) {
         const q = 1 - Math.pow(clamp((Math.abs(e) - 0.04) / (WIN - 0.04), 0, 1), 1.2);
         emit('timing', { pl: p, e, q });
@@ -305,6 +307,7 @@ export function createGame(scene, opts) {
     }
     if (!p.ctrl.phone) p.stroke = { type: pl ? pl.type : 'fh', tc: ts + 0.12, h: 1.0 };
   }
+  function setBody(slot, b) { const p = players.find(x => human(x) && x.ctrl.slot === slot); if (!p) return; p.body = p.body || {}; p.body.x = b.x; p.body.z = b.z; p.body.t = performance.now() }
   function setRacket(slot, q) { const p = players.find(x => human(x) && x.ctrl.slot === slot); if (!p) return; p.q = p.q || new THREE.Quaternion(); p.q.copy(q); p.qT = performance.now() }
 
   // ---------- frame
@@ -366,7 +369,19 @@ export function createGame(scene, opts) {
 
     // players move
     for (const p of players) {
-      if (phase === 'live' && !p.plan) {
+      const bodyLive = human(p) && p.body && performance.now() - p.body.t < 700;
+      if (bodyLive && phase === 'live') {
+        // camera play: the player stands where you stand. Step sideways to move across, forward/back to move up/back
+        const home = doubles ? (p.i === 0 ? p.side : -p.side) * 2.6 : 0, range = doubles ? 3.4 : W + 0.4;
+        let gx = home + p.side * p.body.x * range, gz = p.side * (C.L + 0.6);
+        // forward/back is automatic: you move up or back to meet the ball. Sideways is yours, with a little help near the ball
+        if (p.plan) {
+          gz = p.plan.sz;
+          const d = Math.abs(gx - p.plan.sx), k = p.plan.t - t < 1.2 ? 0.85 * clamp(1 - (d - 0.9) / 1.8, 0, 1) : 0;
+          gx = lerp(gx, p.plan.sx, k);
+        }
+        p.goal.set(clamp(gx, -W - 1.4, W + 1.4), 0, p.side * clamp(gz * p.side, 2.5, 17));
+      } else if (phase === 'live' && !p.plan) {
         // drift back to a ready spot, shading towards the ball
         const home = doubles ? (p.i === 0 ? p.side : -p.side) * 2.6 : 0;
         const gx = clamp(home + ball.x * (doubles ? 0.2 : 0.35), -W, W);
@@ -374,10 +389,11 @@ export function createGame(scene, opts) {
       }
       p.goal.z = clamp(p.goal.z, -18.6, 18.6); p.goal.x = clamp(p.goal.x, -9.4, 9.4);
       const dx = p.goal.x - p.pos.x, dz = p.goal.z - p.pos.z, d = Math.hypot(dx, dz);
-      const sp = (phase === 'pre' ? 4.5 : speedOf(p)) * (p.plan ? 1 : 0.55);
-      const want = d > 0.02 ? Math.min(sp, d * 6) : 0;
+      const sp = (phase === 'pre' ? 4.5 : speedOf(p)) * (p.plan || bodyLive ? (bodyLive ? 1.45 : 1) : 0.55);
+      const want = d > (bodyLive ? 0.08 : 0.02) ? Math.min(sp, d * (bodyLive ? 9 : 6)) : 0;
       const vx = d > 0.02 ? dx / d * want : 0, vz = d > 0.02 ? dz / d * want : 0;
-      p.vel.x += (vx - p.vel.x) * (1 - Math.exp(-dt * 10)); p.vel.z += (vz - p.vel.z) * (1 - Math.exp(-dt * 10));
+      const acc = bodyLive ? 16 : 10;
+      p.vel.x += (vx - p.vel.x) * (1 - Math.exp(-dt * acc)); p.vel.z += (vz - p.vel.z) * (1 - Math.exp(-dt * acc));
       p.pos.addScaledVector(p.vel, dt);
       p.av.root.position.copy(p.pos);
       // avatar pose
@@ -406,7 +422,7 @@ export function createGame(scene, opts) {
 
   setupPoint();
   return {
-    update, swing, setRacket, players,
+    update, swing, setRacket, setBody, players,
     get ball() { return ball }, get t() { return t }, get toss() { return toss }, get phase() { return phase }, get server() { return server }, get over() { return S.over },
     score: scoreState,
     destroy() { for (const p of players) scene.remove(p.av.root); scene.remove(ballM, bShadow, ring); trail.forEach(m => scene.remove(m)) },

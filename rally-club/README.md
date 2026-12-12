@@ -9,6 +9,14 @@
 - **Friend vs friend** — two phones, one each side of the net (big screen only).
 - Computer level: Easy, Club, Pro. Length: 2, 3 or 6 games, real tennis scoring (deuce, advantage, faults, lets).
 
+## Camera play (webcam, no phone)
+
+- **Play on this device → Camera**: stand back so your shoulders and arms are in the picture and swing your arm like a racket. MediaPipe Pose (engine and `pose_landmarker_lite.task` from `../leg-day-express/vendor/mediapipe/`) runs on the computer; no video leaves it.
+- Your player moves when you move: step sideways to move across the court (from where you stood at the start; C recenters, F flips left/right). Moving up and back to the ball is automatic. Near the ball's spot you are drawn onto it; too far away and the swing misses ("Too far").
+- Your forearm sets the racket in the game; a fast wrist movement (over ~5.5 shoulder-widths a second) is a swing, faster = harder.
+- Two people can stand side by side (the person on the right of the picture is Player 1), so doubles with a friend and friend vs friend work with one webcam.
+- GPU tracker gets 8 s to start, then it falls back to the CPU; the working one is remembered in `localStorage` `rc-camdel`. `js/webcam.js`.
+
 ## How the phone works
 
 - Tap **Ready** while pointing the top of the phone at the screen: that sets "forward".
@@ -25,6 +33,7 @@
 - `js/game.js` — rules, scoring, computer players, swing timing
 - `js/motion.js` — phone orientation, swing detection, hit buzz
 - `js/net.js`, `js/relay.js` — room link (PeerJS, with an MQTT relay fallback), prefix `rallyclub-v1-`
+- `js/webcam.js` — camera play (body tracking, arm-as-racket, swing detection)
 - `js/main.js` — screens, camera, big-screen room, phone controller
 
 URL options: `#join-CODE` opens the controller, `?q=0/1/2` sets graphics quality, `?peer=host:port` and `?relay=ws://…` point at local test servers.
