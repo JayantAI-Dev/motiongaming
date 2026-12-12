@@ -18,7 +18,7 @@
 if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
 <script>
 // keep up to date: if a newer release is out (say a tab left open overnight), load it
-window.LDE_V = 29;
+window.LDE_V = 30;
 (function () {
   const check = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     const busy = window.__b11 && ['run', 'count', 'pause', 'chat'].includes(window.__b11.state());
@@ -502,7 +502,7 @@ body.touch .onlyDesk{display:none}
 </div>
 <div id="toasts"></div>
 
-<section id="camLoad" class="ov hide"><div class="card panel"><h2>📷 Camera</h2><p id="camLoadT">Starting…</p><p style="font-size:13px;color:var(--mute)">Body tracking runs on this computer. The video never leaves it.</p></div></section>
+<section id="camLoad" class="ov hide"><div class="card panel"><h2>📷 Camera</h2><p id="camLoadT">Starting…</p><p style="font-size:13px;color:var(--mute)">Body tracking runs on this computer. The video never leaves it.</p><button class="ghost" id="camCancel" style="margin-top:10px">Play with keyboard instead</button></div></section>
 
 <section id="calib" class="ov hide">
   <div class="card panel">
@@ -562,6 +562,6 @@ body.touch .onlyDesk{display:none}
   <div style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.45">Hold the phone at your chest and jog on the spot. Lean to switch lanes, hop to jump. The buttons work too.</div>
 </section>
 
-<script type="module" src="js/main.js?v=29"></script>
+<script type="module" src="js/main.js?v=30"></script>
 </body>
 </html>

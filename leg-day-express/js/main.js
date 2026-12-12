@@ -1,15 +1,15 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=29';
-import { createRunner, OUTFITS } from './runner.js?v=29';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=29';
-import { createMotion, motionPossible } from './motion.js?v=29';
-import { createCamera } from './camera.js?v=29';
-import { shareCard } from './share.js?v=29';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=29';
-import { createAudio } from './audio.js?v=29';
-import * as net from './net.js?v=29';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=29';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=30';
+import { createRunner, OUTFITS } from './runner.js?v=30';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=30';
+import { createMotion, motionPossible } from './motion.js?v=30';
+import { createCamera, loadTracker } from './camera.js?v=30';
+import { shareCard } from './share.js?v=30';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=30';
+import { createAudio } from './audio.js?v=30';
+import * as net from './net.js?v=30';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=30';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -291,6 +291,8 @@ function startGame() {
     if (remote) remote.emit('state', { s: 'menu' });
   }
   $('today').onclick = openSheet;
+  // warm up body tracking in the background so Play starts quickly
+  setTimeout(() => { if (!isTouch && ctl === 'cam') loadTracker().catch(() => {}) }, 2500);
   // which input to use for a run started from the menu
   async function pickInput() {
     if (mode !== 'screen') {
@@ -298,8 +300,16 @@ function startGame() {
       if (mode === 'solo') await motion.start();
       if (mode === 'cam') {
         $('camLoad').classList.remove('hide');
-        try { await cam.start(t => { $('camLoadT').textContent = t }) }
-        catch (e) { mode = 'keys'; toast('📷', 'No camera', e && e.name === 'NotAllowedError' ? 'Camera access was blocked. Playing with the keyboard.' : 'Playing with the keyboard instead.', false, 3200) }
+        // Cancel always works, even if loading hangs
+        const cancelled = new Promise(res => { $('camCancel').onclick = () => res('cancel') });
+        try {
+          const r = await Promise.race([cam.start(t => { $('camLoadT').textContent = t }), cancelled]);
+          if (r === 'cancel') { cam.stop(); mode = 'keys'; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 3000) }
+        }
+        catch (e) {
+          console.warn('[cam]', e); cam.stop(); mode = 'keys';
+          toast('📷', e && e.name === 'NotAllowedError' ? 'Camera blocked' : 'Camera didn\'t start', e && e.name === 'NotAllowedError' ? 'Allow the camera in the address bar, then try again. Playing with the keyboard now.' : (e && /timed out/.test(e.message) ? 'Body tracking took too long to load. ' : '') + 'Playing with the keyboard now. Reload to try the camera again.', false, 5200);
+        }
         $('camLoad').classList.add('hide');
       }
     }
