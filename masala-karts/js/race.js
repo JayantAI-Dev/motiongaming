@@ -1,7 +1,7 @@
 // The race: kart physics (arcade), drifting and mini-turbos, ramps, AI drivers, items, laps and places.
 import * as THREE from 'three';
-import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=2';
-import { makeKart } from './kart.js?v=2';
+import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=3';
+import { makeKart } from './kart.js?v=3';
 
 export const ITEMS = {
   chilli: { name: 'Chilli Turbo', icon: '🌶️' },
@@ -119,7 +119,8 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
     if (k.drift) k.driftT += dt * (0.6 + 0.6 * Math.max(0, steer * k.driftDir + 0.2));
 
     // speed
-    let vmax = vmax0 * (k.offroad && k.boost <= 0 ? 0.52 : 1);
+    // camera drivers pick their speed with a wrist tip (inp.vcap 0.8..1); everyone else drives flat out
+    let vmax = vmax0 * (k.offroad && k.boost <= 0 ? 0.52 : 1) * (inp.vcap == null ? 1 : inp.vcap);
     if (k.boost > 0) { vmax = vmax0 * (k.boostLvl >= 2 ? 1.38 : 1.25); k.boost -= dt }
     const acc = (11 + k.R.acc * 6) * (vf < vmax * 0.5 ? 1.25 : 1);
     if (onGround) {
