@@ -66,7 +66,7 @@ The phone first tries a direct WebRTC link (PeerJS). If that doesn't open within
 ## Camera mode (computers)
 
 On a computer, "Play with: 📷 Camera" (the default) turns the webcam into the controller. MediaPipe Pose Landmarker (lite model, vendored in `vendor/mediapipe/`, Apache 2.0) runs on the device; the video never leaves it. Head and shoulders in view are enough (sitting close to a laptop works). `js/camera.js`:
-- run: legs taking turns to rise when they're in view, otherwise pumping arms; stop and the runner stops (no auto-jog in camera mode)
+- run: only legs taking turns to rise (knees or ankles must be in view; arms and head movement never count); stop and the runner stops (no auto-jog in camera mode)
 - lanes: lean left or right (shoulder tilt plus sideways shift), one lane per lean; the centre slowly follows where you are
 - with only head and shoulders in view, the bob of jogging on the spot counts the steps
 - jump: shoulders pop up (hop); duck: shoulders drop, and the runner tucks into a forward roll

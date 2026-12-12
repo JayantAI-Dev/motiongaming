@@ -1,15 +1,15 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=30';
-import { createRunner, OUTFITS } from './runner.js?v=30';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=30';
-import { createMotion, motionPossible } from './motion.js?v=30';
-import { createCamera, loadTracker } from './camera.js?v=30';
-import { shareCard } from './share.js?v=30';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=30';
-import { createAudio } from './audio.js?v=30';
-import * as net from './net.js?v=30';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=30';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=31';
+import { createRunner, OUTFITS } from './runner.js?v=31';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=31';
+import { createMotion, motionPossible } from './motion.js?v=31';
+import { createCamera, loadTracker } from './camera.js?v=31';
+import { shareCard } from './share.js?v=31';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=31';
+import { createAudio } from './audio.js?v=31';
+import * as net from './net.js?v=31';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=31';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -483,7 +483,7 @@ function startGame() {
     $('calib').querySelector('h2').textContent = story ? story.title : 'Get ready';
     $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'cam' ? 'Face the camera so it sees at least your head, shoulders and arms. Further back (head to knees) works best.' : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
     $('calib').querySelector('.gdemo').classList.toggle('hide', mode === 'keys');
-    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Jog on the spot, or pump your arms, to run. Stop and the runner stops</div><div><b>↔</b>Lean left or right to change lanes</div><div><b>⤒</b>Hop to jump, duck down to roll. Raise a hand and so does the runner</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
+    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Stand back so your whole body is in view, then jog on the spot. Only your legs make the runner run</div><div><b>↔</b>Lean left or right to change lanes</div><div><b>⤒</b>Hop to jump, duck down to roll. Raise a hand and so does the runner</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
     cam.preview.classList.toggle('show', mode === 'cam'); cam.preview.classList.add('big');
     if (remote) remote.emit('state', { s: 'count' });
     awake(true); A.startMusic(); A.setTempo(0);
@@ -710,10 +710,10 @@ function startGame() {
     if (state === 'count') {
       countT -= dt;
       // with the camera, hold the count at 3 until it can see you (up to 20 s)
-      if (mode === 'cam' && !cam.st.full && countT < 3.2 && (camWait += dt) < 20) countT = 3.2;
+      if (mode === 'cam' && !(cam.st.full && cam.st.legs) && countT < 3.2 && (camWait += dt) < 20) countT = 3.2;
       const n = Math.ceil(countT - 0.2);
       $('count').textContent = n > 0 ? n : 'GO!';
-      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.view === 'upper' ? 'I can see you. Pump your arms (or step back and jog) to run!' : 'I can see you. Start jogging on the spot!') : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
+      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : 'Step back until I can see your knees. Only your legs make the runner run.') : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
       if (countT <= 0) beginRun();
     }
     const running = state === 'run';
@@ -756,7 +756,7 @@ function startGame() {
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
       else if (R.breakT > 0 && !(mode === 'cam' && !cam.live())) nud = '';
-      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (cam.st.view === 'head' ? 'Jog on the spot!<small>Or sit back a little so I can see your arms, then pump them.</small>' : 'Jog on the spot!<small>Or pump your arms. The faster you go, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
+      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (!cam.st.legs ? 'Step back<small>I need to see your legs. Only your legs make the runner run.</small>' : 'Jog on the spot!<small>Lift your knees. The faster you step, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
       h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
