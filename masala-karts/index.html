@@ -189,7 +189,7 @@ canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe
     <div class="btns">
       <button class="big primary" id="hScreen"><b>Multiplayer: race your friends</b><span>Open this on a TV or laptop. Up to 4 phones join as wheels, and up to 2 more can steer with the camera.</span></button>
       <button class="big onlyTouch" id="hSolo"><b>Play on this phone</b><span>Hold it sideways and tilt to steer.</span></button>
-      <button class="big onlyDesk" id="hCam"><b>Steer with your camera <em class="new">New</em></b><span>Hold your hands up like a steering wheel. 1 or 2 players on one webcam.</span></button>
+      <button class="big onlyDesk" id="hCam"><b>Steer with your camera <em class="new">New</em></b><span>Steer with one hand in front of the webcam. 1 or 2 players.</span></button>
       <button class="big onlyDesk" id="hKeys"><b>Play here</b><span>Keyboard, 1 or 2 players split screen.</span></button>
       <div class="big onlyTouch"><b>Join a big screen</b><span>Type the code shown on the screen.</span>
         <div id="joinRow"><input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE"><button id="joinGo">Join</button></div></div>
@@ -206,7 +206,7 @@ canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe
     <li><b>Drift:</b> hold DRIFT while you turn. Sparks go teal, then pink. Let go for a turbo.</li>
     <li><b>Items:</b> drive through the glowing gems. Tap ITEM to use what you got: 🌶️ Chilli Turbo, 🥥 Coconut (thrown ahead), 🥛 Lassi Spill (dropped behind), 🧨 Firecracker (finds the kart ahead), 🛡️ Rangoli Shield.</li>
     <li><b>Slipstream:</b> tuck in right behind another kart for a second and you get slung past it.</li>
-    <li><b>Camera:</b> fists drive, tip them forward for full speed, open a hand to drift. Two players can share one webcam, side by side.</li>
+    <li><b>Camera:</b> one hand steers like a wheel. Fist drives, tip it forward for full speed, open it to drift. Two players can share one webcam, side by side.</li>
     <li>Nose stuck in a wall? The kart backs out by itself, and if it's still stuck it gets lifted back onto the road.</li>
     <li><b>Boost pads</b> and <b>ramps</b> give a burst of speed. Hold the gas as the lights turn green for a rocket start.</li>
     <li><b>Keyboard:</b> player 1 uses W A S D, Space to drift and E for items. Player 2 uses the arrow keys, Right Shift to drift and Enter for items.</li>
@@ -229,11 +229,11 @@ canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe
   <div class="camRow">
     <div id="camBox"></div>
     <div class="camHow">
-      <p><b>Hold both hands up</b> as if you're gripping a steering wheel, about a forearm's length in front of you, then <b>turn the wheel</b>.</p>
-      <p><b>Close your hands</b> into fists to <b>drive</b>. <b>Tip your fists forward</b> at the wrist (knuckles toward the screen) for <b>full speed</b>.</p>
-      <p><b>Open a hand</b> to <b>drift</b> round a bend. Close it again to fire the turbo. Drop your hands to coast.</p>
-      <p>Items fire by themselves a second after you get one. One hand works too: tilt your knuckles.</p>
-      <p id="camTwo" class="hide"><b>Two players:</b> sit side by side. The left half of the picture is P1, the right half is P2.</p>
+      <p><b>Hold up one hand</b> in a fist, a forearm's length in front of you, and <b>turn it like a steering wheel</b>: tip it right to go right, left to go left. Only one hand is followed, so other hands in the picture don't matter.</p>
+      <p><b>Fist</b> = <b>drive</b>. <b>Tip your fist forward</b> at the wrist (knuckles toward the screen) for <b>full speed</b>.</p>
+      <p><b>Open your hand</b> to <b>drift</b> round a bend. Close it again to fire the turbo. Drop your hand to coast.</p>
+      <p>Items fire by themselves a second after you get one.</p>
+      <p id="camTwo" class="hide"><b>Two players:</b> sit side by side, one hand each. The left half of the picture is P1, the right half is P2.</p>
       <div class="camWheelRow"><div id="camWheel"></div><span id="camStat">Starting…</span></div>
     </div>
   </div>
@@ -279,6 +279,6 @@ canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe
 
 <div id="toast"></div>
 <div id="loading">Warming up the engines…</div>
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

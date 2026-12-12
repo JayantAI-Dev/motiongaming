@@ -5,15 +5,15 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TRACKS, buildTrack } from './track.js?v=4';
-import { RACERS } from './kart.js?v=4';
-import { createRace, ITEMS } from './race.js?v=4';
-import { makeFx } from './fx.js?v=4';
-import { createAudio } from './audio.js?v=4';
-import { makeTilt } from './tilt.js?v=4';
-import { host, join, newCode } from './net.js?v=4';
-import { makeCamera, preloadTracker } from './camera.js?v=4';
-import { clamp, lerp, smooth, wrapAng } from './util.js?v=4';
+import { TRACKS, buildTrack } from './track.js?v=5';
+import { RACERS } from './kart.js?v=5';
+import { createRace, ITEMS } from './race.js?v=5';
+import { makeFx } from './fx.js?v=5';
+import { createAudio } from './audio.js?v=5';
+import { makeTilt } from './tilt.js?v=5';
+import { host, join, newCode } from './net.js?v=5';
+import { makeCamera, preloadTracker } from './camera.js?v=5';
+import { clamp, lerp, smooth, wrapAng } from './util.js?v=5';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && innerWidth < 1100);
@@ -337,9 +337,9 @@ function startGame(mode) {
         if (n === 2) {
           const l0 = cam.live(0), l1 = cam.live(1);
           $('camGo').disabled = !(l0 && l1); stat.className = l0 && l1 ? 'ok' : 'bad';
-          stat.textContent = `P1 (left): ${l0 ? 'ready' : 'show your hands'} · P2 (right): ${l1 ? 'ready' : 'show your hands'}`;
-        } else if (cam.live()) { $('camGo').disabled = false; stat.className = 'ok'; stat.textContent = (cam.st.hands >= 2 ? 'Wheel found: turn it! ' : 'One hand found: tilt your knuckles, or show both hands. ') + (r.drift ? 'Open hand = drift' : r.accel > 0.5 ? 'Tipped forward = full speed' : 'Fists = drive') }
-        else { stat.className = 'bad'; stat.textContent = 'Looking for your hands… hold them up in front of the camera.' }
+          stat.textContent = `P1 (left): ${l0 ? 'ready' : 'show one hand'} · P2 (right): ${l1 ? 'ready' : 'show one hand'}`;
+        } else if (cam.live()) { $('camGo').disabled = false; stat.className = 'ok'; stat.textContent = 'Hand found: turn it to steer. ' + (r.drift ? 'Open hand = drift' : r.accel > 0.5 ? 'Tipped forward = full speed' : 'Fist = drive') }
+        else { stat.className = 'bad'; stat.textContent = 'Looking for your hand… hold one hand up in front of the camera.' }
       }, 60);
       const done = v => { clearInterval(tick); $('camSheet').classList.add('hide'); res(v) };
       $('camGo').onclick = () => { cam.recenter(); done(true) };
@@ -377,7 +377,7 @@ function startGame(mode) {
       k._camItem = k.item && !k.roulette ? (k._camItem || 0) + dt : 0;
       inp.item = anyK(m.i) || k._camItem > 1.1 ? 1 : 0; if (k._camItem > 1.2) k._camItem = 0;
       const v = humanOf(k) && humanOf(k).view;
-      if (v && cam.st.on && !cam.live(ci) && race.t > -3 && v.msgT <= 0) msg(v, 'Show your hands to the camera', 0.9, true);
+      if (v && cam.st.on && !cam.live(ci) && race.t > -3 && v.msgT <= 0) msg(v, 'Show your hand to the camera', 0.9, true);
     } else if (src.startsWith('r:')) {
       const r = remote.get(src.slice(2));
       if (!r) { inp.steer = 0; inp.gas = 0; return }
@@ -526,7 +526,7 @@ function startGame(mode) {
   $('joinGo').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) location.hash = '#join-' + c; else toast('Type the 4-letter code from the big screen') };
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinGo').click() });
   $('hCam').onclick = () => { preloadTracker(); racerPicker({
-    title: 'Pick your racer', sub: 'Next you\'ll turn on the camera and hold your hands up like a steering wheel. Two players can share one camera, side by side.', go: 'Next', players: true,
+    title: 'Pick your racer', sub: 'Next you\'ll turn on the camera and steer with one hand. Two players can share one camera, side by side, one hand each.', go: 'Next', players: true,
     onGo: async (R, n) => {
       A.init(); const ok = await askCamera('Race!', n); if (!ok) return;
       if (n === 2) { const R2 = RACERS[(RACERS.indexOf(R) + 1) % RACERS.length]; startRace([{ R, src: 'cam', label: 'P1' }, { R: R2, src: 'cam2', label: 'P2' }]) }

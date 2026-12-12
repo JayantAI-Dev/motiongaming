@@ -1,12 +1,11 @@
-// Webcam steering: hold both hands up as if gripping a steering wheel and turn it.
+// Webcam steering with ONE hand (any other hands in the picture are ignored).
 // MediaPipe Hand Landmarker runs on this computer (engine shared with Leg Day Express, hand model shared with
 // Monsoon Glide); no video leaves the computer.
-//  - two hands: the tilt of the line between them is the wheel (right hand down = turn right)
-//  - one hand: the tilt of your knuckles (index to little finger) steers, like Monsoon Glide
-//  - hands closed in fists (gripping the wheel): the kart drives
-//  - open a hand: drift (close it again to fire the mini turbo)
-//  - tip your fists forward at the wrist (knuckles toward the screen): accelerate to full speed
-//  - two players can share one camera: the left half of the picture is P1, the right half P2
+//  - turn your hand like a knob / one hand on the wheel: tip it right = turn right
+//  - hand closed in a fist: the kart drives
+//  - open your hand: drift (close it again to fire the mini turbo)
+//  - tip your fist forward at the wrist (knuckles toward the screen): accelerate to full speed
+//  - two players can share one camera, one hand each: the left half of the picture is P1, the right half P2
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 const now = () => performance.now();
@@ -75,25 +74,22 @@ export function makeCamera() {
     let openSince = 0, closeSince = 0, tipN = 0, tipSum = 0;
     d.analyse = (hands, t, world) => {
       d.hands = hands.length; d.lastSeen = t;
-      let g, mode;
-      if (hands.length >= 2) {
-        // the two hands as the ends of a wheel's rim
-        let a = M(hands[0][9]), b = M(hands[1][9]);
-        if (a.x > b.x) [a, b] = [b, a];
-        g = Math.atan2(b.y - a.y, (b.x - a.x) * ar()); // right hand lower than left = positive = turn right
-        mode = 'wheel';
-      } else {
-        const p = hands[0], a = M(p[5]), b = M(p[17]);
-        g = wrapHalf(Math.atan2(b.y - a.y, (b.x - a.x) * ar()));
-        // knuckle line runs index->little; for the left hand that points left, so fold it into half a turn
-        mode = 'palm';
-      }
-      if (!d.cal || d.cal.mode !== mode) { d.cal = { mode, g: mode === 'wheel' ? 0 : g }; fS.reset() }
-      const span = mode === 'wheel' ? 0.62 : 0.5; // ~35 degrees of wheel turn = full lock
-      const dg = wrapHalf(g - d.cal.g);
+      // one hand only: turn it like a knob / one hand on the wheel. Two lines on the hand turn together when you do:
+      // wrist -> middle knuckle (0 = straight up) and the knuckle row index -> little finger (0 = level)
+      const p = hands[0], w0 = M(p[0]), k9 = M(p[9]), a = M(p[5]), b = M(p[17]), A = ar();
+      const g1 = Math.atan2((k9.x - w0.x) * A, -(k9.y - w0.y));
+      const g2 = wrapHalf(Math.atan2(b.y - a.y, (b.x - a.x) * A));
+      const l1 = Math.hypot((k9.x - w0.x) * A, k9.y - w0.y), l2 = Math.hypot((b.x - a.x) * A, b.y - a.y) || 1e-3;
+      // when the fist tips toward the camera the wrist line gets short and shaky: lean on the knuckle row then
+      const w1 = clamp(l1 / l2 - 0.8, 0, 1) * 0.5;
+      d.pos = w0;
+      if (!d.cal) { d.cal = { g1, g2 }; fS.reset() }
+      const dg = w1 * wrapHalf(g1 - d.cal.g1) + (1 - w1) * wrapHalf(g2 - d.cal.g2);
+      const span = 0.5; // ~30 degrees of turn = full lock
       d.raw = fS.f(dg / span, t);
-      // one hand: "level" drifts toward how you hold it when nearly level, so a tired wrist doesn't keep turning
-      if (mode === 'palm' && Math.abs(d.raw) < 0.12) d.cal.g = wrapHalf(d.cal.g + dg * 0.01);
+      // "level" slowly follows how you hold your hand when it's nearly level, so a tired wrist doesn't keep turning
+      if (Math.abs(d.raw) < 0.12) { d.cal.g1 = wrapHalf(d.cal.g1 + wrapHalf(g1 - d.cal.g1) * 0.01); d.cal.g2 = wrapHalf(d.cal.g2 + wrapHalf(g2 - d.cal.g2) * 0.01) }
+      const mode = 'hand';
       d.steer = clamp(curve(clamp(dz(d.raw, 0.07), -1, 1)), -1, 1);
       // open either hand = drift; both closed = just drive. Hysteresis plus a short hold so a flicker doesn't hop the kart
       const f = Math.max(...hands.map(isFist));
@@ -134,25 +130,36 @@ export function makeCamera() {
   }
   const D = [makeDriver(), makeDriver()];
 
-  // share the hands out: one driver gets up to two hands; two drivers split the picture down the middle
+  // ONE hand per driver. The tracker only looks for as many hands as there are drivers, and once it has a hand it
+  // keeps following it, so other hands in the picture are ignored. If it does see extra hands, each driver keeps
+  // the one nearest to where their hand was (two drivers: left half of the picture is P1, right half P2).
   function route(hands, t, world) {
     st.hands = hands.length; st.lastSeen = t;
-    const idx = hands.map((_, i) => i);
-    if (st.players === 1) groups = [idx.slice(0, 2)];
-    else {
-      const xs = hands.map(p => M(p[0]).x);
-      idx.sort((a, b) => xs[a] - xs[b]);
-      groups = hands.length >= 4 ? [idx.slice(0, 2), idx.slice(2, 4)] : [idx.filter(i => xs[i] < 0.5).slice(-2), idx.filter(i => xs[i] >= 0.5).slice(0, 2)];
-    }
+    const xs = hands.map(p => M(p[0]).x), ys = hands.map(p => M(p[0]).y);
+    const pick = (n, ok) => {
+      const d = D[n], fresh = d.pos && t - d.lastSeen < 1500;
+      let best = -1, bd = 1e9;
+      hands.forEach((p, i) => {
+        if (!ok(i)) return;
+        // nearest to the last spot; with no recent spot, the biggest (closest to the camera) hand
+        const sc = fresh ? Math.hypot(xs[i] - d.pos.x, ys[i] - d.pos.y) : -Math.hypot(p[9].x - p[0].x, p[9].y - p[0].y);
+        if (sc < bd) { bd = sc; best = i }
+      });
+      // a hand that jumped across the picture is someone else's
+      if (best >= 0 && fresh && bd > 0.35) best = -1;
+      return best < 0 ? [] : [best];
+    };
+    groups = st.players === 1 ? [pick(0, () => true)] : [pick(0, i => xs[i] < 0.5), pick(1, i => xs[i] >= 0.5)];
     groups.forEach((g, n) => { if (g.length) D[n].analyse(g.map(i => hands[i]), t, world && g.map(i => world[i]).filter(Boolean)) });
   }
 
-  function drawWheel(hs, col) {
+  // a little steering wheel on the hand that turns with it
+  function drawWheel(p, d, col) {
     const w = preview.width, h = preview.height;
-    let a = M(hs[0][9]), b = M(hs[1][9]); if (a.x > b.x) [a, b] = [b, a];
-    const cx = (a.x + b.x) / 2 * w, cy = (a.y + b.y) / 2 * h, r = Math.hypot((b.x - a.x) * w, (b.y - a.y) * h) / 2;
-    pg.strokeStyle = col; pg.lineWidth = 5; pg.beginPath(); pg.arc(cx, cy, r, 0, 7); pg.stroke();
-    pg.beginPath(); pg.moveTo(a.x * w, a.y * h); pg.lineTo(b.x * w, b.y * h); pg.stroke();
+    const c = M(p[9]), r = Math.max(22, Math.hypot((p[5].x - p[17].x) * w, (p[5].y - p[17].y) * h) * 1.3);
+    const cx = c.x * w, cy = c.y * h, ang = d.steer * 1.2;
+    pg.strokeStyle = col; pg.lineWidth = 4; pg.beginPath(); pg.arc(cx, cy, r, 0, 7); pg.stroke();
+    pg.beginPath(); pg.moveTo(cx - Math.cos(ang) * r, cy - Math.sin(ang) * r); pg.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r); pg.stroke();
   }
   function draw() {
     const w = preview.width, h = preview.height, two = st.players === 2;
@@ -168,8 +175,8 @@ export function makeCamera() {
         for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]]) {
           const A = M(p[a]), B = M(p[b]); pg.beginPath(); pg.moveTo(A.x * w, A.y * h); pg.lineTo(B.x * w, B.y * h); pg.stroke();
         }
+        drawWheel(p, d, 'rgba(255,255,255,.85)');
       }
-      if (hs.length >= 2) drawWheel(hs, 'rgba(255,255,255,.85)');
     });
     // throttle bar and what each driver's hands are doing (P2 on the right)
     for (let n = 0; n < st.players; n++) {
@@ -218,7 +225,7 @@ export function makeCamera() {
           const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
           stage = 'Downloading the hand model (2/3)';
           const model = await getModel();
-          const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numHands: st.players * 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+          const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numHands: st.players, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
           stage = 'Starting hand tracking (3/3)';
           const cpu = async () => { stage = 'Starting hand tracking (3/3, slower mode, can take ~30 s the first time)'; st.delegate = 'CPU'; const l = await HandLandmarker.createFromOptions(fs, opts('CPU')); try { localStorage.setItem('mk-camdel', 'CPU') } catch (e) {} return l };
           if (localStorage.getItem('mk-camdel') === 'CPU' || localStorage.getItem('mg-camdel') === 'CPU') return await cpu();
@@ -234,11 +241,11 @@ export function makeCamera() {
     stop() { running = false; landmarker = null; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video = null; lms = []; groups = [] },
     d: D,
     // one or two drivers sharing this camera
-    setPlayers(n) { n = n === 2 ? 2 : 1; if (n === st.players) return; st.players = n; groups = []; D.forEach(d => d.reset()); if (landmarker) Promise.resolve().then(() => landmarker && landmarker.setOptions({ numHands: n * 2 })).catch(e => console.warn(e)) },
+    setPlayers(n) { n = n === 2 ? 2 : 1; if (n === st.players) return; st.players = n; groups = []; D.forEach(d => d.reset()); if (landmarker) Promise.resolve().then(() => landmarker && landmarker.setOptions({ numHands: n })).catch(e => console.warn(e)) },
     live(i = 0) { const d = D[i]; return st.on && now() - d.lastSeen < 800 && d.hands > 0 },
     recenter() { D.forEach(d => d.reset()) },
     read(i = 0) { return D[i].read() },
     // testing: feed hands (arrays of 21 {x,y}) and optional 3D world landmarks with a timestamp
-    feed(hands, t = now(), world) { lms = hands; route(hands, t, world) },
+    feed(hands, t = now(), world) { lms = hands; route(hands, t, world); draw() },
   };
 }
