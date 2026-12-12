@@ -8,6 +8,52 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const now = () => performance.now();
 const base = new URL('../vendor/mediapipe/', import.meta.url).href;
 
+const log = (...a) => console.info('[cam]', ...a);
+const timeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out')), ms))]);
+// download a file with progress, so a slow connection shows numbers instead of a frozen message
+async function fetchBytes(url, onBytes) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body || !r.body.getReader) return new Uint8Array(await r.arrayBuffer());
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes(n, total) }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length } return out;
+}
+// The tracker is loaded once per page and shared (so the menu can warm it up before you press Play).
+let trackerP = null;
+export function loadTracker(onStatus = () => {}) {
+  if (trackerP) { trackerP.onStatus = onStatus; return trackerP }
+  const say = t => { try { trackerP.onStatus(t) } catch (e) {} };
+  const run = async () => {
+    const t0 = performance.now();
+    say('Loading body tracking…');
+    const { FilesetResolver, PoseLandmarker } = await timeout(import(base + 'vision_bundle.mjs'), 30000, 'tracking code');
+    // fetch the big files ourselves with a progress readout; the browser keeps them cached for next time
+    const got = { w: 0, m: 0 }, tot = { w: 15e6, m: 5.8e6 };
+    const show = () => say(`Downloading body tracking… ${((got.w + got.m) / 1e6).toFixed(1)} of ${((tot.w + tot.m) / 1e6).toFixed(0)} MB`);
+    const [, model] = await timeout(Promise.all([
+      fetchBytes(base + 'wasm/vision_wasm_internal.wasm', (n, t) => { got.w = n; if (t) tot.w = t; show() }),
+      fetchBytes(base + 'pose_landmarker_lite.task', (n, t) => { got.m = n; if (t) tot.m = t; show() }),
+    ]), 180000, 'download');
+    log('downloaded in', Math.round(performance.now() - t0), 'ms');
+    say('Starting body tracking…');
+    const fs = await timeout(FilesetResolver.forVisionTasks(base + 'wasm'), 45000, 'tracking engine');
+    const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    let lmk = null;
+    if (!/[?&]cpu=1/.test(location.search) && localStorage.getItem('lde-cam-cpu') !== '1') {
+      // some computers hang on the graphics-card path: give it a few seconds, then use the processor
+      try { lmk = await timeout(PoseLandmarker.createFromOptions(fs, opts('GPU')), 12000, 'GPU tracker') }
+      catch (e) { log('GPU path failed:', e && e.message); localStorage.setItem('lde-cam-cpu', '1') }
+    }
+    if (!lmk) { say('Starting body tracking (slower mode)…'); lmk = await timeout(PoseLandmarker.createFromOptions(fs, opts('CPU')), 45000, 'CPU tracker') }
+    log('ready in', Math.round(performance.now() - t0), 'ms');
+    return lmk;
+  };
+  trackerP = run().catch(e => { log('failed:', e && e.message); trackerP = null; throw e });
+  trackerP.onStatus = onStatus;
+  return trackerP;
+}
+
 export function createCamera(cb = {}) {
   const st = {
     on: false, seen: 0, lastSeen: 0, full: false, err: '',
@@ -134,11 +180,7 @@ export function createCamera(cb = {}) {
       onStatus('Asking for the camera…');
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
       video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play();
-      onStatus('Loading body tracking…');
-      const { FilesetResolver, PoseLandmarker } = await import(base + 'vision_bundle.mjs');
-      const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
-      const opts = d => ({ baseOptions: { modelAssetPath: base + 'pose_landmarker_lite.task', delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-      try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')) } catch (e) { landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')) }
+      if (!landmarker) landmarker = await loadTracker(onStatus);
       st.on = true; running = true; loop();
       return true;
     },
