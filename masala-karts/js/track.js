@@ -1,7 +1,7 @@
 // Tracks: a closed spline sampled every metre, the road and its curbs, walls, terrain,
 // scenery, item gems, boost pads, ramps and the start gantry.
 import * as THREE from 'three';
-import { clamp, lerp, smooth, rng, fbm, vnoise, merge, canvasTex, glowTex } from './util.js?v=4';
+import { clamp, lerp, smooth, rng, fbm, vnoise, merge, canvasTex, glowTex } from './util.js?v=5';
 
 export const TRACKS = [
   {
