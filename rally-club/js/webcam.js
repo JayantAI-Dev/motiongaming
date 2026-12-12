@@ -4,7 +4,7 @@
 //  - a fast swing of either hand hits the ball; a faster swing hits harder, a slow push lobs
 //  - two people: whoever stands on the right of the picture (as you see yourselves) is Player 1
 import * as THREE from 'three';
-import { racketQuat } from './player.js?v=4';
+import { racketQuat } from './player.js?v=5';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dzn = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
@@ -44,7 +44,7 @@ export function preloadCamera() {
 
 // one person's arm: racket direction and swing detection
 function makeArm(slot, onSwing) {
-  const fx = oneEuro(), fz = oneEuro(0.5, 0.6);
+  const fx = oneEuro(1.6, 4), fz = oneEuro(0.5, 0.6);
   const s = { slot, seen: 0, body: { x: 0, z: 0 }, cal: null, fx, fz, frozen: 0, q: new THREE.Quaternion(), top: new THREE.Vector3(0.3, 0.5, -0.8).normalize(), hand: 'R', prev: null, inSw: false, peak: 0, t0: 0, cool: 0, cx: 0.5 };
   const top = new THREE.Vector3(), nrm = new THREE.Vector3();
   // p: 33 picture points (x,y 0..1, not mirrored), w: same points in metres around the hips (y down)
@@ -53,21 +53,13 @@ function makeArm(slot, onSwing) {
     if (!vis(11) || !vis(12)) return;
     s.seen = t; s.cx = 1 - (p[11].x + p[12].x) / 2;
     const shW = Math.max(0.03, Math.hypot((p[11].x - p[12].x) * ar, p[11].y - p[12].y));
-    // where you stand. Sideways: the middle of your hips (or shoulders), which a swing hardly moves.
-    // Closer/further: how long your body looks (shoulders to hips), which doesn't change when you turn to swing.
-    const hips = vis(23) && vis(24);
-    const mx = hips ? 1 - (p[23].x + p[24].x) / 2 : s.cx;
-    const size = hips ? Math.hypot(((p[11].x + p[12].x) - (p[23].x + p[24].x)) / 2 * ar, ((p[11].y + p[12].y) - (p[23].y + p[24].y)) / 2) : shW * 1.4;
-    // hips and shoulders each get their own starting point, so the hips dropping in and out of view doesn't jump you
-    if (!s.cal) s.cal = { w: shW };
-    const key = hips ? 'h' : 's';
-    if (!s.cal[key]) s.cal[key] = { x: mx, size };
-    const c0 = s.cal[key];
-    // while you swing, your body twists and leans: hold the position still until the swing is over
+    // where you stand, sideways only: the middle of your shoulders, measured from where you stood at the start
+    // (forward/back isn't read from the camera: it was unreliable; the player moves up and back to the ball by itself)
+    if (!s.cal) s.cal = { x: s.cx, w: shW };
     if (!s.inSw && t > s.frozen) {
-      const bx = dzn(clamp((mx - c0.x) * ar / s.cal.w / 1.5, -1.3, 1.3), 0.1);
-      const bz = dzn(clamp((size / c0.size - 1) / 0.28, -1, 1.2), hips ? 0.18 : 0.35);
-      s.body.x = fx.f(bx, t); s.body.z = fz.f(bz, t);
+      const flip = localStorage.getItem('rc-camflip') === '1' ? -1 : 1;
+      const bx = dzn(clamp((s.cx - s.cal.x) * ar / s.cal.w / 1.4, -1.3, 1.3), 0.06) * flip;
+      s.body.x = fx.f(bx, t); s.body.z = 0;
     }
     // speed of each wrist on the picture, in shoulder widths per second
     const cur = { R: vis(16) ? { x: p[16].x * ar, y: p[16].y } : null, L: vis(15) ? { x: p[15].x * ar, y: p[15].y } : null, t };
