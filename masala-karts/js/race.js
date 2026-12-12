@@ -1,7 +1,7 @@
 // The race: kart physics (arcade), drifting and mini-turbos, ramps, AI drivers, items, laps and places.
 import * as THREE from 'three';
-import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=3';
-import { makeKart } from './kart.js?v=3';
+import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=4';
+import { makeKart } from './kart.js?v=4';
 
 export const ITEMS = {
   chilli: { name: 'Chilli Turbo', icon: '🌶️' },
@@ -95,6 +95,17 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
     }
   }
 
+  // put a kart back in the middle of the road, facing the right way
+  function rescue(k) {
+    const s0 = k.s, a = track.at(s0);
+    k.x = a.x + a.nx * clamp(k.d * 0.3, -3, 3); k.z = a.z + a.nz * clamp(k.d * 0.3, -3, 3);
+    k.h = Math.atan2(a.tx, a.tz); k.vx = a.tx * 6; k.vz = a.tz * 6; k.vy = 0;
+    k.y = track.groundY(s0, 0) + 1.2; k.air = true; k.airT = 0; k.lastGround = k.y;
+    k.drift = 0; k.driftT = 0; k.backT = 0; k.stuckT = 0; k.backs = 0; k.spin = 0;
+    fx.burst(k.x, k.y + 0.6, k.z, fx.COL.teal, 18);
+    hooks.sfx && hooks.sfx('hop', k);
+  }
+
   function stepKart(k, dt) {
     const inp = k.input;
     const vmax0 = vmaxOf(k);
@@ -105,10 +116,27 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
     let gas = racing ? inp.gas : (auto ? 0.6 : 0), brake = racing ? inp.brake : 0, steer = racing || auto ? inp.steer : 0;
     if (k.spin > 0) { k.spin -= dt; gas = 0; brake = 0; steer = 0; k.h += k.spinDir * dt * 11 * Math.min(1, k.spin + 0.3) }
 
+    // stuck (nose in a wall, no speed): back out by itself, turning toward the road; still stuck after a while = put back on the road
+    if (k.wallT > 0) k.wallT -= dt;
+    if (racing && k.spin <= 0 && !k.air) {
+      const trying = gas > 0 && !brake;
+      if (k.backT > 0) {
+        k.backT -= dt;
+        const a0 = track.at(k.s), err = wrapAng(Math.atan2(a0.tx, a0.tz) - k.h);
+        gas = 0; brake = 1; steer = Math.sign(err) * (vf < 0 ? 1 : -1) * Math.min(1, Math.abs(err) * 2);
+        if (Math.abs(err) < 0.25 && vf < -2) k.backT = Math.min(k.backT, 0.15);
+      } else if (trying && vf < 2.5) {
+        k.stuckT = (k.stuckT || 0) + dt;
+        if (k.stuckT > 0.8) { k.stuckT = 0; k.backT = 1.1; k.drift = 0; k.driftT = 0; k.backs = (k.backs || 0) + 1 }
+      } else { k.stuckT = 0; if (vf > 8) k.backs = 0 }
+      // backed out twice and still not going: lift it back to the middle of the road
+      if (k.backs >= 3) k.needRescue = true;
+    }
+
     // drifting: hold drift while turning at speed
     const onGround = !k.air;
     if (inp.drift && racing && k.spin <= 0) {
-      if (!k.drift && onGround && Math.abs(steer) > 0.25 && vf > 11) { k.drift = 1; k.driftDir = Math.sign(steer); k.driftT = 0; k.vy = 3; k.air = true; hooks.sfx && hooks.sfx('hop', k) }
+      if (!k.drift && onGround && !(k.wallT > 0) && !(k.backT > 0) && Math.abs(steer) > 0.25 && vf > 11) { k.drift = 1; k.driftDir = Math.sign(steer); k.driftT = 0; k.vy = 3; k.air = true; hooks.sfx && hooks.sfx('hop', k) }
     } else if (k.drift) {
       // release: mini-turbo by charge
       if (k.driftT > 2.0) { k.boost = Math.max(k.boost, 1.25); k.boostLvl = 2; hooks.sfx && hooks.sfx('turbo2', k) }
@@ -160,8 +188,14 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
       k.x -= a.nx * (q.d - sg * lim); k.z -= a.nz * (q.d - sg * lim);
       const vn = k.vx * a.nx + k.vz * a.nz;
       if (vn * sg > 0) {
-        k.vx -= a.nx * vn * 1.35; k.vz -= a.nz * vn * 1.35;
-        k.vx *= 0.9; k.vz *= 0.9;
+        // a drift that slams into the wall ends there (no turbo), so it can't keep pinning the kart to it
+        if (k.drift && Math.abs(vn) > 1.5) { k.drift = 0; k.driftT = 0; k.wallT = 0.6 }
+        // bounce off by the push into the wall only; scrape speed is lost in proportion to how hard you hit
+        // (an old flat 10%-per-frame loss pinned karts that leaned on a curving wall: they crept along at walking pace)
+        const hard = Math.abs(vn), bounce = hard > 3 ? 1.35 : 1.0;
+        k.vx -= a.nx * vn * bounce; k.vz -= a.nz * vn * bounce;
+        const keep = hard > 3 ? Math.max(0.72, 1 - hard * 0.02) : 0.998;
+        k.vx *= keep; k.vz *= keep;
         if (Math.abs(vn) > 5) { hooks.onBump && hooks.onBump(k, Math.abs(vn)); fx.burst(k.x + a.nx * sg, k.y + 0.6, k.z + a.nz * sg, fx.COL.white, 8) }
         // turn the nose along the wall a bit
         const along = Math.atan2(a.tx, a.tz), back = Math.cos(k.h - along) < 0;
@@ -223,6 +257,7 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
     if (inp.item && !k.itemPrev && racing && k.spin <= 0) useItem(k);
     k.itemPrev = inp.item;
     if (k.shield > 0) { k.shield -= dt; if (k.shield <= 0) k.model.shield.visible = false }
+    if (k.needRescue) { k.needRescue = false; rescue(k) }
   }
 
   function ai(k, dt) {
@@ -287,6 +322,22 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
         a.vx -= nx * imp * (1 - wa); a.vz -= nz * imp * (1 - wa); b.vx += nx * imp * (1 - wb); b.vz += nz * imp * (1 - wb);
         if (imp > 3) hooks.onBump && (hooks.onBump(a, imp), hooks.onBump(b, imp));
       }
+    }
+    // slipstream: tuck in right behind another kart for a second and you get slung past it
+    if (R.state === 'race') for (const k of karts) {
+      if (k.air || k.finished || k.boost > 0 || k.drift) { k.slipT = Math.max(0, (k.slipT || 0) - dt * 2); k.slip = false; continue }
+      const fx0 = Math.sin(k.h), fz0 = Math.cos(k.h), sp = k.vx * fx0 + k.vz * fz0;
+      let behind = false;
+      if (sp > 14) for (const o of karts) {
+        if (o === k) continue;
+        const dx = o.x - k.x, dz = o.z - k.z, fw = dx * fx0 + dz * fz0, lat = Math.abs(dx * fz0 - dz * fx0);
+        if (fw > 2.5 && fw < 16 && lat < 2.2) { behind = true; break }
+      }
+      k.slip = behind;
+      k.slipT = behind ? (k.slipT || 0) + dt : Math.max(0, (k.slipT || 0) - dt * 1.5);
+      // a few faint wind wisps off the kart's sides
+      if (behind && Math.random() < 0.25) { const sd = Math.random() < 0.5 ? -1 : 1; fx.dust(k.x + fz0 * sd * 1.1 + fx0 * 1.5, k.y + 0.7, k.z - fx0 * sd * 1.1 + fz0 * 1.5, k.vx, k.vz, fx.COL.white, 0.12) }
+      if (k.slipT > 1.1) { k.slipT = 0; k.boost = Math.max(k.boost, 0.75); k.boostLvl = 1; hooks.sfx && hooks.sfx('turbo1', k); hooks.onSlip && hooks.onSlip(k) }
     }
     // projectiles
     for (let i = projectiles.length - 1; i >= 0; i--) {

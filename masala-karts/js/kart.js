@@ -1,6 +1,6 @@
 // Karts and their drivers, built from primitives with glossy paint.
 import * as THREE from 'three';
-import { canvasTex, glowTex } from './util.js?v=3';
+import { canvasTex, glowTex } from './util.js?v=4';
 
 // Eight original racers. Stats: spd (top speed), acc (acceleration), han (handling); 0..1 nudges.
 export const RACERS = [
