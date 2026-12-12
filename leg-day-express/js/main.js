@@ -1,15 +1,15 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=31';
-import { createRunner, OUTFITS } from './runner.js?v=31';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=31';
-import { createMotion, motionPossible } from './motion.js?v=31';
-import { createCamera, loadTracker } from './camera.js?v=31';
-import { shareCard } from './share.js?v=31';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=31';
-import { createAudio } from './audio.js?v=31';
-import * as net from './net.js?v=31';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=31';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=32';
+import { createRunner, OUTFITS } from './runner.js?v=32';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=32';
+import { createMotion, motionPossible } from './motion.js?v=32';
+import { createCamera, loadTracker } from './camera.js?v=32';
+import { shareCard } from './share.js?v=32';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=32';
+import { createAudio } from './audio.js?v=32';
+import * as net from './net.js?v=32';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=32';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
