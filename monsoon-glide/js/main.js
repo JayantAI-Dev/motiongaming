@@ -557,7 +557,12 @@ function runGame() {
     $('readyCam').classList.toggle('hide', src !== 'cam');
     $('readyTap').textContent = src === 'cam' && !isTouch ? 'Click or press Space to launch' : 'Tap to launch';
     camView(src === 'cam' ? 'ready' : 'off');
-    if (src === 'cam') { $('readyT').textContent = 'Fly with your wrist'; $('readyP').innerHTML = 'Hold one hand up like a little plane. Your knuckles are its wings:<br><b>roll your wrist right or left</b> to turn, <b>tip your fingers up</b> to climb, <b>tip them down</b> to dive. Moving or lifting your arm doesn\'t steer.' + (isTouch ? '<br>Stand the phone up (or hold it in your other hand) so the front camera can see your steering hand.' : '') }
+    if (src === 'cam') {
+      $('readyT').textContent = 'Fly with your wrist';
+      $('readyP').innerHTML = isTouch
+        ? 'Stand the phone up so the front camera sees one hand. Your knuckles are the wings: <b>roll your wrist</b> to turn, <b>tip your fingers up or down</b> to climb or dive.'
+        : 'Hold one hand up like a little plane. Your knuckles are its wings:<br><b>roll your wrist right or left</b> to turn, <b>tip your fingers up</b> to climb, <b>tip them down</b> to dive. Moving or lifting your arm doesn\'t steer.';
+    }
     else if (src === 'thumb') { $('readyT').textContent = 'Steer with your thumb'; $('readyP').textContent = 'Put a thumb anywhere and slide it: sideways to bank, up to climb, down to dive.' }
     else { $('readyT').textContent = 'Hold your phone sideways'; $('readyP').textContent = 'Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.' }
   }
