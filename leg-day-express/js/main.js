@@ -1,19 +1,20 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=34';
-import { createRunner, OUTFITS } from './runner.js?v=34';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=34';
-import { createMotion, motionPossible } from './motion.js?v=34';
-import { createCamera, loadTracker } from './camera.js?v=34';
-import { shareCard } from './share.js?v=34';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=34';
-import { createAudio } from './audio.js?v=34';
-import * as net from './net.js?v=34';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=34';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=35';
+import { createRunner, OUTFITS } from './runner.js?v=35';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=35';
+import { createMotion, motionPossible } from './motion.js?v=35';
+import { createCamera, loadTracker } from './camera.js?v=35';
+import { shareCard } from './share.js?v=35';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=35';
+import { createAudio } from './audio.js?v=35';
+import * as net from './net.js?v=35';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=35';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const isMac = /Mac/.test(navigator.platform || navigator.userAgent) && !(navigator.maxTouchPoints > 1);
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
 if (isTouch) document.body.classList.add('touch');
 const F = createFitness();
@@ -731,7 +732,7 @@ function startGame() {
       $('calSkip').classList.toggle('hide', !(mode === 'cam' && camWait > 4));
       const n = Math.ceil(countT - 0.2);
       $('count').textContent = n > 0 ? n : 'GO!';
-      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : (camWait > 8 && !isTouch ? 'Still no knees? Tilt the screen back or raise the laptop, or use your phone as the camera: Big screen, then join from the phone.' : 'Step back until your knees are in the tall box. Only your legs make the runner run.')) : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
+      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : (camWait > 4 && isMac && cam.st.view === 'head' ? 'Only your face in view? Turn off Center Stage: click the green camera icon in the Mac menu bar, then Center Stage.' : camWait > 8 && !isTouch ? 'Still no knees? Tilt the screen back or raise the laptop, or use your phone as the camera: Big screen, then join from the phone.' : 'Step back until your knees are in the tall box. Only your legs make the runner run.')) : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
       if (countT <= 0) beginRun();
     }
     const running = state === 'run';
@@ -774,7 +775,7 @@ function startGame() {
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
       else if (R.breakT > 0 && !(mode === 'cam' && !cam.live())) nud = '';
-      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (!cam.st.legs ? 'Step back<small>I need to see your legs. Only your legs make the runner run.</small>' : 'Jog on the spot!<small>Lift your knees. The faster you step, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
+      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (!cam.st.legs ? (isMac && cam.st.view === 'head' ? 'Step back<small>Only your face is in view. On a Mac, turn off Center Stage: green camera icon in the menu bar.</small>' : 'Step back<small>I need to see your legs. Only your legs make the runner run.</small>') : 'Jog on the spot!<small>Lift your knees. The faster you step, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
       h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
