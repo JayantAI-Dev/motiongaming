@@ -208,7 +208,11 @@ export function createCamera(cb = {}) {
       if (running) return true;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera');
       onStatus('Asking for the camera…');
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+      // computers: ask for the camera's full widescreen picture (a 4:3 request crops the sides of a 16:9 sensor)
+      const touch = matchMedia('(pointer:coarse)').matches;
+      stream = await navigator.mediaDevices.getUserMedia({ video: touch ? { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+      // and zoomed all the way out, where the browser lets a page set the camera's zoom
+      try { const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}; if (cap.zoom && cap.zoom.min != null) await tr.applyConstraints({ advanced: [{ zoom: cap.zoom.min }] }) } catch (e) {}
       video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play();
       if (!landmarker) landmarker = await loadTracker(onStatus);
       st.on = true; running = true; loop();
