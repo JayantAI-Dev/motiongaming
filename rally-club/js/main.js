@@ -1,12 +1,12 @@
 // Rally Club: screens, modes, camera, big-screen room and the phone controller.
 // Hashes: #join-CODE opens the phone controller for a room. ?q=0/1/2 sets graphics quality.
 import * as THREE from 'three';
-import { buildWorld } from './court.js?v=2';
-import { createGame, DIFF } from './game.js?v=2';
-import { createAudio } from './audio.js?v=2';
-import { askMotion, createRacketSensor, buzz } from './motion.js?v=2';
-import { makeWebcam, preloadCamera } from './webcam.js?v=2';
-import { host as hostRoom, join as joinRoom, newCode } from './net.js?v=2';
+import { buildWorld } from './court.js?v=3';
+import { createGame, DIFF } from './game.js?v=3';
+import { createAudio } from './audio.js?v=3';
+import { askMotion, createRacketSensor, buzz } from './motion.js?v=3';
+import { makeWebcam, preloadCamera } from './webcam.js?v=3';
+import { host as hostRoom, join as joinRoom, newCode } from './net.js?v=3';
 
 const $ = id => document.getElementById(id);
 const show = (el, v = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !v);
@@ -47,7 +47,7 @@ function frame() {
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   const g = game || demo;
   // webcam players: the racket follows each person's arm
-  if (game && cam && setup.ctrl === 'cam' && setup.where === 'here') for (const s of [0, 1]) if (cam.live(s)) game.setRacket(s, cam.arms[s].q);
+  if (game && cam && setup.ctrl === 'cam' && setup.where === 'here') for (const s of [0, 1]) if (cam.live(s)) { game.setRacket(s, cam.arms[s].q); game.setBody(s, cam.arms[s].body) }
   if (g) g.update(dt);
   world.crowd.update(dt);
   camT += dt;
@@ -133,7 +133,7 @@ async function openCam() {
   catch (e) { $('camStat').textContent = (e && e.name === 'NotAllowedError') ? 'The camera was blocked. Allow it in the address bar, or go back and pick Keyboard.' : 'The camera could not start (' + (e && (e.message || e.name)) + '). Go back and pick Keyboard.' }
 }
 $('bCamBack').onclick = () => { show('camS', false); mode = 'home'; if (cam) cam.stop(); openSetup('here') };
-$('bCamGo').onclick = () => { show('camS', false); startMatch() };
+$('bCamGo').onclick = () => { show('camS', false); if (cam) cam.recenter(); startMatch() };
 
 // ---------- big screen room
 async function openLobby() {
@@ -206,7 +206,7 @@ function startMatch() {
           else if (touch) buzz(ms);
         }
       } else if (type === 'timing') {
-        const t = d.early ? 'Too early' : d.q > 0.85 ? 'Perfect' : d.e < 0 ? 'Early' : 'Late';
+        const t = d.far ? 'Too far: step to the ball' : d.early ? 'Too early' : d.q > 0.85 ? 'Perfect' : d.e < 0 ? 'Early' : 'Late';
         timing(t, d.q > 0.85 ? '#7ff0d8' : '#f3f1ea');
       } else if (type === 'call') { if (!d.soft || d.text !== 'Net') call(d.text, d.soft ? 900 : 1300) }
       else if (type === 'point') { world.crowd.cheer(/Winner|Ace/.test(d.call) ? 1 : 0.5); board(d.score); call(d.call ? d.call + ' · ' + scoreLine(d.score) : scoreLine(d.score), 1600); sendInfo() }
@@ -218,7 +218,7 @@ function startMatch() {
   show('home', false); show('hud');
   const camOn = setup.where === 'here' && setup.ctrl === 'cam' && cam && cam.st.on;
   show('camDock', camOn); if (camOn) { $('camDock').prepend(cam.preview); $('camDockT').textContent = MODES[setup.mode].humans > 1 ? 'Right of picture = P1' : 'Camera' }
-  $('hint').textContent = camOn ? 'Swing your arm like a racket when the ball reaches you' : room ? 'Swing your phone when the ball reaches you' : (touch ? 'Tap to swing · two-finger tap for a lob' : 'Space to swing · Shift + Space for a lob');
+  $('hint').textContent = camOn ? 'Step left, right, forward or back to move · swing your arm to hit · C = recenter' : room ? 'Swing your phone when the ball reaches you' : (touch ? 'Tap to swing · two-finger tap for a lob' : 'Space to swing · Shift + Space for a lob');
   $('joinchip').textContent = room ? 'Room ' + roomCode : ''; show('joinchip', !!room);
   setTimeout(() => $('hint').style.opacity = '0.55', 6000);
   lockWake();
@@ -259,6 +259,7 @@ addEventListener('keydown', e => {
   if (!game || mode !== 'play' || e.repeat) return;
   if (e.code === 'Space' || e.code === 'KeyJ' || e.code === 'Enter') { e.preventDefault(); audio.init(); game.swing(0, e.shiftKey ? 0.05 : 0.68) }
   if (e.code === 'KeyK' && MODES[setup.mode].humans > 1) game.swing(1, 0.68);
+  if (e.code === 'KeyC' && cam) cam.recenter();
 });
 $('c').addEventListener('pointerdown', e => {
   if (!game || mode !== 'play' || room) return;

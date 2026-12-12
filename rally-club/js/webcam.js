@@ -4,7 +4,7 @@
 //  - a fast swing of either hand hits the ball; a faster swing hits harder, a slow push lobs
 //  - two people: whoever stands on the right of the picture (as you see yourselves) is Player 1
 import * as THREE from 'three';
-import { racketQuat } from './player.js?v=2';
+import { racketQuat } from './player.js?v=3';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const now = () => performance.now();
@@ -34,7 +34,7 @@ export function preloadCamera() {
 
 // one person's arm: racket direction and swing detection
 function makeArm(slot, onSwing) {
-  const s = { slot, seen: 0, q: new THREE.Quaternion(), top: new THREE.Vector3(0.3, 0.5, -0.8).normalize(), hand: 'R', prev: null, inSw: false, peak: 0, t0: 0, cool: 0, cx: 0.5 };
+  const s = { slot, seen: 0, body: { x: 0, z: 0 }, cal: null, q: new THREE.Quaternion(), top: new THREE.Vector3(0.3, 0.5, -0.8).normalize(), hand: 'R', prev: null, inSw: false, peak: 0, t0: 0, cool: 0, cx: 0.5 };
   const top = new THREE.Vector3(), nrm = new THREE.Vector3();
   // p: 33 picture points (x,y 0..1, not mirrored), w: same points in metres around the hips (y down)
   s.feed = (p, w, t, ar) => {
@@ -42,6 +42,10 @@ function makeArm(slot, onSwing) {
     if (!vis(11) || !vis(12)) return;
     s.seen = t; s.cx = 1 - (p[11].x + p[12].x) / 2;
     const shW = Math.max(0.03, Math.hypot((p[11].x - p[12].x) * ar, p[11].y - p[12].y));
+    // where you stand: sideways from where you started (in shoulder widths), and closer/further (shoulders look bigger/smaller)
+    if (!s.cal) s.cal = { cx: s.cx, w: shW };
+    const bx = clamp((s.cx - s.cal.cx) * ar / s.cal.w / 1.6, -1.3, 1.3), bz = clamp((shW / s.cal.w - 1) / 0.3, -1, 1.2);
+    s.body.x += (bx - s.body.x) * 0.5; s.body.z += (bz - s.body.z) * 0.35;
     // speed of each wrist on the picture, in shoulder widths per second
     const cur = { R: vis(16) ? { x: p[16].x * ar, y: p[16].y } : null, L: vis(15) ? { x: p[15].x * ar, y: p[15].y } : null, t };
     let sp = 0, which = s.hand;
@@ -144,6 +148,8 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
     stop() { running = false; landmarker = null; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video = null; poses = [] },
     // is this player in view right now?
     live(slot) { return st.on && now() - arms[slot].seen < 600 },
+    // where everyone stands now becomes the middle of their side of the court
+    recenter() { for (const a of arms) { a.cal = null; a.body.x = a.body.z = 0 } },
     // testing: feed one person's landmarks
     feed(slot, p, w, t = now(), ar = 4 / 3) { arms[slot].feed(p, w, t, ar) },
   };

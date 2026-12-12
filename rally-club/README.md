@@ -12,6 +12,7 @@
 ## Camera play (webcam, no phone)
 
 - **Play on this device → Camera**: stand back so your shoulders and arms are in the picture and swing your arm like a racket. MediaPipe Pose (engine and `pose_landmarker_lite.task` from `../leg-day-express/vendor/mediapipe/`) runs on the computer; no video leaves it.
+- Your player moves when you move: step sideways to move across the court, step towards or away from the camera to move up or back (from where you stood at the start; C recenters). Near the ball's spot you are drawn onto it; too far away and the swing misses ("Too far").
 - Your forearm sets the racket in the game; a fast wrist movement (over ~5.5 shoulder-widths a second) is a swing, faster = harder.
 - Two people can stand side by side (the person on the right of the picture is Player 1), so doubles with a friend and friend vs friend work with one webcam.
 - GPU tracker gets 8 s to start, then it falls back to the CPU; the working one is remembered in `localStorage` `rc-camdel`. `js/webcam.js`.

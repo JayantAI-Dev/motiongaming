@@ -2,7 +2,7 @@
 // grain, a sagging net with real mesh, chain-link fence and windscreens, umpire chair, benches,
 // pine and broadleaf trees, misty hills and a soft sky. Lit by a low, warm sun (no glare).
 import * as THREE from 'three';
-import { C } from './physics.js?v=2';
+import { C } from './physics.js?v=3';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')] }
