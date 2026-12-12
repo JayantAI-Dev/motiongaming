@@ -105,6 +105,55 @@ body.touch .onlyDesk{display:none}
 .camPrev.show{display:block}
 @media (max-width:520px),(max-height:460px){#hDist{font-size:26px}#hScore{font-size:13px}#hud .tr button{width:34px;height:34px}#toast{font-size:15px;white-space:normal;text-align:center}#swimBtn{width:80px;height:80px;bottom:max(46px,env(safe-area-inset-bottom))}#polaroid{top:60px}}
 
+
+.ctl{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--dim)}
+.ctl span{letter-spacing:.14em;text-transform:uppercase;font-size:11.5px;margin-right:4px}
+.chip{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 14px;font-size:14px;color:var(--ink)}
+.chip.on{background:var(--accent);color:#03222c;border-color:var(--accent);font-weight:700}
+#joinRow{max-width:320px;margin:12px auto 0}
+/* story map */
+#map{position:fixed;inset:0;z-index:16;overflow:auto;touch-action:pan-y;background:linear-gradient(180deg,rgba(2,20,30,.82),rgba(2,10,16,.94));padding:max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+#map .top{display:flex;justify-content:space-between;align-items:center;max-width:640px;margin:0 auto 6px}
+#map h2{font-weight:400;font-size:clamp(28px,5vw,42px);margin:0}
+#map .top small{color:var(--accent);font-size:15px}
+#map p.sub{max-width:640px;margin:0 auto 14px;color:var(--dim);font-size:14.5px;line-height:1.45}
+#path{position:relative;max-width:640px;margin:0 auto}
+.node{display:flex;align-items:center;gap:14px;width:min(420px,88%);margin:0 0 14px;padding:10px 14px 10px 10px;background:rgba(220,250,255,.06);border:1px solid rgba(190,240,250,.2);border-radius:18px;text-align:left;position:relative}
+.node:nth-child(odd){margin-left:auto}
+.node:hover:not(:disabled){border-color:var(--accent)}
+.node i{flex:0 0 48px;height:48px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:19px;background:radial-gradient(circle at 40% 30%,#4fd2ee,#0b4a64);color:#fff;box-shadow:0 0 0 3px rgba(127,230,255,.25)}
+.node.next i{box-shadow:0 0 0 3px var(--accent),0 0 22px rgba(127,230,255,.6)}
+.node b{display:block;font-size:16.5px}
+.node em{display:block;font-style:normal;font-size:12px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.node .st{margin-left:auto;font-size:18px;letter-spacing:2px;color:#ffe27a;white-space:nowrap}
+.node .st .off{color:rgba(255,255,255,.2)}
+.node:disabled{opacity:.45;cursor:default}
+.node:disabled i{background:#203a44}
+#brief .who{display:flex;align-items:center;gap:12px;text-align:left;margin-bottom:12px}
+#brief .who svg{flex:0 0 52px}
+#brief .who small{display:block;color:var(--accent);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase}
+#brief .who b{font-size:22px;font-weight:400}
+#brief ul,.mlist{list-style:none;padding:10px 14px;margin:0 auto 16px;text-align:left;display:inline-block;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.12);border-radius:14px;font-size:15px;line-height:1.7}
+#brief li::before,.mlist li::before{content:'☆ ';color:#ffe27a}
+.mlist li.ok::before{content:'★ '}
+.mlist li.no{opacity:.6}
+.mlist li i{font-style:normal;color:var(--dim);margin-left:6px}
+.stars{font-size:46px;letter-spacing:6px;color:#ffe27a;margin:-4px 0 6px;text-shadow:0 0 20px rgba(255,220,120,.4)}
+.stars .off{color:rgba(255,255,255,.18)}
+#mis{position:absolute;left:max(22px,env(safe-area-inset-left));top:max(86px,calc(env(safe-area-inset-top) + 74px));font-size:13px;line-height:1.55;text-shadow:0 1px 4px rgba(0,0,0,.9);background:rgba(2,12,18,.4);border-radius:10px;padding:6px 10px;max-width:46vw}
+#mis div::before{content:'☆ ';color:#ffe27a}
+#mis div.ok::before{content:'★ '}
+#mis div.ok{opacity:.65}
+#mis div.no{opacity:.5;text-decoration:line-through}
+#mis div i{font-style:normal;color:var(--dim);margin-left:4px}
+#mis .bar{height:4px;border-radius:4px;background:rgba(255,255,255,.15);margin-top:4px;overflow:hidden}
+#mis .bar u{display:block;height:100%;background:var(--accent)}
+#hud .tr #tiltB{width:auto;padding:0 12px;display:inline-flex;white-space:nowrap;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px!important}
+#hud .tr #tiltB.hide{display:none}
+#tiltB.off{opacity:.6}
+#tiltB:not(.off) #tiltSlash{display:none}
+@media (max-width:520px),(max-height:460px){#mis{top:64px;font-size:11.5px}}
+
 /* overlays */
 #ready,#over,#paused,#sheet{position:fixed;inset:0;z-index:14;display:grid;place-items:center;text-align:center;overflow:auto;touch-action:pan-y;background:radial-gradient(ellipse at center,rgba(2,14,22,.55),rgba(2,10,16,.88));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:16px}
 .card{max-width:600px;padding:24px 22px;background:rgba(4,20,30,.8);border:1px solid rgba(255,255,255,.12);border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
@@ -168,14 +217,15 @@ body.touch .onlyDesk{display:none}
     <h1 class="serif"><small>MotionGaming</small>Coral Dive</h1>
     <p class="tag">Swim a glowing reef. Photograph whales, mantas and turtles, follow the pearls, and come up before your air runs out.</p>
     <div class="roles">
-      <button class="role primary onlyTouch" id="pickPhone"><b>Dive on this phone</b><span>Tilt to steer, tap to swim.</span></button>
-      <div class="role onlyTouch" id="pickJoin" role="button" tabindex="0"><b>Join a big screen</b><span>Your phone becomes the controller: tilt to steer, sweep it to swim.</span>
-        <div id="joinRow" class="hide"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button id="joinGo">Join</button></div></div>
-      <button class="role primary onlyDesk" id="pickCam"><b>Swim with your camera</b><span>Sweep your arms to swim, lean to turn, sit up or lean in to rise or dive.</span></button>
-      <button class="role onlyDesk" id="pickSolo"><b>Swim with keys</b><span>Arrows or WASD to steer, Space to swim.</span></button>
-      <button class="role onlyDesk" id="pickScreen"><b>Big screen + phone</b><span>Show the reef here, swim with your phone.</span></button>
+      <button class="role primary" id="pickStory"><b>Story</b><span id="storySub">10 dives for the reef survey boat. Missions and stars.</span></button>
+      <button class="role" id="pickFree"><b>Free dive</b><span>Swim the endless reef. How far can you go?</span></button>
     </div>
-    <div class="foot">Best dive: <span id="best">none yet</span> · <button id="logBtn">Reef log <span id="logN">0/8</span></button> · <label><input type="checkbox" id="musChk"> Music</label> · <a href="../">More games</a></div>
+    <div class="ctl"><span>Controls</span>
+      <button class="chip onlyDesk" data-c="cam">Camera</button><button class="chip onlyDesk" data-c="keys">Keys</button>
+      <button class="chip onlyTouch" data-c="tilt">Tilt phone</button><button class="chip onlyTouch" data-c="thumb">Thumb</button>
+    </div>
+    <div id="joinRow" class="hide"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button id="joinGo">Join</button></div>
+    <div class="foot"><button id="pickScreen" class="onlyDesk">Big screen + phone</button><button id="pickJoin" class="onlyTouch">Join a big screen</button> · Best dive: <span id="best">none yet</span> · <button id="logBtn">Reef log <span id="logN">0/8</span></button> · <label><input type="checkbox" id="musChk"> Music</label> · <a href="../">More games</a></div>
   </div>
 </div>
 
@@ -183,16 +233,17 @@ body.touch .onlyDesk{display:none}
   <div><div class="lab">Room code</div><div id="codeOut">····</div><div id="joinUrl"></div></div>
   <div style="min-width:260px">
     <div id="lobbyStatus">Waiting for a phone…</div>
-    <button class="big" id="lobbyStart" disabled>Dive</button>
+    <button class="big" id="lobbyStart" disabled>Free dive</button> <button class="ghost" id="lobbyStory">Story map</button>
     <div class="keys">On your phone, open the link on the left, or open this game, tap <b>Join a big screen</b> and type the code.<br>No phone? Press <b>K</b> to swim with the keyboard.</div>
   </div>
 </div>
 
 <div id="hud" class="hide">
   <div class="tl"><div id="hDist">0<small>m</small></div><div id="hScore">Score <b id="hPts">0</b> · <span id="hPearl">0</span> pearls · <span id="hPh">0</span> photos</div></div>
-  <div class="tr"><button id="muteB" aria-label="Sound">♪</button><button id="pauseB" aria-label="Pause">❚❚</button></div>
+  <div class="tr"><button id="tiltB" class="hide" aria-label="Tilt steering on or off"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-18 12 12)"/><path d="M3 8 Q1.5 12 3 16M21 8 Q22.5 12 21 16"/><path id="tiltSlash" d="M3 3 L21 21"/></svg><span id="tiltL">Tilt on</span></button><button id="muteB" aria-label="Sound">♪</button><button id="pauseB" aria-label="Pause">❚❚</button></div>
   <div class="bl"><div class="ml"><span>Air</span><span id="airTxt">100%</span></div><div class="meter" id="airM"><i id="airBar" style="width:100%"></i></div>
     <div class="ml" style="margin-top:9px"><span>Speed</span><span id="spdTxt"></span></div><div class="meter" id="speedM"><i id="spdBar" style="width:10%"></i></div></div>
+  <div id="mis" class="hide"></div>
   <div id="frame"></div>
   <div id="reticle"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3"/><circle id="retArc" cx="60" cy="60" r="52" fill="none" stroke="#7fe6ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 60 60)"/><path d="M20 38V20h18M82 20h18v18M100 82v18H82M38 100H20V82" fill="none" stroke="#fff" stroke-width="3"/></svg><span id="retT"></span></div>
   <div id="zone"><small id="zoneK">Entering</small><b class="serif" id="zoneT"></b></div>
@@ -214,8 +265,10 @@ body.touch .onlyDesk{display:none}
 </div></div>
 
 <div id="over" class="hide"><div class="card">
+  <div class="stars hide" id="oStars"></div>
   <h2 class="serif" id="overT">Back to the surface</h2>
   <p id="overWhy"></p>
+  <ul class="mlist hide" id="oMis"></ul>
   <div class="stats">
     <div class="stat" id="stDist"><b id="oDist">0 m</b><span>Distance</span></div>
     <div class="stat"><b id="oPearl">0</b><span>Pearls</span></div>
@@ -223,7 +276,20 @@ body.touch .onlyDesk{display:none}
     <div class="stat" id="stScore"><b id="oPts">0</b><span>Score</span></div>
   </div>
   <div id="shots"></div>
-  <div class="btns"><button class="big" id="againB">Dive again</button><button class="ghost" id="menuB">Menu</button></div>
+  <div class="btns"><button class="big" id="nextB">Next dive</button><button class="big" id="againB">Dive again</button><button class="ghost" id="mapB">Map</button><button class="ghost" id="menuB">Menu</button></div>
+</div></div>
+
+<div id="map" class="hide">
+  <div class="top"><h2 class="serif">The Reef Survey</h2><small id="mapStars">★ 0/30</small></div>
+  <p class="sub">Captain Anu's survey boat is anchored off the island. Ten dives, from the shallow garden to the night reef. Reach each glowing marker for a star, and finish both missions for three.</p>
+  <div id="path"></div>
+  <div class="btns" style="margin-top:6px"><button class="ghost" id="mapBack">Back</button></div>
+</div>
+<div id="brief" class="hide" style="position:fixed;inset:0;z-index:17;display:grid;place-items:center;text-align:center;overflow:auto;background:rgba(2,10,16,.75);padding:16px"><div class="card">
+  <div class="who"><svg viewBox="0 0 52 52" width="52" height="52"><circle cx="26" cy="26" r="25" fill="#0b4a64" stroke="#7fe6ff" stroke-width="2"/><path d="M10 31h32l-5 8H15z" fill="#eefafc"/><path d="M26 13v17M26 14l11 13H26" fill="#7fe6ff" stroke="#eefafc" stroke-width="1.5"/></svg><div><small id="bNum">Dive 1 · Coral Garden</small><b class="serif" id="bT"></b></div></div>
+  <p id="bText"></p>
+  <ul id="bMis"></ul>
+  <div class="btns"><button class="big" id="bGo">Dive</button><button class="ghost" id="bBack">Map</button></div>
 </div></div>
 
 <div id="paused" class="hide"><div class="card"><h2 class="serif">Paused</h2><p id="pauseP"></p><div class="btns"><button class="big" id="resumeB">Resume</button><button class="ghost" id="recenterB">Recenter</button><button class="ghost" id="pMenuB">Menu</button></div></div></div>
@@ -240,9 +306,9 @@ body.touch .onlyDesk{display:none}
   <div id="padStatus">Connecting…</div>
   <button id="padSwim"><span>SWIM</span><i id="padDot"></i></button>
   <div id="padInfo">Hold the phone upright. Tilt it to steer. Sweep it like a swimming stroke (or tap the circle) to swim.</div>
-  <div id="padBtns"><button class="big" id="padGo">Dive</button><button class="ghost" id="padCal">Recenter</button></div>
+  <div id="padBtns"><button class="big" id="padGo">Dive</button><button class="ghost" id="padTilt">Tilt: on</button><button class="ghost" id="padCal">Recenter</button></div>
 </div>
 
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

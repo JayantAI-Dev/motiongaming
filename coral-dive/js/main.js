@@ -2,13 +2,14 @@
 // Pearls score, air bubbles refill, ghost nets tangle you until you swim free, currents carry you,
 // and holding a creature in the circle takes its photo for your Reef log.
 import * as THREE from 'three';
-import { makeWorld } from './scene.js?v=1';
-import { pathX, pathY, floorH, zoneAt, zoneW } from './world.js?v=1';
-import { makeItems } from './items.js?v=1';
-import { makeTilt, makeTouch, makeKeys, makeSwing } from './input.js?v=1';
-import { createCamera, loadTracker } from './camera.js?v=1';
-import { audio } from './audio.js?v=1';
-import * as net from './net.js?v=1';
+import { makeWorld } from './scene.js?v=2';
+import { pathX, pathY, floorH, zoneAt, zoneW } from './world.js?v=2';
+import { makeItems } from './items.js?v=2';
+import { makeTilt, makeTouch, makeKeys, makeSwing } from './input.js?v=2';
+import { createCamera, loadTracker } from './camera.js?v=2';
+import { audio } from './audio.js?v=2';
+import * as net from './net.js?v=2';
+import { LEVELS, loadStory, saveStory, totalStars, unlocked, missionState } from './story.js?v=2';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -47,13 +48,17 @@ function main() {
 
   // ---------- state
   const P = { pos: new THREE.Vector3(0, -10, -5), d: 5, ox: 0, oy: 0, vx: 0, vy: 0, v: 1, air: 100, score: 0, pearls: 0, combo: 0, comboT: 0, photos: [], nets: 0, stuck: 0, net: null, hitT: 0, strokeA: 0, lastStroke: -9, bumpT: 0 };
-  const G = { phase: 'menu', t: 0, zoneI: -1, src: touchDev ? 'tilt' : 'keys', hold: 0, curOn: false, lowWarn: false, whaleSung: 0, encounter: { id: null, prog: 0 }, shotIds: new Set(), wantShot: null };
+  // control choice from the menu chips (phone: tilt or thumb; computer: camera or keys)
+  const CTLS = touchDev ? ['tilt', 'thumb'] : ['cam', 'keys'];
+  const ctlKey = touchDev ? 'cd-ctl-m' : 'cd-ctl';
+  let ctl = localStorage.getItem(ctlKey); if (!CTLS.includes(ctl)) ctl = CTLS[0];
+  const G = { phase: 'menu', t: 0, zoneI: -1, src: touchDev ? 'tilt' : 'keys', mode: 'free', lvl: 0, d0: 5, airs: 0, rode: false, stings: 0, done: false, hold: 0, curOn: false, lowWarn: false, whaleSung: 0, encounter: { id: null, prog: 0 }, shotIds: new Set(), wantShot: null };
   const remote = { b: 0, p: 0, t: 0 };
   let room = null;
   const botIn = { on: false, bank: 0, pitch: 0 };
-  window.__cd = { W, P, G, items, stroke: s => stroke(s), launch: () => launch(), end: w => end(w), botIn,
+  window.__cd = { W, P, G, items, story: i => { G.mode = 'story'; G.lvl = i; launch() }, free: () => { G.mode = 'free'; launch() }, stroke: s => stroke(s), launch: () => launch(), end: w => end(w), botIn,
     // test hook: run the game without drawing; bot(P, items) may set botIn and return true to stroke
-    sim(n, dt = 1 / 30, bot = null) { for (let i = 0; i < n && G.phase === 'play'; i++) { G.t += dt; if (bot && bot(P, items, G)) stroke(0.7); play(dt, G.t); W.update(dt, G.t, P); items.update(dt, G.t, P.pos) } return { phase: G.phase, d: P.d, air: P.air, score: P.score, pearls: P.pearls, photos: P.photos.length, nets: P.nets, stuck: P.stuck } } };
+    sim(n, dt = 1 / 30, bot = null) { for (let i = 0; i < n && G.phase === 'play'; i++) { G.t += dt; if (bot && bot(P, items, G)) stroke(0.7); play(dt, G.t); W.update(dt, G.t, P); items.update(dt, G.t, P.pos) } return { phase: G.phase, done: G.done, stars: G.stars, d: P.d, air: P.air, score: P.score, pearls: P.pearls, photos: P.photos.length, nets: P.nets, stuck: P.stuck } } };
 
   // ---------- helpers
   let toastT = 0, warnT = 0, zoneT = 0, polT = 0;
@@ -91,7 +96,7 @@ function main() {
     if ((e.code === 'KeyP' || e.code === 'Escape') && (G.phase === 'play' || G.phase === 'paused')) togglePause();
     if (e.code === 'KeyC' && webcam) webcam.recenter();
     if (e.code === 'KeyC' && G.src === 'tilt') tilt.recenter();
-    if (e.code === 'KeyK' && G.phase === 'lobby') { G.src = 'keys'; toReady() }
+    if (e.code === 'KeyK' && G.phase === 'lobby') { G.src = 'keys'; ctl = 'keys'; toReady() }
   });
   // phone: the Swim button, or a tap anywhere on the right half
   const swimBtn = $('swimBtn');
@@ -105,6 +110,7 @@ function main() {
     if (botIn.on) return botIn;
     if (G.src === 'keys') s = keys.read(dt);
     else if (G.src === 'tilt') { s = touch.active() || !tilt.live() ? touch.read() : tilt.read(); const k = keys.read(dt); if (k.bank || k.pitch) s = k }
+    else if (G.src === 'thumb') { s = touch.read(); const k = keys.read(dt); if (k.bank || k.pitch) s = k }
     else if (G.src === 'remote') s = performance.now() - remote.t < 1500 ? { bank: remote.b, pitch: remote.p } : s;
     else if (G.src === 'cam' && webcam) { s = webcam.read(); const k = keys.read(dt, true); if (k.bank || k.pitch) s = k }
     return s;
@@ -171,36 +177,75 @@ function main() {
 
   // ---------- run lifecycle
   function resetRun() {
-    Object.assign(P, { d: 5, ox: 0, oy: 0, vx: 0, vy: 0, v: 1.5, air: 100, score: 0, pearls: 0, combo: 0, comboT: 0, photos: [], nets: 0, stuck: 0, net: null, hitT: 0, strokeA: 0 });
+    const L = G.mode === 'story' ? LEVELS[G.lvl] : null;
+    G.d0 = L ? L.d0 : 5;
+    items.setCfg(L ? { nets: L.nets || 0.16, netMin: L.d0 + 40, cur: L.cur || 0.12, curMin: L.d0 + 30 } : {});
+    Object.assign(P, { d: G.d0, ox: 0, oy: 0, vx: 0, vy: 0, v: 1.5, air: 100, score: 0, pearls: 0, combo: 0, comboT: 0, photos: [], nets: 0, stuck: 0, net: null, hitT: 0, strokeA: 0 });
+    if (L) P.air = L.air || 100;
+    G.airs = 0; G.rode = false; G.stings = 0; G.done = false; G.stars = 0; G.misKey = '';
     G.zoneI = -1; G.shotIds.clear(); G.encounter = { id: null, prog: 0 }; G.curOn = false; G.lowWarn = false;
     items.reset();
     P.pos.set(pathX(-P.d), pathY(-P.d), -P.d);
     // make sure the reef around the start is built
     for (let i = 0; i < 12 && !W.reef.ready(P.pos.z); i++) W.reef.update(P.pos.z);
+    W.resetLife(G.t, !!(L && L.m.some(m => m.s === 'whale')));
+    marker.visible = !!L;
+    if (L) { const z = -(L.d0 + L.len); marker.position.set(pathX(z), pathY(z), z) }
   }
+  // ---------- story: finish marker (glowing ring with a light shaft above it)
+  const marker = new THREE.Group();
+  {
+    const add = (geo, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.userData.op = op; marker.add(m); return m };
+    add(new THREE.TorusGeometry(3.4, 0.14, 12, 72), 0.9);
+    add(new THREE.TorusGeometry(3.9, 0.05, 8, 72), 0.45);
+    add(new THREE.CircleGeometry(3.3, 48), 0.07);
+    const beam = add(new THREE.CylinderGeometry(0.35, 0.9, 60, 16, 1, true), 0.12); beam.position.y = 33;
+    marker.visible = false; W.scene.add(marker);
+  }
+  const sR = () => ({ pearls: P.pearls, species: new Set(P.photos.map(p => p.k)), nets: P.nets, airs: G.airs, rode: G.rode, stings: G.stings, score: P.score, air: P.air, airEnd: P.air, done: G.done });
+  const starStr = n => '★'.repeat(n) + `<span class="off">${'★'.repeat(3 - n)}</span>`;
   function launch() {
     audio.init();
     resetRun();
-    ['menu', 'ready', 'over', 'paused', 'lobby', 'sheet'].forEach(id => show(id, false));
+    ['menu', 'ready', 'over', 'paused', 'lobby', 'sheet', 'map', 'brief'].forEach(id => show(id, false));
     show('hud', true); show('swimBtn', G.src === 'tilt' || G.src === 'thumb');
+    show('tiltB', G.src === 'tilt' || G.src === 'thumb'); $('tiltB').classList.toggle('off', G.src !== 'tilt'); $('tiltL').textContent = G.src === 'tilt' ? 'Tilt on' : 'Tilt off';
+    show('mis', G.mode === 'story'); hudT = 0;
     if (webcam) webcam.preview.classList.toggle('show', G.src === 'cam');
     G.phase = 'play';
     if (room) room.emit('ph', { p: 'play' });
     if (location.hash && location.hash !== '#screen') history.replaceState(null, '', location.pathname + location.search);
-    toast(G.src === 'keys' ? '← → ↑ ↓ to steer · tap <b>Space</b> to swim' : G.src === 'cam' ? 'Sweep your arms to swim · lean to turn' : G.src === 'remote' ? 'Tilt your phone to steer · sweep it to swim' : 'Tilt to steer · tap <b>Swim</b>', 3.2);
+    toast(G.src === 'keys' ? '← → ↑ ↓ to steer · tap <b>Space</b> to swim' : G.src === 'cam' ? 'Sweep your arms to swim · lean to turn' : G.src === 'remote' ? 'Tilt your phone to steer · sweep it to swim' : G.src === 'thumb' ? 'Drag your left thumb to steer · tap <b>Swim</b>' : 'Tilt to steer · tap <b>Swim</b>', 3.2);
   }
   function end(why) {
     if (G.phase !== 'play') return;
     G.phase = 'over'; audio.over();
     if (room) room.emit('ph', { p: 'over' });
     show('hud', false); if (webcam) webcam.preview.classList.remove('show');
-    const d = Math.round(P.d);
+    const story = G.mode === 'story', L = LEVELS[G.lvl];
+    const d = Math.round(P.d - (story ? G.d0 : 0));
     P.score += d;
-    const best = JSON.parse(localStorage.getItem('cd-best') || '{"d":0,"s":0}');
-    const newD = d > best.d, newS = P.score > best.s;
-    if (newD || newS) localStorage.setItem('cd-best', JSON.stringify({ d: Math.max(d, best.d), s: Math.max(P.score, best.s) }));
-    $('overT').textContent = why === 'air' ? 'Out of air' : 'Back to the surface';
-    $('overWhy').textContent = why === 'air' ? 'You kicked up to the surface for a breath. Grab the silver air bubbles to stay down longer.' : '';
+    let newD = false, newS = false;
+    if (!story) {
+      const best = JSON.parse(localStorage.getItem('cd-best') || '{"d":0,"s":0}');
+      newD = d > best.d; newS = P.score > best.s;
+      if (newD || newS) localStorage.setItem('cd-best', JSON.stringify({ d: Math.max(d, best.d), s: Math.max(P.score, best.s) }));
+      $('overT').textContent = why === 'air' ? 'Out of air' : 'Back to the surface';
+      $('overWhy').textContent = why === 'air' ? 'You kicked up to the surface for a breath. Grab the silver air bubbles to stay down longer.' : '';
+    } else {
+      G.done = why === 'done';
+      const R = sR(), ms = L.m.map(m => missionState(m, R));
+      G.stars = G.done ? 1 + ms.filter(m => m.ok).length : 0;
+      if (G.done) { const S = loadStory(); if ((S[G.lvl] || 0) < G.stars) { S[G.lvl] = G.stars; saveStory(S) } }
+      $('oStars').innerHTML = starStr(G.stars);
+      $('overT').textContent = G.done ? `Dive ${G.lvl + 1} complete` : 'Out of air';
+      $('overWhy').textContent = G.done ? `Captain Anu: “${L.win}”` : 'You had to surface before the marker. Grab the silver air bubbles, and try again.';
+      $('oMis').innerHTML = `<li class="${G.done ? 'ok' : 'no'}">Reach the survey marker</li>` + L.m.map((m, i) => `<li class="${ms[i].ok ? 'ok' : 'no'}">${m.t}</li>`).join('');
+    }
+    show('oStars', story); show('oMis', story);
+    show('nextB', story && G.done && G.lvl < LEVELS.length - 1); show('mapB', story);
+    $('againB').textContent = story ? (G.done ? 'Play again' : 'Try again') : 'Dive again';
+    $('againB').className = story && G.done && G.lvl < LEVELS.length - 1 ? 'ghost' : 'big';
     $('oDist').textContent = d.toLocaleString() + ' m'; $('oPearl').textContent = P.pearls; $('oPh').textContent = P.photos.length; $('oPts').textContent = P.score.toLocaleString();
     $('stDist').classList.toggle('new', newD); $('stScore').classList.toggle('new', newS);
     $('stDist').querySelector('span').textContent = newD ? 'New best!' : 'Distance';
@@ -216,18 +261,33 @@ function main() {
   $('recenterB').onclick = () => { if (webcam) webcam.recenter(); tilt.recenter(); togglePause() };
   $('pMenuB').onclick = () => { audio.pause(false); toMenu() };
   $('menuB').onclick = toMenu;
-  $('againB').onclick = () => { if (G.src === 'cam' || G.src === 'tilt') toReady(); else launch() };
+  $('againB').onclick = () => { if (G.src === 'cam' || (G.src === 'tilt' && !tilt.live())) toReady(); else launch() };
+  $('nextB').onclick = () => showBrief(G.lvl + 1);
+  $('mapB').onclick = showMap;
+  // tilt on/off during play (phone): switch between tilt and thumb steering
+  $('tiltB').onclick = async e => {
+    e.stopPropagation();
+    const on = G.src !== 'tilt';
+    G.src = on ? 'tilt' : 'thumb'; setCtl(G.src);
+    $('tiltB').classList.toggle('off', !on); $('tiltL').textContent = on ? 'Tilt on' : 'Tilt off';
+    if (on) { const ok = await tilt.start(); tilt.recenter(); toast(ok ? 'Tilt steering on' : 'No tilt sensor: drag your left thumb to steer', 1.8) }
+    else toast('Tilt off · drag your left thumb to steer', 1.8);
+  };
+  $('tiltB').addEventListener('pointerdown', e => e.stopPropagation());
   $('muteB').onclick = () => { audio.setMuted(!audio.isMuted()); $('muteB').style.opacity = audio.isMuted() ? 0.4 : 1 };
   $('muteB').style.opacity = audio.isMuted() ? 0.4 : 1;
 
   function toMenu() {
-    G.phase = 'menu'; ['hud', 'ready', 'over', 'paused', 'lobby', 'sheet'].forEach(id => show(id, false));
+    G.phase = 'menu'; marker.visible = false; ['hud', 'ready', 'over', 'paused', 'lobby', 'sheet', 'map', 'brief'].forEach(id => show(id, false));
     if (webcam) webcam.preview.classList.remove('show');
     show('menu', true); refreshMenu();
   }
   function refreshMenu() {
     const best = JSON.parse(localStorage.getItem('cd-best') || '{"d":0,"s":0}');
     $('best').textContent = best.d ? `${best.d.toLocaleString()} m · ${best.s.toLocaleString()} pts` : 'none yet';
+    const S = loadStory(), ts = totalStars(S); let nx = 0; while (nx < LEVELS.length - 1 && S[nx]) nx++;
+    $('storySub').textContent = ts ? `★ ${ts}/${LEVELS.length * 3} · Next: ${LEVELS[nx].t}` : `${LEVELS.length} dives for the reef survey boat. Missions and stars.`;
+    document.querySelectorAll('.ctl .chip').forEach(c => c.classList.toggle('on', c.dataset.c === ctl));
     const log = loadLog(); $('logN').textContent = `${Object.keys(log).filter(k => SPECIES[k]).length}/${Object.keys(SPECIES).length}`;
   }
   $('logBtn').onclick = () => {
@@ -240,7 +300,8 @@ function main() {
 
   // ---------- ready screens
   async function toReady() {
-    G.phase = 'ready'; ['menu', 'over', 'lobby'].forEach(id => show(id, false));
+    if (G.src === 'thumb') { launch(); return }
+    G.phase = 'ready'; ['menu', 'over', 'lobby', 'map', 'brief'].forEach(id => show(id, false));
     show('ready', true); show('readyCam', G.src === 'cam'); $('tiltStat').textContent = ''; $('readyAlt').innerHTML = '';
     if (G.src === 'keys') {
       $('readyT').textContent = 'Swim with the keys';
@@ -251,7 +312,7 @@ function main() {
       const ok = await tilt.start();
       $('tiltStat').textContent = ok ? 'Tilt is on. Tilt your phone to try it.' : 'No tilt sensor: drag with your left thumb to steer.';
       $('readyAlt').innerHTML = 'No tilt? <button id="useThumb">Steer with your thumb</button>';
-      $('useThumb').onclick = () => { G.src = 'thumb'; launch() };
+      $('useThumb').onclick = () => { G.src = 'thumb'; setCtl('thumb'); launch() };
     } else if (G.src === 'cam') {
       $('readyT').textContent = 'Swim with your camera';
       $('readyP').innerHTML = 'Sit or stand so your shoulders and arms are in the picture. <b>Sweep your arms</b> like a swimming stroke to swim. <b>Lean</b> left or right to turn, <b>sit up tall</b> to rise and <b>lean in</b> to dive.';
@@ -286,9 +347,41 @@ function main() {
   };
 
   // ---------- menu
-  $('pickPhone').onclick = () => { audio.init(); G.src = 'tilt'; toReady() };
-  $('pickSolo').onclick = () => { audio.init(); G.src = 'keys'; toReady() };
-  $('pickCam').onclick = () => { audio.init(); G.src = 'cam'; toReady() };
+  function setCtl(c) { if (!CTLS.includes(c)) return; ctl = c; try { localStorage.setItem(ctlKey, c) } catch (e) {} document.querySelectorAll('.ctl .chip').forEach(b => b.classList.toggle('on', b.dataset.c === ctl)) }
+  document.querySelectorAll('.ctl .chip').forEach(b => b.onclick = () => setCtl(b.dataset.c));
+  const startDive = () => { audio.init(); if (room && G.remoteOk) { G.src = 'remote'; launch() } else { G.src = ctl; toReady() } };
+  $('pickFree').onclick = () => { G.mode = 'free'; startDive() };
+  $('pickStory').onclick = () => { audio.init(); showMap() };
+
+  // ---------- story map and briefing
+  function showMap() {
+    G.phase = 'map'; marker.visible = false;
+    ['menu', 'over', 'lobby', 'brief', 'hud', 'ready'].forEach(id => show(id, false));
+    if (webcam) webcam.preview.classList.remove('show');
+    const S = loadStory();
+    $('mapStars').textContent = `★ ${totalStars(S)}/${LEVELS.length * 3}`;
+    let nextI = LEVELS.findIndex((_, i) => !S[i]); if (nextI < 0) nextI = -1;
+    $('path').innerHTML = LEVELS.map((L, i) => {
+      const open = unlocked(i, S), st = S[i] || 0;
+      return `<button class="node${i === nextI && open ? ' next' : ''}" data-i="${i}" ${open ? '' : 'disabled'}><i>${open ? i + 1 : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#cfe9f0" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}</i><span><em>${L.zone}</em><b>${L.t}</b></span><span class="st">${open && st ? starStr(st) : open ? starStr(0) : ''}</span></button>`;
+    }).join('');
+    $('path').querySelectorAll('.node').forEach(b => b.onclick = () => showBrief(+b.dataset.i));
+    show('map', true);
+    const nx = $('path').querySelector('.node.next'); if (nx) nx.scrollIntoView({ block: 'center' });
+  }
+  function showBrief(i) {
+    if (!unlocked(i)) { showMap(); return }
+    G.phase = 'map'; G.lvl = i;
+    ['menu', 'over', 'lobby', 'map', 'hud'].forEach(id => show(id, false));
+    const L = LEVELS[i];
+    $('bNum').textContent = `Dive ${i + 1} · ${L.zone}`; $('bT').textContent = L.t;
+    $('bText').textContent = `“${L.brief}”`;
+    $('bMis').innerHTML = `<li>Reach the survey marker, ${L.len} m away</li>` + L.m.map(m => `<li>${m.t}</li>`).join('');
+    show('brief', true);
+  }
+  $('bGo').onclick = () => { G.mode = 'story'; startDive() };
+  $('bBack').onclick = showMap;
+  $('mapBack').onclick = () => { if (room) { show('map', false); show('lobby', true); G.phase = 'lobby' } else toMenu() };
   $('pickScreen').onclick = () => { audio.init(); hostRoom() };
   $('pickJoin').onclick = e => { if (e.target.closest('#joinRow')) return; $('joinRow').classList.remove('hide'); $('joinCode').focus() };
   const goJoin = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) { location.hash = 'join-' + c; location.reload() } };
@@ -306,15 +399,16 @@ function main() {
     try { room = await net.host(code) } catch (e) { $('lobbyStatus').textContent = 'Could not open a room: ' + (e.code || 'error'); return }
     room.on('in', d => { remote.b = clamp(+d.b || 0, -1, 1); remote.p = clamp(+d.p || 0, -1, 1); remote.t = performance.now() });
     room.on('sw', d => { if (G.src === 'remote') stroke(+d.s || 0.6) });
-    room.on('go', () => { if (G.phase === 'paused') togglePause(); else if (G.phase !== 'play') { G.src = 'remote'; launch() } });
+    room.on('go', () => { if (G.phase === 'paused') togglePause(); else if (G.phase !== 'play') { if (G.phase === 'map') { if ($('brief').classList.contains('hide')) return; G.mode = 'story' } G.src = 'remote'; launch() } });
     room.on('pause', () => { if (G.phase === 'play') togglePause() });
     room.onPeers(ps => {
       const n = ps.length;
       $('lobbyStatus').textContent = n ? 'Phone connected ✓' : 'Waiting for a phone…'; $('lobbyStatus').classList.toggle('ok', n > 0);
-      $('lobbyStart').disabled = !n;
+      $('lobbyStart').disabled = !n; G.remoteOk = n > 0;
     });
-    $('lobbyStart').onclick = () => { G.src = 'remote'; launch() };
-    setInterval(() => { if (room && G.phase === 'play') room.emit('st', { d: Math.round(P.d), a: Math.round(P.air) }) }, 1000);
+    $('lobbyStart').onclick = () => { G.mode = 'free'; G.src = 'remote'; launch() };
+    $('lobbyStory').onclick = () => { audio.init(); showMap() };
+    setInterval(() => { if (room && G.phase === 'play') room.emit('st', { d: Math.round(P.d - G.d0), a: Math.round(P.air) }) }, 1000);
   }
 
   // ---------- main loop
@@ -355,7 +449,7 @@ function main() {
     const d = P.d, z = -d;
     // speed: strokes push, water slows you to a gentle kick
     const cur = items.current(P.pos);
-    if (cur > 0.3 && !G.curOn) { G.curOn = true; toast('Riding the current!', 1.8); audio.bubbles(8) } else if (cur === 0) G.curOn = false;
+    if (cur > 0.3 && !G.curOn) { G.curOn = true; G.rode = true; toast('Riding the current!', 1.8); audio.bubbles(8) } else if (cur === 0) G.curOn = false;
     if (P.stuck > 0) P.v = 0;
     else P.v += (1.0 - P.v) * (1 - Math.exp(-dt * 0.5));
     const v = P.stuck > 0 ? 0 : P.v + cur * 5;
@@ -386,11 +480,18 @@ function main() {
       }
     }
     // air
-    const drain = 1.35 + Math.min(0.9, d / 4000) + zoneW(d, 'dropoff') * 0.25;
+    const drain = 1.35 + Math.min(0.9, (d - (G.mode === 'story' ? G.d0 : 0)) / 4000) + zoneW(d, 'dropoff') * 0.25;
     P.air = Math.max(0, P.air - drain * dt);
     if (P.air < 25 && !G.lowWarn) { G.lowWarn = true; warn('Low air! Find a silver air bubble', 3); buzz(true) }
     if (P.air > 35) G.lowWarn = false;
     if (P.air <= 0) { end('air'); return }
+    if (G.mode === 'story') {
+      const L = LEVELS[G.lvl], togo = L.d0 + L.len - P.d;
+      if (togo <= 0) { audio.freed(); buzz(true); end('done'); return }
+      const k = clamp((150 - togo) / 90, 0, 1), pulse = 0.75 + 0.25 * Math.sin(t * 3);
+      marker.children.forEach(m => m.material.opacity = m.userData.op * (0.15 + 0.85 * k) * pulse);
+      marker.rotation.z = t * 0.2;
+    }
     // pearls
     P.comboT -= dt; if (P.comboT <= 0) P.combo = 0;
     for (const p of items.P) {
@@ -410,7 +511,7 @@ function main() {
       if (a.g.position.distanceToSquared(P.pos) < 2.3 * 2.3) {
         a.popT = 0.3; const got = Math.min(40, 100 - P.air); P.air = Math.min(100, P.air + 40);
         audio.air(); W.bubbles.userData.spawn(a.g.position, 30, 1.6); buzz(false);
-        toast(`Fresh air <b>+${Math.round(got)}%</b>`, 1.5); addScore(20);
+        toast(`Fresh air <b>+${Math.round(got)}%</b>`, 1.5); addScore(20); G.airs++;
       }
     }
     // ghost nets
@@ -427,7 +528,7 @@ function main() {
     if (P.hitT <= 0) for (const j of W.life.jellies) {
       const jp = j.m.position, dx = P.pos.x - jp.x, dz = P.pos.z - jp.z, dy = P.pos.y - jp.y;
       if (dx * dx + dz * dz < 0.8 && dy < 0.5 && dy > -2.2) {
-        P.hitT = 1.5; P.air = Math.max(0, P.air - 12); P.v *= 0.5; audio.sting(); buzz(true);
+        P.hitT = 1.5; P.air = Math.max(0, P.air - 12); G.stings++; P.v *= 0.5; audio.sting(); buzz(true);
         warn('Jellyfish sting! −12 air', 1.6); W.lens.uniforms.uHit.value = 1;
         break;
       }
@@ -466,7 +567,13 @@ function main() {
     polT -= dt; if (polT <= 0) $('polaroid').classList.remove('on');
     if (G.phase !== 'play') return;
     hudT -= dt; if (hudT > 0) return; hudT = 0.1;
-    $('hDist').innerHTML = `${Math.round(P.d).toLocaleString()}<small>m</small>`;
+    $('hDist').innerHTML = `${Math.round(P.d - G.d0).toLocaleString()}<small>m</small>`;
+    if (G.mode === 'story') {
+      const L = LEVELS[G.lvl], R = sR(), togo = Math.max(0, Math.ceil(L.d0 + L.len - P.d));
+      const html = L.m.map(m => { const st = missionState(m, R); const prog = m.k === 'airEnd' ? `<i>${st.v}%</i>` : st.n > 1 ? `<i>${st.v}/${st.n}</i>` : ''; return `<div class="${st.fail ? 'no' : st.ok ? 'ok' : ''}">${m.t}${prog}</div>` }).join('')
+        + `<div class="${togo ? '' : 'ok'}">Marker in ${togo} m<div class="bar"><u style="width:${(100 * (1 - togo / L.len)).toFixed(1)}%"></u></div></div>`;
+      if (html !== G.misKey) { G.misKey = html; $('mis').innerHTML = html }
+    }
     $('hPts').textContent = P.score.toLocaleString(); $('hPearl').textContent = P.pearls; $('hPh').textContent = P.photos.length;
     $('airBar').style.width = P.air.toFixed(1) + '%'; $('airTxt').textContent = Math.ceil(P.air) + '%';
     $('airM').classList.toggle('low', P.air < 25);
@@ -494,7 +601,9 @@ async function runController(code) {
   $('loading').classList.add('done');
   show2('pad');
   const tilt = makeTilt();
-  let room = null, tiltOk = false, phase = 'lobby';
+  let room = null, tiltOk = false, phase = 'lobby', tiltOn = localStorage.getItem('cd-pad-tilt') !== '0';
+  const tiltLbl = () => { $('padTilt').textContent = tiltOn ? 'Tilt: on' : 'Tilt: off'; $('padTilt').classList.toggle('on', tiltOn) };
+  tiltLbl();
   const status = (t, ok) => { $('padStatus').textContent = t; $('padStatus').classList.toggle('ok', !!ok) };
   status(`Joining room ${code}…`);
   try { room = await net.join(code) } catch (e) { status(`Could not join ${code}: ${e.code || 'error'}`); $('padGo').textContent = 'Try again'; $('padGo').onclick = () => location.reload(); return }
@@ -514,12 +623,16 @@ async function runController(code) {
   ps.addEventListener('pointerup', up); ps.addEventListener('pointercancel', () => drag.id = null);
   const startSensors = async () => { if (!tiltOk) { tiltOk = await tilt.start(); swing.start(); if (!tiltOk) status('No tilt access: drag on the circle to steer', true) } };
   $('padGo').onclick = async () => { await startSensors(); if (phase === 'play') room.emit('pause', {}); else { tilt.recenter(); room.emit('go', {}) } };
+  $('padTilt').onclick = async () => {
+    tiltOn = !tiltOn; try { localStorage.setItem('cd-pad-tilt', tiltOn ? '1' : '0') } catch (e) {} tiltLbl();
+    if (tiltOn) { await startSensors(); tilt.recenter(); status('Tilt on: tilt the phone to steer', true) } else status('Tilt off: drag on the circle to steer', true);
+  };
   $('padCal').onclick = async () => { await startSensors(); tilt.recenter() };
   const R = () => Math.min(innerWidth, innerHeight) * 0.18;
   setInterval(() => {
     let b = 0, p = 0;
     if (drag.id !== null && drag.moved) { b = clamp((drag.x - drag.x0) / R(), -1, 1); p = clamp(-(drag.y - drag.y0) / R(), -1, 1) }
-    else if (tilt.live()) { const r = tilt.read(); b = r.bank; p = r.pitch }
+    else if (tiltOn && tilt.live()) { const r = tilt.read(); b = r.bank; p = r.pitch }
     room.emit('in', { b: +b.toFixed(3), p: +p.toFixed(3) });
     $('padDot').style.transform = `translate(${b * 60}px,${-p * 60}px)`;
   }, 33);
