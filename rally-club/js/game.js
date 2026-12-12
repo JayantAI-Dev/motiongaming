@@ -1,8 +1,8 @@
 // The match: players, ball, rules (serve boxes, faults, lets, outs, double bounce), tennis scoring,
 // computer players, and the swing timing that turns your phone swing into a shot.
 import * as THREE from 'three';
-import { C, R, DT, step, bounce, netHit, predict, solveShot, inCourt, inBox } from './physics.js?v=3';
-import { createPlayer, KITS } from './player.js?v=3';
+import { C, R, DT, step, bounce, netHit, predict, solveShot, inCourt, inBox } from './physics.js?v=4';
+import { createPlayer, KITS } from './player.js?v=4';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -375,8 +375,8 @@ export function createGame(scene, opts) {
         const home = doubles ? (p.i === 0 ? p.side : -p.side) * 2.6 : 0, range = doubles ? 3.4 : W + 0.4;
         let gx = home + p.side * p.body.x * range, gz = p.side * (C.L + 0.6 - p.body.z * 3.5);
         // a little help: near the ball's spot, you are drawn onto it
-        if (p.plan) {
-          const d = Math.hypot(gx - p.plan.sx, gz - p.plan.sz), k = clamp(1 - (d - 0.9) / 1.8, 0, 1);
+        if (p.plan && p.plan.t - t < 1.2) {
+          const d = Math.hypot(gx - p.plan.sx, gz - p.plan.sz), k = 0.85 * clamp(1 - (d - 0.9) / 1.8, 0, 1);
           gx = lerp(gx, p.plan.sx, k); gz = lerp(gz, p.plan.sz, k);
         }
         p.goal.set(clamp(gx, -W - 1.4, W + 1.4), 0, p.side * clamp(gz * p.side, 2.5, 17));
@@ -388,10 +388,11 @@ export function createGame(scene, opts) {
       }
       p.goal.z = clamp(p.goal.z, -18.6, 18.6); p.goal.x = clamp(p.goal.x, -9.4, 9.4);
       const dx = p.goal.x - p.pos.x, dz = p.goal.z - p.pos.z, d = Math.hypot(dx, dz);
-      const sp = (phase === 'pre' ? 4.5 : speedOf(p)) * (p.plan || bodyLive ? (bodyLive ? 1.4 : 1) : 0.55);
-      const want = d > 0.02 ? Math.min(sp, d * 6) : 0;
+      const sp = (phase === 'pre' ? 4.5 : speedOf(p)) * (p.plan || bodyLive ? (bodyLive ? 1.05 : 1) : 0.55);
+      const want = d > (bodyLive ? 0.12 : 0.02) ? Math.min(sp, d * (bodyLive ? 4 : 6)) : 0;
       const vx = d > 0.02 ? dx / d * want : 0, vz = d > 0.02 ? dz / d * want : 0;
-      p.vel.x += (vx - p.vel.x) * (1 - Math.exp(-dt * 10)); p.vel.z += (vz - p.vel.z) * (1 - Math.exp(-dt * 10));
+      const acc = bodyLive ? 9 : 10;
+      p.vel.x += (vx - p.vel.x) * (1 - Math.exp(-dt * acc)); p.vel.z += (vz - p.vel.z) * (1 - Math.exp(-dt * acc));
       p.pos.addScaledVector(p.vel, dt);
       p.av.root.position.copy(p.pos);
       // avatar pose

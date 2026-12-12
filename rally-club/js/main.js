@@ -1,12 +1,12 @@
 // Rally Club: screens, modes, camera, big-screen room and the phone controller.
 // Hashes: #join-CODE opens the phone controller for a room. ?q=0/1/2 sets graphics quality.
 import * as THREE from 'three';
-import { buildWorld } from './court.js?v=3';
-import { createGame, DIFF } from './game.js?v=3';
-import { createAudio } from './audio.js?v=3';
-import { askMotion, createRacketSensor, buzz } from './motion.js?v=3';
-import { makeWebcam, preloadCamera } from './webcam.js?v=3';
-import { host as hostRoom, join as joinRoom, newCode } from './net.js?v=3';
+import { buildWorld } from './court.js?v=4';
+import { createGame, DIFF } from './game.js?v=4';
+import { createAudio } from './audio.js?v=4';
+import { askMotion, createRacketSensor, buzz } from './motion.js?v=4';
+import { makeWebcam, preloadCamera } from './webcam.js?v=4';
+import { host as hostRoom, join as joinRoom, newCode } from './net.js?v=4';
 
 const $ = id => document.getElementById(id);
 const show = (el, v = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !v);

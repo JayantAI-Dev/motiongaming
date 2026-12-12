@@ -166,7 +166,7 @@ export function createPlayer(opts = {}) {
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.012; root.add(blob);
 
   // ---------- pose
-  let ph = Math.random() * 6, yawBody = 0, crouch = 0, tYaw = 0, bob = 0;
+  let shufW = 0, ph = Math.random() * 6, yawBody = 0, crouch = 0, tYaw = 0, bob = 0;
   const qR = new THREE.Quaternion(), qTmp = new THREE.Quaternion(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
   const vT = new THREE.Vector3(), vN = new THREE.Vector3(), wp = new THREE.Vector3(), tq = new THREE.Quaternion(), rq = new THREE.Quaternion();
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -189,19 +189,24 @@ export function createPlayer(opts = {}) {
     const run = Math.min(1, sp / 4.5);
     // feet
     ph += dt * (sp < 0.2 ? 0 : 1.6 + sp * 0.42) * Math.PI * 2;
-    const want = o.stroke ? 0 : (sp > 2.6 ? Math.atan2(-o.vx, -o.vz) * 0.6 : 0);
+    // moving mostly sideways at tennis speeds: shuffle (side-steps, still facing the net) instead of turning to run
+    const side = sp > 0.3 ? Math.abs(o.vx) / sp : 0;
+    shufW += ((side > 0.6 && sp < 6.5 ? 1 : 0) - shufW) * (1 - Math.exp(-dt * 8));
+    const want = o.stroke || shufW > 0.5 ? 0 : (sp > 2.6 ? Math.atan2(-o.vx, -o.vz) * 0.6 : 0);
     yawBody += (Math.max(-1.1, Math.min(1.1, want)) - yawBody) * (1 - Math.exp(-dt * 8));
     body.rotation.y = yawBody;
     crouch += ((o.ready ? 1 : 0.4) - crouch) * (1 - Math.exp(-dt * 6));
     const sw = Math.sin(ph);
-    for (const [s, L] of [[1, Lg.L], [-1, Lg.R]]) {
+    const fr = run * (1 - shufW), sh = run * shufW, open = Math.max(0, sw);
+    for (const [s, L, sx] of [[1, Lg.L, -1], [-1, Lg.R, 1]]) {
       const a = s * sw;
-      L.hip.rotation.x = 0.28 * crouch + a * 0.75 * run;
-      L.kn.rotation.x = -(0.5 * crouch + Math.max(0, -a) * 1.1 * run + 0.25 * run);
+      L.hip.rotation.x = 0.28 * crouch + a * 0.75 * fr + 0.1 * sh;
+      L.kn.rotation.x = -(0.5 * crouch + Math.max(0, -a) * 1.1 * fr + 0.25 * fr + 0.25 * sh);
       L.an.rotation.x = 0.2 * crouch + 0.2 * run;
-      L.hip.rotation.z = s * -0.07 * crouch;
+      // side-step: legs open apart, then close
+      L.hip.rotation.z = s * -0.07 * crouch + sx * (0.06 + 0.28 * open) * sh;
     }
-    bob = Math.abs(Math.cos(ph)) * 0.05 * run;
+    bob = Math.abs(Math.cos(ph)) * 0.05 * fr + Math.abs(Math.sin(ph)) * 0.035 * sh;
     pelvis.position.y = 0.97 - 0.09 * crouch + bob;
     pelvis.rotation.x = 0.12 * crouch + 0.12 * run;
 
