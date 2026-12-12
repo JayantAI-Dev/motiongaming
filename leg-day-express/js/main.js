@@ -1,15 +1,15 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=33';
-import { createRunner, OUTFITS } from './runner.js?v=33';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=33';
-import { createMotion, motionPossible } from './motion.js?v=33';
-import { createCamera, loadTracker } from './camera.js?v=33';
-import { shareCard } from './share.js?v=33';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=33';
-import { createAudio } from './audio.js?v=33';
-import * as net from './net.js?v=33';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=33';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=34';
+import { createRunner, OUTFITS } from './runner.js?v=34';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=34';
+import { createMotion, motionPossible } from './motion.js?v=34';
+import { createCamera, loadTracker } from './camera.js?v=34';
+import { shareCard } from './share.js?v=34';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=34';
+import { createAudio } from './audio.js?v=34';
+import * as net from './net.js?v=34';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=34';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -65,21 +65,36 @@ async function runPad(code) {
   const showToday = () => { const s = F.today(); $('padToday').style.width = (clamp(s / GOAL_(), 0, 1) * 100) + '%'; $('padTodayN').textContent = fmt(s) + ' today'; $('padStars').textContent = F.stars() + ' ★' };
   showToday();
   const send = (t, d) => conn && conn.emit(t, d);
-  const M = createMotion({
+  let C = null; // this phone's camera, when it is used to watch you instead of being held
+  const cad = () => Math.round(C ? C.cadence() : M.cadence());
+  const ctlCbs = {
     step: n => {
       const evs = F.add(n); fitEvents(evs); showToday();
       if (state === 'run') { runSteps += n; $('padN').textContent = fmt(runSteps) }
-      send('steps', { n, spm: Math.round(M.cadence()), today: F.today(), ev: evs.map(e => e.type === 'badge' ? { type: 'badge', id: e.b.id } : e) });
+      send('steps', { n, spm: cad(), today: F.today(), ev: evs.map(e => e.type === 'badge' ? { type: 'badge', id: e.b.id } : e) });
     },
     lane: d => { send('in', { k: d > 0 ? 'right' : 'left' }); navigator.vibrate && navigator.vibrate(15) },
     jump: () => send('in', { k: 'jump' }),
     duck: () => send('in', { k: 'duck' }),
-  });
+  };
+  const M = createMotion(ctlCbs);
+  $('pCam').onclick = async () => {
+    if (C) return;
+    $('pCam').textContent = 'Starting the camera…';
+    try {
+      C = createCamera(ctlCbs);
+      await C.start(t => { $('pCam').textContent = t });
+      M.stop(); M.st.gestures = false;
+      C.preview.className = 'padCamPrev'; $('padCam').appendChild(C.preview); $('padCam').classList.remove('hide');
+      $('pCam').classList.add('hide'); $('padHelp').textContent = 'Stand the phone upright about 2 m away, facing you, so Head, Hips and Knees are ticked. Jog on the spot, lean to switch lanes, hop to jump.';
+      document.body.classList.add('padCamOn'); A.init(); awake(true);
+    } catch (e) { C = null; $('pCam').textContent = e && e.name === 'NotAllowedError' ? 'Camera blocked. Allow it in the browser and tap again.' : 'The camera didn\'t start. Tap to try again.' }
+  };
   let started = false;
-  const ensure = async () => { if (started) return; started = true; await M.start(); A.init(); awake(true) };
+  const ensure = async () => { if (started || C) return; started = true; await M.start(); A.init(); awake(true) };
   document.addEventListener('pointerdown', ensure, { once: true });
   if (typeof DeviceMotionEvent === 'undefined' || typeof DeviceMotionEvent.requestPermission !== 'function') ensure();
-  setInterval(() => { const s = Math.round(M.cadence()); $('padSpm').textContent = s; send('spm', { spm: s, live: M.live() }) }, 400);
+  setInterval(() => { const s = cad(); $('padSpm').textContent = s; send('spm', C ? { spm: s, live: C.live(), cam: 1, arms: C.arms(), tilt: C.tilt() } : { spm: s, live: M.live() }) }, 200);
   for (const b of document.querySelectorAll('#padGrid [data-k]')) b.addEventListener('pointerdown', e => { e.preventDefault(); ensure(); send('in', { k: b.dataset.k }); navigator.vibrate && navigator.vibrate(10) });
   $('pStart').addEventListener('click', () => { ensure(); send('start', {}) });
   const connect = async () => {
@@ -92,7 +107,7 @@ async function runPad(code) {
       conn.on('state', d => {
         state = d.s;
         if (d.s === 'count') { runSteps = 0; $('padN').textContent = '0' }
-        if (d.s === 'calib') M.calibrate();
+        if (d.s === 'calib') { M.calibrate(); if (C) C.calibrate() }
         $('pStart').textContent = d.s === 'run' || d.s === 'count' ? 'Running…' : d.s === 'over' ? 'Run again' : 'Start run';
       });
     } catch (e) {
@@ -198,7 +213,7 @@ function startGame() {
     for (const p of peds) p.init = false;
   }
   resetRun();
-  let remote = null, remoteSpm = 0, remoteSpmT = 0, remoteLive = false, remoteToday = null;
+  let remote = null, remoteSpm = 0, remoteSpmT = 0, remoteLive = false, remoteToday = null, remoteCam = null;
 
   // ---------- sensors on this device
   const motion = createMotion({
@@ -216,11 +231,12 @@ function startGame() {
     duck: () => act('duck'),
   });
   document.body.appendChild(cam.preview);
-  let ctl = localStorage.getItem('b11-ctl') || 'cam';
+  const CTL_KEY = isTouch ? 'b11-ctl-m' : 'b11-ctl';
+  let ctl = localStorage.getItem(CTL_KEY) || 'cam';
   function ctlChips() {
     const box = $('ctlChips');
-    box.innerHTML = '<span class="lab" style="align-self:center;margin-right:2px">Play with</span>' + [['cam', '📷 Camera'], ['keys', '⌨️ Keyboard']].map(([k, l]) => `<button class="chip${k === ctl ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
-    box.querySelectorAll('.chip').forEach(b => b.onclick = () => { ctl = b.dataset.c; localStorage.setItem('b11-ctl', ctl); ctlChips() });
+    box.innerHTML = '<span class="lab" style="align-self:center;margin-right:2px">Play with</span>' + (isTouch ? [['cam', '📷 Camera'], ['hold', '📱 Hold phone']] : [['cam', '📷 Camera'], ['keys', '⌨️ Keyboard']]).map(([k, l]) => `<button class="chip${k === ctl ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
+    box.querySelectorAll('.chip').forEach(b => b.onclick = () => { ctl = b.dataset.c; localStorage.setItem(CTL_KEY, ctl); ctlChips() });
     $('keysSub').textContent = ctl === 'cam' ? 'Jog on the spot' : 'Keyboard';
   }
   const sensorsLive = () => mode === 'solo' ? motion.live() : mode === 'screen' ? (remote && remoteLive) : mode === 'cam' ? cam.live() : false;
@@ -292,11 +308,11 @@ function startGame() {
   }
   $('today').onclick = openSheet;
   // warm up body tracking in the background so Play starts quickly
-  setTimeout(() => { if (!isTouch && ctl === 'cam') loadTracker().catch(() => {}) }, 2500);
+  setTimeout(() => { if (ctl === 'cam' && !padMatch && location.hash !== '#screen') loadTracker().catch(() => {}) }, 2500);
   // which input to use for a run started from the menu
   async function pickInput() {
     if (mode !== 'screen') {
-      mode = isTouch ? 'solo' : ctl === 'cam' ? 'cam' : 'keys';
+      mode = isTouch ? (ctl === 'cam' ? 'cam' : 'solo') : ctl === 'cam' ? 'cam' : 'keys';
       if (mode === 'solo') await motion.start();
       if (mode === 'cam') {
         $('camLoad').classList.remove('hide');
@@ -304,10 +320,10 @@ function startGame() {
         const cancelled = new Promise(res => { $('camCancel').onclick = () => res('cancel') });
         try {
           const r = await Promise.race([cam.start(t => { $('camLoadT').textContent = t }), cancelled]);
-          if (r === 'cancel') { cam.stop(); mode = 'keys'; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 3000) }
+          if (r === 'cancel') { cam.stop(); mode = isTouch ? 'solo' : 'keys'; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 3000) }
         }
         catch (e) {
-          console.warn('[cam]', e); cam.stop(); mode = 'keys';
+          console.warn('[cam]', e); cam.stop(); mode = isTouch ? 'solo' : 'keys';
           toast('📷', e && e.name === 'NotAllowedError' ? 'Camera blocked' : 'Camera didn\'t start', e && e.name === 'NotAllowedError' ? 'Allow the camera in the address bar, then try again. Playing with the keyboard now.' : (e && /timed out/.test(e.message) ? 'Body tracking took too long to load. ' : '') + 'Playing with the keyboard now. Reload to try the camera again.', false, 5200);
         }
         $('camLoad').classList.add('hide');
@@ -444,7 +460,7 @@ function startGame() {
       if (n && state !== 'menu') remote.emit('state', { s: state });
     });
     remote.on('in', d => act(d.k));
-    remote.on('spm', d => { remoteSpm = d.spm; remoteSpmT = performance.now(); remoteLive = !!d.live });
+    remote.on('spm', d => { remoteSpm = d.spm; remoteSpmT = performance.now(); remoteLive = !!d.live; remoteCam = d.cam ? { arms: d.arms, tilt: d.tilt || 0, t: performance.now() } : null });
     remote.on('steps', d => {
       remoteSpm = d.spm; remoteSpmT = performance.now(); remoteLive = true; remoteToday = d.today;
       if (state === 'run') { R.steps += d.n; A.step() }
@@ -481,7 +497,7 @@ function startGame() {
     state = 'count'; countT = mode === 'keys' ? 2.4 : 4.2; camWait = 0;
     $('calib').classList.remove('hide');
     $('calib').querySelector('h2').textContent = story ? story.title : 'Get ready';
-    $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'cam' ? 'Stand back so your whole body, head to knees, fits in the tall box. The run starts when it can see your legs.' : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
+    $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'cam' ? (isTouch ? 'Stand the phone upright (portrait) against something, about 2 m away and facing you, so your whole body fits in the tall box.' : 'Stand back so your whole body, head to knees, fits in the tall box. The run starts when it can see your legs.') : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
     $('calib').querySelector('.gdemo').classList.toggle('hide', mode === 'keys');
     $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Stand back so your whole body is in view, then jog on the spot. Only your legs make the runner run</div><div><b>↔</b>Lean left or right to change lanes</div><div><b>⤒</b>Hop to jump, duck down to roll. Raise a hand and so does the runner</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
     cam.preview.classList.toggle('show', mode === 'cam'); cam.preview.classList.add('camBig');
@@ -703,7 +719,7 @@ function startGame() {
       if (story.race && R.bus) { h.gbus.style.display = 'block'; h.gbus.style.left = (clamp((R.bus.d + 11 - R.start) / story.target, 0, 1) * 100) + '%' } else h.gbus.style.display = 'none';
     }
   }
-  $('calSkip').onclick = () => { if (state !== 'count') return; cam.stop(); cam.preview.classList.remove('show'); mode = 'keys'; $('calSkip').classList.add('hide'); countT = 1.2; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 2600) };
+  $('calSkip').onclick = () => { if (state !== 'count') return; cam.stop(); cam.preview.classList.remove('show'); mode = isTouch ? 'solo' : 'keys'; if (isTouch) motion.start(); $('calSkip').classList.add('hide'); countT = 1.2; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 2600) };
   function frame() {
     requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 1 / 20); t += dt;
@@ -715,7 +731,7 @@ function startGame() {
       $('calSkip').classList.toggle('hide', !(mode === 'cam' && camWait > 4));
       const n = Math.ceil(countT - 0.2);
       $('count').textContent = n > 0 ? n : 'GO!';
-      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : 'Step back until your knees are in the tall box. Only your legs make the runner run.') : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
+      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : (camWait > 8 && !isTouch ? 'Still no knees? Tilt the screen back or raise the laptop, or use your phone as the camera: Big screen, then join from the phone.' : 'Step back until your knees are in the tall box. Only your legs make the runner run.')) : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
       if (countT <= 0) beginRun();
     }
     const running = state === 'run';
@@ -810,7 +826,8 @@ function startGame() {
 
     runner.shield.material.opacity = 0.14 + Math.sin(t * 6) * 0.05;
     const running_ = state === 'run';
-    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: mode === 'cam' && state === 'run' ? cam.arms() : null, tilt: mode === 'cam' && state === 'run' ? Math.max(-0.5, Math.min(0.5, cam.tilt())) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
+    const rc = mode === 'screen' && remoteCam && performance.now() - remoteCam.t < 800 ? remoteCam : null;
+    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: state === 'run' ? (mode === 'cam' ? cam.arms() : rc ? rc.arms : null) : null, tilt: state === 'run' ? Math.max(-0.5, Math.min(0.5, mode === 'cam' ? cam.tilt() : rc ? rc.tilt : 0)) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
     // pedestrians
     for (const p of peds) {
