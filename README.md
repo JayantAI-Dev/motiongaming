@@ -12,7 +12,7 @@ Browser games you play with your phone as a motion controller. One device is the
 | [`rally-club/`](rally-club/) | **Rally Club**: 3D tennis where your phone is the racket. Swing to hit, the phone buzzes on contact, or swing your arm in front of a webcam. Singles or doubles vs the computer, a friend on your team, or friend vs friend | 1–2 |
 | [`masala-karts/`](masala-karts/) | **Masala Karts**: kart racing on the big screen with each phone as a steering wheel. Tilt (or steer with your hands on a webcam), hold to drift, grab gems for items. Three tracks, 8 karts, up to 4 phones split screen plus 2 webcam drivers, or play on one phone | 1–6 |
 | [`coral-dive/`](coral-dive/) | **Coral Dive**: swim an endless glowing reef. Sweep your arms in front of a webcam (or tilt your phone, or use keys) to swim, photograph whales, mantas and turtles, follow the pearls and grab air bubbles before your air runs out | 1 |
-| [`himalayan-snowboard/`](himalayan-snowboard/) | **Himalayan Snowboard**: carve down a Himalayan mountain at sunrise with the avalanche behind you. Lean your body in front of a webcam, tilt your phone, use the phone as a controller for a big screen, or the keys. Kickers, spins and grabs, flag gates, yaks | 1 |
+| [`himalayan-snowboard/`](himalayan-snowboard/) | **Himalayan Snowboard**: carve down a Himalayan mountain at sunrise: 12 star-rated runs on a road map, or an endless run with the avalanche behind you. Lean your body in front of a webcam, tilt your phone, use the phone as a controller for a big screen, or the keys. Kickers, spins and grabs, flag gates, yaks | 1 |
 | [`lantern-run/`](lantern-run/) | **Lantern Run**: carry a candle through a windy 3D cave; your phone is the candle, and any jolt can blow it out | 1–2 |
 
 ## Adding a game

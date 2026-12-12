@@ -6,14 +6,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { G as SLOPE, H, ground, cx, halfW, setSeed, makeTerrain, makeSky, makePeaks, makeClouds, skyU, cloudU, SUN, snowU, CH } from './world.js?v=1';
-import { makeScenery, makeCourse, flagU } from './props.js?v=1';
-import { makeRider, OUTFITS } from './rider.js?v=1';
-import { makePowder, makeTrail, makeDust, makeAvalanche, fxU } from './fx.js?v=1';
-import { makeTilt } from './tilt.js?v=1';
-import { createCamera } from './camera.js?v=1';
-import { audio } from './audio.js?v=1';
-import * as net from './net.js?v=1';
+import { G as SLOPE, H, ground, cx, halfW, setSeed, makeTerrain, makeSky, makePeaks, makeClouds, skyU, cloudU, SUN, snowU, CH } from './world.js?v=2';
+import { makeScenery, makeCourse, flagU } from './props.js?v=2';
+import { makeRider, OUTFITS } from './rider.js?v=2';
+import { makePowder, makeTrail, makeDust, makeAvalanche, makeMist, fxU } from './fx.js?v=2';
+import { makeTilt } from './tilt.js?v=2';
+import { createCamera } from './camera.js?v=2';
+import { audio } from './audio.js?v=2';
+import * as net from './net.js?v=2';
+import { LEVELS, stars, starsFor, challengeText } from './levels.js?v=2';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,7 +23,6 @@ const wrapPI = a => Math.atan2(Math.sin(a), Math.cos(a));
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
 const hash = location.hash.slice(1);
-const LEN = 2600; // Sunrise Descent length (m)
 
 addEventListener('hashchange', () => { if (/^#join-/i.test(location.hash) || location.hash === '#screen') location.reload() });
 if (/^join-/i.test(hash)) runController(hash.slice(5).toUpperCase()); else runGame();
@@ -63,9 +63,12 @@ function runGame() {
   const trail = makeTrail(); scene.add(trail.mesh);
   const dust = makeDust([200, 350, 500][Q]); scene.add(dust.mesh);
   const aval = makeAvalanche(Q ? 90 : 50); scene.add(aval.mesh);
+  const mist = makeMist([10, 20, 28][Q]); scene.add(mist.mesh);
 
   // ---------- post: gentle bloom, colour grade, vignette
-  const composer = new EffectComposer(renderer);
+  // multisampled render target: smooth edges on trees, flags and peaks
+  const rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: [0, 4, 4][Q] });
+  const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 0.9);
   bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if (!(texel.r < 1e4 && texel.g < 1e4 && texel.b < 1e4)) texel = vec4(0.0);');
@@ -159,11 +162,12 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
     score: 0, combo: 0, best: 0, poppies: 0, gates: 0, missed: 0, tricks: 0, bestTrick: '', t: 0, sa: -90, over: false, why: '', edge: 0, steer: 0, tuck: 0, maxV: 0, pen: 0, finished: false,
   };
   let state = 'menu', seed = 1;
-  function resetRun(mode) {
-    seed = (Math.random() * 1e6) | 0; setSeed((seed % 1000) / 159);
-    course.reset(seed, mode === 'attract' ? 'attract' : mode, mode === 'descent' ? LEN : 0);
-    terrain.reset(); powder.clear(); trail.clear(); aval.hide();
-    Object.assign(S, { mode, s: 0, x: cx(0), vy: 0, air: false, h: 0, v: mode === 'attract' ? 16 : 9, spin: 0, spinV: 0, airT: 0, grabT: 0, crashT: 0, score: 0, combo: 0, poppies: 0, gates: 0, missed: 0, tricks: 0, bestTrick: '', bestPts: 0, t: 0, sa: -140, over: false, why: '', maxV: 0, pen: 0, finished: false });
+  function resetRun(mode, li = 0) {
+    const L = mode === 'level' ? LEVELS[li] : null; S.L = L; S.li = li;
+    seed = L ? L.seed : (Math.random() * 1e6) | 0; setSeed((seed % 1000) / 159);
+    course.reset(seed, mode, L ? L.len : 0, L ? { mix: L.mix, diff: L.diff, gap: L.gap } : {});
+    terrain.reset(); powder.clear(); trail.clear(); aval.hide(); mist.reset();
+    Object.assign(S, { mode, s: 0, x: cx(0), vy: 0, air: false, h: 0, v: mode === 'attract' ? 16 : 9, spin: 0, spinV: 0, airT: 0, grabT: 0, crashT: 0, score: 0, combo: 0, poppies: 0, gates: 0, missed: 0, tricks: 0, bestTrick: '', bestPts: 0, t: 0, sa: -140, over: false, why: '', maxV: 0, pen: 0, finished: false, crashes: 0, bestSpin: 0, stars: 0 });
     S.y = ground(S.x, 0); todK = -1; setTOD(0);
     terrain.update(0); syncScenery(); course.update(0, NCH * CH - 120);
     camPos.set(S.x, S.y + 4, 8); camLook.set(S.x, S.y, -10);
@@ -174,7 +178,7 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
   function addScore(p, label) { const m = mult(), got = Math.round(p * m); S.score += got; if (label) pop(label + (got ? `  +${got}` : '')); return got }
   function crash(why) {
     if (S.crashT > 0 || S.mode === 'attract') return;
-    S.crashT = 1.5; S.v *= 0.28; S.combo = 0; S.air = false; S.spin = 0; S.spinV = 0;
+    S.crashT = 1.5; S.v *= 0.28; S.combo = 0; S.crashes++; S.air = false; S.spin = 0; S.spinV = 0;
     S.tumble.set((Math.random() - 0.5) * 1.5, Math.random() * 6, (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random()));
     audio.crash(); toast(why || 'Wipeout!');
     const p = rider.root.position; powder.emit(p, new THREE.Vector3(0, 2, 0), 70, 3, 0.9, 1.6);
@@ -232,7 +236,7 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
       }
     }
     S.maxV = Math.max(S.maxV, S.v);
-    if (S.mode === 'descent' && S.s > LEN + 5 && !S.finished) finish();
+    if (S.L && S.s > S.L.len && !S.finished && state === 'play') finish();
     if (S.mode !== 'attract') collide(prevS);
     else for (const t of course.things) if (t.kind === 'poppy' && !t.done && Math.abs(t.s - S.s) < 1) { t.done = true; t.mesh.visible = false }
   }
@@ -254,7 +258,7 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
     if (S.airT > 0.9) pts += S.airT * 70;
     if (!name.length) name.push(S.airT > 1.2 ? 'Big air' : 'Air');
     if (pts > 0) {
-      S.combo += deg >= 360 ? 2 : 1; S.tricks++;
+      S.combo += deg >= 360 ? 2 : 1; S.tricks++; if (off <= 0.55) S.bestSpin = Math.max(S.bestSpin, deg);
       const label = name.join(' ') + (S.switch ? ' (switch)' : '') + (off > 0.55 ? ' · sketchy' : '');
       const got = addScore(pts * (off > 0.55 ? 0.6 : 1), label);
       if (got > (S.bestPts || 0)) { S.bestPts = got; S.bestTrick = label }
@@ -269,7 +273,7 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
         if (prevS < t.s && S.s >= t.s) {
           t.done = true;
           if (Math.abs(S.x - t.x) < t.hw) { S.gates++; S.combo++; addScore(100, t.last ? 'Finish!' : 'Gate'); audio.gate(S.combo); t.ring.material.opacity = 0.9 }
-          else if (!t.last) { S.missed++; S.combo = 0; audio.miss(); toast(S.mode === 'descent' ? 'Missed a gate: +2 s' : 'Missed a gate'); if (S.mode === 'descent') S.pen += 2 }
+          else if (!t.last) { S.missed++; S.combo = 0; audio.miss(); toast('Missed a gate') }
           if (t.last) finish();
         }
       } else if (t.kind === 'poppy') {
@@ -293,32 +297,39 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
   // ---------- run start / end
   function finish() {
     if (S.finished) return; S.finished = true; audio.finish();
-    const time = S.t + S.pen, best = +localStorage.getItem('hs-best-descent') || 0;
-    if (!best || time < best) localStorage.setItem('hs-best-descent', time.toFixed(2));
-    setTimeout(() => endRun('Down the mountain!'), 900);
+    setTimeout(() => endRun('Run complete!'), 900);
   }
   function endRun(why) {
     if (state !== 'play') return;
     state = 'over'; S.over = true; audio.over(); $('toast').classList.remove('on'); toastT = 0;
-    const desc = S.mode === 'descent';
-    if (!desc) { const b = +localStorage.getItem('hs-best') || 0; if (S.s > b) localStorage.setItem('hs-best', Math.round(S.s)); }
-    const bs = +localStorage.getItem('hs-best-score-' + S.mode) || 0; if (S.score > bs) localStorage.setItem('hs-best-score-' + S.mode, S.score);
-    $('overT').textContent = why; $('overWhy').textContent = desc ? (S.finished ? 'Best time: ' + fmt(+localStorage.getItem('hs-best-descent')) : '') : 'Best run: ' + (localStorage.getItem('hs-best') || 0) + ' m';
-    const stats = desc && S.finished ? [['Time', fmt(S.t + S.pen)], ['Score', S.score], ['Gates', `${S.gates}/${course.totalGates()}`], ['Poppies', S.poppies]] : [['Distance', Math.round(S.s) + ' m'], ['Score', S.score], ['Top speed', Math.round(S.maxV * 3.6) + ' km/h'], ['Poppies', S.poppies]];
+    const L = S.L;
+    if (S.mode === 'avalanche') { const b = +localStorage.getItem('hs-best') || 0; if (S.s > b) localStorage.setItem('hs-best', Math.round(S.s)) }
+    $('overT').textContent = why;
+    $('overStars').classList.toggle('hide', !L); $('next').classList.add('hide'); $('mapB2').classList.toggle('hide', !L);
+    if (L) {
+      const got = starsFor(L, { finished: S.finished, score: S.score, poppies: S.poppies, missed: S.missed, crashes: S.crashes, bestSpin: S.bestSpin, time: S.t });
+      S.stars = got; stars.set(S.li, got);
+      $('overWhy').textContent = `Run ${S.li + 1} · ${L.name}`;
+      const rows = [['Reach the finish', S.finished], [`Score ${L.target} points`, S.finished && S.score >= L.target], [challengeText(L), got === 3 || (got === 2 && S.score < L.target)]];
+      $('overStars').innerHTML = `<div class="bigStars">${[0, 1, 2].map(i => `<i class="${i < got ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.35}s">★</i>`).join('')}</div>` + rows.map(([t, ok]) => `<div class="goal ${ok ? 'ok' : ''}">${t}</div>`).join('');
+      if (S.finished && S.li + 1 < LEVELS.length) $('next').classList.remove('hide');
+    } else $('overWhy').textContent = 'Best run: ' + (localStorage.getItem('hs-best') || 0) + ' m';
+    const stats = L ? [['Time', fmt(S.t)], ['Score', S.score], ['Gates', `${S.gates}/${course.totalGates()}`], ['Poppies', S.poppies]] : [['Distance', Math.round(S.s) + ' m'], ['Score', S.score], ['Top speed', Math.round(S.maxV * 3.6) + ' km/h'], ['Poppies', S.poppies]];
     $('overStats').innerHTML = stats.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('') + (S.bestTrick ? `<p class="bt">Best trick: <b>${S.bestTrick}</b></p>` : '');
-    setTimeout(() => { if (state === 'over') show('over') }, desc && S.finished ? 300 : 1600);
-    if (room) room.emit('st', { st: 'over', score: S.score, dist: Math.round(S.s) });
+    setTimeout(() => { if (state === 'over') show('over') }, L && S.finished ? 300 : 1600);
+    if (room) room.emit('st', { st: 'over', score: S.score, dist: Math.round(S.s), stars: L ? S.stars : null });
   }
   const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1) };
-  function start(mode) {
+  const avOn = () => S.mode === 'avalanche' || !!(S.L && S.L.aval);
+  function start(mode, li = 0) {
     lookBack = 0; $('avHaze').style.opacity = 0;
-    resetRun(mode); state = 'play'; show(null); audio.start(); hud(true);
-    $('hTime').classList.toggle('hide', mode !== 'descent'); $('avMeter').classList.toggle('hide', mode !== 'avalanche');
-    toast(mode === 'avalanche' ? 'Avalanche behind you! Keep moving' : 'Ride through the flag gates to the monastery', 3);
+    resetRun(mode, li); state = 'play'; show(null); audio.start(); hud(true);
+    $('hTime').classList.toggle('hide', mode !== 'level'); $('avMeter').classList.toggle('hide', !avOn());
+    toast(S.L ? `${S.L.name}: ${challengeText(S.L)}` + (S.L.aval ? ' · avalanche behind you!' : '') : 'Avalanche behind you! Keep moving', 3.5);
     if (cam && cam.live()) cam.calibrate(); tilt.recenter();
     if (room) room.emit('st', { st: 'play' });
   }
-  function again() { start(S.mode === 'attract' ? 'avalanche' : S.mode) }
+  function again() { start(S.mode === 'attract' ? 'avalanche' : S.mode, S.li) }
   function home() { $('avHaze').style.opacity = 0; lookBack = 0; state = 'menu'; resetRun('attract'); show('menu'); hud(false); if (room) room.emit('st', { st: 'menu' }) }
   function togglePause() {
     if (state === 'play') { state = 'paused'; show('paused') } else if (state === 'paused') { state = 'play'; show(null) }
@@ -330,12 +341,12 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
   function pop(t) { const el = $('pop'); el.textContent = t; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); popT = 1.6 }
   function hud(on) { $('hud').classList.toggle('hide', !on) }
   function updHud(dt) {
-    $('hDist').innerHTML = S.mode === 'descent' ? `${Math.max(0, Math.round(LEN - S.s))}<small>m to go</small>` : `${Math.round(S.s)}<small>m</small>`;
+    $('hDist').innerHTML = S.L ? `${Math.max(0, Math.round(S.L.len - S.s))}<small>m to go</small>` : `${Math.round(S.s)}<small>m</small>`;
     $('hScore').innerHTML = `<b>${S.score}</b> · ${S.poppies} <i class="pp"></i>`;
     $('hSpeed').innerHTML = `${Math.round(S.v * 3.6)}<small>km/h</small>`;
-    if (S.mode === 'descent') $('hTime').textContent = fmt(S.t + S.pen) + (S.pen ? ` (+${S.pen}s)` : '');
+    if (S.L) { const c = S.L.ch, prog = c.k === 'poppies' ? ` · ${S.poppies}/${c.n}` : c.k === 'gates' ? (S.missed ? ' · missed one' : ' · all gates so far') : c.k === 'clean' ? (S.crashes ? ' · crashed' : ' · no crashes yet') : c.k === 'spin' ? ` · best ${S.bestSpin}` : c.k === 'time' ? ` · ${fmt(S.t)} / ${fmt(c.n)}` : ''; $('hTime').textContent = challengeText(S.L) + prog; $('hTime').classList.toggle('done', starsFor(S.L, { finished: true, score: 0, poppies: S.poppies, missed: S.missed, crashes: S.crashes, bestSpin: S.bestSpin, time: S.t }) > 1) }
     const m = mult(); $('combo').textContent = m > 1 ? `x${m}` : ''; $('combo').classList.toggle('on', m > 1);
-    if (S.mode === 'avalanche') {
+    if (avOn()) {
       const gap = Math.max(0, S.s - S.sa); $('avGap').textContent = Math.round(gap) + ' m';
       $('avBar').style.width = clamp(gap / 160 * 100, 0, 100) + '%'; $('avMeter').classList.toggle('bad', gap < 45);
       $('avHaze').style.opacity = state === 'play' ? clamp(1 - gap / 60, 0, 1) * 0.9 : 0;
@@ -379,21 +390,21 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
       }
       time += dt;
       // the avalanche
-      if (S.mode === 'avalanche' && state === 'play') {
+      if (avOn() && state === 'play') {
         const va = Math.min(30, 12.5 + S.t * 0.06 + Math.max(0, S.sa) / 600);
         S.sa = Math.max(S.sa + va * dt, S.s - 170);
         const gap = S.s - S.sa;
         audio.rumble(clamp(1 - gap / 90, 0, 1)); shake = clamp(1 - gap / 70, 0, 1) * 0.25;
         if (gap < 0) { lookBack = 1; endRun('Caught by the avalanche') }
       } else if (state !== 'over') { audio.rumble(0); shake = 0 }
-      if (S.mode === 'avalanche' && (S.s - S.sa < 140 || state === 'over')) aval.update(S.sa, time, sun.color); else aval.hide();
-      if (state === 'over' && S.mode === 'avalanche' && lookBack) { S.sa += 22 * dt; grade.uniforms.uWhite.value = clamp((S.sa - S.s) / 25, 0, 0.92) } else grade.uniforms.uWhite.value = 0;
+      if (avOn() && (S.s - S.sa < 140 || state === 'over')) aval.update(S.sa, time, sun.color); else aval.hide();
+      if (state === 'over' && avOn() && lookBack) { S.sa += 22 * dt; grade.uniforms.uWhite.value = clamp((S.sa - S.s) / 25, 0, 0.92) } else grade.uniforms.uWhite.value = 0;
       if (state === 'over' && !lookBack) S.v = Math.max(0, S.v - 6 * dt);
     }
     // world upkeep
     const built = terrain.update(S.s); if (built.length) syncScenery();
     course.update(S.s, NCH * CH - 120);
-    setTOD(S.mode === 'attract' ? 0.35 : S.s / 4500);
+    setTOD(S.mode === 'attract' ? 0.35 : S.L ? S.L.tod + S.s / S.L.len * 0.12 : S.s / 4500);
     // rider pose
     const p = rider.root.position; p.set(S.x, S.y + 0.03, -S.s);
     const n = new THREE.Vector3(-(ground(S.x + 0.5, S.s) - ground(S.x - 0.5, S.s)), 1, (ground(S.x, S.s + 0.6) - ground(S.x, S.s - 0.6)) / 1.2 * 1).normalize();
@@ -415,7 +426,7 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
     trail.push(p, side.set(Math.cos(S.h), 0, Math.sin(S.h)), !S.air && S.crashT <= 0);
     powder.update(dt); course.animate(dt, time); flagU.uT.value = time; cloudU.uT.value = time;
     follow(dt); if (state === 'over' && lookBack) lookBack = 1;
-    dust.update(time, camera.position);
+    dust.update(time, camera.position); mist.update(S.s, cloudU.uSunC.value);
     sky.position.copy(camera.position); peaks.position.set(camera.position.x, camera.position.y - 20, camera.position.z);
     clouds.position.set(camera.position.x, camera.position.y - 125, camera.position.z); cloudU.uOff.value.set(0, 0);
     sun.position.copy(p).addScaledVector(SUN.dir, 120); sun.target.position.copy(p); sun.target.updateMatrixWorld();
@@ -429,25 +440,53 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
   let fpsAvg = 60, lastRes = 0;
 
   // ---------- screens
-  const screens = ['menu', 'ready', 'paused', 'over', 'lobby', 'sheet'];
+  const screens = ['menu', 'ready', 'paused', 'over', 'lobby', 'sheet', 'map'];
   function show(id) { screens.forEach(s => $(s).classList.toggle('hide', s !== id)) }
   function setCtl(c) {
-    ctl = c; localStorage.setItem('hs-ctl', c);
+    ctl = c; localStorage.setItem('hs-ctl', c); if ($('tiltB')) $('tiltB').classList.toggle('off', c !== 'tilt');
     document.querySelectorAll('.chip[data-ctl]').forEach(b => b.classList.toggle('sel', b.dataset.ctl === c));
   }
   document.querySelectorAll('.chip[data-ctl]').forEach(b => b.onclick = () => setCtl(b.dataset.ctl)); setCtl(ctl);
-  let pendingMode = 'avalanche';
-  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { pendingMode = b.dataset.mode; audio.start(); ready() });
+  let pendingMode = 'avalanche', pendingLevel = 0;
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { audio.start(); if (b.dataset.mode === 'map') return openMap(); pendingMode = b.dataset.mode; ready() });
+  // ---------- the road map: twelve runs down the mountain
+  const nextLevel = () => { let i = 0; while (i < LEVELS.length - 1 && stars.get(i) > 0) i++; return i };
+  function openMap() {
+    const list = $('mapList'), H0 = 132, pts = [];
+    list.innerHTML = '';
+    LEVELS.forEach((L, i) => {
+      const x = 50 + Math.sin(i * 1.15 + 0.4) * 27, y = 70 + i * H0; pts.push([x, y]);
+      const st = stars.get(i), open = stars.unlocked(i), b = document.createElement('button');
+      b.className = 'node' + (open ? '' : ' locked') + (i === nextLevel() && open ? ' next' : '') + (st ? ' done' : '');
+      b.style.left = x + '%'; b.style.top = y + 'px';
+      b.innerHTML = `<i>${open ? i + 1 : '🔒'}</i><b>${L.name}</b><span class="st">${[0, 1, 2].map(k => `<u class="${k < st ? 'on' : ''}">★</u>`).join('')}</span><small>${(L.len / 1000).toFixed(1)} km · ${challengeText(L)}${L.aval ? ' · avalanche' : ''}</small>`;
+      b.onclick = () => { if (!open) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return } pendingMode = 'level'; pendingLevel = i; ready() };
+      list.appendChild(b);
+    });
+    list.style.height = (70 + LEVELS.length * H0) + 'px';
+    // the trail between the runs, drawn as a ski track
+    const W = 1000, d = pts.map(([x, y], i) => { if (!i) return `M${x * 10},${y}`; const [px, py] = pts[i - 1]; return `C${px * 10},${py + H0 * 0.55} ${x * 10},${y - H0 * 0.55} ${x * 10},${y}` }).join(' ');
+    const done = pts.slice(0, Math.min(pts.length, nextLevel() + 1));
+    const d2 = done.map(([x, y], i) => { if (!i) return `M${x * 10},${y}`; const [px, py] = done[i - 1]; return `C${px * 10},${py + H0 * 0.55} ${x * 10},${y - H0 * 0.55} ${x * 10},${y}` }).join(' ');
+    list.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${W} ${70 + LEVELS.length * H0}" preserveAspectRatio="none"><path d="${d}" class="trail"/><path d="${d2}" class="trail done"/></svg>`);
+    $('mapTotal').textContent = `★ ${stars.total()} / ${LEVELS.length * 3}`;
+    show('map');
+    const nx = list.querySelector('.node.next'); if (nx) setTimeout(() => nx.scrollIntoView({ block: 'center' }), 30);
+  }
+  $('mapX').onclick = () => { show('menu'); bestLine() };
   function bestLine() {
-    const b = localStorage.getItem('hs-best'), d = localStorage.getItem('hs-best-descent');
-    $('best').textContent = [b ? `Avalanche best ${b} m` : '', d ? `Descent best ${fmt(+d)}` : ''].filter(Boolean).join(' · ');
+    const b = localStorage.getItem('hs-best');
+    $('best').textContent = b ? `Avalanche best ${b} m` : '';
+    $('runsStars').textContent = `★ ${stars.total()} / ${LEVELS.length * 3}`;
   }
   bestLine();
   // ready screen: shows how to ride with the chosen controls, and checks them
   async function ready() {
     show('ready'); const mode = pendingMode;
     $('readyCam').classList.toggle('hide', ctl !== 'cam'); $('readyTilt').classList.toggle('hide', ctl !== 'tilt'); $('readyKeys').classList.toggle('hide', ctl !== 'keys');
-    $('readyMode').textContent = mode === 'avalanche' ? 'Avalanche run' : 'Sunrise descent';
+    const L = mode === 'level' ? LEVELS[pendingLevel] : null;
+    $('readyMode').textContent = L ? `Run ${pendingLevel + 1} · ${L.name}` : 'Avalanche run';
+    $('readyGoals').innerHTML = L ? [`Reach the finish (${(L.len / 1000).toFixed(1)} km)`, `Score ${L.target} points`, challengeText(L)].map((t, i) => `<div class="${i < stars.get(pendingLevel) ? 'ok' : ''}"><u>★</u> ${t}</div>`).join('') + (L.aval ? '<p>The avalanche is chasing you on this run!</p>' : '') : '';
     $('readyGo').disabled = false; $('readyStat').textContent = '';
     if (ctl === 'cam') {
       if (!cam) cam = createCamera();
@@ -459,10 +498,21 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
       const ok = await tilt.start(); $('readyStat').textContent = ok ? 'Hold the phone sideways like a steering wheel' : 'No motion sensor: drag on the screen to steer';
     }
   }
-  $('readyGo').onclick = () => { if (cam && ctl === 'cam') { $('camPip').replaceChildren(cam.preview) } start(pendingMode) };
+  $('readyGo').onclick = () => { if (cam && ctl === 'cam') { $('camPip').replaceChildren(cam.preview) } start(pendingMode, pendingLevel) };
   $('readyBack').onclick = () => show('menu');
   $('pauseB').onclick = togglePause; $('resume').onclick = togglePause; $('quit').onclick = home;
   $('again').onclick = again; $('home').onclick = home;
+  $('next').onclick = () => { pendingMode = 'level'; pendingLevel = Math.min(LEVELS.length - 1, S.li + 1); show(null); ready() };
+  $('mapB2').onclick = () => { home(); openMap() };
+  // phones: switch tilt steering on or off at any time (off = drag on the screen to steer)
+  const updTiltB = () => $('tiltB').classList.toggle('off', ctl !== 'tilt');
+  $('tiltB').onclick = async e => {
+    e.stopPropagation();
+    if (ctl === 'tilt') { setCtl('keys'); toast('Tilt off: drag on the screen to steer') }
+    else { const ok = await tilt.start(); setCtl('tilt'); tilt.recenter(); toast(ok ? 'Tilt steering on' : 'No motion sensor found: drag to steer') }
+    updTiltB();
+  };
+  updTiltB();
   $('muteB').onclick = () => { $('muteB').classList.toggle('off', !audio.toggle()) }; $('muteB').classList.toggle('off', !audio.on);
   $('outfitB').onclick = () => { const i = ((+localStorage.getItem('hs-outfit') || 0) + 1) % OUTFITS.length; localStorage.setItem('hs-outfit', i); rider.setOutfit(OUTFITS[i]) };
   $('howB').onclick = () => show('sheet'); $('sheetX').onclick = () => show('menu');
@@ -483,12 +533,12 @@ void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
         $('lobbyStatus').classList.toggle('ok', ps.length > 0);
       });
       room.on('in', d => { remote.steer = clamp(+d.s || 0, -1, 1); remote.tuck = clamp(+d.t || 0, 0, 1); remote.jumps = +d.j || 0; remote.last = performance.now() });
-      room.on('go', d => { audio.start(); start(d.mode === 'descent' ? 'descent' : 'avalanche') });
+      room.on('go', d => { audio.start(); d.mode === 'level' ? start('level', nextLevel()) : start('avalanche') });
       room.on('cmd', d => { if (d.c === 'pause') togglePause(); if (d.c === 'home') home(); if (d.c === 'again' && state === 'over') again() });
     } catch (e) { $('lobbyStatus').textContent = 'Could not open a room (' + (e.code || e.message || e) + '). Reload to try again.' }
   }
   $('lobbyGo').onclick = () => { audio.start(); start('avalanche') };
-  $('lobbyGo2').onclick = () => { audio.start(); start('descent') };
+  $('lobbyGo2').onclick = () => { audio.start(); start('level', nextLevel()) };
 
   resetRun('attract');
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame) });

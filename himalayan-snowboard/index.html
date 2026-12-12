@@ -123,6 +123,48 @@ body.touch .onlyDesk{display:none}
 #touchBtns button{pointer-events:auto;width:84px;height:84px;border-radius:50%;background:rgba(12,18,36,.4);border:2px solid rgba(255,255,255,.45);font-weight:800;font-size:15px;letter-spacing:.06em;touch-action:none}
 @media (max-width:520px),(max-height:460px){#hDist{font-size:24px}#hScore{font-size:13px}.rb{width:34px;height:34px}#avMeter{width:34vw}#combo{top:56px;font-size:22px}#touchBtns button{width:70px;height:70px}.camPrev{width:150px;height:112px}}
 
+
+/* stars and the road map */
+.stars{font-style:normal;font-size:13px;color:#ffd86b;margin-left:6px;font-weight:700;letter-spacing:.04em}
+#readyGoals{display:inline-flex;flex-direction:column;gap:4px;text-align:left;margin:0 auto 12px;font-size:15px;background:rgba(255,255,255,.05);border-radius:12px;padding:8px 14px}
+#readyGoals:empty{display:none}
+#readyGoals u{text-decoration:none;color:rgba(255,255,255,.3)}
+#readyGoals .ok u{color:#ffd86b}
+#readyGoals p{margin:4px 0 0;color:#ffc9c9;font-size:13.5px}
+.bigStars{font-size:54px;letter-spacing:8px;margin:2px 0 6px}
+.bigStars i{font-style:normal;color:rgba(255,255,255,.16);display:inline-block}
+.bigStars i.on{color:#ffd86b;text-shadow:0 0 18px rgba(255,210,90,.6);animation:starIn .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes starIn{0%{transform:scale(0) rotate(-40deg);opacity:0}100%{transform:none;opacity:1}}
+.goal{font-size:14.5px;color:var(--dim);margin:2px 0}
+.goal::before{content:'○ '}
+.goal.ok{color:#e9f6ef}.goal.ok::before{content:'★ ';color:#ffd86b}
+#overStars{margin-bottom:12px}
+#map{place-items:stretch;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.mapPanel{max-width:640px;width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:0;height:100%;background:linear-gradient(180deg,rgba(40,70,130,.75),rgba(30,46,86,.78) 40%,rgba(22,30,58,.86));border:1px solid rgba(255,255,255,.14);border-radius:22px;overflow:hidden;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.mapTop{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.mapTop b{display:block;font-size:24px;font-weight:400}
+.mapTop span{color:#ffd86b;font-size:14px;font-weight:700}
+.mapTop .big{padding:9px 20px;font-size:15px}
+.mapScroll{flex:1;overflow:auto;touch-action:pan-y;position:relative;padding:10px 0 20px}
+.peakTag{text-align:center;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+#mapList{position:relative}
+#mapList svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.trail{fill:none;stroke:rgba(255,255,255,.28);stroke-width:5;stroke-dasharray:2 14;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.trail.done{stroke:var(--accent);stroke-dasharray:none;stroke-width:4;opacity:.8}
+.node{position:absolute;transform:translate(-50%,-30px);background:none;border:0;padding:0;width:170px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink)}
+.node i{font-style:normal;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;background:radial-gradient(circle at 40% 35%,#fdfdff,#c9d6ee);color:#1d3360;box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 4px rgba(255,255,255,.18);transition:transform .2s}
+.node.done i{background:radial-gradient(circle at 40% 35%,#b7fff3,#43c2b6);color:#062420}
+.node.next i{box-shadow:0 0 0 4px var(--accent),0 0 26px rgba(111,227,212,.7);animation:nodePulse 1.8s ease-in-out infinite}
+@keyframes nodePulse{50%{transform:scale(1.08)}}
+.node.locked{opacity:.55}.node.locked i{background:rgba(255,255,255,.12);color:#fff;font-size:18px}
+.node b{font-size:14.5px;text-shadow:0 1px 6px rgba(0,0,0,.6);white-space:nowrap}
+.node .st u{text-decoration:none;font-size:17px;color:rgba(255,255,255,.22)}.node .st u.on{color:#ffd86b}
+.node small{font-size:11.5px;color:var(--dim);line-height:1.3;text-align:center;max-width:170px}
+.node:hover i,.node:focus-visible i{transform:scale(1.07)}
+.node.shake{animation:shake .4s}
+@keyframes shake{25%{margin-left:-6px}75%{margin-left:6px}}
+#hTime.done{color:#ffd86b}
+#tiltB{color:var(--ink)}#tiltB.off{opacity:.45}#tiltB:not(.off) #tiltSlash{display:none}
 /* phone controller page */
 #ctl{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(160deg,#20335c,#16223c 60%,#2a2440);gap:12px;text-align:center}
 #ctl h2{margin:0;font-weight:400;font-size:24px}
@@ -146,8 +188,8 @@ body.touch .onlyDesk{display:none}
   <div class="top"><h1 class="serif"><small>MotionGaming</small>Himalayan Snowboard</h1></div>
   <div class="box">
     <div class="runs">
-      <button class="run primary" data-mode="avalanche"><b>Avalanche run</b><span>Endless. The mountain lets go behind you: carve, jump and keep your speed up.</span></button>
-      <button class="run" data-mode="descent"><b>Sunrise descent</b><span>2.6 km of flag gates down to the monastery. Beat your best time.</span></button>
+      <button class="run primary" data-mode="map"><b>Mountain runs <em id="runsStars" class="stars"></em></b><span>12 runs from the summit down to the monastery. Earn up to 3 stars on each.</span></button>
+      <button class="run" data-mode="avalanche"><b>Avalanche run</b><span>Endless. The mountain lets go behind you: carve, jump and keep your speed up.</span></button>
     </div>
     <div class="chips"><label>Ride with</label>
       <button class="chip onlyDesk" data-ctl="cam">Camera (lean your body)</button>
@@ -179,19 +221,25 @@ body.touch .onlyDesk{display:none}
     <h2>Keys</h2>
     <div class="howList"><b>← →</b><span>carve (A / D work too)</span><b>↓</b><span>tuck: go faster</span><b>Space</b><span>jump; hold ← or → in the air to spin, ↓ to grab</span><b>Esc</b><span>pause</span></div>
   </div>
+  <div id="readyGoals"></div>
   <div id="readyStat"></div>
   <div class="row"><button class="ghost" id="readyBack">Back</button><button class="big" id="readyGo">Drop in</button></div>
 </div></div>
 
 <div id="paused" class="ov hide"><div class="card"><h2>Paused</h2><div class="row"><button class="ghost" id="quit">Home</button><button class="big" id="resume">Keep riding</button></div></div></div>
 
-<div id="over" class="ov hide"><div class="card"><h2 class="serif" id="overT"></h2><p id="overWhy"></p><div class="stats" id="overStats"></div>
-  <div class="row"><button class="ghost" id="home">Home</button><button class="big" id="again">Ride again</button></div></div></div>
+<div id="over" class="ov hide"><div class="card"><h2 class="serif" id="overT"></h2><p id="overWhy"></p><div id="overStars" class="hide"></div><div class="stats" id="overStats"></div>
+  <div class="row"><button class="ghost" id="home">Home</button><button class="ghost hide" id="mapB2">Map</button><button class="big" id="again">Ride again</button><button class="big hide" id="next">Next run</button></div></div></div>
+
+<div id="map" class="ov hide"><div class="mapPanel">
+  <div class="mapTop"><div><b class="serif">The mountain</b><span id="mapTotal"></span></div><button class="big" id="mapX">Back</button></div>
+  <div class="mapScroll"><div class="peakTag">Summit · 6,100 m</div><div id="mapList"></div><div class="peakTag">Monastery</div></div>
+</div></div>
 
 <div id="sheet" class="ov hide"><div class="card">
   <h2>How to play</h2>
   <h3>The runs</h3>
-  <ul><li><b>Avalanche run</b>: the snow lets go above you. Crashes and slow carving let it catch up. How far can you get?</li><li><b>Sunrise descent</b>: ride through the prayer-flag gates to the finish. A missed gate adds 2 seconds.</li></ul>
+  <ul><li><b>Mountain runs</b>: 12 runs down the mountain. Reach the finish for 1 star, beat the points target for 2, and complete the run's challenge for 3. Finishing a run opens the next.</li><li><b>Avalanche run</b>: endless. The snow lets go above you; crashes and slow carving let it catch up. How far can you get?</li></ul>
   <h3>Points</h3>
   <ul><li>Ride through gates and grab blue poppies to build a combo (up to x8). A crash or a missed gate ends it.</li><li>Kickers throw you into the air: spin 180, 360, 540, 720… and grab the board. Land straight, or you wipe out.</li><li>Jump fallen logs, swerve round rocks, trees and yaks.</li></ul>
   <h3>Controls</h3>
@@ -201,14 +249,14 @@ body.touch .onlyDesk{display:none}
 
 <div id="lobby" class="hide">
   <div><div class="lab">Room code</div><div id="codeOut">····</div><div id="joinUrl"></div></div>
-  <div><div id="lobbyStatus"></div><div class="row" style="justify-content:flex-start"><button class="big" id="lobbyGo">Avalanche run</button><button class="ghost" id="lobbyGo2">Sunrise descent</button></div></div>
+  <div><div id="lobbyStatus"></div><div class="row" style="justify-content:flex-start"><button class="big" id="lobbyGo">Avalanche run</button><button class="ghost" id="lobbyGo2">Next mountain run</button></div></div>
 </div>
 
 <div id="avHaze"></div>
 <div id="hud" class="hide">
   <div class="tl pill"><div id="hDist">0</div><div id="hScore"></div><div id="hTime" class="hide"></div></div>
   <div id="avMeter" class="pill"><div class="lab"><span>Avalanche</span><span id="avGap"></span></div><div class="bar"><i id="avBar"></i></div></div>
-  <div class="tr"><div id="hSpeed" class="pill">0</div><button class="rb" id="muteB" aria-label="Sound">♪</button><button class="rb" id="pauseB" aria-label="Pause">❚❚</button></div>
+  <div class="tr"><div id="hSpeed" class="pill">0</div><button class="rb onlyTouch" id="tiltB" aria-label="Tilt steering on or off"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="10" rx="2.5" transform="rotate(-15 12 12)"/><path id="tiltSlash" d="M4 20L20 4"/></svg></button><button class="rb" id="muteB" aria-label="Sound">♪</button><button class="rb" id="pauseB" aria-label="Pause">❚❚</button></div>
   <div id="combo"></div>
   <div id="pop"></div>
   <div id="toast"></div>
@@ -223,11 +271,11 @@ body.touch .onlyDesk{display:none}
   <div id="ctlPad" class="hide">
     <button id="ctlTuck">TUCK</button>
     <div id="ctlMid"><div id="ctlSpeed"></div><div id="ctlTrack"><i></i></div><div class="row"><button class="ghost" id="ctlRe">Recentre tilt</button></div>
-      <div id="ctlRuns" class="row"><button class="big" data-go="avalanche">Avalanche run</button><button class="ghost" data-go="descent">Sunrise descent</button></div></div>
+      <div id="ctlRuns" class="row"><button class="big" data-go="avalanche">Avalanche run</button><button class="ghost" data-go="level">Next mountain run</button></div></div>
     <button id="ctlJump">JUMP</button>
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

@@ -44,6 +44,8 @@ export function makeRider(outfit = OUTFITS[0]) {
     elbL: joint(M.jacket, 0.06), elbR: joint(M.jacket, 0.06), handL: joint(M.glove, 0.06), handR: joint(M.glove, 0.06),
   };
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.34, 4, 10), M.jacket); torso.scale.set(0.85, 1, 1.1); body.add(torso);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.34, 0.27, 1, 2, 1), std(0x2b3444, { roughness: 0.7 })); pack.position.set(-0.2, 0.02, 0); torso.add(pack);
+  const hood = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.045, 6, 14), M.jacket); hood.rotation.x = Math.PI / 2; hood.position.y = 0.33; torso.add(hood);
   const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.168, 0.05, 12), M.stripe); stripe.scale.set(0.86, 1, 1.12); torso.add(stripe); stripe.position.y = 0.05;
   const hips = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), M.pants); hips.scale.set(0.9, 0.7, 1.15); body.add(hips);
   const head = new THREE.Group(); body.add(head);

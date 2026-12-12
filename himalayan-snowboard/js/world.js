@@ -106,7 +106,7 @@ float h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fra
 let _sn = null; function snowNormal() { return _sn || (_sn = snowNormalTex()) }
 
 // ---------- terrain chunks: grids laid along the run, so the grid follows its bends
-export const CH = 80, CROSS = 74, ALONG = 32, HALF = 175;
+export const CH = 80, CROSS = 96, ALONG = 40, HALF = 175;
 const U = new Float32Array(CROSS + 1);
 for (let i = 0; i <= CROSS; i++) { const t = i / CROSS * 2 - 1; U[i] = Math.sign(t) * HALF * Math.pow(Math.abs(t), 1.55) }
 export function makeTerrain(scene, nChunks) {
