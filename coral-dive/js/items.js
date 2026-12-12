@@ -1,9 +1,9 @@
 // Things to swim through: glowing pearls, air bubble pockets (above vents), ghost nets to cut free,
 // and warm currents that carry you. Laid out ahead of the diver in 40 m blocks.
 import * as THREE from 'three';
-import { underwater, U, GLSL_COMMON } from './uw.js?v=1';
-import { pathX, pathY, floorH, zoneW, zoneAt } from './world.js?v=1';
-import { rng, clamp } from './noise.js?v=1';
+import { underwater, U, GLSL_COMMON } from './uw.js?v=2';
+import { pathX, pathY, floorH, zoneW, zoneAt } from './world.js?v=2';
+import { rng, clamp } from './noise.js?v=2';
 
 const BLOCK = 40;
 
@@ -132,7 +132,7 @@ export function makeItems(scene, env, Q) {
       }
     }
     // a ghost net drifting across part of the route
-    if (d > 250 && R() < 0.16) {
+    if (d > items.cfg.netMin && R() < items.cfg.nets) {
       const s = freeSlot(N);
       if (s) {
         const z = z0 - 20, x = pathX(z) + (R() < 0.5 ? -1 : 1) * (2 + R() * 3), y = Math.max(floorH(x, z) + 3, pathY(z) + (R() - 0.5) * 2);
@@ -140,7 +140,7 @@ export function makeItems(scene, env, Q) {
       }
     }
     // a current
-    if (!C.on && d > 150 && R() < 0.12) {
+    if (!C.on && d > items.cfg.curMin && R() < items.cfg.cur) {
       C.on = true; C.z0 = z0 - 5; C.z1 = C.z0 - 90 - R() * 50; C.ox = (R() - 0.5) * 8; C.oy = (R() - 0.5) * 2; C.amp = 3 + R() * 4;
     }
   }
@@ -148,6 +148,8 @@ export function makeItems(scene, env, Q) {
 
   const items = {
     P, A, N, C, pearls,
+    cfg: { nets: 0.16, netMin: 250, cur: 0.12, curMin: 150 },
+    setCfg(c = {}) { this.cfg = { nets: 0.16, netMin: 250, cur: 0.12, curMin: 150, ...c } },
     reset() {
       blocks.clear(); P.forEach(p => p.on = false); A.forEach(a => { a.on = false; a.g.visible = false }); N.forEach(n => { n.on = false; n.m.visible = false }); C.on = false;
     },

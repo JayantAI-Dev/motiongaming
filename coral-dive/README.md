@@ -10,6 +10,12 @@ Swim an endless, glowing coral reef. Sweep your arms in front of your laptop cam
 - **Currents:** ride the streaming lines for free speed.
 - **Zones:** Coral Garden, Kelp Forest, The Drop-off (open blue, whales) and the Midnight Reef where everything glows.
 
+## Story
+
+Ten dives for Captain Anu's reef survey boat, on a road map from the Coral Garden to the Midnight Reef. Each dive has a briefing, a glowing survey marker to reach (1 star) and two missions (1 star each). Finishing a dive opens the next one. Stars are saved on the device. Free dive is still the endless swim.
+
+On a phone, the **Tilt on/off** button at the top switches between tilt steering and thumb steering during a dive. The phone controller has the same switch.
+
 ## Ways to play
 
 | Where | How |

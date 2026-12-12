@@ -5,11 +5,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { U, makeBackground, makeEnv } from './uw.js?v=1';
-import { Reef, makeMaterials, makeProtos, pathX, pathY, floorH, zoneW, zoneAt, CHUNK } from './world.js?v=1';
-import { School, makeWhale, makeManta, makeTurtle, makeJelly, makeJellyMat } from './creatures.js?v=1';
-import { makeRays, makeSurface, makeSnow, makeBubbles, LensShader } from './fx.js?v=1';
-import { rng, lerp, clamp } from './noise.js?v=1';
+import { U, makeBackground, makeEnv } from './uw.js?v=2';
+import { Reef, makeMaterials, makeProtos, pathX, pathY, floorH, zoneW, zoneAt, CHUNK } from './world.js?v=2';
+import { School, makeWhale, makeManta, makeTurtle, makeJelly, makeJellyMat } from './creatures.js?v=2';
+import { makeRays, makeSurface, makeSnow, makeBubbles, LensShader } from './fx.js?v=2';
+import { rng, lerp, clamp } from './noise.js?v=2';
 
 export function makeWorld(container, Q) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -175,6 +175,13 @@ export function makeWorld(container, Q) {
       sun.target.position.copy(player.pos); sun.position.copy(player.pos).addScaledVector(U.uSunDir.value, 50);
     },
     render() { composer.render() },
+    // after a jump along the route (story dives start at different spots): re-place all life
+    resetLife(t, whaleSoon) {
+      life.reefFish.forEach(s => s.placed = false); life.schools.forEach(s => s.placed = false);
+      life.jellies.forEach(j => j.alive = false);
+      life.mantas[0].z = 0; life.turtles[0].z = 0;
+      const w = life.whales[0]; w.active = false; w.m.visible = false; w.last = whaleSoon ? t - 22 : t;
+    },
   };
   return world;
 }
