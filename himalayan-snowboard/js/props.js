@@ -1,8 +1,8 @@
 // Things on the mountain: deodar forests, rocks, white chortens, prayer-flag gates, blue poppies to
 // collect, kickers, fallen logs and yaks crossing. Also the course builder that lays them out ahead of you.
 import * as THREE from 'three';
-import { H, cx, halfW, ramps, ground, rng, vnoise, CH, snowMaterial, softDot } from './world.js?v=1';
-import { mergeGeometries } from './merge.js?v=1';
+import { H, cx, halfW, ramps, ground, rng, vnoise, CH, snowMaterial, softDot } from './world.js?v=2';
+import { mergeGeometries } from './merge.js?v=2';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TAU = Math.PI * 2;
@@ -16,23 +16,30 @@ const strip = g => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.
 
 // ---------- geometry (built once)
 function treeGeo() {
+  // a snow-laden fir: tiers of jagged, drooping branch skirts, each with a cap of snow lying on top
   const parts = [];
-  const trunk = new THREE.CylinderGeometry(0.12, 0.22, 2.2, 6); trunk.translate(0, 1.1, 0);
-  parts.push(paint(strip(trunk), c => c.setRGB(0.24, 0.16, 0.11)));
-  const tiers = 6;
+  const trunk = new THREE.CylinderGeometry(0.1, 0.24, 2.4, 7); trunk.translate(0, 1.2, 0);
+  parts.push(paint(strip(trunk), (c, x, y, z) => { const v = 0.75 + 0.25 * vnoise(x * 20, y * 6); c.setRGB(0.25 * v, 0.17 * v, 0.12 * v) }));
+  const tiers = 8;
+  const skirt = (r, h, y, seg, k, jag, droop) => {
+    const g = new THREE.ConeGeometry(r, h, seg, 3, true); g.translate(0, y + h / 2, 0);
+    const pp = g.attributes.position;
+    for (let j = 0; j < pp.count; j++) {
+      const x = pp.getX(j), z = pp.getZ(j), d = Math.hypot(x, z); if (d < 1e-4) continue;
+      const a = Math.atan2(z, x), spike = 1 - jag * (0.5 + 0.5 * Math.cos(a * seg / 2 + k)) - 0.12 * vnoise(a * 3 + k, k);
+      const f = d / r; // 0 at the top, 1 at the rim
+      pp.setX(j, x * (1 - (1 - spike) * f)); pp.setZ(j, z * (1 - (1 - spike) * f));
+      pp.setY(j, pp.getY(j) - droop * f * f * (0.7 + 0.6 * vnoise(a * 2 + k * 3, k)));
+    }
+    g.computeVertexNormals(); return g;
+  };
   for (let i = 0; i < tiers; i++) {
-    const t = i / (tiers - 1), r = 2.3 * (1 - t * 0.78), h = 2.6 - t * 0.9, y = 1.4 + t * 6.4;
-    const cone = new THREE.ConeGeometry(r, h, 9, 2, true); cone.translate(0, y + h / 2, 0);
-    // droop the skirt a little and roughen it
-    const p = cone.attributes.position;
-    for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), d = Math.hypot(x, z); if (d > r * 0.7) p.setY(k, p.getY(k) - 0.35 - 0.25 * vnoise(x * 3 + i, z * 3)) }
-    cone.computeVertexNormals();
-    parts.push(paint(strip(cone), (c, x, yy, z, nx, ny) => {
-      const sn = ny > 0.42 && vnoise(x * 2.3 + i * 5, z * 2.3) > 0.3 ? 1 : 0;
-      if (sn) c.setRGB(0.93, 0.95, 1.0); else c.setRGB(0.07 + 0.03 * t, 0.17 + 0.05 * t, 0.13);
-    }));
+    const t = i / (tiers - 1), r = 2.5 * Math.pow(1 - t * 0.86, 1.1), h = 2.2 - t * 0.9, y = 1.5 + t * 7.2;
+    parts.push(paint(strip(skirt(r, h, y, 16, i * 1.7, 0.32, 0.5)), (c, x, yy, z) => { const v = 0.8 + 0.4 * vnoise(x * 3 + i, z * 3); c.setRGB(0.045 * v, (0.13 + 0.03 * t) * v, 0.1 * v) }));
+    // snow resting on the tier
+    parts.push(paint(strip(skirt(r * 0.86, h * 0.5, y + h * 0.42, 16, i * 1.7 + 0.4, 0.4, 0.38)), (c, x, yy, z, nx, ny) => { const v = 0.9 + 0.1 * vnoise(x * 5, z * 5); c.setRGB(0.9 * v, 0.93 * v, 1.0 * v) }));
   }
-  const top = new THREE.ConeGeometry(0.35, 1.2, 6); top.translate(0, 8.9, 0); parts.push(paint(strip(top), c => c.setRGB(0.88, 0.9, 0.96)));
+  const top = new THREE.ConeGeometry(0.28, 1.3, 7); top.translate(0, 10.0, 0); parts.push(paint(strip(top), c => c.setRGB(0.86, 0.9, 0.97)));
   return mergeGeometries(parts);
 }
 function rockGeo(seed) {
@@ -55,10 +62,10 @@ function poleGeo(col) { const g = new THREE.CylinderGeometry(0.07, 0.09, 4.2, 6)
 function poppyGeo() {
   const parts = [];
   for (let i = 0; i < 5; i++) {
-    const p = new THREE.CircleGeometry(0.34, 10); p.translate(0, 0.3, 0); p.rotateX(-0.5); p.rotateY(i / 5 * TAU);
+    const p = new THREE.CircleGeometry(0.24, 14); p.scale(0.8, 1, 1); p.translate(0, 0.22, 0); p.rotateX(-0.5); p.rotateY(i / 5 * TAU);
     parts.push(paint(strip(p), (c, x, y) => c.setRGB(0.22 + y * 0.3, 0.42 + y * 0.35, 1.0)));
   }
-  const ctr = new THREE.SphereGeometry(0.13, 8, 6); ctr.translate(0, 0.08, 0); parts.push(paint(strip(ctr), c => c.setRGB(1.0, 0.82, 0.25)));
+  const ctr = new THREE.SphereGeometry(0.09, 10, 8); ctr.translate(0, 0.08, 0); parts.push(paint(strip(ctr), c => c.setRGB(1.0, 0.82, 0.25)));
   const g = mergeGeometries(parts); g.rotateX(Math.PI / 2); return g;
 }
 function yakGeo() {
@@ -135,6 +142,7 @@ export function makeScenery(scene) {
     }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere();
     const g = new THREE.Group(); g.add(m);
+
     // a chorten (small white stupa) with flags, now and then, at the run's edge
     if (r() < 0.45) {
       const s = k * CH + 20 + r() * 40, side = r() < 0.5 ? -1 : 1, x = cx(s) + side * (halfW(s) + 7 + r() * 6);
@@ -162,7 +170,16 @@ export function makeScenery(scene) {
 export function makeCourse(scene, opts) {
   init();
   const things = [];
-  let nextS = 60, r = rng(1), mode = 'avalanche', gateN = 0, len = Infinity;
+  const MIX0 = [0.3, 0.17, 0.17, 0.12, 0.1, 0.08, 0.06]; // slalom, poppies, kicker, rocks, log, yaks, trees
+  let nextS = 60, r = rng(1), mode = 'avalanche', gateN = 0, len = Infinity, MIX = MIX0, diff = null, gapAdd = 0;
+  // the finish: a wide banner of flags right across the run, and a chorten either side
+  function finishLine(s) {
+    const g = new THREE.Group(), W = halfW(s) + 4, c = cx(s);
+    const a = new THREE.Vector3(c - W, 0, -s), b = new THREE.Vector3(c + W, 0, -s); a.y = H(a.x, s); b.y = H(b.x, s);
+    for (const p of [a, b]) { const ch = new THREE.Mesh(GEO.chorten, M.chorten); ch.position.copy(p); ch.castShadow = true; g.add(ch) }
+    for (let k = 0; k < 3; k++) g.add(new THREE.Mesh(flagString(a.clone().setY(a.y + 6.4 - k * 0.9), b.clone().setY(b.y + 6.4 - k * 0.9), 2.2 + k * 0.5, 60), flagMat));
+    return add({ kind: 'finish', s, x: c, mesh: g });
+  }
   const add = t => { things.push(t); if (t.mesh) scene.add(t.mesh); return t };
   const atGround = (o, x, s, dy = 0) => o.position.set(x, H(x, s) + dy, -s);
 
@@ -179,7 +196,7 @@ export function makeCourse(scene, opts) {
   }
   function poppy(s, x, y = null) {
     const g = new THREE.Group(), f = new THREE.Mesh(GEO.poppy, M.poppy); f.position.y = 0; g.add(f);
-    const gl = new THREE.Sprite(M.glow); gl.scale.setScalar(2.4); g.add(gl);
+    const gl = new THREE.Sprite(M.glow); gl.scale.setScalar(1.6); g.add(gl);
     const gy = y == null ? ground(x, s) + 1.1 : y; g.position.set(x, gy, -s);
     return add({ kind: 'poppy', s, x, y: gy, r: 1.7, mesh: g, flower: f, ph: r() * TAU });
   }
@@ -193,7 +210,7 @@ export function makeCourse(scene, opts) {
   }
   function log(s, x0, x1) {
     const m = new THREE.Mesh(GEO.log, M.log), L = Math.abs(x1 - x0), mx = (x0 + x1) / 2;
-    m.scale.set(L, 1, 1); m.position.set(mx, (H(x0, s) + H(x1, s)) * 0.25 + H(mx, s) * 0.5 + 0.25, -s); m.rotation.z = Math.atan2(H(Math.max(x0, x1), s) - H(Math.min(x0, x1), s), L); m.castShadow = m.receiveShadow = true;
+    m.scale.set(L, 1, 1); const he = (H(x0, s) + H(x1, s)) / 2, hm = H(mx, s); m.position.set(mx, he - (he - hm) * 0.75 + 0.2, -s); m.rotation.z = Math.atan2(H(Math.max(x0, x1), s) - H(Math.min(x0, x1), s), L); m.castShadow = m.receiveShadow = true;
     return add({ kind: 'log', s, x0: Math.min(x0, x1), x1: Math.max(x0, x1), x: mx, h: 0.6, mesh: m });
   }
   function yak(s, x, dir) {
@@ -231,31 +248,32 @@ export function makeCourse(scene, opts) {
 
   // what comes next, getting busier the further you go
   function spawn() {
-    const s = nextS, lvl = clamp(s / 3000, 0, 1), W = halfW(s);
-    if (mode === 'descent' && s > len - 140) { gate(len - 20, 0, true); nextS = Infinity; return }
-    if (s > len - 40) { nextS = Infinity; return }
-    const pick = r();
+    const s = nextS, lvl = diff != null ? diff : clamp(s / 3000, 0, 1), W = halfW(s);
+    if (len < Infinity && s > len - 140) { finishLine(len); nextS = Infinity; return }
+    // which feature comes next: weighted by the level's mix
+    let pick = r() * MIX.reduce((a, b) => a + b, 0), kind = 0;
+    while (kind < MIX.length - 1 && pick >= MIX[kind]) { pick -= MIX[kind]; kind++ }
     let used = 60;
-    if (pick < 0.3) { // slalom: gates swinging side to side
+    if (kind === 0) { // slalom: gates swinging side to side
       const n = 3 + Math.floor(r() * 3), side = r() < 0.5 ? -1 : 1, gap = 52 - lvl * 8;
       for (let i = 0; i < n; i++) gate(s + i * gap, side * (i % 2 ? -1 : 1) * (4 + r() * (3 + lvl * 4)));
       used = n * gap + 20;
-    } else if (pick < 0.47) { // a line of poppies on a carving curve
+    } else if (kind === 1) { // a line of poppies on a carving curve
       const A = 6 + r() * 10, ph = r() * TAU, n = 8;
       for (let i = 0; i < n; i++) { const ss = s + i * 7; poppy(ss, cx(ss) + A * Math.sin(ph + i * 0.5)) }
       if (r() < 0.4 + lvl * 0.4) rock(s + 30, cx(s + 30) - A * Math.sin(ph + 2.1), 1.1 + r());
       used = 70;
-    } else if (pick < 0.64) { used = kicker(s, (r() - 0.5) * 14) }
-    else if (pick < 0.76) { // rock garden
+    } else if (kind === 2) { used = kicker(s, (r() - 0.5) * 14) }
+    else if (kind === 3) { // rock garden
       const n = 3 + Math.floor(r() * (3 + lvl * 4));
       for (let i = 0; i < n; i++) { const ss = s + r() * 40; rock(ss, cx(ss) + (r() - 0.5) * W * 1.6, 0.8 + r() * 1.4) }
       used = 55;
-    } else if (pick < 0.86) { // fallen log across one side: go round it or hop over
+    } else if (kind === 4) { // fallen log across one side: go round it or hop over
       const side = r() < 0.5 ? -1 : 1, c = cx(s);
       log(s, c + side * (W + 2), c + side * (W + 2) - side * (W * (0.9 + r() * 0.5)));
       poppy(s, c + side * W * 0.45, ground(c, s) + 2.4);
       used = 50;
-    } else if (pick < 0.94) { // yaks crossing
+    } else if (kind === 5) { // yaks crossing
       const n = 1 + Math.floor(r() * (1.5 + lvl * 2)), dir = r() < 0.5 ? -1 : 1;
       for (let i = 0; i < n; i++) { const ss = s + i * 3.2 + r() * 2; yak(ss, cx(ss) - dir * (W * 0.9) + dir * (i * 3 + r() * 8), dir) }
       used = 55;
@@ -264,12 +282,13 @@ export function makeCourse(scene, opts) {
       for (let i = 0; i < n; i++) { const ss = s + r() * 14; tree(ss, cx(ss) + off + (r() - 0.5) * 7) }
       used = 45;
     }
-    nextS = s + used * (1.05 - lvl * 0.25) + 10;
+    nextS = s + used * (1.05 - lvl * 0.25) + 10 + (gapAdd || 0);
   }
 
   return {
     things,
-    reset(seed, m, length) {
+    reset(seed, m, length, opts = {}) {
+      MIX = opts.mix || MIX0; diff = opts.diff != null ? opts.diff : null; gapAdd = opts.gap || 0;
       for (const t of things) if (t.mesh) { scene.remove(t.mesh); t.mesh.traverse(o => { if (o.geometry && o.geometry !== GEO.tree && !Object.values(GEO).includes(o.geometry) && !GEO.rocks.includes(o.geometry)) o.geometry.dispose() }) }
       things.length = 0; ramps.length = 0; r = rng(seed); nextS = 70; gateN = 0; mode = m; len = length || Infinity;
     },

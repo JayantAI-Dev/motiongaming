@@ -1,6 +1,6 @@
 // Powder spray, the board's track in the snow, sparkling ice crystals in the air, and the avalanche cloud.
 import * as THREE from 'three';
-import { ground, SUN, softDot, cx, halfW, H } from './world.js?v=1';
+import { ground, SUN, softDot, cx, halfW, H } from './world.js?v=2';
 
 export const fxU = { uSun: { value: SUN.dir }, uLit: { value: new THREE.Color(0xfff1e4) }, uShade: { value: new THREE.Color(0xb7c4e4) }, uGlow: { value: new THREE.Color(0xffc596) }, uPx: { value: 600 } };
 
@@ -125,5 +125,43 @@ export function makeAvalanche(N = 90) {
       }
     },
     hide() { grp.visible = false },
+  };
+}
+
+// ---------- valley mist: soft banks of cloud hanging in the valley ahead, lit by the low sun
+function mistTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x = 24 + Math.random() * 80, y = 40 + Math.random() * 48, r = 14 + Math.random() * 26;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  }
+  return new THREE.CanvasTexture(c);
+}
+const _w = new THREE.Color(0xe8eef8);
+export function makeMist(N = 26) {
+  const grp = new THREE.Group(), tex = mistTex(), list = [];
+  for (let i = 0; i < N; i++) {
+    const m = new THREE.SpriteMaterial({ map: tex, color: 0xfff4ee, transparent: true, opacity: 0, depthWrite: false, fog: true });
+    const sp = new THREE.Sprite(m); sp.userData = { s: -1e9, u: 0, h: 0, a: 0 }; grp.add(sp); list.push(sp);
+  }
+  const place = (sp, s0) => {
+    const q = sp.userData; q.s = s0 + 260 + Math.random() * 380; q.u = (Math.random() - 0.5) * 2.6; q.h = 4 + Math.random() * 18; q.a = 0.12 + Math.random() * 0.16;
+    const k = 60 + Math.random() * 90; sp.scale.set(k * 1.8, k * 0.7, 1);
+  };
+  return {
+    mesh: grp,
+    update(s, col) {
+      for (const sp of list) {
+        const q = sp.userData;
+        if (q.s < s + 150) place(sp, s);
+        const W = halfW(q.s) + 25, x = cx(q.s) + q.u * W;
+        sp.position.set(x, H(x, q.s) + q.h, -q.s);
+        const near = Math.min(1, (q.s - s - 150) / 120);
+        sp.material.opacity = q.a * Math.max(0, near);
+        if (col) sp.material.color.copy(col).lerp(_w, 0.5);
+      }
+    },
+    reset() { list.forEach(sp => sp.userData.s = -1e9) },
   };
 }
