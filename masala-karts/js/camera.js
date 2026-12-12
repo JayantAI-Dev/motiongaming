@@ -3,7 +3,9 @@
 // Monsoon Glide); no video leaves the computer.
 //  - two hands: the tilt of the line between them is the wheel (right hand down = turn right)
 //  - one hand: the tilt of your knuckles (index to little finger) steers, like Monsoon Glide
-//  - make a fist with either hand: drift (open it to fire the mini turbo)
+//  - hands closed in fists (gripping the wheel): the kart drives
+//  - open a hand: drift (close it again to fire the mini turbo)
+//  - tip your fists forward at the wrist (knuckles toward the screen): accelerate to full speed
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 const now = () => performance.now();
@@ -51,7 +53,7 @@ const wrapHalf = g => { while (g > Math.PI / 2) g -= Math.PI; while (g < -Math.P
 
 export function makeCamera() {
   const fS = oneEuro();
-  const st = { on: false, lastSeen: 0, steer: 0, raw: 0, hands: 0, fist: false, cal: null, mode: '', held: null, delegate: '' };
+  const st = { on: false, lastSeen: 0, steer: 0, raw: 0, hands: 0, fist: false, open: false, openAmt: 0, tip: 0, accel: 0, tipBase: null, cal: null, mode: '', held: null, delegate: '' };
   let video = null, stream = null, landmarker = null, running = false, lastT = -1, lms = [];
   const preview = document.createElement('canvas'); preview.width = 320; preview.height = 240; preview.className = 'camPrev';
   const pg = preview.getContext('2d');
@@ -63,9 +65,12 @@ export function makeCamera() {
     let d = 0; for (const i of [8, 12, 16, 20]) d += Math.hypot(p[i].x - p[0].x, p[i].y - p[0].y);
     return d / 4 / palm;
   };
-  let fistAmt = 0;
+  // wrist tip: how far the palm (wrist -> middle knuckle, in 3D) leans toward the camera, in radians
+  const tipOf = w => { const vy = w[9].y - w[0].y, vz = w[9].z - w[0].z; return Math.atan2(-vz, -vy) };
+  let openSince = 0, closeSince = 0, tipN = 0, tipSum = 0;
+  const fTip = oneEuro(1.0, 1.5);
 
-  function analyse(hands, t) {
+  function analyse(hands, t, world) {
     st.hands = hands.length; st.lastSeen = t;
     let g, mode;
     if (hands.length >= 2) {
@@ -87,10 +92,29 @@ export function makeCamera() {
     // one hand: "level" drifts toward how you hold it when nearly level, so a tired wrist doesn't keep turning
     if (mode === 'palm' && Math.abs(st.raw) < 0.12) st.cal.g = wrapHalf(st.cal.g + d * 0.01);
     st.steer = clamp(curve(clamp(dz(st.raw, 0.07), -1, 1)), -1, 1);
-    // fist (either hand) = drift, with a little hysteresis
-    const f = Math.min(...hands.map(isFist));
-    fistAmt = f;
-    st.fist = st.fist ? f < 1.25 : f < 1.0;
+    // open either hand = drift; both closed = just drive. Hysteresis plus a short hold so a flicker doesn't hop the kart
+    const f = Math.max(...hands.map(isFist));
+    st.openAmt = f;
+    const wantOpen = st.open ? f > 1.2 : f > 1.45;
+    if (wantOpen !== st.open) {
+      if (wantOpen) { closeSince = 0; openSince = openSince || t; if (t - openSince > 90) st.open = true }
+      else { openSince = 0; closeSince = closeSince || t; if (t - closeSince > 90) st.open = false }
+    } else { openSince = closeSince = 0 }
+    st.fist = !st.open;
+    // accelerate: tip the fists forward from how you held them when the race started
+    if (world && world.length) {
+      const tp = fTip.f(world.reduce((a, w) => a + tipOf(w), 0) / world.length, t);
+      st.tip = tp;
+      if (st.tipBase == null) {
+        // average the first half second of tracking as "upright"
+        tipSum += tp; tipN++; if (tipN >= 12) { st.tipBase = tipSum / tipN; tipSum = 0; tipN = 0 }
+        st.accel = 0;
+      } else {
+        // forward is what we ask for, but a tip either way counts, so a camera that sees depth the other way round still works
+        const d = Math.abs(tp - st.tipBase);
+        st.accel = clamp((d - 0.22) / 0.3, 0, 1); // ~13 degrees does nothing, ~30 degrees = full
+      }
+    } else st.accel = 0;
     st.mode = mode;
     st.held = { steer: st.steer, t };
   }
@@ -102,7 +126,7 @@ export function makeCamera() {
     pg.restore();
     pg.fillStyle = 'rgba(8,16,30,.25)'; pg.fillRect(0, 0, w, h);
     for (const p of lms) {
-      pg.strokeStyle = st.fist ? '#ff6ad5' : '#3fe0c5'; pg.lineWidth = 3; pg.lineCap = 'round';
+      pg.strokeStyle = st.open ? '#ff6ad5' : '#3fe0c5'; pg.lineWidth = 3; pg.lineCap = 'round';
       for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]]) {
         const A = M(p[a]), B = M(p[b]); pg.beginPath(); pg.moveTo(A.x * w, A.y * h); pg.lineTo(B.x * w, B.y * h); pg.stroke();
       }
@@ -113,6 +137,13 @@ export function makeCamera() {
       const cx = (a.x + b.x) / 2 * w, cy = (a.y + b.y) / 2 * h, r = Math.hypot((b.x - a.x) * w, (b.y - a.y) * h) / 2;
       pg.strokeStyle = 'rgba(255,255,255,.85)'; pg.lineWidth = 5; pg.beginPath(); pg.arc(cx, cy, r, 0, 7); pg.stroke();
       pg.beginPath(); pg.moveTo(a.x * w, a.y * h); pg.lineTo(b.x * w, b.y * h); pg.stroke();
+    }
+    if (lms.length) {
+      // throttle bar on the left, and what the hands are doing
+      pg.fillStyle = 'rgba(0,0,0,.45)'; pg.fillRect(8, 40, 14, h - 80);
+      const g = st.accel; pg.fillStyle = g > 0.05 ? '#ffe36a' : '#3fe0c5'; const bh = (h - 84) * (0.55 + 0.45 * g); pg.fillRect(10, h - 42 - bh, 10, bh);
+      pg.font = 'bold 22px system-ui,sans-serif'; pg.fillStyle = '#fff'; pg.textAlign = 'left';
+      pg.fillText(st.open ? 'DRIFT' : g > 0.5 ? 'FULL SPEED' : 'DRIVE', 30, h - 14);
     }
   }
 
@@ -126,7 +157,7 @@ export function makeCamera() {
     try {
       const r = landmarker.detectForVideo(video, t);
       lms = r.landmarks || [];
-      if (lms.length) analyse(lms, t); else st.hands = 0;
+      if (lms.length) analyse(lms, t, r.worldLandmarks); else st.hands = 0;
     } catch (e) { st.err = String(e) }
     draw();
   }
@@ -165,14 +196,16 @@ export function makeCamera() {
     },
     stop() { running = false; landmarker = null; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video = null; lms = [] },
     live() { return st.on && now() - st.lastSeen < 800 && st.hands > 0 },
-    recenter() { st.cal = null; fS.reset() },
+    recenter() { st.cal = null; fS.reset(); st.tipBase = null; tipN = 0; tipSum = 0; fTip.reset() },
     read() {
       const h = st.held, age = h ? now() - h.t : 1e9;
-      if (!st.on || age > 900) return { steer: 0, drift: 0 };
+      // no hands seen: let go of the gas and coast
+      if (!st.on || age > 900) return { steer: 0, drift: 0, gas: 0, accel: 0 };
       const k = age < 250 ? 1 : Math.max(0, 1 - (age - 250) / 650);
-      return { steer: h.steer * k, drift: st.fist && age < 400 ? 1 : 0 };
+      const fresh = age < 400;
+      return { steer: h.steer * k, drift: st.open && fresh ? 1 : 0, gas: fresh ? 1 : 0, accel: fresh ? st.accel : 0 };
     },
-    // testing: feed hands (arrays of 21 {x,y}) with a timestamp
-    feed(hands, t = now()) { lms = hands; analyse(hands, t) },
+    // testing: feed hands (arrays of 21 {x,y}) and optional 3D world landmarks with a timestamp
+    feed(hands, t = now(), world) { lms = hands; analyse(hands, t, world) },
   };
 }

@@ -5,15 +5,15 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TRACKS, buildTrack } from './track.js?v=2';
-import { RACERS } from './kart.js?v=2';
-import { createRace, ITEMS } from './race.js?v=2';
-import { makeFx } from './fx.js?v=2';
-import { createAudio } from './audio.js?v=2';
-import { makeTilt } from './tilt.js?v=2';
-import { host, join, newCode } from './net.js?v=2';
-import { makeCamera, preloadTracker } from './camera.js?v=2';
-import { clamp, lerp, smooth, wrapAng } from './util.js?v=2';
+import { TRACKS, buildTrack } from './track.js?v=3';
+import { RACERS } from './kart.js?v=3';
+import { createRace, ITEMS } from './race.js?v=3';
+import { makeFx } from './fx.js?v=3';
+import { createAudio } from './audio.js?v=3';
+import { makeTilt } from './tilt.js?v=3';
+import { host, join, newCode } from './net.js?v=3';
+import { makeCamera, preloadTracker } from './camera.js?v=3';
+import { clamp, lerp, smooth, wrapAng } from './util.js?v=3';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && innerWidth < 1100);
@@ -333,7 +333,7 @@ function startGame(mode) {
         if (!cam.st.on) return;
         const r = cam.read();
         $('camWheel').style.transform = `rotate(${r.steer * 90}deg)`;
-        if (cam.live()) { $('camGo').disabled = false; stat.className = 'ok'; stat.textContent = (cam.st.hands >= 2 ? 'Wheel found: turn it! ' : 'One hand found: tilt your knuckles, or show both hands. ') + (r.drift ? 'Fist = drift' : '') }
+        if (cam.live()) { $('camGo').disabled = false; stat.className = 'ok'; stat.textContent = (cam.st.hands >= 2 ? 'Wheel found: turn it! ' : 'One hand found: tilt your knuckles, or show both hands. ') + (r.drift ? 'Open hand = drift' : r.accel > 0.5 ? 'Tipped forward = full speed' : 'Fists = drive') }
         else { stat.className = 'bad'; stat.textContent = 'Looking for your hands… hold them up in front of the camera.' }
       }, 60);
       const done = v => { clearInterval(tick); $('camSheet').classList.add('hide'); res(v) };
@@ -361,7 +361,11 @@ function startGame(mode) {
       $('tiltBar').firstElementChild.style.left = (50 + s * 48) + '%';
     } else if (src === 'cam') {
       const c = cam.read(), m = KB.kbAll; const ks = (anyK(m.r) ? 1 : 0) - (anyK(m.l) ? 1 : 0);
-      inp.steer = ks || c.steer; inp.brake = anyK(m.b) ? 1 : 0; inp.gas = inp.brake ? 0 : 1; inp.drift = c.drift || (anyK(m.d) ? 1 : 0);
+      // fists = drive at cruise speed, tip them forward = full speed, open a hand = drift (keeps the gas on)
+      const kg = anyK(m.g);
+      inp.steer = ks || c.steer; inp.brake = anyK(m.b) ? 1 : 0; inp.drift = c.drift || (anyK(m.d) ? 1 : 0);
+      inp.gas = inp.brake ? 0 : kg || c.gas || inp.drift ? 1 : 0;
+      inp.vcap = kg ? 1 : 0.8 + 0.2 * c.accel;
       // items go off by themselves a moment after you get one (or press E / Enter)
       k._camItem = k.item && !k.roulette ? (k._camItem || 0) + dt : 0;
       inp.item = anyK(m.i) || k._camItem > 1.1 ? 1 : 0; if (k._camItem > 1.2) k._camItem = 0;
