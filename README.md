@@ -10,7 +10,7 @@ Browser games you play with your phone as a motion controller. One device is the
 | [`monsoon-glide/`](monsoon-glide/) | **Monsoon Glide**: fly a paper glider over a rain-soaked city at dusk; tilt the phone to steer, on the phone alone or with a big screen. Endless | 1 |
 | [`leg-day-express/`](leg-day-express/) | **Leg Day Express**: a three-lane city runner driven by your legs. Jog on the spot to run, lean to switch lanes, hop to jump. Counts your steps: a star every 500, a badge every 1,000, 10,000 a day is the goal | 1 |
 | [`rally-club/`](rally-club/) | **Rally Club**: 3D tennis where your phone is the racket. Swing to hit, the phone buzzes on contact, or swing your arm in front of a webcam. Singles or doubles vs the computer, a friend on your team, or friend vs friend | 1–2 |
-| [`masala-karts/`](masala-karts/) | **Masala Karts**: kart racing on the big screen with each phone as a steering wheel. Tilt (or steer with your hands on a webcam), hold to drift, grab gems for items. Two tracks, 8 karts, up to 4 players split screen, or play on one phone | 1–4 |
+| [`masala-karts/`](masala-karts/) | **Masala Karts**: kart racing on the big screen with each phone as a steering wheel. Tilt (or steer with your hands on a webcam), hold to drift, grab gems for items. Three tracks, 8 karts, up to 4 phones split screen plus 2 webcam drivers, or play on one phone | 1–6 |
 | [`lantern-run/`](lantern-run/) | **Lantern Run**: carry a candle through a windy 3D cave; your phone is the candle, and any jolt can blow it out | 1–2 |
 
 ## Adding a game
