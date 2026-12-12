@@ -83,7 +83,7 @@ export function createCamera(cb = {}) {
   };
   const emit = (k, v) => { try { cb[k] && cb[k](v) } catch (e) { console.error(e) } };
   let video = null, stream = null, landmarker = null, running = false, lastT = -1, lm = null;
-  const preview = document.createElement('canvas'); preview.width = 160; preview.height = 120; preview.className = 'camPrev';
+  const preview = document.createElement('canvas'); preview.width = 240; preview.height = 320; preview.className = 'camPrev';
   const pg = preview.getContext('2d');
 
   function step(t) {
@@ -142,8 +142,9 @@ export function createCamera(cb = {}) {
     // ---- hop and duck, from the shoulders against a slowly following baseline
     if (st.shY == null) st.shY = sh.y;
     const up = (st.shY - sh.y) / torso, down = (sh.y - st.shY) / torso;
-    if (up > 0.22 && t - st.lastJump > 650) { st.lastJump = t; emit('jump') }
-    else if (down > 0.3 && t - st.lastDuck > 900) { st.lastDuck = t; emit('duck') }
+    // only with the legs in view: leaning in towards the laptop must not count as a duck
+    if (st.legs && up > 0.22 && t - st.lastJump > 650) { st.lastJump = t; emit('jump') }
+    else if (st.legs && down > 0.3 && t - st.lastDuck > 900) { st.lastDuck = t; emit('duck') }
     if (up < 0.1 && down < 0.12) st.shY += (sh.y - st.shY) * 0.04;
 
     // ---- arms: how high each upper arm is raised (0 down, PI/2 out to the side, PI straight up)
@@ -153,18 +154,33 @@ export function createCamera(cb = {}) {
     st.tilt = Math.atan2(L(12).y - L(11).y, Math.max(0.01, Math.abs(L(11).x - L(12).x) * ar));
   }
 
+  // A tall (portrait) view: the middle of the webcam picture, so you can see whether head to feet fit.
   function draw() {
     const w = preview.width, h = preview.height;
+    const vw = (video && video.videoWidth) || 640, vh = (video && video.videoHeight) || 480;
+    const sw = Math.min(vw, vh * w / h), sx = (vw - sw) / 2; // crop of the picture shown
+    const X = x => (x * vw - sx) / sw * w, Y = y => y * h;
     pg.save(); pg.translate(w, 0); pg.scale(-1, 1);
-    if (video && video.readyState >= 2) pg.drawImage(video, 0, 0, w, h); else { pg.fillStyle = '#111'; pg.fillRect(0, 0, w, h) }
+    if (video && video.readyState >= 2) pg.drawImage(video, sx, 0, sw, vh, 0, 0, w, h); else { pg.fillStyle = '#111'; pg.fillRect(0, 0, w, h) }
+    const ok = st.legs && now() - st.lastSeen < 600;
+    // dashed outline of a whole body, head to feet: where to stand
+    pg.setLineDash([7, 6]); pg.lineWidth = 2; pg.strokeStyle = ok ? 'rgba(124,240,168,.55)' : 'rgba(255,255,255,.55)';
+    const cx = w / 2; pg.beginPath(); pg.arc(cx, h * 0.12, h * 0.055, 0, Math.PI * 2); pg.stroke();
+    pg.beginPath(); pg.moveTo(cx - w * 0.17, h * 0.21); pg.lineTo(cx + w * 0.17, h * 0.21); pg.lineTo(cx + w * 0.13, h * 0.53); pg.lineTo(cx + w * 0.11, h * 0.93); pg.lineTo(cx - w * 0.11, h * 0.93); pg.lineTo(cx - w * 0.13, h * 0.53); pg.closePath(); pg.stroke();
+    pg.setLineDash([]);
     if (lm) {
-      pg.strokeStyle = '#7cf0a8'; pg.lineWidth = 2.5; pg.lineCap = 'round';
+      pg.strokeStyle = '#7cf0a8'; pg.lineWidth = 3; pg.lineCap = 'round';
       for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [11, 13], [13, 15], [12, 14], [14, 16]]) {
         if ((lm[a].visibility ?? 1) < 0.5 || (lm[b].visibility ?? 1) < 0.5) continue;
-        pg.beginPath(); pg.moveTo(lm[a].x * w, lm[a].y * h); pg.lineTo(lm[b].x * w, lm[b].y * h); pg.stroke();
+        pg.beginPath(); pg.moveTo(X(lm[a].x), Y(lm[a].y)); pg.lineTo(X(lm[b].x), Y(lm[b].y)); pg.stroke();
       }
     }
     pg.restore();
+    // what it can see, bottom of the box
+    const seen = now() - st.lastSeen < 600, v = st.view;
+    const chips = [['Head', seen], ['Hips', seen && (v === 'full' || v === 'half')], ['Knees', seen && !!st.legs]];
+    pg.font = '700 15px system-ui, sans-serif'; pg.textBaseline = 'middle';
+    let x = 8; for (const [t, on] of chips) { const tw = pg.measureText(t).width + 26; pg.fillStyle = on ? 'rgba(20,90,60,.85)' : 'rgba(0,0,0,.6)'; pg.beginPath(); pg.roundRect ? pg.roundRect(x, h - 30, tw, 22, 11) : pg.rect(x, h - 30, tw, 22); pg.fill(); pg.fillStyle = on ? '#9ff7c2' : '#ddd'; pg.fillText((on ? '✓ ' : '· ') + t, x + 8, h - 19); x += tw + 5 }
   }
 
   function loop() {

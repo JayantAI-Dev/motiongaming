@@ -18,7 +18,7 @@
 if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
 <script>
 // keep up to date: if a newer release is out (say a tab left open overnight), load it
-window.LDE_V = 32;
+window.LDE_V = 33;
 (function () {
   const check = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     const busy = window.__b11 && ['run', 'count', 'pause', 'chat'].includes(window.__b11.state());
@@ -103,9 +103,11 @@ body.touch .onlyDesk{display:none}
 .badge sup{position:absolute;top:6px;right:8px;color:var(--gold);font-weight:800;font-size:11px}
 #outfits,#heroOutfits{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .heroes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
-.camPrev{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:110px;width:168px;height:126px;border-radius:14px;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;display:none;pointer-events:none}
+.camPrev{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:110px;width:120px;height:160px;border-radius:14px;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;display:none;pointer-events:none}
 .camPrev.show{display:block}
-.camPrev.big{z-index:31;left:max(16px,env(safe-area-inset-left));bottom:auto;top:max(16px,env(safe-area-inset-top));width:240px;height:180px}
+.camPrev.camBig{z-index:31;left:max(16px,env(safe-area-inset-left));bottom:auto;top:50%;transform:translateY(-50%);width:min(30vw,300px);height:auto;aspect-ratio:3/4}
+@media (max-width:760px){.camPrev.camBig{top:max(12px,env(safe-area-inset-top));transform:none;width:150px}}
+#calSkip{margin-top:10px}
 #ctlChips{margin-top:8px}
 .meChip{margin-top:10px;background:rgba(124,240,168,.12);border:1px solid rgba(124,240,168,.45);color:var(--ink);border-radius:999px;padding:7px 16px;font-size:15px;font-weight:700}
 .meChip.set{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
@@ -173,7 +175,7 @@ body.touch .onlyDesk{display:none}
 #nudge small{display:block;font-size:.55em;font-weight:600;color:var(--ink);opacity:.9;margin-top:6px}
 #district{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);opacity:0;transition:opacity .8s}
 #district.show{opacity:.95}
-#sense{position:absolute;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 84px);font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
+#sense{position:absolute;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 116px);font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
 #sense i{width:8px;height:8px;border-radius:50%;background:#555}
 #sense i.on{background:var(--accent);box-shadow:0 0 6px var(--accent)}
 #gest{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;opacity:0;transition:opacity .15s;font-size:44px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.5)}
@@ -510,6 +512,7 @@ body.touch .onlyDesk{display:none}
     <p>Stand up, hold the phone at your chest with both hands, screen facing you.</p>
     <div class="gdemo"><div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div></div>
     <div id="count">3</div>
+    <button class="ghost hide" id="calSkip">Play with keyboard instead</button>
     <div id="calLive"></div>
   </div>
 </section>
@@ -562,6 +565,6 @@ body.touch .onlyDesk{display:none}
   <div style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.45">Hold the phone at your chest and jog on the spot. Lean to switch lanes, hop to jump. The buttons work too.</div>
 </section>
 
-<script type="module" src="js/main.js?v=32"></script>
+<script type="module" src="js/main.js?v=33"></script>
 </body>
 </html>
