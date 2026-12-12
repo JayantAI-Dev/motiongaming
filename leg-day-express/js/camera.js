@@ -8,6 +8,52 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const now = () => performance.now();
 const base = new URL('../vendor/mediapipe/', import.meta.url).href;
 
+const log = (...a) => console.info('[cam]', ...a);
+const timeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out')), ms))]);
+// download a file with progress, so a slow connection shows numbers instead of a frozen message
+async function fetchBytes(url, onBytes) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body || !r.body.getReader) return new Uint8Array(await r.arrayBuffer());
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes(n, total) }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length } return out;
+}
+// The tracker is loaded once per page and shared (so the menu can warm it up before you press Play).
+let trackerP = null;
+export function loadTracker(onStatus = () => {}) {
+  if (trackerP) { trackerP.onStatus = onStatus; return trackerP }
+  const say = t => { try { trackerP.onStatus(t) } catch (e) {} };
+  const run = async () => {
+    const t0 = performance.now();
+    say('Loading body tracking…');
+    const { FilesetResolver, PoseLandmarker } = await timeout(import(base + 'vision_bundle.mjs'), 30000, 'tracking code');
+    // fetch the big files ourselves with a progress readout; the browser keeps them cached for next time
+    const got = { w: 0, m: 0 }, tot = { w: 15e6, m: 5.8e6 };
+    const show = () => say(`Downloading body tracking… ${((got.w + got.m) / 1e6).toFixed(1)} of ${((tot.w + tot.m) / 1e6).toFixed(0)} MB`);
+    const [, model] = await timeout(Promise.all([
+      fetchBytes(base + 'wasm/vision_wasm_internal.wasm', (n, t) => { got.w = n; if (t) tot.w = t; show() }),
+      fetchBytes(base + 'pose_landmarker_lite.task', (n, t) => { got.m = n; if (t) tot.m = t; show() }),
+    ]), 180000, 'download');
+    log('downloaded in', Math.round(performance.now() - t0), 'ms');
+    say('Starting body tracking…');
+    const fs = await timeout(FilesetResolver.forVisionTasks(base + 'wasm'), 45000, 'tracking engine');
+    const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    let lmk = null;
+    if (!/[?&]cpu=1/.test(location.search) && localStorage.getItem('lde-cam-cpu') !== '1') {
+      // some computers hang on the graphics-card path: give it a few seconds, then use the processor
+      try { lmk = await timeout(PoseLandmarker.createFromOptions(fs, opts('GPU')), 12000, 'GPU tracker') }
+      catch (e) { log('GPU path failed:', e && e.message); localStorage.setItem('lde-cam-cpu', '1') }
+    }
+    if (!lmk) { say('Starting body tracking (slower mode)…'); lmk = await timeout(PoseLandmarker.createFromOptions(fs, opts('CPU')), 45000, 'CPU tracker') }
+    log('ready in', Math.round(performance.now() - t0), 'ms');
+    return lmk;
+  };
+  trackerP = run().catch(e => { log('failed:', e && e.message); trackerP = null; throw e });
+  trackerP.onStatus = onStatus;
+  return trackerP;
+}
+
 export function createCamera(cb = {}) {
   const st = {
     on: false, seen: 0, lastSeen: 0, full: false, err: '',
@@ -27,14 +73,14 @@ export function createCamera(cb = {}) {
     const n = st.pending + 1; st.pending = 0; st.total += n; emit('step', n);
   }
 
-  // peak counter shared by the step signals (legs, or arms when only the upper body is in view)
+  // peak counter for the step signal (legs taking turns to rise)
   function peaks(v, t) {
     st.d += (v - st.d) * 0.6; v = st.d;
     st.floor = v < st.floor ? v : st.floor + (v - st.floor) * 0.01;
     st.amp = v > st.amp ? st.amp + (v - st.amp) * 0.5 : st.amp + (v - st.amp) * 0.025;
-    const rng = Math.max(0.06, st.amp - st.floor);
+    const rng = Math.max(0.14, st.amp - st.floor); // a real knee lift, not tracking jitter
     const g = st.gaps.slice().sort((x, y) => x - y), med = g.length >= 3 ? g[g.length >> 1] : 0;
-    if (st.armed && v > st.floor + Math.max(0.05, 0.45 * rng) && t - st.lastStep > Math.max(200, 0.45 * med)) {
+    if (st.armed && v > st.floor + Math.max(0.1, 0.45 * rng) && t - st.lastStep > Math.max(200, 0.45 * med)) {
       if (t - st.lastStep < 1600) { st.gaps.push(t - st.lastStep); if (st.gaps.length > 5) st.gaps.shift() }
       st.armed = false; step(t);
     } else if (!st.armed && v < st.floor + 0.25 * rng) st.armed = true;
@@ -52,19 +98,12 @@ export function createCamera(cb = {}) {
     st.lastSeen = t; st.seen++; st.full = true; st.view = knees ? 'full' : hips ? 'half' : wrists ? 'upper' : 'head';
     if (!st.cal) calibrate();
 
-    // ---- steps: legs when they're in view, else pumping arms (each hand coming up is a step)
+    // ---- steps: only your legs count. Arms, hands and the head moving never make the runner run.
+    // The knees (or ankles) have to be in the picture; otherwise the game asks you to step back.
     let v = null, src = '';
-    if (knees || ankles) { v = 0; src = 'legs'; if (knees) v += Math.abs(L(25).y - L(26).y) / torso; if (ankles) v += Math.abs(L(27).y - L(28).y) / torso }
-    else if (wrists) {
-      // a hand held up high is a wave or a raised arm, not running
-      const high = i => L(i).y < L(i - 4).y - 0.25 * shW;
-      if (!high(15) && !high(16)) { src = 'arms'; v = Math.abs(L(15).y - L(16).y) / shW * 0.6 } else { src = 'arms'; v = st.floor }
-    }
-    else {
-      // only head and shoulders: jogging bobs them up and down once per step
-      src = 'bob'; st.bobY = st.bobY == null ? sh.y : st.bobY + (sh.y - st.bobY) * 0.08;
-      v = Math.max(0, st.bobY - sh.y) / shW * 3;
-    }
+    st.legs = knees || ankles;
+    if (st.legs) { v = 0; src = 'legs'; if (knees) v += Math.abs(L(25).y - L(26).y) / torso; if (ankles) v += Math.abs(L(27).y - L(28).y) / torso }
+    else { st.regular = 0; st.pending = 0; st.lastStep = 0 }
     if (src !== st.src) { st.src = src; st.floor = 0.05; st.amp = 0.2; st.d = v || 0; st.armed = true }
     if (v != null && t - st.lastJump > 500) peaks(v, t);
     if (t - st.lastStep > 2000) { st.regular = 0; st.pending = 0 }
@@ -134,11 +173,7 @@ export function createCamera(cb = {}) {
       onStatus('Asking for the camera…');
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
       video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play();
-      onStatus('Loading body tracking…');
-      const { FilesetResolver, PoseLandmarker } = await import(base + 'vision_bundle.mjs');
-      const fs = await FilesetResolver.forVisionTasks(base + 'wasm');
-      const opts = d => ({ baseOptions: { modelAssetPath: base + 'pose_landmarker_lite.task', delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-      try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')) } catch (e) { landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')) }
+      if (!landmarker) landmarker = await loadTracker(onStatus);
       st.on = true; running = true; loop();
       return true;
     },
