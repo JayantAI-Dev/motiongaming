@@ -162,7 +162,7 @@ export function createCamera(cb = {}) {
     const X = x => (x * vw - sx) / sw * w, Y = y => y * h;
     pg.save(); pg.translate(w, 0); pg.scale(-1, 1);
     if (video && video.readyState >= 2) pg.drawImage(video, sx, 0, sw, vh, 0, 0, w, h); else { pg.fillStyle = '#111'; pg.fillRect(0, 0, w, h) }
-    const ok = st.legs && now() - st.lastSeen < 600;
+    const ok = st.legs && now() - st.lastSeen < 1000;
     // dashed outline of a whole body, head to feet: where to stand
     pg.setLineDash([7, 6]); pg.lineWidth = 2; pg.strokeStyle = ok ? 'rgba(124,240,168,.55)' : 'rgba(255,255,255,.55)';
     const cx = w / 2; pg.beginPath(); pg.arc(cx, h * 0.12, h * 0.055, 0, Math.PI * 2); pg.stroke();
@@ -177,7 +177,7 @@ export function createCamera(cb = {}) {
     }
     pg.restore();
     // what it can see, bottom of the box
-    const seen = now() - st.lastSeen < 600, v = st.view;
+    const seen = now() - st.lastSeen < 1000, v = st.view;
     const chips = [['Head', seen], ['Hips', seen && (v === 'full' || v === 'half')], ['Knees', seen && !!st.legs]];
     pg.font = '700 15px system-ui, sans-serif'; pg.textBaseline = 'middle';
     let x = 8; for (const [t, on] of chips) { const tw = pg.measureText(t).width + 26; pg.fillStyle = on ? 'rgba(20,90,60,.85)' : 'rgba(0,0,0,.6)'; pg.beginPath(); pg.roundRect ? pg.roundRect(x, h - 30, tw, 22, 11) : pg.rect(x, h - 30, tw, 22); pg.fill(); pg.fillStyle = on ? '#9ff7c2' : '#ddd'; pg.fillText((on ? '✓ ' : '· ') + t, x + 8, h - 19); x += tw + 5 }
