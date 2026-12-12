@@ -4,7 +4,7 @@ Arcade kart racing for a TV or laptop, with each phone as a steering wheel. Eigh
 
 - **Big screen + phones:** open the game on the TV or laptop and pick *Big screen + phones* (or open `#screen`). A 4-letter code appears. On each phone open the game, tap *Join a big screen* and type the code (or open `#join-CODE`). Pick a racer and tap *Start race*. 2 players get a top/bottom split screen, 3 or 4 get quarters.
 - **One phone:** *Play on this phone*. Hold it sideways and tilt it like a wheel. No tilt sensor? Drag sideways in the middle of the screen.
-- **Camera (webcam):** *Steer with your camera* on a laptop or desktop. Hold both hands up as if gripping a steering wheel and turn it; close your hands into fists to drive, tip your fists forward at the wrist for full speed, open a hand to drift (close it again for the turbo); items fire by themselves a second after you get one. One hand works too (tilt your knuckles). On the big screen, *Add a camera driver* in the lobby lets someone at the computer race the phone players. Hand tracking runs on the computer (MediaPipe, shared with Leg Day Express and Monsoon Glide); no video leaves it.
+- **Camera (webcam):** *Steer with your camera* on a laptop or desktop. Hold both hands up as if gripping a steering wheel and turn it; close your hands into fists to drive, tip your fists forward at the wrist for full speed, open a hand to drift (close it again for the turbo); items fire by themselves a second after you get one. One hand works too (tilt your knuckles). Two players can share one webcam: the left half of the picture is P1, the right half P2. On the big screen, *Add a camera driver* in the lobby lets someone at the computer race the phone players. Hand tracking runs on the computer (MediaPipe, shared with Leg Day Express and Monsoon Glide); no video leaves it.
 - **Keyboard:** *Play here*, 1 or 2 players. Player 1: W A S D, Space drift, E item. Player 2: arrows, Right Shift drift, Enter item.
 
 ## How to play
@@ -22,6 +22,7 @@ Arcade kart racing for a TV or laptop, with each phone as a steering wheel. Eigh
 | --- | --- |
 | Marine Loop | Seaside circuit at golden hour: beach, palms, hill town, grandstand |
 | Bazaar Nights | Night race through a lit-up city with festival light strings and street lamps |
+| Tea Hills | Up and over hilly tea gardens on a clear afternoon |
 
 Best single-player time per track is saved on the device.
 

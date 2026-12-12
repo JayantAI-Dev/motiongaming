@@ -1,7 +1,7 @@
 // Tracks: a closed spline sampled every metre, the road and its curbs, walls, terrain,
 // scenery, item gems, boost pads, ramps and the start gantry.
 import * as THREE from 'three';
-import { clamp, lerp, smooth, rng, fbm, vnoise, merge, canvasTex, glowTex } from './util.js?v=3';
+import { clamp, lerp, smooth, rng, fbm, vnoise, merge, canvasTex, glowTex } from './util.js?v=4';
 
 export const TRACKS = [
   {
@@ -30,6 +30,20 @@ export const TRACKS = [
       sun: [-0.4, 0.55, -0.6], sunI: 1.1, sunCol: '#9db4ff', hemiSky: '#6a7ac0', hemiGround: '#3a3040', hemiI: 1.25,
       exposure: 1.15, bloom: 0.55, envI: 0.45,
       grass: ['#2c3a2a', '#3a4434'], sand: '#5a5148', rock: '#4a4650', road: '#2e3036', wall: ['#7b4dff', '#e9e6ff'],
+    },
+  },
+  {
+    id: 'hills', name: 'Tea Hills', sub: 'Up and over the tea gardens',
+    pts: [[0, 0, 0], [130, 0, 2], [210, -30, 6], [250, -110, 11], [215, -175, 15], [140, -170, 13], [90, -120, 10], [20, -140, 12], [-50, -200, 16], [-140, -210, 13], [-200, -150, 9], [-190, -80, 5], [-120, -40, 2], [-60, -5, 0]],
+    ramps: [{ f: 0.33, off: 0, hw: 5, len: 11, h: 1.9 }, { f: 0.71, off: -3, hw: 4, len: 9, h: 1.5 }],
+    boosts: [{ f: 0.12, off: 3 }, { f: 0.43, off: -3 }, { f: 0.6, off: 3 }, { f: 0.88, off: 0 }],
+    items: [0.07, 0.27, 0.52, 0.79],
+    theme: {
+      night: false, sea: false, tea: true,
+      zen: '#4a82c4', hor: '#e9dcc6', glow: '#ffd2a0', fog: '#c9d3c6', fogNear: 150, fogFar: 1200,
+      sun: [-0.5, 0.48, -0.62], sunI: 2.2, sunCol: '#ffeccc', hemiSky: '#c4dbe8', hemiGround: '#55703a', hemiI: 0.95,
+      exposure: 0.9, bloom: 0.28, envI: 0.8,
+      grass: ['#3d7a2c', '#5e9c3a'], sand: '#b89a6a', rock: '#7a7466', road: '#46494f', wall: ['#16a37a', '#f4f6f2'],
     },
   },
 ];
@@ -379,7 +393,7 @@ export function buildTrack(def, scene, renderer, opts = {}) {
   const housePal = TH.night ? ['#3b3f5c', '#4a3e5e', '#2f4a5a', '#5a4048', '#3c4c44'] : ['#f2d9a0', '#e8a0a8', '#a8d4e8', '#f4f0e6', '#b8e0b0', '#f0c0e0', '#ffe0b0', '#d0c8f0'];
   const roofPal = ['#b0503a', '#8f3e30', '#5a6a7a', '#c86a4a'];
 
-  const houses = scatter(TH.night ? 340 : 170, WALL + 12, TH.night ? 260 : 420, (x, z, y) => y > -0.2 && !(sea && z > maxZ + 15));
+  const houses = scatter(TH.night ? 340 : TH.tea ? 70 : 170, WALL + 12, TH.night ? 260 : 420, (x, z, y) => y > -0.2 && !(sea && z > maxZ + 15));
   const hs = houses.map(() => ({ w: 6 + R() * 8, d: 6 + R() * 8, h: TH.night ? 6 + R() * 22 : 4 + R() * 7, r: R() * Math.PI }));
   const hb = inst(bodyGeo, bodyMat, houses, (p, o, i) => { o.position.set(p.x, p.y - 0.3, p.z); o.rotation.set(0, hs[i].r, 0); o.scale.set(hs[i].w, hs[i].h, hs[i].d) });
   houses.forEach((p, i) => hb.setColorAt(i, new THREE.Color(housePal[i % housePal.length])));
@@ -387,10 +401,27 @@ export function buildTrack(def, scene, renderer, opts = {}) {
     const hr = inst(roofGeo, new THREE.MeshStandardMaterial({ roughness: 0.7, flatShading: true }), houses, (p, o, i) => { o.position.set(p.x, p.y - 0.3 + hs[i].h, p.z); o.rotation.set(0, hs[i].r, 0); o.scale.set(hs[i].w * 1.15, hs[i].h * 0.5, hs[i].d * 1.15) });
     houses.forEach((p, i) => hr.setColorAt(i, new THREE.Color(roofPal[i % roofPal.length])));
   }
-  const palms = scatter(sea ? 260 : 120, WALL + 3, 300, (x, z, y) => y > (sea ? 0.3 : -1));
+  const palms = scatter(sea ? 260 : TH.tea ? 20 : 120, WALL + 3, 300, (x, z, y) => y > (sea ? 0.3 : -1));
   inst(palmGeo, vcMat, palms, (p, o) => { o.position.set(p.x, p.y - 0.2, p.z); o.rotation.set(0, R() * 6.28, 0); o.scale.setScalar(0.8 + R() * 0.5) });
   const trees = scatter(TH.night ? 80 : 220, WALL + 4, 500, (x, z, y) => y > 0.5);
   inst(treeGeo, vcMat, trees, (p, o) => { o.position.set(p.x, p.y - 0.2, p.z); o.rotation.set(0, R() * 6.28, 0); o.scale.setScalar(0.8 + R() * 0.8) });
+  // tea gardens: rows of round, clipped bushes hugging the hills
+  if (TH.tea) {
+    const bushGeo = new THREE.SphereGeometry(1, 9, 6); bushGeo.scale(1, 0.62, 1);
+    const bushMat = new THREE.MeshStandardMaterial({ roughness: 0.9, color: '#ffffff' });
+    const bushes = [], want = Q > 0 ? 3200 : 1300;
+    for (let k = 0; k < want * 30 && bushes.length < want; k++) {
+      const x = minX - 160 + R() * (maxX - minX + 320), z0 = minZ - 160 + R() * (maxZ - minZ + 320);
+      const z = Math.round(z0 / 3.4) * 3.4 + Math.sin(x * 0.03) * 1.2; // rows that follow the hill a little
+      const n = near(x, z); if (n.d < WALL + 5) continue; // (beyond the search grid n.d is huge: open country)
+      const t = n.d > 1e8 ? 1 : smooth(WALL + 1, WALL + 40, n.d), y = lerp(n.y - 0.25, natural(x, z), t);
+      if (y < -0.5) continue;
+      bushes.push({ x, y, z });
+    }
+    const bm = inst(bushGeo, bushMat, bushes, (p, o) => { o.position.set(p.x, p.y + 0.35, p.z); o.rotation.set(0, R() * 6.28, 0); o.scale.set(1.1 + R() * 0.4, 0.9 + R() * 0.3, 1.1 + R() * 0.4) }, Q > 1);
+    const tc = [new THREE.Color('#2f6a24'), new THREE.Color('#3f7f2c'), new THREE.Color('#4f8f32'), new THREE.Color('#2a5e22')];
+    bushes.forEach((p, i) => bm.setColorAt(i, tc[i % 4]));
+  }
 
   // grandstand with crowd at the start
   const crowdU = { uTime: { value: 0 }, uCheer: { value: 0 } };

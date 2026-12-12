@@ -187,9 +187,9 @@ canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe
     <h1 class="display">MASALA <span>KARTS</span></h1>
     <p class="tag">Kart racing with your phone as the steering wheel. Drift, jump, grab gems for items, and race up to 3 friends on one big screen.</p>
     <div class="btns">
-      <button class="big primary" id="hScreen"><b>Big screen + phones</b><span>Open this on a TV or laptop. Each phone joins as a wheel. 1 to 4 players.</span></button>
+      <button class="big primary" id="hScreen"><b>Multiplayer: race your friends</b><span>Open this on a TV or laptop. Up to 4 phones join as wheels, and up to 2 more can steer with the camera.</span></button>
       <button class="big onlyTouch" id="hSolo"><b>Play on this phone</b><span>Hold it sideways and tilt to steer.</span></button>
-      <button class="big onlyDesk" id="hCam"><b>Steer with your camera <em class="new">New</em></b><span>Hold your hands up like a steering wheel in front of the webcam.</span></button>
+      <button class="big onlyDesk" id="hCam"><b>Steer with your camera <em class="new">New</em></b><span>Hold your hands up like a steering wheel. 1 or 2 players on one webcam.</span></button>
       <button class="big onlyDesk" id="hKeys"><b>Play here</b><span>Keyboard, 1 or 2 players split screen.</span></button>
       <div class="big onlyTouch"><b>Join a big screen</b><span>Type the code shown on the screen.</span>
         <div id="joinRow"><input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE"><button id="joinGo">Join</button></div></div>
@@ -205,6 +205,9 @@ canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe
     <li><b>Steer:</b> hold the phone sideways like a steering wheel and turn it. The kart speeds up on its own.</li>
     <li><b>Drift:</b> hold DRIFT while you turn. Sparks go teal, then pink. Let go for a turbo.</li>
     <li><b>Items:</b> drive through the glowing gems. Tap ITEM to use what you got: 🌶️ Chilli Turbo, 🥥 Coconut (thrown ahead), 🥛 Lassi Spill (dropped behind), 🧨 Firecracker (finds the kart ahead), 🛡️ Rangoli Shield.</li>
+    <li><b>Slipstream:</b> tuck in right behind another kart for a second and you get slung past it.</li>
+    <li><b>Camera:</b> fists drive, tip them forward for full speed, open a hand to drift. Two players can share one webcam, side by side.</li>
+    <li>Nose stuck in a wall? The kart backs out by itself, and if it's still stuck it gets lifted back onto the road.</li>
     <li><b>Boost pads</b> and <b>ramps</b> give a burst of speed. Hold the gas as the lights turn green for a rocket start.</li>
     <li><b>Keyboard:</b> player 1 uses W A S D, Space to drift and E for items. Player 2 uses the arrow keys, Right Shift to drift and Enter for items.</li>
     <li>Phones buzz when you bump, get hit or grab an item (iPhones don't let web pages vibrate).</li>
@@ -230,6 +233,7 @@ canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe
       <p><b>Close your hands</b> into fists to <b>drive</b>. <b>Tip your fists forward</b> at the wrist (knuckles toward the screen) for <b>full speed</b>.</p>
       <p><b>Open a hand</b> to <b>drift</b> round a bend. Close it again to fire the turbo. Drop your hands to coast.</p>
       <p>Items fire by themselves a second after you get one. One hand works too: tilt your knuckles.</p>
+      <p id="camTwo" class="hide"><b>Two players:</b> sit side by side. The left half of the picture is P1, the right half is P2.</p>
       <div class="camWheelRow"><div id="camWheel"></div><span id="camStat">Starting…</span></div>
     </div>
   </div>
@@ -275,6 +279,6 @@ canvas.camCorner{position:fixed;z-index:13;left:50%;bottom:calc(max(8px,env(safe
 
 <div id="toast"></div>
 <div id="loading">Warming up the engines…</div>
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

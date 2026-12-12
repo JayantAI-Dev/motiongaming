@@ -5,15 +5,15 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TRACKS, buildTrack } from './track.js?v=3';
-import { RACERS } from './kart.js?v=3';
-import { createRace, ITEMS } from './race.js?v=3';
-import { makeFx } from './fx.js?v=3';
-import { createAudio } from './audio.js?v=3';
-import { makeTilt } from './tilt.js?v=3';
-import { host, join, newCode } from './net.js?v=3';
-import { makeCamera, preloadTracker } from './camera.js?v=3';
-import { clamp, lerp, smooth, wrapAng } from './util.js?v=3';
+import { TRACKS, buildTrack } from './track.js?v=4';
+import { RACERS } from './kart.js?v=4';
+import { createRace, ITEMS } from './race.js?v=4';
+import { makeFx } from './fx.js?v=4';
+import { createAudio } from './audio.js?v=4';
+import { makeTilt } from './tilt.js?v=4';
+import { host, join, newCode } from './net.js?v=4';
+import { makeCamera, preloadTracker } from './camera.js?v=4';
+import { clamp, lerp, smooth, wrapAng } from './util.js?v=4';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && innerWidth < 1100);
@@ -325,15 +325,20 @@ function startGame(mode) {
     else if (c.parentNode) c.parentNode.removeChild(c);
   }
   // show the camera sheet, start tracking, resolve when the player presses Race (null if they go back)
-  function askCamera(go = 'Race!') {
+  function askCamera(go = 'Race!', n = 1) {
     return new Promise(res => {
+      cam.setPlayers(n); $('camTwo').classList.toggle('hide', n !== 2);
       $('camSheet').classList.remove('hide'); camTo('sheet'); $('camGo').textContent = go; $('camGo').disabled = true;
       const stat = $('camStat');
       const tick = setInterval(() => {
         if (!cam.st.on) return;
         const r = cam.read();
         $('camWheel').style.transform = `rotate(${r.steer * 90}deg)`;
-        if (cam.live()) { $('camGo').disabled = false; stat.className = 'ok'; stat.textContent = (cam.st.hands >= 2 ? 'Wheel found: turn it! ' : 'One hand found: tilt your knuckles, or show both hands. ') + (r.drift ? 'Open hand = drift' : r.accel > 0.5 ? 'Tipped forward = full speed' : 'Fists = drive') }
+        if (n === 2) {
+          const l0 = cam.live(0), l1 = cam.live(1);
+          $('camGo').disabled = !(l0 && l1); stat.className = l0 && l1 ? 'ok' : 'bad';
+          stat.textContent = `P1 (left): ${l0 ? 'ready' : 'show your hands'} · P2 (right): ${l1 ? 'ready' : 'show your hands'}`;
+        } else if (cam.live()) { $('camGo').disabled = false; stat.className = 'ok'; stat.textContent = (cam.st.hands >= 2 ? 'Wheel found: turn it! ' : 'One hand found: tilt your knuckles, or show both hands. ') + (r.drift ? 'Open hand = drift' : r.accel > 0.5 ? 'Tipped forward = full speed' : 'Fists = drive') }
         else { stat.className = 'bad'; stat.textContent = 'Looking for your hands… hold them up in front of the camera.' }
       }, 60);
       const done = v => { clearInterval(tick); $('camSheet').classList.add('hide'); res(v) };
@@ -359,8 +364,10 @@ function startGame(mode) {
       let s = pad.touchOn ? pad.touchSteer : tiltSteer(tilt); if (s === null) s = pad.touchSteer;
       inp.steer = s; inp.brake = pad.brake; inp.gas = pad.brake ? 0 : 1; inp.drift = pad.drift; inp.item = pad.item;
       $('tiltBar').firstElementChild.style.left = (50 + s * 48) + '%';
-    } else if (src === 'cam') {
-      const c = cam.read(), m = KB.kbAll; const ks = (anyK(m.r) ? 1 : 0) - (anyK(m.l) ? 1 : 0);
+    } else if (src === 'cam' || src === 'cam2') {
+      // two camera drivers: P1 can also use W A S D, P2 the arrows; one camera driver: any of them
+      const ci = src === 'cam2' ? 1 : 0, two = humans.some(h => h.src === 'cam2');
+      const c = cam.read(ci), m = two ? (ci ? KB.kb2 : KB.kb1) : KB.kbAll; const ks = (anyK(m.r) ? 1 : 0) - (anyK(m.l) ? 1 : 0);
       // fists = drive at cruise speed, tip them forward = full speed, open a hand = drift (keeps the gas on)
       const kg = anyK(m.g);
       inp.steer = ks || c.steer; inp.brake = anyK(m.b) ? 1 : 0; inp.drift = c.drift || (anyK(m.d) ? 1 : 0);
@@ -370,7 +377,7 @@ function startGame(mode) {
       k._camItem = k.item && !k.roulette ? (k._camItem || 0) + dt : 0;
       inp.item = anyK(m.i) || k._camItem > 1.1 ? 1 : 0; if (k._camItem > 1.2) k._camItem = 0;
       const v = humanOf(k) && humanOf(k).view;
-      if (v && cam.st.on && !cam.live() && race.t > -3 && v.msgT <= 0) msg(v, 'Show your hands to the camera', 0.9, true);
+      if (v && cam.st.on && !cam.live(ci) && race.t > -3 && v.msgT <= 0) msg(v, 'Show your hands to the camera', 0.9, true);
     } else if (src.startsWith('r:')) {
       const r = remote.get(src.slice(2));
       if (!r) { inp.steer = 0; inp.gas = 0; return }
@@ -398,13 +405,13 @@ function startGame(mode) {
     layoutViews();
     mapC.classList.remove('hide'); $('topbar').classList.remove('hide');
     resultsShown = false;
-    camTo(hs.some(h => h.src === 'cam') ? 'corner' : 'off');
+    camTo(hs.some(h => h.src.startsWith('cam')) ? 'corner' : 'off');
     A.init(); A.music(A.musicOn); A.engine(true);
     lastCount = 99;
     for (const v of views) if (v.k) v.c.h = v.k.h;
     if (room) { lobbyState = 'race'; pushLobby() }
   }
-  function endRace() { if (race) { race.dispose(); race = null } clearViews(); mapC.classList.add('hide'); $('topbar').classList.add('hide'); $('results').classList.add('hide'); A.engine(false); attractView(); T.setLamps(0); camTo('off'); if (!players.has('cam')) cam.stop(); $('pad').classList.add('hide'); document.body.classList.remove('padOn') }
+  function endRace() { if (race) { race.dispose(); race = null } clearViews(); mapC.classList.add('hide'); $('topbar').classList.add('hide'); $('results').classList.add('hide'); A.engine(false); attractView(); T.setLamps(0); camTo('off'); if (!players.has('cam') && !players.has('cam2')) cam.stop(); $('pad').classList.add('hide'); document.body.classList.remove('padOn') }
 
   const hookSfx = { boost: () => A.sfx.boost(), pad: () => A.sfx.turbo(2), turbo1: () => A.sfx.turbo(1), turbo2: () => A.sfx.turbo(2), trick: () => A.sfx.turbo(1), gem: () => A.sfx.gem(), hop: () => A.sfx.hop(), jump: () => A.sfx.jump(), throw: () => A.sfx.throw(), drop: () => A.sfx.throw(), cracker: () => A.sfx.cracker(), pop: () => A.sfx.pop(), shield: () => A.sfx.shield(), shieldPop: () => A.sfx.pop() };
   const humanOf = k => humans.find(h => h.k === k);
@@ -416,6 +423,7 @@ function startGame(mode) {
     onBump(k, imp) { if (!k.human) return; const now = performance.now(); if (now - (k._bt || 0) < 250) return; k._bt = now; if (now - bumpT > 120) { A.sfx.bump(); bumpT = now } buzzK(k, Math.min(90, 20 + imp * 5)) },
     onLand(k, fall) { if (k.human) { buzzK(k, 30); const hh = humanOf(k); if (hh && hh.view) hh.view.c.shake = Math.min(0.6, fall * 0.06) } },
     onGem(k) { if (k.human) buzzK(k, 20) },
+    onSlip(k) { const h = humanOf(k); if (h) { msg(h.view, 'SLIPSTREAM!', 0.9, true); buzzK(k, 25) } },
     onItem(k) { if (k.human) { A.sfx.item(); buzzK(k, [30, 40, 30]) } },
     onLap(k) { const h = humanOf(k); if (!h) return; A.sfx.lap(); msg(h.view, k.lap === race.LAPS ? 'FINAL LAP' : 'LAP ' + k.lap + '/' + race.LAPS, 1.6, true); buzzK(k, 60) },
     onFinish(k) { const h = humanOf(k); if (!h) return; A.sfx.finish(); msg(h.view, ordHTML(k.place) + '!', 3); buzzK(k, [100, 60, 100, 60, 200]); fx.confetti(k.x, k.y, k.z, 90); if (h.src.startsWith('r:') && room) room.emit('res', { place: k.place, time: k.time }, h.src.slice(2)) },
@@ -518,8 +526,12 @@ function startGame(mode) {
   $('joinGo').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) location.hash = '#join-' + c; else toast('Type the 4-letter code from the big screen') };
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinGo').click() });
   $('hCam').onclick = () => { preloadTracker(); racerPicker({
-    title: 'Pick your racer', sub: 'Next you\'ll turn on the camera and hold your hands up like a steering wheel.', go: 'Next',
-    onGo: async R => { A.init(); const ok = await askCamera('Race!'); if (ok) startRace([{ R, src: 'cam' }]) },
+    title: 'Pick your racer', sub: 'Next you\'ll turn on the camera and hold your hands up like a steering wheel. Two players can share one camera, side by side.', go: 'Next', players: true,
+    onGo: async (R, n) => {
+      A.init(); const ok = await askCamera('Race!', n); if (!ok) return;
+      if (n === 2) { const R2 = RACERS[(RACERS.indexOf(R) + 1) % RACERS.length]; startRace([{ R, src: 'cam', label: 'P1' }, { R: R2, src: 'cam2', label: 'P2' }]) }
+      else startRace([{ R, src: 'cam' }]);
+    },
   }) };
   $('hCam').addEventListener('pointerenter', preloadTracker);
   $('hKeys').onclick = () => racerPicker({
@@ -552,7 +564,7 @@ function startGame(mode) {
     let h = '';
     for (let s = 0; s < 4; s++) {
       const p = list.find(x => x.slot === s), r = p && RACERS.find(x => x.id === p.racer);
-      h += p ? `<div class="slot full"><i style="background:${r ? r.paint : '#556'}"></i><b>P${s + 1} · ${r ? r.name : '…'}</b>${p.id === 'cam' ? '📷 Camera' : r ? 'Ready' : 'Picking a racer'}</div>` : `<div class="slot">P${s + 1}<br>Open</div>`;
+      h += p ? `<div class="slot full"><i style="background:${r ? r.paint : '#556'}"></i><b>P${s + 1} · ${r ? r.name : '…'}</b>${p.id.startsWith('cam') ? '📷 Camera' : r ? 'Ready' : 'Picking a racer'}</div>` : `<div class="slot">P${s + 1}<br>Open</div>`;
     }
     $('slots').innerHTML = h;
     const ready = list.filter(p => p.racer).length;
@@ -562,23 +574,26 @@ function startGame(mode) {
   function pushLobby() {
     if (!room) return;
     const taken = {}; for (const p of players.values()) if (p.racer) taken[p.racer] = p.id;
-    for (const p of players.values()) if (p.id !== 'cam') room.emit('lobby', { state: lobbyState, taken, you: p.id, racer: p.racer, full: p.slot >= 4 }, p.id);
+    for (const p of players.values()) if (!p.id.startsWith('cam')) room.emit('lobby', { state: lobbyState, taken, you: p.id, racer: p.racer, full: p.slot >= 4 }, p.id);
   }
   function startFromLobby() {
     const list = [...players.values()].filter(p => p.racer && p.slot < 4).sort((a, b) => a.slot - b.slot);
     if (!list.length) return toast('Join with a phone first');
-    startRace(list.map(p => ({ R: RACERS.find(r => r.id === p.racer), src: p.id === 'cam' ? 'cam' : 'r:' + p.id, label: 'P' + (p.slot + 1), pid: p.id })));
+    startRace(list.map(p => ({ R: RACERS.find(r => r.id === p.racer), src: p.id.startsWith('cam') ? p.id : 'r:' + p.id, label: 'P' + (p.slot + 1), pid: p.id })));
   }
   $('lobbyStart').onclick = () => { A.init(); startFromLobby() };
+  // camera drivers at the big screen: first one, then a second one sharing the camera, then remove both
+  const camBtn = () => { $('lobbyCam').textContent = players.has('cam2') ? '📷 Remove camera drivers' : players.has('cam') ? '📷 Add a 2nd camera driver' : '📷 Add a camera driver' };
   $('lobbyCam').onclick = async () => {
-    if (players.has('cam')) { players.delete('cam'); cam.stop(); $('lobbyCam').textContent = '📷 Add a camera driver'; drawSlots(); pushLobby(); return }
+    if (players.has('cam2')) { players.delete('cam'); players.delete('cam2'); cam.stop(); camBtn(); drawSlots(); pushLobby(); return }
+    const id = players.has('cam') ? 'cam2' : 'cam';
     preloadTracker();
-    const ok = await askCamera('Add to the race'); camTo('off'); if (!ok) return;
+    const ok = await askCamera('Add to the race', id === 'cam2' ? 2 : 1); camTo('off'); if (!ok) return;
     const used = new Set([...players.values()].map(x => x.slot)); let sl = 0; while (used.has(sl)) sl++;
     if (sl >= 4) { toast('The race is full'); return }
     const taken = new Set([...players.values()].map(x => x.racer));
-    players.set('cam', { id: 'cam', slot: sl, racer: (RACERS.find(r => !taken.has(r.id)) || RACERS[0]).id });
-    $('lobbyCam').textContent = '📷 Remove camera driver'; drawSlots(); pushLobby();
+    players.set(id, { id, slot: sl, racer: (RACERS.find(r => !taken.has(r.id)) || RACERS[0]).id });
+    camBtn(); drawSlots(); pushLobby();
   };
   async function openRoom() {
     showLobby();
@@ -591,7 +606,7 @@ function startGame(mode) {
     $('urlOut').innerHTML = `On each phone open <b>${base.replace(/^https?:\/\//, '')}</b> and tap <b>Join a big screen</b>`;
     room.onPeers(list => {
       const ids = new Set(list.map(p => p.id));
-      for (const [id, p] of players) if (!ids.has(id) && id !== 'cam') {
+      for (const [id, p] of players) if (!ids.has(id) && !id.startsWith('cam')) {
         players.delete(id); remote.delete(id);
         if (race) { const h = humans.find(h => h.src === 'r:' + id); if (h && h.k) { h.k.human = false; toast(h.label + ' left: a computer driver takes over') } }
       }
