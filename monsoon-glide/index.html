@@ -105,16 +105,16 @@ body.touch .onlyDesk{display:none}
 #ready .phone:after{content:"";position:absolute;right:6px;top:50%;width:4px;height:16px;margin-top:-8px;border-radius:3px;background:var(--ink)}
 @keyframes wheel{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
 #readyCam{display:flex;align-items:center;justify-content:center;gap:22px;margin:0 auto 16px}
-#readyCam .camPrev{position:static;display:block;width:240px;height:180px}
+#readyCam .camPrev{position:static;display:block;width:auto;height:180px;max-width:240px}
 #camPlay{position:relative;width:240px;height:180px;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#2a2350,#6b3a5e 60%,#c06a5a);border:1px solid rgba(255,255,255,.18);display:grid;place-items:center;opacity:.55;transition:opacity .3s}
 #camPlay.live{opacity:1;border-color:var(--accent)}
 #camPlay span{position:absolute;left:10px;top:8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 #camPlay:before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed rgba(255,255,255,.22)}
 #readyGlider{width:80px;height:54px;transition:transform .1s linear;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
-.camPrev{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:168px;height:126px;border-radius:14px;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;display:none;pointer-events:none}
+.camPrev{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:auto;height:126px;max-width:168px;border-radius:14px;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;display:none;pointer-events:none}
 .camPrev.show{display:block}
-@media (max-height:460px){#readyCam .camPrev,#camPlay{width:160px;height:120px}}
-@media (max-width:600px){#readyCam{gap:10px}#readyCam .camPrev,#camPlay{width:44vw;height:33vw}}
+@media (max-height:460px){#readyCam .camPrev{height:120px;max-width:160px}#camPlay{width:160px;height:120px}.camPrev{height:96px;max-width:128px}}
+@media (max-width:600px){#readyCam{gap:10px}#readyCam .camPrev{height:33vw;max-width:44vw}#camPlay{width:44vw;height:33vw}.camPrev{height:96px;max-width:128px}}
 #ready .tap{display:inline-block;font-weight:700;color:#062420;background:var(--accent);border-radius:999px;padding:12px 28px;font-size:18px}
 #ready .alt{display:block;margin-top:14px;font-size:14px;color:#d6ccda}
 #ready .alt button{background:none;border:0;color:var(--accent);text-decoration:underline;padding:4px}
@@ -238,7 +238,7 @@ body.touch .onlyDesk{display:none}
       <button class="role primary onlyTouch" id="pickPhone"><b>Fly on this phone</b><span>Hold it sideways like a steering wheel and tilt to steer.</span></button>
       <div class="role onlyTouch" id="pickJoin" role="button" tabindex="0"><b>Join a big screen</b><span>Your phone becomes the controller for a TV or laptop.</span>
         <div id="joinRow" class="hide"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" inputmode="latin" aria-label="Room code"><button id="joinGo">Join</button></div></div>
-      <button class="role primary onlyDesk" id="pickCam"><b>Fly with your camera <em class="newTag">New</em></b><span>Steer with your wrist: roll it to turn, tip your fingers up to climb, down to dive.</span></button>
+      <button class="role primary" id="pickCam"><b>Fly with your camera <em class="newTag">New</em></b><span>Steer with your wrist: roll it to turn, tip your fingers up to climb, down to dive.</span></button>
       <button class="role onlyDesk" id="pickSolo"><b>Fly with keys</b><span>Arrow keys or WASD, or steer with the mouse.</span></button>
       <button class="role onlyDesk" id="pickScreen"><b>Big screen + phone</b><span>Show the city here and steer by tilting your phone.</span></button>
     </div>
@@ -317,6 +317,6 @@ body.touch .onlyDesk{display:none}
   <div id="padBtns"><button class="big" id="padGo">Launch</button><button class="ghost" id="padCal">Recenter</button></div>
 </div>
 
-<script type="module" src="js/main.js?v=13"></script>
+<script type="module" src="js/main.js?v=14"></script>
 </body>
 </html>
