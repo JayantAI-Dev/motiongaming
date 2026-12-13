@@ -13,7 +13,7 @@ import { makeRain, makeBolt, LensShader, makeFireworks } from './fx.js';
 import { makeGlider, PLANES, MODELS } from './glider.js';
 import { makeTerrain, terrainH } from './terrain.js';
 import { makeTilt, makeTouch, makeKeys } from './input.js?v=10';
-import { makeCamera, preloadTracker } from './camera.js?v=13';
+import { makeCamera, preloadTracker } from './camera.js?v=14';
 import { audio } from './audio.js';
 import { missions, REWARD, TOWARD } from './missions.js';
 import * as net from './net.js';
@@ -555,9 +555,14 @@ function runGame() {
     $('readyPhone').classList.toggle('hide', src !== 'tilt');
     $('tiltStat').classList.toggle('hide', src !== 'tilt' && src !== 'cam');
     $('readyCam').classList.toggle('hide', src !== 'cam');
-    $('readyTap').textContent = src === 'cam' ? 'Click or press Space to launch' : 'Tap to launch';
+    $('readyTap').textContent = src === 'cam' && !isTouch ? 'Click or press Space to launch' : 'Tap to launch';
     camView(src === 'cam' ? 'ready' : 'off');
-    if (src === 'cam') { $('readyT').textContent = 'Fly with your wrist'; $('readyP').innerHTML = 'Hold one hand up like a little plane. Your knuckles are its wings:<br><b>roll your wrist right or left</b> to turn, <b>tip your fingers up</b> to climb, <b>tip them down</b> to dive. Moving or lifting your arm doesn\'t steer.' }
+    if (src === 'cam') {
+      $('readyT').textContent = 'Fly with your wrist';
+      $('readyP').innerHTML = isTouch
+        ? 'Stand the phone up so the front camera sees one hand. Your knuckles are the wings: <b>roll your wrist</b> to turn, <b>tip your fingers up or down</b> to climb or dive.'
+        : 'Hold one hand up like a little plane. Your knuckles are its wings:<br><b>roll your wrist right or left</b> to turn, <b>tip your fingers up</b> to climb, <b>tip them down</b> to dive. Moving or lifting your arm doesn\'t steer.';
+    }
     else if (src === 'thumb') { $('readyT').textContent = 'Steer with your thumb'; $('readyP').textContent = 'Put a thumb anywhere and slide it: sideways to bank, up to climb, down to dive.' }
     else { $('readyT').textContent = 'Hold your phone sideways'; $('readyP').textContent = 'Turn it like a steering wheel to bank. Tip the top away from you to dive and gain speed, pull it back toward you to climb.' }
   }
@@ -599,13 +604,14 @@ function runGame() {
     tiltUI();
   };
   $('pickSolo').onclick = () => { src = 'keys'; audio.init(); toReady() };
-  // ---------- camera steering (computers)
+  // ---------- camera steering (computers and phones, front camera)
   // where the camera picture sits: big on the launch screen, small in a corner while flying
   function camView(where) {
     const c = cam.preview;
     if (where === 'ready') { $('readyCam').prepend(c); c.classList.add('show') }
     else { document.body.appendChild(c); c.classList.toggle('show', where === 'play') }
   }
+  if (isTouch) $('pickCam').classList.remove('primary'); // on a phone, tilting stays the main way to fly
   $('pickCam').onclick = async () => {
     src = 'cam'; audio.init(); toReady();
     const st = $('tiltStat');
@@ -613,10 +619,10 @@ function runGame() {
     catch (e) {
       console.warn(e); cam.stop();
       if (G.phase !== 'ready') return; // left the launch screen while it loaded
-      src = 'keys'; camView('off');
+      src = isTouch ? 'thumb' : 'keys'; camView('off');
       $('readyT').textContent = e && e.name === 'Timeout' ? 'Hand tracking did not load' : 'The camera is not available';
-      $('readyP').textContent = (e && e.name === 'Timeout' ? 'Hand tracking took too long to load on this connection. Try again in a moment.' : e && e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it from the camera icon in the address bar, then pick camera again.' : 'No camera was found, or another app is using it.') + ' You can fly with the arrow keys or the mouse instead.';
-      $('readyTap').textContent = 'Click to fly with keys'; show('readyCam', false); $('tiltStat').classList.add('hide');
+      $('readyP').textContent = (e && e.name === 'Timeout' ? 'Hand tracking took too long to load on this connection. Try again in a moment.' : e && e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it from the camera icon in the address bar (on a phone: the site settings), then pick camera again.' : 'No camera was found, or another app is using it.') + (isTouch ? ' You can steer with your thumb instead.' : ' You can fly with the arrow keys or the mouse instead.');
+      $('readyTap').textContent = isTouch ? 'Tap to fly with your thumb' : 'Click to fly with keys'; show('readyCam', false); $('tiltStat').classList.add('hide');
     }
   };
   let camOkT = 0;

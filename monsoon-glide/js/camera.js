@@ -54,7 +54,7 @@ const curve = v => Math.sign(v) * (0.45 * Math.abs(v) + 0.55 * v * v);
 export function makeCamera() {
   const fRoll = oneEuro(), fPit = oneEuro();
   const st = { on: false, lastSeen: 0, cal: null, bank: 0, pitch: 0, hands: 0, err: '', invert: false, lean: 0, rise: 0 };
-  let video = null, stream = null, landmarker = null, running = false, lastT = -1, lm = null;
+  let video = null, stream = null, wake = null, wakeHooked = false, landmarker = null, running = false, lastT = -1, lm = null;
   const preview = document.createElement('canvas'); preview.width = 240; preview.height = 180; preview.className = 'camPrev';
   const pg = preview.getContext('2d');
 
@@ -107,6 +107,11 @@ export function makeCamera() {
   }
 
   function draw() {
+    // a phone held upright gives a tall picture (and turning it flips that): shape the preview to match instead of squashing it
+    if (video && video.videoWidth) {
+      const vw = video.videoWidth, vh = video.videoHeight, pw = vw >= vh ? 240 : Math.round(240 * vw / vh), ph = vw >= vh ? Math.round(240 * vh / vw) : 240;
+      if (preview.width !== pw || preview.height !== ph) { preview.width = pw; preview.height = ph }
+    }
     const w = preview.width, h = preview.height;
     pg.save(); pg.translate(w, 0); pg.scale(-1, 1);
     if (video && video.readyState >= 2) pg.drawImage(video, 0, 0, w, h); else { pg.fillStyle = '#111'; pg.fillRect(0, 0, w, h) }
@@ -141,8 +146,16 @@ export function makeCamera() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera');
       onStatus('Asking for the camera…');
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
-      video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play();
+      video = document.createElement('video'); video.playsInline = true; video.muted = true; video.setAttribute('playsinline', ''); video.srcObject = stream;
+      // phones (iPhone especially) only keep a camera picture running while the video is on the page, so keep it there, out of sight
+      video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+      document.body.appendChild(video);
+      await video.play();
+      // keep the screen awake: steering with a hand means nobody touches it
+      const lock = async () => { try { if (navigator.wakeLock && running && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen') } catch (e) {} };
+      if (!wakeHooked) { wakeHooked = true; document.addEventListener('visibilitychange', lock) } // the phone drops the lock when you switch away
       running = true; loop();
+      lock();
       let stage = 'Loading hand tracking (1/3)';
       const t0 = now(), tick = setInterval(() => onStatus(stage.startsWith('Downloading') ? `${stage}… ${Math.round(modelPct * 100)}%` : `${stage}… ${Math.round((now() - t0) / 1000)} s`), 500);
       onStatus(stage + '…');
@@ -169,7 +182,7 @@ export function makeCamera() {
       st.on = true;
       return true;
     },
-    stop() { running = false; landmarker = null; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video = null; lm = null },
+    stop() { running = false; landmarker = null; st.on = false; if (stream) stream.getTracks().forEach(t => t.stop()); if (video) video.remove(); if (wake) wake.release().catch(() => {}); wake = null; stream = null; video = null; lm = null },
     live() { return st.on && now() - st.lastSeen < 800 && st.hands > 0 },
     // where you sit right now becomes level flight
     recenter() { st.cal = null; st.lean = 0; st.rise = 0; fRoll.reset(); fPit.reset() },

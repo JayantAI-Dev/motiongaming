@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Himalayan Snowboard</title>
+<meta name="description" content="Carve down a Himalayan mountain at sunrise. Lean your body in front of the camera, tilt your phone, or use the keys.">
+<meta name="theme-color" content="#1b2a4a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MotionGaming">
+<meta property="og:title" content="Himalayan Snowboard: outrun the avalanche at sunrise">
+<meta property="og:description" content="Powder, prayer flags and a sunrise over the Himalaya. Lean to carve, jump the kickers, spin, and stay ahead of the avalanche.">
+<meta property="og:url" content="https://jayantai-dev.github.io/motiongaming/himalayan-snowboard/">
+<meta property="og:image" content="https://jayantai-dev.github.io/motiongaming/himalayan-snowboard/og-cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+<style>
+:root{--ink:#f7f5f2;--dim:#cdd5e4;--accent:#6fe3d4;--bg:#16223c;--glass:rgba(14,22,42,.62)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.hide{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+#view{position:fixed;inset:0;touch-action:none}
+#view canvas{display:block;width:100%;height:100%}
+.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:40;color:var(--dim);font-size:17px;letter-spacing:.06em;transition:opacity .6s}
+#loading.done{opacity:0;pointer-events:none}
+
+/* menu: title, two runs, controls, small buttons */
+#menu{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(14,22,42,.45) 0%,rgba(14,22,42,0) 28%,rgba(14,22,42,0) 48%,rgba(10,16,32,.78) 100%);overflow:auto;touch-action:pan-y}
+#menu .top{text-align:center;margin-top:2vh}
+#menu h1{font-weight:400;font-size:clamp(44px,8.5vw,92px);margin:0;line-height:1;text-shadow:0 4px 30px rgba(20,30,60,.45)}
+#menu h1 small{display:block;font-size:.24em;letter-spacing:.42em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;font-family:ui-sans-serif,system-ui,sans-serif;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+#menu .box{max-width:760px;width:100%;margin:auto auto 0;text-align:center}
+.runs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.run{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(220,240,255,.22);border-radius:18px;padding:16px 18px;text-align:left;transition:border-color .2s,transform .2s}
+.run:hover,.run:focus-visible{border-color:var(--accent);outline:none;transform:translateY(-2px)}
+.run b{display:block;font-size:20px;margin-bottom:4px}
+.run span{color:var(--dim);font-size:14px;line-height:1.4}
+.run.primary{background:linear-gradient(135deg,rgba(60,170,180,.45),rgba(40,60,120,.55));border-color:rgba(111,227,212,.6)}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
+.chips label{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);align-self:center;margin-right:4px;text-shadow:0 1px 6px #000}
+.chip{background:rgba(10,16,32,.55);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 14px;font-size:14px}
+.chip.sel{background:var(--accent);color:#062420;border-color:var(--accent);font-weight:700}
+body:not(.touch) .onlyTouch{display:none}
+body.touch .onlyDesk{display:none}
+.tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.tool{background:none;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 12px;color:var(--dim);font-size:13.5px;background:rgba(10,16,32,.35)}
+#joinCode{width:92px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.25);border-radius:12px;color:var(--ink);font:600 15px ui-monospace,monospace;letter-spacing:.25em;text-transform:uppercase;padding:8px;text-align:center}
+#best{color:var(--accent);font-size:13.5px;margin-top:10px;min-height:18px;text-shadow:0 1px 6px #000}
+@media (max-width:560px){.runs{grid-template-columns:1fr}.run{padding:12px 14px}.run b{font-size:17px}}
+@media (max-height:480px){#menu h1{font-size:40px}#menu .top{margin-top:0}.run{padding:10px 14px}.run span{font-size:12.5px}.chips{margin:8px 0 0}.tools{margin-top:8px}}
+
+/* overlays */
+.ov{position:fixed;inset:0;z-index:24;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(10,16,32,.45),rgba(8,12,26,.82));padding:16px;overflow:auto;touch-action:pan-y}
+.card{max-width:600px;width:100%;background:rgba(14,22,42,.84);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.card h2{font-weight:400;font-size:clamp(26px,4vw,40px);margin:0 0 10px}
+.card p{color:var(--dim);font-size:15.5px;line-height:1.5;margin:0 0 14px}
+.big{background:linear-gradient(#94f2e4,#43c2b6);color:#062420;border:0;border-radius:14px;padding:13px 26px;font-weight:800;font-size:18px;box-shadow:0 6px 24px rgba(70,200,190,.3)}
+.big:disabled{opacity:.4;box-shadow:none;cursor:default}
+.ghost{background:none;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 16px;color:var(--dim);font-size:15px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+#readyMode{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+#readyPrev .camPrev{position:static;display:block;width:320px;max-width:80vw;height:auto;aspect-ratio:4/3;margin:0 auto 12px;border-radius:14px}
+.howList{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;font-size:15px;max-width:440px;margin:0 auto 14px}
+.howList b{color:var(--accent);white-space:nowrap}
+#readyStat{min-height:20px;font-size:14px;color:#e8eef8;margin-bottom:12px}
+.phoneAnim{width:120px;height:66px;margin:4px auto 14px;border:3px solid var(--ink);border-radius:12px;animation:wheel 2.6s ease-in-out infinite}
+@keyframes wheel{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(18deg)}}
+.stats{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:6px 0 16px}
+.stats div{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 14px;min-width:96px}
+.stats b{display:block;font-size:24px}
+.stats span{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.stats .bt{flex-basis:100%;margin:4px 0 0;font-size:15px}
+.stats .bt b{display:inline;font-size:15px;color:var(--accent)}
+#sheet .card{text-align:left;max-width:640px}
+#sheet h3{margin:14px 0 6px;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+#sheet ul{margin:0;padding-left:18px;color:var(--dim);line-height:1.55;font-size:15px}
+
+/* big-screen lobby */
+#lobby{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:22;background:rgba(14,22,42,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(220,240,255,.22);border-radius:22px;padding:22px 30px;display:grid;grid-template-columns:auto auto;gap:30px;align-items:center;max-width:94vw}
+@media (max-width:700px),(max-height:460px){#lobby{grid-template-columns:1fr;gap:12px;padding:16px 18px;bottom:3vh;text-align:center}#codeOut{font-size:48px}}
+#lobby .lab{font-size:12.5px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+#codeOut{font-size:68px;letter-spacing:.14em;line-height:1;margin:8px 0;color:var(--accent);font-weight:700}
+#joinUrl{font-size:14px;color:var(--dim);word-break:break-all;max-width:320px}
+#lobbyStatus{font-size:17px;margin-bottom:14px;max-width:340px}
+#lobbyStatus.ok{color:#a6f0a0}
+
+/* hud */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+.pill{background:rgba(12,18,36,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:14px;padding:8px 14px;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+#hud .tl{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top))}
+#hDist{font-size:clamp(26px,4vw,40px);font-weight:300;line-height:1}
+#hDist small,#hSpeed small{font-size:.42em;color:var(--dim);margin-left:4px}
+#hScore{font-size:15px;color:var(--dim);margin-top:4px}
+#hScore b{color:var(--accent);font-size:18px}
+.pp{display:inline-block;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle,#ffd25a 25%,#4f7dff 30%);vertical-align:-1px}
+#hTime{font-size:16px;margin-top:4px;font-variant-numeric:tabular-nums}
+#hud .tr{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center}
+#hSpeed{font-size:22px;font-weight:300;font-variant-numeric:tabular-nums}
+.rb{pointer-events:auto;background:rgba(12,18,36,.42);border:1px solid rgba(255,255,255,.22);border-radius:50%;width:40px;height:40px;display:grid;place-items:center;font-size:15px;padding:0}
+.rb.off{opacity:.45}
+#avMeter{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);width:min(300px,40vw);text-align:center}
+#avMeter .lab{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between}
+#avMeter .bar{height:7px;background:rgba(255,255,255,.18);border-radius:7px;overflow:hidden;margin-top:5px}
+#avBar{display:block;height:100%;background:linear-gradient(90deg,#9fd8ff,#ffffff);border-radius:7px}
+#avMeter.bad #avBar{background:linear-gradient(90deg,#ff6b6b,#ffb0b0)}
+#avMeter.bad .lab{color:#ffd0d0}
+#avHaze{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,0) 35%,rgba(240,244,252,.85) 100%);transition:opacity .4s}
+#combo{position:absolute;right:max(18px,env(safe-area-inset-right));top:70px;font-size:28px;font-weight:800;color:var(--accent);text-shadow:0 0 14px rgba(20,60,80,.6);opacity:0;transition:opacity .25s}
+#combo.on{opacity:1}
+#pop{position:absolute;left:50%;top:30%;transform:translate(-50%,0) scale(.9);font-size:clamp(22px,3.4vw,34px);font-weight:800;letter-spacing:.02em;color:#fff;text-shadow:0 2px 12px rgba(10,20,50,.7);opacity:0;white-space:nowrap}
+#pop.on{animation:pop 1.6s ease-out forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1.05)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-24px) scale(1)}}
+#toast{position:absolute;left:50%;bottom:16vh;transform:translateX(-50%);font-size:clamp(16px,2.2vw,22px);font-weight:600;background:rgba(10,16,32,.55);padding:7px 16px;border-radius:14px;opacity:0;transition:opacity .3s;white-space:nowrap;max-width:92vw}
+#toast.on{opacity:1}
+.camPrev{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:200px;height:150px;border-radius:14px;border:1px solid rgba(255,255,255,.2);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;pointer-events:none}
+#camPip{display:none}#camPip.show{display:block}
+#touchBtns{position:fixed;inset:auto 0 0 0;z-index:7;display:flex;justify-content:space-between;padding:0 max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));pointer-events:none}
+#touchBtns button{pointer-events:auto;width:84px;height:84px;border-radius:50%;background:rgba(12,18,36,.4);border:2px solid rgba(255,255,255,.45);font-weight:800;font-size:15px;letter-spacing:.06em;touch-action:none}
+@media (max-width:520px),(max-height:460px){#hDist{font-size:24px}#hScore{font-size:13px}.rb{width:34px;height:34px}#avMeter{width:34vw}#combo{top:56px;font-size:22px}#touchBtns button{width:70px;height:70px}.camPrev{width:150px;height:112px}}
+
+
+/* stars and the road map */
+.stars{font-style:normal;font-size:13px;color:#ffd86b;margin-left:6px;font-weight:700;letter-spacing:.04em}
+#readyGoals{display:inline-flex;flex-direction:column;gap:4px;text-align:left;margin:0 auto 12px;font-size:15px;background:rgba(255,255,255,.05);border-radius:12px;padding:8px 14px}
+#readyGoals:empty{display:none}
+#readyGoals u{text-decoration:none;color:rgba(255,255,255,.3)}
+#readyGoals .ok u{color:#ffd86b}
+#readyGoals p{margin:4px 0 0;color:#ffc9c9;font-size:13.5px}
+.bigStars{font-size:54px;letter-spacing:8px;margin:2px 0 6px}
+.bigStars i{font-style:normal;color:rgba(255,255,255,.16);display:inline-block}
+.bigStars i.on{color:#ffd86b;text-shadow:0 0 18px rgba(255,210,90,.6);animation:starIn .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes starIn{0%{transform:scale(0) rotate(-40deg);opacity:0}100%{transform:none;opacity:1}}
+.goal{font-size:14.5px;color:var(--dim);margin:2px 0}
+.goal::before{content:'○ '}
+.goal.ok{color:#e9f6ef}.goal.ok::before{content:'★ ';color:#ffd86b}
+#overStars{margin-bottom:12px}
+#map{place-items:stretch;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.mapPanel{max-width:640px;width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:0;height:100%;background:linear-gradient(180deg,rgba(40,70,130,.75),rgba(30,46,86,.78) 40%,rgba(22,30,58,.86));border:1px solid rgba(255,255,255,.14);border-radius:22px;overflow:hidden;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.mapTop{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.mapTop b{display:block;font-size:24px;font-weight:400}
+.mapTop span{color:#ffd86b;font-size:14px;font-weight:700}
+.mapTop .big{padding:9px 20px;font-size:15px}
+.mapScroll{flex:1;overflow:auto;touch-action:pan-y;position:relative;padding:10px 0 20px}
+.peakTag{text-align:center;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+#mapList{position:relative}
+#mapList svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.trail{fill:none;stroke:rgba(255,255,255,.28);stroke-width:5;stroke-dasharray:2 14;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.trail.done{stroke:var(--accent);stroke-dasharray:none;stroke-width:4;opacity:.8}
+.node{position:absolute;transform:translate(-50%,-30px);background:none;border:0;padding:0;width:170px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink)}
+.node i{font-style:normal;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;background:radial-gradient(circle at 40% 35%,#fdfdff,#c9d6ee);color:#1d3360;box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 4px rgba(255,255,255,.18);transition:transform .2s}
+.node.done i{background:radial-gradient(circle at 40% 35%,#b7fff3,#43c2b6);color:#062420}
+.node.next i{box-shadow:0 0 0 4px var(--accent),0 0 26px rgba(111,227,212,.7);animation:nodePulse 1.8s ease-in-out infinite}
+@keyframes nodePulse{50%{transform:scale(1.08)}}
+.node.locked{opacity:.55}.node.locked i{background:rgba(255,255,255,.12);color:#fff;font-size:18px}
+.node b{font-size:14.5px;text-shadow:0 1px 6px rgba(0,0,0,.6);white-space:nowrap}
+.node .st u{text-decoration:none;font-size:17px;color:rgba(255,255,255,.22)}.node .st u.on{color:#ffd86b}
+.node small{font-size:11.5px;color:var(--dim);line-height:1.3;text-align:center;max-width:170px}
+.node:hover i,.node:focus-visible i{transform:scale(1.07)}
+.node.shake{animation:shake .4s}
+@keyframes shake{25%{margin-left:-6px}75%{margin-left:6px}}
+#hTime.done{color:#ffd86b}
+#tiltB{color:var(--ink)}#tiltB.off{opacity:.45}#tiltB:not(.off) #tiltSlash{display:none}
+/* phone controller page */
+#ctl{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(160deg,#20335c,#16223c 60%,#2a2440);gap:12px;text-align:center}
+#ctl h2{margin:0;font-weight:400;font-size:24px}
+#ctl h2 b{color:var(--accent);letter-spacing:.12em}
+#ctlStat{color:var(--dim);font-size:15px;min-height:20px}
+#ctlSpeed{font-size:15px;color:var(--accent);min-height:18px}
+#ctlPad{flex:1;display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:12px;align-items:center}
+#ctlPad>button{height:min(46vh,220px);border-radius:24px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);font-size:20px;font-weight:800;letter-spacing:.06em;touch-action:none}
+#ctlJump{background:rgba(111,227,212,.18)!important;border-color:var(--accent)!important}
+#ctlTrack{position:relative;height:60px;border-radius:30px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);overflow:hidden;touch-action:none}
+#ctlTrack i{position:absolute;left:50%;top:8px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:var(--accent);display:block}
+#ctlRuns{display:flex;gap:10px;justify-content:center}
+@media (orientation:portrait){#ctlPad{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}#ctlMid{grid-column:1/3;order:-1}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="loading">Loading the mountain…</div>
+
+<div id="menu" class="hide">
+  <div class="top"><h1 class="serif"><small>MotionGaming</small>Himalayan Snowboard</h1></div>
+  <div class="box">
+    <div class="runs">
+      <button class="run primary" data-mode="map"><b>Mountain runs <em id="runsStars" class="stars"></em></b><span>12 runs from the summit down to the monastery. Earn up to 3 stars on each.</span></button>
+      <button class="run" data-mode="avalanche"><b>Avalanche run</b><span>Endless. The mountain lets go behind you: carve, jump and keep your speed up.</span></button>
+    </div>
+    <div class="chips"><label>Ride with</label>
+      <button class="chip onlyDesk" data-ctl="cam">Camera (lean your body)</button>
+      <button class="chip onlyTouch" data-ctl="tilt">Tilt the phone</button>
+      <button class="chip" data-ctl="keys">Keys / touch</button>
+    </div>
+    <div class="tools">
+      <button class="tool onlyDesk" id="screenB">Big screen + phone</button>
+      <span class="tool" style="padding:4px 6px;display:inline-flex;gap:6px;align-items:center"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off"><button class="tool" id="joinB" style="border:0;padding:4px 8px">Join as controller</button></span>
+      <button class="tool" id="outfitB">Change jacket</button>
+      <button class="tool" id="howB">How to play</button>
+    </div>
+    <div id="best"></div>
+  </div>
+</div>
+
+<div id="ready" class="ov hide"><div class="card">
+  <div id="readyMode"></div>
+  <div id="readyCam">
+    <h2>Ride with your body</h2>
+    <div id="readyPrev"></div>
+    <div class="howList"><b>Lean</b><span>left or right to carve (lean more to turn harder)</span><b>Crouch</b><span>or lean in towards the screen to tuck and go faster</span><b>Hop</b><span>or throw both hands up to jump</span><b>In the air</b><span>lean to spin. Land straight!</span></div>
+  </div>
+  <div id="readyTilt">
+    <h2>Tilt to carve</h2><div class="phoneAnim"></div>
+    <div class="howList"><b>Tilt</b><span>like a steering wheel to carve</span><b>Tap</b><span>the screen or JUMP to jump</span><b>Hold TUCK</b><span>or tip the phone away to go faster</span><b>In the air</b><span>tilt to spin</span></div>
+  </div>
+  <div id="readyKeys">
+    <h2>Keys</h2>
+    <div class="howList"><b>← →</b><span>carve (A / D work too)</span><b>↓</b><span>tuck: go faster</span><b>Space</b><span>jump; hold ← or → in the air to spin, ↓ to grab</span><b>Esc</b><span>pause</span></div>
+  </div>
+  <div id="readyGoals"></div>
+  <div id="readyStat"></div>
+  <div class="row"><button class="ghost" id="readyBack">Back</button><button class="big" id="readyGo">Drop in</button></div>
+</div></div>
+
+<div id="paused" class="ov hide"><div class="card"><h2>Paused</h2><div class="row"><button class="ghost" id="quit">Home</button><button class="big" id="resume">Keep riding</button></div></div></div>
+
+<div id="over" class="ov hide"><div class="card"><h2 class="serif" id="overT"></h2><p id="overWhy"></p><div id="overStars" class="hide"></div><div class="stats" id="overStats"></div>
+  <div class="row"><button class="ghost" id="home">Home</button><button class="ghost hide" id="mapB2">Map</button><button class="big" id="again">Ride again</button><button class="big hide" id="next">Next run</button></div></div></div>
+
+<div id="map" class="ov hide"><div class="mapPanel">
+  <div class="mapTop"><div><b class="serif">The mountain</b><span id="mapTotal"></span></div><button class="big" id="mapX">Back</button></div>
+  <div class="mapScroll"><div class="peakTag">Summit · 6,100 m</div><div id="mapList"></div><div class="peakTag">Monastery</div></div>
+</div></div>
+
+<div id="sheet" class="ov hide"><div class="card">
+  <h2>How to play</h2>
+  <h3>The runs</h3>
+  <ul><li><b>Mountain runs</b>: 12 runs down the mountain. Reach the finish for 1 star, beat the points target for 2, and complete the run's challenge for 3. Finishing a run opens the next.</li><li><b>Avalanche run</b>: endless. The snow lets go above you; crashes and slow carving let it catch up. How far can you get?</li></ul>
+  <h3>Points</h3>
+  <ul><li>Ride through gates and grab blue poppies to build a combo (up to x8). A crash or a missed gate ends it.</li><li>Kickers throw you into the air: spin 180, 360, 540, 720… and grab the board. Land straight, or you wipe out.</li><li>Jump fallen logs, swerve round rocks, trees and yaks.</li></ul>
+  <h3>Controls</h3>
+  <ul><li><b>Camera</b> (computers): lean your body to carve, crouch to tuck, hop or hands up to jump. C recentres.</li><li><b>Phone</b>: tilt like a wheel, tap to jump, hold TUCK.</li><li><b>Big screen</b>: open the game on a laptop or TV, choose "Big screen + phone", and join from your phone with the code.</li><li><b>Keys</b>: arrows, Space to jump.</li></ul>
+  <div class="row"><button class="big" id="sheetX">Got it</button></div>
+</div></div>
+
+<div id="lobby" class="hide">
+  <div><div class="lab">Room code</div><div id="codeOut">····</div><div id="joinUrl"></div></div>
+  <div><div id="lobbyStatus"></div><div class="row" style="justify-content:flex-start"><button class="big" id="lobbyGo">Avalanche run</button><button class="ghost" id="lobbyGo2">Next mountain run</button></div></div>
+</div>
+
+<div id="avHaze"></div>
+<div id="hud" class="hide">
+  <div class="tl pill"><div id="hDist">0</div><div id="hScore"></div><div id="hTime" class="hide"></div></div>
+  <div id="avMeter" class="pill"><div class="lab"><span>Avalanche</span><span id="avGap"></span></div><div class="bar"><i id="avBar"></i></div></div>
+  <div class="tr"><div id="hSpeed" class="pill">0</div><button class="rb onlyTouch" id="tiltB" aria-label="Tilt steering on or off"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="10" rx="2.5" transform="rotate(-15 12 12)"/><path id="tiltSlash" d="M4 20L20 4"/></svg></button><button class="rb" id="muteB" aria-label="Sound">♪</button><button class="rb" id="pauseB" aria-label="Pause">❚❚</button></div>
+  <div id="combo"></div>
+  <div id="pop"></div>
+  <div id="toast"></div>
+</div>
+<div id="camPip"></div>
+<div id="touchBtns" class="hide"><button id="bTuck">TUCK</button><button id="bJump">JUMP</button></div>
+
+<div id="ctl" class="hide">
+  <h2>Controller · room <b id="ctlCode"></b></h2>
+  <div id="ctlStat">Tap Start, then hold the phone sideways like a wheel.</div>
+  <button class="big" id="ctlStart">Start</button>
+  <div id="ctlPad" class="hide">
+    <button id="ctlTuck">TUCK</button>
+    <div id="ctlMid"><div id="ctlSpeed"></div><div id="ctlTrack"><i></i></div><div class="row"><button class="ghost" id="ctlRe">Recentre tilt</button></div>
+      <div id="ctlRuns" class="row"><button class="big" data-go="avalanche">Avalanche run</button><button class="ghost" data-go="level">Next mountain run</button></div></div>
+    <button id="ctlJump">JUMP</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.js?v=2"></script>
+</body>
+</html>
