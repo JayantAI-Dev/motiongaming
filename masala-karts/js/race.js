@@ -1,7 +1,7 @@
 // The race: kart physics (arcade), drifting and mini-turbos, ramps, AI drivers, items, laps and places.
 import * as THREE from 'three';
-import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=6';
-import { makeKart } from './kart.js?v=6';
+import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=7';
+import { makeKart } from './kart.js?v=7';
 
 export const ITEMS = {
   chilli: { name: 'Chilli Turbo', icon: '🌶️' },
@@ -184,7 +184,7 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
     if (k.drift) { k.vx += r2.x * -k.driftDir * sp * 0.12 * dt * 6; k.vz += r2.z * -k.driftDir * sp * 0.12 * dt * 6 }
 
     // move
-    const ps = k.s;
+    const ps = k.s, pd = k.d, ox = k.x, oz = k.z;
     k.x += k.vx * dt; k.z += k.vz * dt;
     let q = track.query(k.x, k.z, k.hint); k.hint = q.s;
     // walls
@@ -209,11 +209,19 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
       }
       q = track.query(k.x, k.z, k.hint);
     }
+    // ramp sides are solid: driving into the side of a ramp bumps you off it instead of popping you up onto it
+    if (!k.air && track.rampH(q.s, q.d) - track.rampH(ps, pd) > 0.45) {
+      const a = q.a, vn = k.vx * a.nx + k.vz * a.nz;
+      k.x = ox; k.z = oz; k.vx -= a.nx * vn * 1.3; k.vz -= a.nz * vn * 1.3;
+      if (Math.abs(vn) > 4) hooks.onBump && hooks.onBump(k, Math.abs(vn));
+      q = track.query(k.x, k.z, k.hint);
+    }
     k.s = q.s; k.d = q.d;
     k.offroad = Math.abs(q.d) > track.W + track.CURB + 0.2;
     // vertical
     const gy = track.groundY(q.s, q.d);
-    const wasRamp = track.rampH(ps, k.d) > 0.4;
+    // (use where the kart WAS: running off the side of a ramp is a jump too, not a drop through it)
+    const wasRamp = track.rampH(ps, pd) > 0.2;
     if (!k.air) {
       const climb = (gy - k.lastGround) / dt;
       k.y = gy; k.vy = Math.max(climb, -2);
