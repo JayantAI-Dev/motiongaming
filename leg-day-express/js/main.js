@@ -1,15 +1,15 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=35';
-import { createRunner, OUTFITS } from './runner.js?v=35';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=35';
-import { createMotion, motionPossible } from './motion.js?v=35';
-import { createCamera, loadTracker } from './camera.js?v=35';
-import { shareCard } from './share.js?v=35';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=35';
-import { createAudio } from './audio.js?v=35';
-import * as net from './net.js?v=35';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=35';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=36';
+import { createRunner, OUTFITS } from './runner.js?v=36';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=36';
+import { createMotion, motionPossible } from './motion.js?v=36';
+import { createCamera, loadTracker } from './camera.js?v=36';
+import { shareCard } from './share.js?v=36';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=36';
+import { createAudio } from './audio.js?v=36';
+import * as net from './net.js?v=36';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=36';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -209,7 +209,7 @@ function startGame() {
   const SP = loadStory();
   const R = {};
   function resetRun(startD = 0) {
-    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, moving: false, queued: null, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, energy: 100, rush: 0, electro: 0, restT: 0, breakT: 0, autoBreak: false, breakToast: false, lowWarned: false, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
+    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, moving: false, queued: null, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, energy: 100, backT: 0, carry: 0, blocker: null, rush: 0, electro: 0, restT: 0, breakT: 0, autoBreak: false, breakToast: false, lowWarned: false, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
     runner.shield.visible = false;
     for (const p of peds) p.init = false;
   }
@@ -588,6 +588,13 @@ function startGame() {
   function laneClear(l) {
     return !obs.live.some(o => !o.cleared && (o.wide || Math.abs(o.x - LANES[l]) < 1.0) && o.d + o.len > R.dist - 0.5 && o.d < R.dist + 4);
   }
+  // get past something by itself, so the run can never stall
+  function autoPass(ob) {
+    ob.cleared = true; R.blockedT = 0; R.backT = 0;
+    if (ob.kind === 'duck') { R.duckT = 0.95; R.carry = ob.len + 1.2; A.duck(); toast('🙇', 'Rolled under!', 'Duck down next time.', false, 1600) }
+    else if (ob.kind === 'jump' || ob.top) { R.air = true; R.vy = 10; R.duckT = 0; R.carry = ob.len + 1.2; A.jump(); if (ob.type === 'barrier') ob.knock = 0.01; toast('💪', 'Up and over!', 'Hop next time.', false, 1600) }
+    else { ob.smash = 0.3; puff(ob.x, 0.8, -ob.d, 8); A.bump(); toast('😅', 'Squeezed past!', 'Lean left or right to go round.', false, 1600) }
+  }
   function sidestep() {
     const opts = [R.lane - 1, R.lane + 1].filter(l => l >= 0 && l <= 2).sort(() => Math.random() - 0.5);
     const l = opts.find(laneClear) ?? opts.find(l => !obs.live.some(o => !o.cleared && o.kind === 'block' && Math.abs(o.x - LANES[l]) < 1.0 && o.d + o.len > R.dist - 0.5 && o.d < R.dist + 1.5));
@@ -616,7 +623,7 @@ function startGame() {
       if (ob.kind !== 'block' && depth > 0.6) continue; // already past its front edge (landed on it): let it go
       if (!ob.hit && R.inv <= 0 && (R.speed > 0.8 || ob.speed || R.air)) crash(ob);
       // hold position in front of it: you have to switch lanes (or jump / duck) to get past
-      if (!ob.cleared) { R.dist = Math.min(R.dist, near - 0.36); R.speed = 0; R.isBlocked = true }
+      if (!ob.cleared) { R.dist = Math.min(R.dist, near - 0.36); R.speed = 0; R.isBlocked = true; R.blocker = ob }
     }
   }
 
@@ -764,14 +771,30 @@ function startGame() {
       if (R.energy < 22 && !R.lowWarned) { R.lowWarned = true; toast('🥵', 'Getting tired', mode === 'keys' ? 'Grab water, a banana or electrolytes.' : 'Stop for a water break, or grab a snack on the road.', false, 2600) }
       if (R.energy > 45) R.lowWarned = false;
       if (R.crashT > 0) { R.crashT -= dt; target = 0; R.speed = 0 }
+      // walking back for a run-up at something you have to hop over or duck under
+      if (R.backT > 0 && R.crashT <= 0) { R.backT -= dt; target = 0; R.speed = 0; R.dist -= 4.2 * dt }
+      // carried over / under something the runner got past by itself
+      if (R.carry > 0) { const m = Math.min(R.carry, 3.2 * dt); R.carry -= m; R.dist += m }
       R.speed += clamp(target - R.speed, -4.5 * dt, (R.speed < 3 ? 7 : 5) * dt);
       R.dist += R.speed * dt;
       // nudges
       // time spent pressed against something (frame-rate independent)
+      const blk = R.isBlocked ? R.blocker : null;
       R.blockedT = R.isBlocked ? R.blockedT + dt : Math.max(0, R.blockedT - dt * 2); R.isBlocked = false;
+      // never stay stuck: in front of a hurdle, pipe or banner the runner walks back for a run-up;
+      // after two misses (or if anything holds you for 3 s) the runner gets past by itself
+      if (blk && R.crashT <= 0 && R.backT <= 0) {
+        const mustHop = blk.kind !== 'block' || blk.wide;
+        if (mustHop && R.blockedT > 0.7) {
+          blk.tries = (blk.tries || 0) + 1; R.blockedT = 0;
+          if (blk.tries >= 3) autoPass(blk);
+          else { R.backT = 0.75; R.hint = blk.kind === 'duck' ? 'duck' : 'jump'; toast('↩️', 'Run-up!', blk.kind === 'duck' ? (mode === 'keys' ? 'Back up a bit, then press ↓ to roll under.' : 'Back up a bit, then duck down to roll under.') : (mode === 'keys' ? 'Back up a bit, then press ↑ to jump over.' : 'Back up a bit, then hop to jump over.'), false, 2000) }
+        } else if (R.blockedT > 3) { R.blockedT = 0; autoPass(blk) }
+      }
       if (!auto && R.speed < 0.5 && R.crashT <= 0) R.stoodT += dt; else R.stoodT = 0;
       let nud = '';
-      if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Lean left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
+      if (R.backT > 0) nud = R.hint === 'duck' ? 'Now duck!<small>Duck down as you reach it to roll under.</small>' : 'Now hop!<small>Hop as you reach it to jump over.</small>';
+      else if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Lean left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
       else if (R.breakT > 0 && !(mode === 'cam' && !cam.live())) nud = '';
@@ -828,7 +851,7 @@ function startGame() {
     runner.shield.material.opacity = 0.14 + Math.sin(t * 6) * 0.05;
     const running_ = state === 'run';
     const rc = mode === 'screen' && remoteCam && performance.now() - remoteCam.t < 800 ? remoteCam : null;
-    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: state === 'run' ? (mode === 'cam' ? cam.arms() : rc ? rc.arms : null) : null, tilt: state === 'run' ? Math.max(-0.5, Math.min(0.5, mode === 'cam' ? cam.tilt() : rc ? rc.tilt : 0)) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
+    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: state === 'run' ? (mode === 'cam' ? cam.arms() : rc ? rc.arms : null) : null, tilt: state === 'run' ? Math.max(-0.5, Math.min(0.5, mode === 'cam' ? cam.tilt() : rc ? rc.tilt : 0)) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.backT > 0 ? 2.2 : R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
     // pedestrians
     for (const p of peds) {
