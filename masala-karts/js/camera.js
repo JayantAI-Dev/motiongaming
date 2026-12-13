@@ -5,6 +5,7 @@
 //  - hand closed in a fist: the kart drives
 //  - open your hand: drift (close it again to fire the mini turbo)
 //  - tip your fist forward at the wrist (knuckles toward the screen): accelerate to full speed
+//  - throw your fist at the screen twice quickly: punch boost
 //  - two players can share one camera, one hand each: the left half of the picture is P1, the right half P2
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
@@ -72,6 +73,9 @@ export function makeCamera() {
     const fS = oneEuro(), fTip = oneEuro(1.0, 1.5);
     const d = { steer: 0, raw: 0, hands: 0, fist: false, open: false, openAmt: 0, tip: 0, accel: 0, tipBase: null, cal: null, mode: '', held: null, lastSeen: 0 };
     let openSince = 0, closeSince = 0, tipN = 0, tipSum = 0;
+    // punch: the hand suddenly looks bigger (thrown toward the camera). Two punches close together = boost
+    const sizes = []; let punchArmed = true, lastPunch = -1e9;
+    d.boostN = 0; d.punchN = 0;
     d.analyse = (hands, t, world) => {
       d.hands = hands.length; d.lastSeen = t;
       // one hand only: turn it like a knob / one hand on the wheel. Two lines on the hand turn together when you do:
@@ -90,6 +94,18 @@ export function makeCamera() {
       // "level" slowly follows how you hold your hand when it's nearly level, so a tired wrist doesn't keep turning
       if (Math.abs(d.raw) < 0.12) { d.cal.g1 = wrapHalf(d.cal.g1 + wrapHalf(g1 - d.cal.g1) * 0.01); d.cal.g2 = wrapHalf(d.cal.g2 + wrapHalf(g2 - d.cal.g2) * 0.01) }
       const mode = 'hand';
+      {
+        const P = hands[0], L = (i, j) => Math.hypot((P[i].x - P[j].x) * A, P[i].y - P[j].y);
+        const sz = (L(5, 17) + L(0, 5) + L(0, 17)) / 3; // the palm triangle: shrinks a bit when tipped, grows when it comes closer
+        sizes.push({ t, sz }); while (sizes.length && t - sizes[0].t > 450) sizes.shift();
+        let mn = 1e9; for (const e of sizes) if (t - e.t > 60) mn = Math.min(mn, e.sz);
+        if (punchArmed && mn < 1e9 && sz > mn * 1.22) {
+          punchArmed = false; d.punchN++; d.punchT = t;
+          if (t - lastPunch < 1300) { d.boostN++; lastPunch = -1e9 } else lastPunch = t;
+        }
+        // re-arm once the hand has come back
+        if (!punchArmed && sz < mn * 1.1 + 1e-6) punchArmed = true;
+      }
       d.steer = clamp(curve(clamp(dz(d.raw, 0.07), -1, 1)), -1, 1);
       // open either hand = drift; both closed = just drive. Hysteresis plus a short hold so a flicker doesn't hop the kart
       const f = Math.max(...hands.map(isFist));
@@ -117,14 +133,14 @@ export function makeCamera() {
       d.mode = mode;
       d.held = { steer: d.steer, t };
     };
-    d.reset = () => { d.cal = null; fS.reset(); d.tipBase = null; tipN = 0; tipSum = 0; fTip.reset() };
+    d.reset = () => { sizes.length = 0; punchArmed = true; lastPunch = -1e9; d.cal = null; fS.reset(); d.tipBase = null; tipN = 0; tipSum = 0; fTip.reset() };
     d.read = () => {
       const h = d.held, age = h ? now() - h.t : 1e9;
       // no hands seen: let go of the gas and coast
       if (!st.on || age > 900) return { steer: 0, drift: 0, gas: 0, accel: 0 };
       const k = age < 250 ? 1 : Math.max(0, 1 - (age - 250) / 650);
       const fresh = age < 400;
-      return { steer: h.steer * k, drift: d.open && fresh ? 1 : 0, gas: fresh ? 1 : 0, accel: fresh ? d.accel : 0 };
+      return { steer: h.steer * k, drift: d.open && fresh ? 1 : 0, gas: fresh ? 1 : 0, accel: fresh ? d.accel : 0, boostN: d.boostN, punchN: d.punchN };
     };
     return d;
   }
@@ -186,7 +202,7 @@ export function makeCamera() {
       pg.fillStyle = 'rgba(0,0,0,.45)'; pg.fillRect(bx, 40, 14, h - 80);
       const g = seen ? d.accel : 0; pg.fillStyle = g > 0.05 ? '#ffe36a' : '#3fe0c5'; const bh = seen ? (h - 84) * (0.55 + 0.45 * g) : 0; pg.fillRect(bx + 2, h - 42 - bh, 10, bh);
       pg.font = `bold ${two ? 17 : 22}px system-ui,sans-serif`; pg.fillStyle = '#fff'; pg.textAlign = right ? 'right' : 'left';
-      const label = !seen ? 'hands?' : d.open ? 'DRIFT' : g > 0.5 ? 'FULL SPEED' : 'DRIVE';
+      const label = !seen ? 'hand?' : now() - (d.punchT || -1e9) < 450 ? 'PUNCH!' : d.open ? 'DRIFT' : g > 0.5 ? 'FULL SPEED' : 'DRIVE';
       pg.fillText((two ? 'P' + (n + 1) + ' ' : '') + label, right ? w - 30 : 30, h - 14);
     }
   }

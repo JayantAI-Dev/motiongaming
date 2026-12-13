@@ -1,7 +1,7 @@
 // The race: kart physics (arcade), drifting and mini-turbos, ramps, AI drivers, items, laps and places.
 import * as THREE from 'three';
-import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=5';
-import { makeKart } from './kart.js?v=5';
+import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=6';
+import { makeKart } from './kart.js?v=6';
 
 export const ITEMS = {
   chilli: { name: 'Chilli Turbo', icon: '🌶️' },
@@ -133,6 +133,12 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
       if (k.backs >= 3) k.needRescue = true;
     }
 
+    // punch boost (camera: two quick punches toward the screen), with a short recharge
+    if (k.punchCd > 0) k.punchCd -= dt;
+    if (inp.punch && racing && k.spin <= 0) {
+      if (k.punchCd > 0) hooks.onPunchWait && hooks.onPunchWait(k);
+      else { k.boost = Math.max(k.boost, 1.0); k.boostLvl = 2; k.punchCd = 3.5; hooks.sfx && hooks.sfx('turbo2', k); hooks.onPunch && hooks.onPunch(k) }
+    }
     // drifting: hold drift while turning at speed
     const onGround = !k.air;
     if (inp.drift && racing && k.spin <= 0) {
@@ -214,12 +220,15 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
       if (wasRamp && track.rampH(q.s, q.d) < 0.05 && sp > 8) { k.air = true; k.vy = Math.max(k.vy, 0) + 4.5; k.airT = 0; k.rampJump = true; hooks.sfx && hooks.sfx('jump', k) }
       else if (k.vy > 2.5 && gy < k.lastGround + 0.001) k.air = true;
     } else {
-      k.airT += dt; k.vy -= (k.rampJump ? 20 : G) * dt; k.y += k.vy * dt;
+      // off a ramp the wings come out: the kart floats down instead of dropping
+      // the moment they open, the wings give a lift; then gravity is gentler and the fall is capped
+      if (k.rampJump && !k.wing && k.airT > 0.1 && k.spin <= 0) { k.wing = true; k.vy = Math.max(k.vy, 4.5); hooks.sfx && hooks.sfx('hop', k) }
+      k.airT += dt; k.vy -= (k.wing ? 10 : k.rampJump ? 20 : G) * dt; if (k.wing) k.vy = Math.max(k.vy, -4); k.y += k.vy * dt;
       if (k.y <= gy) {
         const fall = -k.vy;
         k.y = gy; k.air = false; k.vy = 0;
         if (k.rampJump && k.airT > 0.35 && k.spin <= 0) { k.boost = Math.max(k.boost, 0.6); k.boostLvl = 1; hooks.sfx && hooks.sfx('trick', k) }
-        k.rampJump = false;
+        k.rampJump = false; k.wing = false;
         if (fall > 5) hooks.onLand && hooks.onLand(k, fall);
       }
     }
@@ -386,6 +395,7 @@ export function createRace(track, scene, entrants, fx, hooks, opts = {}) {
       m.body.position.y = Math.sin(t * 30 + k.i) * 0.006 * Math.min(1, sp / 10);
       m.root.rotation.z = 0;
       m.animate(sp * (k.air ? 1.2 : 1), k.steerVis, dt, t, k.boost > 0 ? (k.boostLvl >= 2 ? 2 : 1) : 0);
+      m.wings(k.wing && k.air ? 1 : 0, dt, t);
       m.blob.position.set(k.x, track.groundY(k.s, k.d) + 0.06, k.z); m.blob.rotation.y = k.h; m.blob.material.opacity = k.air ? 0.4 : 1;
       // particles
       const f = { x: Math.sin(k.h), z: Math.cos(k.h) }, r = { x: -Math.cos(k.h), z: Math.sin(k.h) };
