@@ -5,15 +5,15 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TRACKS, buildTrack } from './track.js?v=5';
-import { RACERS } from './kart.js?v=5';
-import { createRace, ITEMS } from './race.js?v=5';
-import { makeFx } from './fx.js?v=5';
-import { createAudio } from './audio.js?v=5';
-import { makeTilt } from './tilt.js?v=5';
-import { host, join, newCode } from './net.js?v=5';
-import { makeCamera, preloadTracker } from './camera.js?v=5';
-import { clamp, lerp, smooth, wrapAng } from './util.js?v=5';
+import { TRACKS, buildTrack } from './track.js?v=6';
+import { RACERS } from './kart.js?v=6';
+import { createRace, ITEMS } from './race.js?v=6';
+import { makeFx } from './fx.js?v=6';
+import { createAudio } from './audio.js?v=6';
+import { makeTilt } from './tilt.js?v=6';
+import { host, join, newCode } from './net.js?v=6';
+import { makeCamera, preloadTracker } from './camera.js?v=6';
+import { clamp, lerp, smooth, wrapAng } from './util.js?v=6';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && innerWidth < 1100);
@@ -373,6 +373,9 @@ function startGame(mode) {
       inp.steer = ks || c.steer; inp.brake = anyK(m.b) ? 1 : 0; inp.drift = c.drift || (anyK(m.d) ? 1 : 0);
       inp.gas = inp.brake ? 0 : kg || c.gas || inp.drift ? 1 : 0;
       inp.vcap = kg ? 1 : 0.8 + 0.2 * c.accel;
+      // throw your fist at the camera twice quickly: punch boost (one frame of inp.punch per double punch)
+      if (k._camBoostN === undefined) k._camBoostN = c.boostN;
+      inp.punch = c.boostN !== k._camBoostN ? 1 : 0; k._camBoostN = c.boostN;
       // items go off by themselves a moment after you get one (or press E / Enter)
       k._camItem = k.item && !k.roulette ? (k._camItem || 0) + dt : 0;
       inp.item = anyK(m.i) || k._camItem > 1.1 ? 1 : 0; if (k._camItem > 1.2) k._camItem = 0;
@@ -423,6 +426,8 @@ function startGame(mode) {
     onBump(k, imp) { if (!k.human) return; const now = performance.now(); if (now - (k._bt || 0) < 250) return; k._bt = now; if (now - bumpT > 120) { A.sfx.bump(); bumpT = now } buzzK(k, Math.min(90, 20 + imp * 5)) },
     onLand(k, fall) { if (k.human) { buzzK(k, 30); const hh = humanOf(k); if (hh && hh.view) hh.view.c.shake = Math.min(0.6, fall * 0.06) } },
     onGem(k) { if (k.human) buzzK(k, 20) },
+    onPunch(k) { const h = humanOf(k); if (h) msg(h.view, 'PUNCH BOOST!', 0.9, true) },
+    onPunchWait(k) { const h = humanOf(k); if (h) msg(h.view, 'Punch boost recharging…', 0.8, true) },
     onSlip(k) { const h = humanOf(k); if (h) { msg(h.view, 'SLIPSTREAM!', 0.9, true); buzzK(k, 25) } },
     onItem(k) { if (k.human) { A.sfx.item(); buzzK(k, [30, 40, 30]) } },
     onLap(k) { const h = humanOf(k); if (!h) return; A.sfx.lap(); msg(h.view, k.lap === race.LAPS ? 'FINAL LAP' : 'LAP ' + k.lap + '/' + race.LAPS, 1.6, true); buzzK(k, 60) },

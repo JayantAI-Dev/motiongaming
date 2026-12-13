@@ -1,6 +1,6 @@
 // Karts and their drivers, built from primitives with glossy paint.
 import * as THREE from 'three';
-import { canvasTex, glowTex } from './util.js?v=5';
+import { canvasTex, glowTex } from './util.js?v=6';
 
 // Eight original racers. Stats: spd (top speed), acc (acceleration), han (handling); 0..1 nudges.
 export const RACERS = [
@@ -189,6 +189,22 @@ export function makeKart(R, num = 1) {
 
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.2).rotateX(-Math.PI / 2), P.blob); blob.position.y = 0.03; blob.renderOrder = 1;
 
+  // wings: folded away, they spring out when the kart flies off a ramp
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, -0.5); wingShape.lineTo(1.55, 0.05); wingShape.lineTo(1.75, 0.08); wingShape.lineTo(1.78, 0.32); wingShape.lineTo(0, 0.55); wingShape.closePath();
+  const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 }).rotateX(-Math.PI / 2);
+  const tipGeo = new THREE.BoxGeometry(0.06, 0.32, 0.42);
+  const wingMat = new THREE.MeshPhysicalMaterial({ color: R.paint, metalness: 0.2, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4, side: THREE.DoubleSide });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: R.stripe === R.paint ? '#ffffff' : R.stripe, roughness: 0.4, side: THREE.DoubleSide });
+  const wings = [-1, 1].map(side => {
+    const pivot = new THREE.Group(); pivot.position.set(side * 0.5, 0.52, -0.25);
+    const inner = new THREE.Group(); inner.scale.x = side; pivot.add(inner);
+    const w = new THREE.Mesh(wingGeo, wingMat); w.castShadow = true; inner.add(w);
+    const tip = new THREE.Mesh(tipGeo, stripeMat); tip.position.set(1.76, 0.12, 0.2); inner.add(tip);
+    pivot.visible = false; body.add(pivot); return { pivot, side };
+  });
+  let wingOpen = 0;
+
   // shield bubble
   const shield = new THREE.Mesh(new THREE.SphereGeometry(1.7, 32, 20), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
@@ -200,6 +216,17 @@ export function makeKart(R, num = 1) {
   return {
     root, body, wheels, steerers, exhausts, heads, drv, head, arms, blob, shield, sw, paint,
     // anim: speed m/s, steer -1..1, dt
+    // wings: 0 folded and hidden .. 1 spread; a gentle flap while gliding
+    wings(want, dt, t) {
+      wingOpen += (want - wingOpen) * (1 - Math.exp(-dt * (want > wingOpen ? 9 : 6)));
+      for (const { pivot, side } of wings) {
+        pivot.visible = wingOpen > 0.03;
+        if (!pivot.visible) continue;
+        pivot.rotation.z = side * ((1 - wingOpen) * 1.45 + Math.sin(t * 7) * 0.06 * wingOpen);
+        pivot.scale.setScalar(0.35 + 0.65 * wingOpen);
+      }
+      return wingOpen;
+    },
     animate(speed, steer, dt, t, boost) {
       for (const w of wheels) w.rotation.x += speed * dt / 0.28;
       for (const s of steerers) s.rotation.y = -steer * 0.45;
