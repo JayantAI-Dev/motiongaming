@@ -1,7 +1,7 @@
 // Light shafts from the surface, the rippling surface seen from below, drifting marine snow,
 // bubbles, and a final lens pass (soft vignette, slight edge blur and colour fringing).
 import * as THREE from 'three';
-import { U, GLSL_COMMON } from './uw.js?v=2';
+import { U, GLSL_COMMON } from './uw.js?v=3';
 
 // ---------- god rays: long soft additive quads hanging from the surface, slanted along the sun
 export function makeRays(n = 36) {

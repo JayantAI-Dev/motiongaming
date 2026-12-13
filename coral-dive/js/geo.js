@@ -1,7 +1,7 @@
 // Geometry helpers and the procedural reef pieces (rocks, corals, sponges, fans, grass).
 // Every piece carries: color (rgb), aSway (0 at the base .. 1 at loose tips), aGlow (fluorescent tips).
 import * as THREE from 'three';
-import { rng, vnoise, fbm } from './noise.js?v=2';
+import { rng, vnoise, fbm } from './noise.js?v=3';
 
 const ATTRS = { position: 3, normal: 3, uv: 2, color: 3, aSway: 1, aGlow: 1 };
 
