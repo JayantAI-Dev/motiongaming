@@ -2,15 +2,15 @@
 // Pearls score, air bubbles refill, ghost nets tangle you until you swim free, currents carry you,
 // and holding a creature in the circle takes its photo for your Reef log.
 import * as THREE from 'three';
-import { makeWorld } from './scene.js?v=3';
-import { pathX, pathY, floorH, zoneAt, zoneW } from './world.js?v=3';
-import { makeItems } from './items.js?v=3';
-import { makeTilt, makeTouch, makeKeys, makeSwing } from './input.js?v=3';
-import { createCamera, loadTracker } from './camera.js?v=3';
-import { audio } from './audio.js?v=3';
-import { makeArms } from './arms.js?v=3';
-import * as net from './net.js?v=3';
-import { LEVELS, loadStory, saveStory, totalStars, unlocked, missionState } from './story.js?v=3';
+import { makeWorld } from './scene.js?v=4';
+import { pathX, pathY, floorH, zoneAt, zoneW } from './world.js?v=4';
+import { makeItems } from './items.js?v=4';
+import { makeTilt, makeTouch, makeKeys, makeSwing } from './input.js?v=4';
+import { createCamera, loadTracker } from './camera.js?v=4';
+import { audio } from './audio.js?v=4';
+import { makeArms } from './arms.js?v=4';
+import * as net from './net.js?v=4';
+import { LEVELS, loadStory, saveStory, totalStars, unlocked, missionState } from './story.js?v=4';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -49,6 +49,9 @@ function main() {
   // your own arms and gloved hands in front of the camera
   if (!cam.parent) W.scene.add(cam);
   const arms = makeArms(cam, W.env); window.__cdArms = arms;
+  // little bubbles off the gloves: they start moving with you and fall behind as the water slows them
+  const _bv = new THREE.Vector3(), _bf = new THREE.Vector3();
+  arms.onBubble = (p, s) => { cam.getWorldDirection(_bf); _bv.copy(_bf).multiplyScalar((G.speed || 1) * 0.9); W.bubbles.userData.spawn(_bf.multiplyScalar(0.08).add(p), 2 + (Math.random() < 0.5 ? 1 : 0), 0.07, { size: 0.75, rise: 0.4, life: 0.5, vel: _bv }) };
 
   // ---------- state
   const P = { pos: new THREE.Vector3(0, -10, -5), d: 5, ox: 0, oy: 0, vx: 0, vy: 0, v: 1, air: 100, score: 0, pearls: 0, combo: 0, comboT: 0, photos: [], nets: 0, stuck: 0, net: null, hitT: 0, strokeA: 0, lastStroke: -9, bumpT: 0 };

@@ -5,11 +5,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { U, makeBackground, makeEnv } from './uw.js?v=3';
-import { Reef, makeMaterials, makeProtos, pathX, pathY, floorH, zoneW, zoneAt, CHUNK } from './world.js?v=3';
-import { School, makeWhale, makeManta, makeTurtle, makeJelly, makeJellyMat } from './creatures.js?v=3';
-import { makeRays, makeSurface, makeSnow, makeBubbles, LensShader } from './fx.js?v=3';
-import { rng, lerp, clamp } from './noise.js?v=3';
+import { U, makeBackground, makeEnv } from './uw.js?v=4';
+import { Reef, makeMaterials, makeProtos, pathX, pathY, floorH, zoneW, zoneAt, CHUNK } from './world.js?v=4';
+import { School, makeWhale, makeManta, makeTurtle, makeJelly, makeJellyMat } from './creatures.js?v=4';
+import { makeRays, makeSurface, makeSnow, makeBubbles, LensShader } from './fx.js?v=4';
+import { rng, lerp, clamp } from './noise.js?v=4';
 
 export function makeWorld(container, Q) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
