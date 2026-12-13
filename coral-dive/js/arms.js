@@ -1,7 +1,7 @@
 // First-person diver arms: black neoprene wetsuit sleeves, 3 mm gloves and a dive computer on the
 // left wrist. They hang off the camera and swim a breaststroke each time you stroke.
 import * as THREE from 'three';
-import { underwater } from './uw.js?v=3';
+import { underwater } from './uw.js?v=4';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sm = t => t * t * (3 - 2 * t);
@@ -128,23 +128,31 @@ export function makeArms(camera, env) {
   A.forEach(a => root.add(a.g));
   root.visible = false;
 
-  // breaststroke keyframes for the right hand in camera space: [x, y, z, palm roll, finger curl, wrist pitch]
+  // breaststroke keyframes for the right hand in camera space: [phase, x, y, z, palm roll, finger curl, wrist pitch]
+  // glide -> sweep out -> pull down -> tuck under the chin -> (back to glide). Played as a smooth closed curve.
   const K = [
     [0.0, 0.04, -0.2, -0.58, 0.25, 0.05, -0.1],
-    [0.28, 0.34, -0.2, -0.5, 1.05, 0.08, -0.05],
-    [0.52, 0.30, -0.37, -0.3, 0.35, 0.35, 0.25],
-    [0.74, 0.07, -0.33, -0.32, -0.55, 0.3, 0.3],
-    [1.0, 0.04, -0.2, -0.58, 0.25, 0.05, -0.1],
+    [0.3, 0.27, -0.2, -0.51, 0.95, 0.1, -0.05],
+    [0.55, 0.24, -0.32, -0.38, 0.4, 0.3, 0.2],
+    [0.78, 0.06, -0.31, -0.36, -0.45, 0.25, 0.25],
   ];
+  const NK = K.length;
   function key(p) {
-    for (let i = 0; i < K.length - 1; i++) if (p <= K[i + 1][0]) {
-      const a = K[i], b = K[i + 1], t = sm((p - a[0]) / (b[0] - a[0]));
-      return a.slice(1).map((v, j) => v + (b[j + 1] - v) * t);
-    }
-    return K[0].slice(1);
+    p = ((p % 1) + 1) % 1;
+    let i = NK - 1; for (let j = 0; j < NK; j++) if (p >= K[j][0]) i = j;
+    const a0 = K[(i - 1 + NK) % NK], a = K[i], b = K[(i + 1) % NK], b1 = K[(i + 2) % NK];
+    const pa = a[0], pb = i === NK - 1 ? 1 : b[0];
+    const t = (p - pa) / (pb - pa), t2 = t * t, t3 = t2 * t;
+    // Catmull-Rom: passes through every pose with no stops in between
+    const out = [];
+    for (let j = 1; j < 7; j++) out.push(0.5 * (2 * a[j] + (-a0[j] + b[j]) * t + (2 * a0[j] - 5 * a[j] + 4 * b[j] - b1[j]) * t2 + (-a0[j] + 3 * a[j] - 3 * b[j] + b1[j]) * t3));
+    return out;
   }
 
-  const st = { p: 1, on: false, speed: 1 / 0.95, t: 0, bank: 0, pitch: 0 };
+  // cycle: a stroke starts one if the arms are gliding, or queues the next one if they are mid-stroke,
+  // so holding the swim key gives a steady, unbroken rhythm
+  const st = { p: 0, run: false, queued: false, dur: 1.25, t: 0, bank: 0, pitch: 0, pose: null, bubT: 0 };
+  const wp = new THREE.Vector3();
   const S = new THREE.Vector3(), H = new THREE.Vector3(), E = new THREE.Vector3(), d = new THREE.Vector3(), pole = new THREE.Vector3(), tmp = new THREE.Vector3();
   const Y = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   const L1 = 0.31, L2 = 0.29;
@@ -156,19 +164,31 @@ export function makeArms(camera, env) {
 
   return {
     root,
-    stroke() { if (st.p > 0.62 || st.p >= 1) st.p = 0 },
+    onBubble: null,
+    stroke() { if (!st.run) { st.run = true; st.p = 0 } else if (st.p > 0.3) st.queued = true },
     set visible(v) { root.visible = v },
     get visible() { return root.visible },
     update(dt, bank = 0, pitch = 0, air = 100, depth = 0) {
       st.t += dt;
-      if (st.p < 1) st.p = Math.min(1, st.p + dt * st.speed);
-      if (this.freeze != null) st.p = this.freeze;
+      if (st.run) {
+        st.p += dt / st.dur;
+        if (st.p >= 1) { if (st.queued) { st.p -= 1; st.queued = false } else { st.p = 0; st.run = false } }
+      }
+      if (this.freeze != null) { st.p = this.freeze; st.run = true }
       st.bank += (bank - st.bank) * Math.min(1, dt * 5); st.pitch += (pitch - st.pitch) * Math.min(1, dt * 5);
       const asp = camera.aspect, kx = clamp(asp / 1.6, 0.62, 1), ky = 1;
       // narrow portrait screens: hold the arms a little further out so they don't fill the view
       const far = clamp((1.1 - asp) / 0.6, 0, 1); root.position.set(0, -0.03 * far, -0.16 * far);
-      const k = key(st.p);
-      const idle = st.p >= 1 ? 1 : 0;
+      // the hands lag the pose a little, as if moving through water
+      const tgt = key(st.run ? st.p : 0);
+      if (!st.pose || this.freeze != null) st.pose = tgt.slice();
+      const f = 1 - Math.exp(-dt * 9);
+      for (let j = 0; j < 6; j++) st.pose[j] += (tgt[j] - st.pose[j]) * f;
+      const k = st.pose;
+      const idle = st.run ? 0 : 1;
+      // small bubbles shed from the gloves while they push water
+      const push = st.run && st.p > 0.12 && st.p < 0.72;
+      st.bubT -= dt;
       for (const a of A) {
         const s = a.s;
         const sway = Math.sin(st.t * 1.3 + (s > 0 ? 0 : 1.7)) * 0.012 * (0.4 + idle);
@@ -192,7 +212,9 @@ export function makeArms(camera, env) {
         a.hand.position.copy(H); a.hand.quaternion.copy(q);
         const curl = clamp(k[4] + Math.sin(st.t * 0.9 + s) * 0.04, 0, 1);
         a.fingers.forEach(f => { f.base.rotation.x = -curl * (0.35 + f.i * 0.06) - 0.05; f.mid.rotation.x = -curl * 0.55 - 0.08 });
+        if (push && st.bubT <= 0 && this.onBubble && root.visible) { a.hand.getWorldPosition(wp); this.onBubble(wp, s) }
       }
+      if (push && st.bubT <= 0) st.bubT = 0.06;
       if (root.visible) drawScreen(air, depth);
     },
   };

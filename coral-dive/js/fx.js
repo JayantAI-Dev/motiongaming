@@ -1,7 +1,7 @@
 // Light shafts from the surface, the rippling surface seen from below, drifting marine snow,
 // bubbles, and a final lens pass (soft vignette, slight edge blur and colour fringing).
 import * as THREE from 'three';
-import { U, GLSL_COMMON } from './uw.js?v=3';
+import { U, GLSL_COMMON } from './uw.js?v=4';
 
 // ---------- god rays: long soft additive quads hanging from the surface, slanted along the sun
 export function makeRays(n = 36) {
@@ -123,18 +123,21 @@ export function makeBubbles(n = 300) {
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 7;
   const vel = new Float32Array(n * 3); let next = 0;
   pts.userData = {
-    spawn(pos, k = 8, spread = 0.3) {
+    // o (optional): { size, rise, life } scales; tiny = small fizz bubbles that rise slowly
+    spawn(pos, k = 8, spread = 0.3, o = null) {
+      const S = o ? o.size || 1 : 1, Ri = o ? o.rise || 1 : 1, L = o ? o.life || 1 : 1;
       for (let j = 0; j < k; j++) {
         const i = next; next = (next + 1) % n;
         p[i * 3] = pos.x + (Math.random() - 0.5) * spread; p[i * 3 + 1] = pos.y + (Math.random() - 0.5) * spread; p[i * 3 + 2] = pos.z + (Math.random() - 0.5) * spread;
-        vel[i * 3] = (Math.random() - 0.5) * 0.3; vel[i * 3 + 1] = 0.8 + Math.random() * 0.8; vel[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
-        life[i] = 2.5 + Math.random() * 2; sz[i] = 0.03 + Math.random() * 0.07;
+        const cv = o && o.vel; vel[i * 3] = (Math.random() - 0.5) * 0.3 * Ri + (cv ? cv.x : 0); vel[i * 3 + 1] = (0.8 + Math.random() * 0.8) * Ri + (cv ? cv.y : 0); vel[i * 3 + 2] = (Math.random() - 0.5) * 0.3 * Ri + (cv ? cv.z : 0);
+        life[i] = (2.5 + Math.random() * 2) * L; sz[i] = (0.03 + Math.random() * 0.07) * S;
       }
     },
     update(dt, t) {
       for (let i = 0; i < n; i++) {
         if (life[i] <= 0) continue;
         life[i] -= dt;
+        const dr = Math.exp(-dt * 1.2); vel[i * 3] *= dr; vel[i * 3 + 2] *= dr;
         p[i * 3] += (vel[i * 3] + Math.sin(t * 6 + i) * 0.15) * dt; p[i * 3 + 1] += vel[i * 3 + 1] * dt; p[i * 3 + 2] += (vel[i * 3 + 2] + Math.cos(t * 5 + i) * 0.15) * dt;
         if (p[i * 3 + 1] > U.uSurfaceY.value) life[i] = 0;
       }
