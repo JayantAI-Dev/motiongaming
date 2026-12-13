@@ -13,6 +13,7 @@ Browser games you play with your phone as a motion controller. One device is the
 | [`masala-karts/`](masala-karts/) | **Masala Karts**: kart racing on the big screen with each phone as a steering wheel. Tilt (or steer with your hands on a webcam), hold to drift, grab gems for items. Three tracks, 8 karts, up to 4 phones split screen plus 2 webcam drivers, or play on one phone | 1–6 |
 | [`coral-dive/`](coral-dive/) | **Coral Dive**: swim an endless glowing reef. Sweep your arms in front of a webcam (or tilt your phone, or use keys) to swim, photograph whales, mantas and turtles, follow the pearls and grab air bubbles before your air runs out | 1 |
 | [`himalayan-snowboard/`](himalayan-snowboard/) | **Himalayan Snowboard**: carve down a Himalayan mountain at sunrise: 12 star-rated runs on a road map, or an endless run with the avalanche behind you. Lean your body in front of a webcam, tilt your phone, use the phone as a controller for a big screen, or the keys. Kickers, spins and grabs, flag gates, yaks | 1 |
+| [`iron-temple/`](iron-temple/) | **Iron Temple**: a realistic 3D gym. Twelve sessions with Coach Bala (chest day, back day, shoulders, biceps, triceps, legs, treadmill intervals, Test Day), real sets, reps, weights and rest. Do the reps for real in front of a webcam, with the phone in your hand, or by holding a key. Open gym mode to train anything | 1 |
 | [`lantern-run/`](lantern-run/) | **Lantern Run**: carry a candle through a windy 3D cave; your phone is the candle, and any jolt can blow it out | 1–2 |
 
 ## Adding a game
