@@ -1,9 +1,9 @@
 // The reef: an endless winding route along -z through zones (coral garden, kelp forest, the drop-off
 // where whales pass, a glowing night reef). Built in chunks of terrain with instanced corals and rocks.
 import * as THREE from 'three';
-import { underwater, U } from './uw.js?v=2';
-import { fbm, vnoise, rng, smooth, clamp } from './noise.js?v=2';
-import * as G from './geo.js?v=2';
+import { underwater, U } from './uw.js?v=3';
+import { fbm, vnoise, rng, smooth, clamp } from './noise.js?v=3';
+import * as G from './geo.js?v=3';
 
 export const CHUNK = 60;
 // zone schedule along the route (distance = -z). Each zone is ZONE metres long.

@@ -16,6 +16,10 @@ Ten dives for Captain Anu's reef survey boat, on a road map from the Coral Garde
 
 On a phone, the **Tilt on/off** button at the top switches between tilt steering and thumb steering during a dive. The phone controller has the same switch.
 
+## First-person diver
+
+You see your own arms in a black wetsuit, with 3 mm gloves and a dive computer on your left wrist that shows your air. Every stroke swims a breaststroke with both hands.
+
 ## Ways to play
 
 | Where | How |

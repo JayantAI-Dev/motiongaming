@@ -1,8 +1,8 @@
 // Sea life: fish schools (instanced, swimming in the vertex shader), a humpback whale, manta rays,
 // sea turtles and jellyfish. All shaded with the shared underwater look.
 import * as THREE from 'three';
-import { underwater, U, GLSL_COMMON, GLSL_FOG } from './uw.js?v=2';
-import { rng, clamp, lerp } from './noise.js?v=2';
+import { underwater, U, GLSL_COMMON, GLSL_FOG } from './uw.js?v=3';
+import { rng, clamp, lerp } from './noise.js?v=3';
 
 // smooth normals for a non-indexed mesh: average face normals of vertices that share a position (and fin flag)
 export function smoothNormals(g) {

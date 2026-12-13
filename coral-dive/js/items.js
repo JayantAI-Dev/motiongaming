@@ -1,9 +1,9 @@
 // Things to swim through: glowing pearls, air bubble pockets (above vents), ghost nets to cut free,
 // and warm currents that carry you. Laid out ahead of the diver in 40 m blocks.
 import * as THREE from 'three';
-import { underwater, U, GLSL_COMMON } from './uw.js?v=2';
-import { pathX, pathY, floorH, zoneW, zoneAt } from './world.js?v=2';
-import { rng, clamp } from './noise.js?v=2';
+import { underwater, U, GLSL_COMMON } from './uw.js?v=3';
+import { pathX, pathY, floorH, zoneW, zoneAt } from './world.js?v=3';
+import { rng, clamp } from './noise.js?v=3';
 
 const BLOCK = 40;
 

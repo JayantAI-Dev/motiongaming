@@ -2,14 +2,15 @@
 // Pearls score, air bubbles refill, ghost nets tangle you until you swim free, currents carry you,
 // and holding a creature in the circle takes its photo for your Reef log.
 import * as THREE from 'three';
-import { makeWorld } from './scene.js?v=2';
-import { pathX, pathY, floorH, zoneAt, zoneW } from './world.js?v=2';
-import { makeItems } from './items.js?v=2';
-import { makeTilt, makeTouch, makeKeys, makeSwing } from './input.js?v=2';
-import { createCamera, loadTracker } from './camera.js?v=2';
-import { audio } from './audio.js?v=2';
-import * as net from './net.js?v=2';
-import { LEVELS, loadStory, saveStory, totalStars, unlocked, missionState } from './story.js?v=2';
+import { makeWorld } from './scene.js?v=3';
+import { pathX, pathY, floorH, zoneAt, zoneW } from './world.js?v=3';
+import { makeItems } from './items.js?v=3';
+import { makeTilt, makeTouch, makeKeys, makeSwing } from './input.js?v=3';
+import { createCamera, loadTracker } from './camera.js?v=3';
+import { audio } from './audio.js?v=3';
+import { makeArms } from './arms.js?v=3';
+import * as net from './net.js?v=3';
+import { LEVELS, loadStory, saveStory, totalStars, unlocked, missionState } from './story.js?v=3';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -45,6 +46,9 @@ function main() {
   const cam = W.camera;
   const keys = makeKeys(), tilt = makeTilt(), touch = makeTouch($('view'), e => e.clientX < innerWidth * 0.5);
   let webcam = null;
+  // your own arms and gloved hands in front of the camera
+  if (!cam.parent) W.scene.add(cam);
+  const arms = makeArms(cam, W.env); window.__cdArms = arms;
 
   // ---------- state
   const P = { pos: new THREE.Vector3(0, -10, -5), d: 5, ox: 0, oy: 0, vx: 0, vy: 0, v: 1, air: 100, score: 0, pearls: 0, combo: 0, comboT: 0, photos: [], nets: 0, stuck: 0, net: null, hitT: 0, strokeA: 0, lastStroke: -9, bumpT: 0 };
@@ -56,7 +60,7 @@ function main() {
   const remote = { b: 0, p: 0, t: 0 };
   let room = null;
   const botIn = { on: false, bank: 0, pitch: 0 };
-  window.__cd = { W, P, G, items, story: i => { G.mode = 'story'; G.lvl = i; launch() }, free: () => { G.mode = 'free'; launch() }, stroke: s => stroke(s), launch: () => launch(), end: w => end(w), botIn,
+  window.__cd = { W, P, G, items, tilt, story: i => { G.mode = 'story'; G.lvl = i; launch() }, free: () => { G.mode = 'free'; launch() }, stroke: s => stroke(s), launch: () => launch(), end: w => end(w), botIn,
     // test hook: run the game without drawing; bot(P, items) may set botIn and return true to stroke
     sim(n, dt = 1 / 30, bot = null) { for (let i = 0; i < n && G.phase === 'play'; i++) { G.t += dt; if (bot && bot(P, items, G)) stroke(0.7); play(dt, G.t); W.update(dt, G.t, P); items.update(dt, G.t, P.pos) } return { phase: G.phase, done: G.done, stars: G.stars, d: P.d, air: P.air, score: P.score, pearls: P.pearls, photos: P.photos.length, nets: P.nets, stuck: P.stuck } } };
 
@@ -71,7 +75,7 @@ function main() {
   function stroke(s = 0.6) {
     if (G.phase !== 'play') return;
     s = clamp(s, 0.1, 1);
-    P.strokeA = 1; P.lastStroke = G.t;
+    P.strokeA = 1; P.lastStroke = G.t; arms.stroke();
     if (P.stuck > 0) {
       P.stuck--; audio.net(); buzz(false);
       if (P.net) P.net.m.rotation.z += (Math.random() - 0.5) * 0.3;
@@ -114,6 +118,19 @@ function main() {
     else if (G.src === 'remote') s = performance.now() - remote.t < 1500 ? { bank: remote.b, pitch: remote.p } : s;
     else if (G.src === 'cam' && webcam) { s = webcam.read(); const k = keys.read(dt, true); if (k.bank || k.pitch) s = k }
     return s;
+  }
+
+  // ---------- on-screen stick (phones): shows where your thumb steers, and what the tilt is doing
+  const stick = $('stick'), knob = stick.querySelector('i');
+  function stickUpdate() {
+    const on = G.phase === 'play' && (G.src === 'tilt' || G.src === 'thumb');
+    stick.classList.toggle('hide', !on); if (!on) return;
+    const R = Math.min(innerWidth, innerHeight) * 0.18;
+    if (touch.active()) { stick.style.left = touch.st.x0 + 'px'; stick.style.top = touch.st.y0 + 'px'; stick.classList.add('live') }
+    else { stick.style.left = ''; stick.style.top = ''; stick.classList.remove('live') }
+    const st = G.steer || { bank: 0, pitch: 0 };
+    knob.style.transform = `translate(${(st.bank * R * 0.8).toFixed(1)}px,${(-st.pitch * R * 0.8).toFixed(1)}px)`;
+    stick.classList.toggle('tilt', G.src === 'tilt' && tilt.live() && !touch.active());
   }
 
   // ---------- photos
@@ -207,6 +224,7 @@ function main() {
   function launch() {
     audio.init();
     resetRun();
+    if (G.src === 'tilt') tilt.recenter();
     ['menu', 'ready', 'over', 'paused', 'lobby', 'sheet', 'map', 'brief'].forEach(id => show(id, false));
     show('hud', true); show('swimBtn', G.src === 'tilt' || G.src === 'thumb');
     show('tiltB', G.src === 'tilt' || G.src === 'thumb'); $('tiltB').classList.toggle('off', G.src !== 'tilt'); $('tiltL').textContent = G.src === 'tilt' ? 'Tilt on' : 'Tilt off';
@@ -427,8 +445,11 @@ function main() {
     items.vents(W.bubbles, dt);
     // nets fading after being cut
     for (const n of items.N) if (n.fade) { n.fade -= dt * 0.7; n.m.scale.setScalar(Math.max(0.01, n.fade)); n.m.position.y += dt * 0.6; if (n.fade <= 0) { n.fade = 0; n.on = false; n.m.visible = false } }
+    arms.visible = G.phase === 'play';
+    if (G.phase === 'play') { const st = G.steer || { bank: 0, pitch: 0 }; arms.update(dt, st.bank, st.pitch, P.air, Math.max(0, -P.pos.y)) }
     W.render();
     if (G.wantShot) { takeShot(G.wantShot); G.wantShot = null }
+    stickUpdate();
     huds(dt);
     // drop resolution if the frame rate is low for a while
     fpsT += dt; fpsN++;
@@ -443,7 +464,7 @@ function main() {
   }
 
   function play(dt, t) {
-    const s = steer(dt);
+    const s = steer(dt); G.steer = s;
     // hold to keep swimming (keys: hold Space; phone: hold the Swim button)
     if ((keys.keys.has('Space') && G.src !== 'remote') || G.hold) { G.hold = G.hold ? G.hold + dt : 0; if (t - P.lastStroke > 0.6) stroke(0.5) }
     const d = P.d, z = -d;
@@ -454,11 +475,11 @@ function main() {
     else P.v += (1.0 - P.v) * (1 - Math.exp(-dt * 0.5));
     const v = P.stuck > 0 ? 0 : P.v + cur * 5;
     // steering: rate control, with soft walls around the route
-    P.vx += (s.bank * 5.2 - P.vx) * (1 - Math.exp(-dt * 3.2));
-    P.vy += (s.pitch * 3.6 - P.vy) * (1 - Math.exp(-dt * 3.2));
+    P.vx += (s.bank * 7 - P.vx) * (1 - Math.exp(-dt * 3.2));
+    P.vy += (s.pitch * 4.8 - P.vy) * (1 - Math.exp(-dt * 3.2));
     if (P.stuck > 0) { P.vx *= 0.2; P.vy *= 0.2 }
     P.ox += P.vx * dt; P.oy += P.vy * dt;
-    if (Math.abs(P.ox) > 15) P.ox -= Math.sign(P.ox) * (Math.abs(P.ox) - 15) * Math.min(1, dt * 3);
+    if (Math.abs(P.ox) > 20) P.ox -= Math.sign(P.ox) * (Math.abs(P.ox) - 20) * Math.min(1, dt * 3);
     P.d += v * dt;
     const nz = -P.d;
     let x = pathX(nz) + P.ox, y = pathY(nz) + P.oy;

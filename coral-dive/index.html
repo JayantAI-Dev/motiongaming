@@ -154,6 +154,13 @@ body.touch .onlyDesk{display:none}
 #tiltB:not(.off) #tiltSlash{display:none}
 @media (max-width:520px),(max-height:460px){#mis{top:64px;font-size:11.5px}}
 
+#stick{position:absolute;left:calc(max(22px,env(safe-area-inset-left)) + 70px);top:calc(100% - max(110px,env(safe-area-inset-bottom) + 110px) - 110px);width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(190,240,250,.35);background:radial-gradient(circle,rgba(127,230,255,.08),rgba(127,230,255,.02));pointer-events:none;transition:opacity .2s}
+#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(127,230,255,.45);border:2px solid rgba(220,250,255,.7);box-shadow:0 0 14px rgba(127,230,255,.4)}
+#stick span{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:6px;font-size:11.5px;letter-spacing:.08em;color:rgba(230,250,255,.7);white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+#stick.live{border-color:rgba(127,230,255,.8);background:rgba(127,230,255,.1)}
+#stick.live span,#stick.tilt span{display:none}
+#stick.tilt{opacity:.75}
+@media (max-height:460px){#stick{top:calc(100% - 190px);width:100px;height:100px;margin:-50px 0 0 -50px}}
 /* overlays */
 #ready,#over,#paused,#sheet{position:fixed;inset:0;z-index:14;display:grid;place-items:center;text-align:center;overflow:auto;touch-action:pan-y;background:radial-gradient(ellipse at center,rgba(2,14,22,.55),rgba(2,10,16,.88));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:16px}
 .card{max-width:600px;padding:24px 22px;background:rgba(4,20,30,.8);border:1px solid rgba(255,255,255,.12);border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
@@ -244,6 +251,7 @@ body.touch .onlyDesk{display:none}
   <div class="bl"><div class="ml"><span>Air</span><span id="airTxt">100%</span></div><div class="meter" id="airM"><i id="airBar" style="width:100%"></i></div>
     <div class="ml" style="margin-top:9px"><span>Speed</span><span id="spdTxt"></span></div><div class="meter" id="speedM"><i id="spdBar" style="width:10%"></i></div></div>
   <div id="mis" class="hide"></div>
+  <div id="stick" class="hide"><i></i><span>Drag to steer</span></div>
   <div id="frame"></div>
   <div id="reticle"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3"/><circle id="retArc" cx="60" cy="60" r="52" fill="none" stroke="#7fe6ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 60 60)"/><path d="M20 38V20h18M82 20h18v18M100 82v18H82M38 100H20V82" fill="none" stroke="#fff" stroke-width="3"/></svg><span id="retT"></span></div>
   <div id="zone"><small id="zoneK">Entering</small><b class="serif" id="zoneT"></b></div>
@@ -309,6 +317,6 @@ body.touch .onlyDesk{display:none}
   <div id="padBtns"><button class="big" id="padGo">Dive</button><button class="ghost" id="padTilt">Tilt: on</button><button class="ghost" id="padCal">Recenter</button></div>
 </div>
 
-<script type="module" src="js/main.js?v=2"></script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>
