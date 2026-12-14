@@ -8,7 +8,7 @@
 
 - **Run on this phone**: hold the phone at your chest with both hands, screen facing you, and jog on the spot.
 - **Big screen + phone** (`#screen`): the laptop or TV shows the game and a 4-letter code; the phone joins with the code (`#join-CODE`) and becomes the controller and step counter.
-- **Keyboard** (desktop): arrows or WASD, Space to jump. The runner jogs by itself; steps are only counted with a phone.
+- **🎮 Normal mode** (desktop and phone, "Play with: Normal"): a classic runner. The runner runs by itself; arrows/WASD/Space on a computer, swipes on a phone. Steps are not counted. Also the fallback when the camera can't start.
 - **Walk mode**: a plain step counter with the screen kept on.
 
 ## Story: My Legs Are the Bus
@@ -65,14 +65,14 @@ The phone first tries a direct WebRTC link (PeerJS). If that doesn't open within
 
 ## Camera mode (computers)
 
-On a computer, "Play with: 📷 Camera" (the default) turns the webcam into the controller. On a phone the chips are 📷 Camera (default, phone stood upright about 2 m away; `b11-ctl-m`) and 📱 Hold phone (motion sensors). In Big screen mode the joined phone can tap "Use this phone's camera" to watch you instead of being held, sending steps, lanes, hops and arm poses to the screen. The preview is a tall 3:4 box with a body outline and Head/Hips/Knees checks. MediaPipe Pose Landmarker (lite model, vendored in `vendor/mediapipe/`, Apache 2.0) runs on the device; the video never leaves it. Head and shoulders in view are enough (sitting close to a laptop works). `js/camera.js`:
-- run: only legs taking turns to rise (knees or ankles must be in view; arms and head movement never count); stop and the runner stops (no auto-jog in camera mode)
+On a computer, "Play with: 📷 Camera" (the default) turns the webcam into the controller. On a phone the chips are 📷 Camera (default, phone stood upright about 1 to 1.5 m away; `b11-ctl-m`), 📱 Hold phone (motion sensors) and 🎮 Normal. In Big screen mode the joined phone can tap "Use this phone's camera" to watch you instead of being held, sending steps, lanes, hops and arm poses to the screen. The preview is a tall 3:4 box with a body outline and Shoulders/Hips/Knees checks. MediaPipe Pose Landmarker (lite model, vendored in `vendor/mediapipe/`, Apache 2.0) runs on the device in a background thread (`js/pose-worker.js`, GPU then CPU; `?main=1` forces the old on-page path), reading the newest camera frame at about 480 px so the game never waits for it. Waist up is enough; knees in view track best. `js/camera.js`:
+- run: only the legs: knees or ankles taking turns to rise, or, waist up, the whole body bouncing with each step (hips and shoulders rising together; arm waving or leaning never counts). Two steps start the runner; stop and it stops within about half a second (no auto-jog in camera mode)
 - lanes: lean left or right (shoulder tilt plus sideways shift), one lane per lean; the centre slowly follows where you are
 - with only head and shoulders in view, the bob of jogging on the spot counts the steps
 - jump: shoulders pop up (hop); duck: shoulders drop, and the runner tucks into a forward roll
 - the runner leans as you lean
 - arms: raise a hand and the runner raises the same hand
-Points MediaPipe guesses outside the picture are ignored. Arrow keys still work; no camera falls back to the keyboard.
+Points MediaPipe guesses outside the picture are ignored. Arrow keys still work; no camera falls back to Normal mode.
 
 Module imports carry `?v=N`; on each release bump it in index.html (also `window.LDE_V`), every import, and `version.json`. A page that finds a newer `version.json` (on load, or when its tab comes back into view) reloads itself, unless a run is in progress.
 
