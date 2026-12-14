@@ -1,15 +1,15 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=36';
-import { createRunner, OUTFITS } from './runner.js?v=36';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=36';
-import { createMotion, motionPossible } from './motion.js?v=36';
-import { createCamera, loadTracker } from './camera.js?v=36';
-import { shareCard } from './share.js?v=36';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=36';
-import { createAudio } from './audio.js?v=36';
-import * as net from './net.js?v=36';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=36';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=37';
+import { createRunner, OUTFITS } from './runner.js?v=37';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=37';
+import { createMotion, motionPossible } from './motion.js?v=37';
+import { createCamera, loadTracker } from './camera.js?v=37';
+import { shareCard } from './share.js?v=37';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=37';
+import { createAudio } from './audio.js?v=37';
+import * as net from './net.js?v=37';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=37';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -236,9 +236,10 @@ function startGame() {
   let ctl = localStorage.getItem(CTL_KEY) || 'cam';
   function ctlChips() {
     const box = $('ctlChips');
-    box.innerHTML = '<span class="lab" style="align-self:center;margin-right:2px">Play with</span>' + (isTouch ? [['cam', '📷 Camera'], ['hold', '📱 Hold phone']] : [['cam', '📷 Camera'], ['keys', '⌨️ Keyboard']]).map(([k, l]) => `<button class="chip${k === ctl ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
+    box.innerHTML = '<span class="lab" style="align-self:center;margin-right:2px">Play with</span>' + (isTouch ? [['cam', '📷 Camera'], ['hold', '📱 Hold phone'], ['keys', '🎮 Normal']] : [['cam', '📷 Camera'], ['keys', '🎮 Normal']]).map(([k, l]) => `<button class="chip${k === ctl ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
     box.querySelectorAll('.chip').forEach(b => b.onclick = () => { ctl = b.dataset.c; localStorage.setItem(CTL_KEY, ctl); ctlChips() });
-    $('keysSub').textContent = ctl === 'cam' ? 'Jog on the spot' : 'Keyboard';
+    $('keysSub').textContent = ctl === 'cam' ? 'Jog on the spot' : 'Normal: arrow keys';
+    $('soloSub').textContent = ctl === 'cam' ? 'Jog in front of the camera' : ctl === 'keys' ? 'Normal: swipe to play' : 'Run on this phone';
   }
   const sensorsLive = () => mode === 'solo' ? motion.live() : mode === 'screen' ? (remote && remoteLive) : mode === 'cam' ? cam.live() : false;
   function cadence() {
@@ -313,7 +314,7 @@ function startGame() {
   // which input to use for a run started from the menu
   async function pickInput() {
     if (mode !== 'screen') {
-      mode = isTouch ? (ctl === 'cam' ? 'cam' : 'solo') : ctl === 'cam' ? 'cam' : 'keys';
+      mode = ctl === 'cam' ? 'cam' : ctl === 'keys' ? 'keys' : isTouch ? 'solo' : 'keys'; // Normal mode = 'keys': the runner runs by itself
       if (mode === 'solo') await motion.start();
       if (mode === 'cam') {
         $('camLoad').classList.remove('hide');
@@ -321,11 +322,11 @@ function startGame() {
         const cancelled = new Promise(res => { $('camCancel').onclick = () => res('cancel') });
         try {
           const r = await Promise.race([cam.start(t => { $('camLoadT').textContent = t }), cancelled]);
-          if (r === 'cancel') { cam.stop(); mode = isTouch ? 'solo' : 'keys'; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 3000) }
+          if (r === 'cancel') { cam.stop(); mode = 'keys'; toast('🎮', 'Normal mode', isTouch ? 'The runner runs by itself. Swipe to switch lanes, jump and roll.' : 'The runner runs by itself. Arrow keys to steer, up to jump, down to roll.', false, 3000) }
         }
         catch (e) {
-          console.warn('[cam]', e); cam.stop(); mode = isTouch ? 'solo' : 'keys';
-          toast('📷', e && e.name === 'NotAllowedError' ? 'Camera blocked' : 'Camera didn\'t start', e && e.name === 'NotAllowedError' ? 'Allow the camera in the address bar, then try again. Playing with the keyboard now.' : (e && /timed out/.test(e.message) ? 'Body tracking took too long to load. ' : '') + 'Playing with the keyboard now. Reload to try the camera again.', false, 5200);
+          console.warn('[cam]', e); cam.stop(); mode = 'keys';
+          toast('📷', e && e.name === 'NotAllowedError' ? 'Camera blocked' : 'Camera didn\'t start', e && e.name === 'NotAllowedError' ? 'Allow the camera in the address bar, then try again. Playing in Normal mode now.' : (e && /timed out/.test(e.message) ? 'Body tracking took too long to load. ' : '') + 'Playing in Normal mode now. Reload to try the camera again.', false, 5200);
         }
         $('camLoad').classList.add('hide');
       }
@@ -498,9 +499,9 @@ function startGame() {
     state = 'count'; countT = mode === 'keys' ? 2.4 : 4.2; camWait = 0;
     $('calib').classList.remove('hide');
     $('calib').querySelector('h2').textContent = story ? story.title : 'Get ready';
-    $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'cam' ? (isTouch ? 'Stand the phone upright (portrait) against something, about 2 m away and facing you, so your whole body fits in the tall box.' : 'Stand back so your whole body, head to knees, fits in the tall box. The run starts when it can see your legs.') : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
+    $('calib').querySelector('p').textContent = mode === 'keys' ? (isTouch ? 'Normal mode: the runner runs by itself. Swipe left or right to switch lanes, up to jump, down to roll.' : 'Normal mode: the runner runs by itself. Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.') : mode === 'cam' ? (isTouch ? 'Stand the phone upright (portrait) against something about 1 to 1.5 m away. Waist up is enough; head to knees tracks best.' : 'Step back until you fit in the tall box from the shoulders down to your hips at least. Knees in view track best.') : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
     $('calib').querySelector('.gdemo').classList.toggle('hide', mode === 'keys');
-    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Stand back so your whole body is in view, then jog on the spot. Only your legs make the runner run</div><div><b>↔</b>Lean left or right to change lanes</div><div><b>⤒</b>Hop to jump, duck down to roll. Raise a hand and so does the runner</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
+    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Jog on the spot. Only your legs make the runner run: knee lifts, or your body bouncing with each step</div><div><b>↔</b>Lean left or right to change lanes</div><div><b>⤒</b>Hop to jump, duck down to roll. Raise a hand and so does the runner</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
     cam.preview.classList.toggle('show', mode === 'cam'); cam.preview.classList.add('camBig');
     if (remote) remote.emit('state', { s: 'count' });
     awake(true); A.startMusic(); A.setTempo(0);
@@ -727,7 +728,7 @@ function startGame() {
       if (story.race && R.bus) { h.gbus.style.display = 'block'; h.gbus.style.left = (clamp((R.bus.d + 11 - R.start) / story.target, 0, 1) * 100) + '%' } else h.gbus.style.display = 'none';
     }
   }
-  $('calSkip').onclick = () => { if (state !== 'count') return; cam.stop(); cam.preview.classList.remove('show'); mode = isTouch ? 'solo' : 'keys'; if (isTouch) motion.start(); $('calSkip').classList.add('hide'); countT = 1.2; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 2600) };
+  $('calSkip').onclick = () => { if (state !== 'count') return; cam.stop(); cam.preview.classList.remove('show'); mode = 'keys'; $('sense').classList.add('hide'); $('calSkip').classList.add('hide'); countT = 1.2; toast('🎮', 'Normal mode', isTouch ? 'The runner runs by itself. Swipe to switch lanes, jump and roll.' : 'The runner runs by itself. Arrow keys to steer, up to jump, down to roll.', false, 3000) };
   function frame() {
     requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 1 / 20); t += dt;
@@ -735,11 +736,11 @@ function startGame() {
     if (state === 'count') {
       countT -= dt;
       // with the camera, hold the count at 3 until it can see your legs
-      if (mode === 'cam' && !(cam.st.full && cam.st.legs) && countT < 3.2) { countT = 3.2; camWait += dt }
+      if (mode === 'cam' && !(cam.st.full && cam.st.body) && countT < 3.2) { countT = 3.2; camWait += dt }
       $('calSkip').classList.toggle('hide', !(mode === 'cam' && camWait > 4));
       const n = Math.ceil(countT - 0.2);
       $('count').textContent = n > 0 ? n : 'GO!';
-      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : (camWait > 4 && isMac && cam.st.view === 'head' ? 'Only your face in view? Turn off Center Stage: click the green camera icon in the Mac menu bar, then Center Stage.' : camWait > 8 && !isTouch ? 'Still no knees? Tilt the screen back or raise the laptop, or use your phone as the camera: Big screen, then join from the phone.' : 'Step back until your knees are in the tall box. Only your legs make the runner run.')) : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
+      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : cam.st.body ? 'Waist up works. Jog on the spot! Knees in view track best.' : (camWait > 4 && isMac && cam.st.view === 'head' ? 'Only your face in view? Turn off Center Stage: click the green camera icon in the Mac menu bar, then Center Stage.' : camWait > 8 && !isTouch ? 'Still no hips? Tilt the screen back or raise the laptop, or use your phone as the camera: Big screen, then join from the phone.' : 'Step back a little until your hips are in the tall box.')) : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
       if (countT <= 0) beginRun();
     }
     const running = state === 'run';
@@ -775,7 +776,7 @@ function startGame() {
       if (R.backT > 0 && R.crashT <= 0) { R.backT -= dt; target = 0; R.speed = 0; R.dist -= 4.2 * dt }
       // carried over / under something the runner got past by itself
       if (R.carry > 0) { const m = Math.min(R.carry, 3.2 * dt); R.carry -= m; R.dist += m }
-      R.speed += clamp(target - R.speed, -4.5 * dt, (R.speed < 3 ? 7 : 5) * dt);
+      R.speed += clamp(target - R.speed, -(mode === 'cam' ? 7 : 4.5) * dt, (R.speed < 3 ? 10 : 6.5) * dt); // quick to start, and quick to stop when you stop
       R.dist += R.speed * dt;
       // nudges
       // time spent pressed against something (frame-rate independent)
@@ -798,7 +799,7 @@ function startGame() {
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
       else if (R.breakT > 0 && !(mode === 'cam' && !cam.live())) nud = '';
-      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (!cam.st.legs ? (isMac && cam.st.view === 'head' ? 'Step back<small>Only your face is in view. On a Mac, turn off Center Stage: green camera icon in the menu bar.</small>' : 'Step back<small>I need to see your legs. Only your legs make the runner run.</small>') : 'Jog on the spot!<small>Lift your knees. The faster you step, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
+      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (!cam.st.body ? (isMac && cam.st.view === 'head' ? 'Step back<small>Only your face is in view. On a Mac, turn off Center Stage: green camera icon in the menu bar.</small>' : 'Step back a little<small>I need to see you from the waist up. Only your legs make the runner run.</small>') : 'Jog on the spot!<small>' + (cam.st.legs ? 'Lift your knees.' : 'Bounce with each step.') + ' The faster you step, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
       h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
