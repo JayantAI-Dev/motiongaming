@@ -1,16 +1,17 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=38';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=38';
-import { createRunner, OUTFITS } from './runner.js?v=38';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=38';
-import { createMotion, motionPossible } from './motion.js?v=38';
-import { createCamera, loadTracker } from './camera.js?v=38';
-import { shareCard } from './share.js?v=38';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=38';
-import { createAudio } from './audio.js?v=38';
-import * as net from './net.js?v=38';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=38';
+import * as WX from './weather.js?v=39';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=39';
+import { createRunner, OUTFITS } from './runner.js?v=39';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=39';
+import { createMotion, motionPossible } from './motion.js?v=39';
+import { createCamera, loadTracker } from './camera.js?v=39';
+import { shareCard } from './share.js?v=39';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=39';
+import { createAudio } from './audio.js?v=39';
+import { createDuo } from './duo.js?v=39';
+import * as net from './net.js?v=39';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=39';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -311,7 +312,7 @@ function startGame() {
   }
   chips($('durChips')); chips($('durChips2')); ctlChips();
   function showMenu() {
-    state = 'menu'; story = null; renderToday();
+    state = 'menu'; story = null; duoRun = false; renderToday(); $('bDuo').textContent = duo.open ? `👥 Room ${duo.code}${duo.paired ? ' · ' + (duo.friend ? duo.friend.name : '') : ''}` : '👥 Run with a friend';
     ['hud', 'over', 'pause', 'calib', 'chat', 'chapters'].forEach(i => $(i).classList.add('hide'));
     cam.preview.classList.remove('show');
     if (mode === 'screen' && remote) { $('lobby').classList.remove('hide'); $('menu').classList.add('hide') }
@@ -428,6 +429,109 @@ function startGame() {
     if (p === 'granted') refreshLive();
     else if (p !== 'denied' && skyPref.mode === 'live' && WX.locationAnswer() == null) $('skyAsk').classList.remove('hide');
   });
+  // ---------- run with a friend, from anywhere
+  const DUO_GOALS = [1000, 2000, 5000, 10000];
+  let duoGoal = +(localStorage.getItem('lde-duo-goal') || 2000), duoRun = false, duoTeamDone = false, ghost = null;
+  const who = () => ({ name: F.meta.name || 'Runner', hero: F.meta.hero || 'm', outfit: F.meta.outfit || '' });
+  const duo = createDuo({
+    paired: f => { toast('👥', `${f.name} joined!`, state === 'run' ? '' : 'Press Start together when you\'re both ready.', false, 2600); renderDuo(); makeGhost() },
+    left: () => { renderDuo(); if (ghost) ghost.root.visible = false; if (state !== 'menu') toast('👥', 'Your friend left the run', 'Keep going on your own, or wait for them to rejoin.', false, 3000) },
+    lost: () => { renderDuo(); toast('📶', 'Connection dropped', 'Reconnecting to your friend…', false, 2600) },
+    go: () => duoStart(false),
+    goal: () => renderDuo(),
+    team: m => { if (m.steps != null) duo.lastFSteps = m.steps; if (state === 'run' && duoRun && !duoTeamDone) { duoTeamDone = true; endRun('team') } },
+  });
+  // what the friend sees of me
+  const duoState = () => ({ s: state, run: state === 'run' && duoRun, steps: duoRun ? R.steps : 0, dist: duoRun ? runDist() : 0, x: +R.x.toFixed(2), y: +R.y.toFixed(2), air: R.air, duck: R.duckT > 0, speed: +R.speed.toFixed(2), fall: R.crashT > 0.3 ? R.fallDir : 0, keys: mode === 'keys' });
+  function makeGhost() {
+    const f = duo.friend; if (!f) return;
+    if (ghost && ghost.fem === (f.hero === 'f')) { ghost.setName(f.name); return }
+    if (ghost) scene.remove(ghost.root);
+    const r = createRunner(Q, { female: f.hero === 'f', cast: false });
+    r.setOutfit(OUTFITS.find(o => o.id === f.outfit && o.id !== F.meta.outfit) || OUTFITS.find(o => o.id !== (F.meta.outfit || OUTFITS[0].id)) || OUTFITS[1]);
+    // a name over their head, so you always know which runner is your friend
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const g = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false })); tag.scale.set(0.9, 0.225, 1); tag.position.y = 2.15; tag.renderOrder = 5; r.root.add(tag);
+    r.setName = n => { g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(12,40,70,.82)'; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 240, 48, 24) : g.rect(8, 8, 240, 48); g.fill(); g.fillStyle = '#9fd0ff'; g.font = '800 28px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n.slice(0, 14), 128, 33); tex.needsUpdate = true };
+    // see-through, so a friend just ahead never hides the road from you
+    r.root.traverse(o => { if (o.isMesh && o.material && o !== r.shield) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { m.transparent = true; m.opacity = Math.min(m.opacity, 0.6); m.depthWrite = false }) } });
+    r.setName(f.name); r.fem = f.hero === 'f'; r.root.visible = false; r.gx = 0; r.gz = 0; scene.add(r.root); ghost = r;
+  }
+  function renderDuo() {
+    const inRoom = duo.open || duo.connecting;
+    $('duoStart').classList.toggle('hide', inRoom); $('duoRoom').classList.toggle('hide', !inRoom);
+    const goals = id => { $(id).innerHTML = DUO_GOALS.map(g => `<button class="chip${g === (inRoom ? duo.goal : duoGoal) ? ' on' : ''}" data-g="${g}">${fmt(g)}</button>`).join(''); $(id).querySelectorAll('.chip').forEach(b => b.onclick = () => { duoGoal = +b.dataset.g; localStorage.setItem('lde-duo-goal', duoGoal); if (duo.open) duo.setGoal(duoGoal); renderDuo() }) };
+    goals('duoGoals'); goals('duoGoals2');
+    $('duoCodeT').textContent = duo.code || '····';
+    $('duoInvite').classList.toggle('hide', duo.role !== 'host');
+    $('duoMe').textContent = F.meta.name || 'You';
+    const f = duo.friend, here = duo.paired;
+    $('duoFriend').textContent = f ? f.name : duo.role === 'guest' ? 'Connecting…' : 'Waiting…';
+    $('duoFriendS').textContent = here ? 'ready' : duo.role === 'guest' ? 'joining the room' : 'share the code';
+    $('duoFriendBox').classList.toggle('on', here);
+    $('duoGoalT').textContent = `Team goal: ${fmt(duo.goal)} steps together`;
+    $('duoGoals2').classList.toggle('hide', duo.role !== 'host');
+    $('duoNote').textContent = mode === 'keys' || (ctl === 'keys') ? 'Normal mode doesn\'t count steps. Pick 📷 Camera or 📱 Hold phone on the home screen to add steps to the team goal.' : 'Each of you plays with your own camera or phone. Your steps also count toward your own daily goal.';
+    $('duoGo').disabled = !here;
+  }
+  function openDuo() { renderDuo(); $('duoOv').classList.remove('hide') }
+  $('bDuo').onclick = () => askName(openDuo);
+  $('duoClose').onclick = () => $('duoOv').classList.add('hide');
+  $('duoCreate').onclick = async () => {
+    $('duoCreate').disabled = true; $('duoCreate').textContent = 'Opening a room…';
+    try { await duo.create(who(), duoGoal, duoState); renderDuo() }
+    catch (e) { toast('📶', 'Couldn\'t open a room', 'Check your internet connection and try again.', false, 3200) }
+    $('duoCreate').disabled = false; $('duoCreate').textContent = 'Create a run and invite';
+  };
+  async function duoJoin(code) {
+    if (!/^[A-Z]{4}$/.test(code)) { toast('👥', 'Room codes have 4 letters'); return }
+    duo.role = 'guest'; duo.code = code; openDuo();
+    $('duoFriend').textContent = 'Connecting…';
+    try { await duo.join(code, who(), duoState); renderDuo() }
+    catch (e) { duo.leave(); renderDuo(); toast('👥', 'Couldn\'t find that run', e && e.code === 'no screen with that code' ? `No room called ${code}. Check the code with your friend.` : 'Check the code and your internet, then try again.', false, 3600) }
+  }
+  $('duoJoinB').onclick = () => duoJoin($('duoCode').value.trim().toUpperCase());
+  $('duoCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('duoJoinB').click() });
+  const inviteText = () => `Run with me in Leg Day Express! We need ${fmt(duo.goal)} steps together. Room ${duo.code}: ${duo.inviteLink()}`;
+  $('duoWa').onclick = async () => { const t = inviteText(); try { if (navigator.share && isTouch) { await navigator.share({ text: t, title: 'Leg Day Express' }); return } } catch (e) { return } window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener') };
+  $('duoCopy').onclick = async () => { try { await navigator.clipboard.writeText(duo.inviteLink()); toast('🔗', 'Link copied', 'Send it to your friend.', false, 1800) } catch (e) { prompt('Copy this link', duo.inviteLink()) } };
+  $('duoLeave').onclick = () => { duo.leave(); if (ghost) ghost.root.visible = false; renderDuo() };
+  $('duoGo').onclick = () => { if (!duo.paired) return; duo.go(); duoStart(true) };
+  async function duoStart() {
+    if (state === 'run' || state === 'count') return;
+    $('duoOv').classList.add('hide');
+    story = null; makeGhost();
+    await pickInput(); duoRun = true; duoTeamDone = false; startRun();
+  }
+  // an invite link opens straight into the friend's room
+  { const m = location.hash.match(/^#run-([a-z]{4})$/i); if (m) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => askName(() => duoJoin(m[1].toUpperCase())), 400) } }
+  // every frame: the friend's runner on my road, and the team goal
+  function duoTick(dt) {
+    const f = duo.live();
+    if (ghost) {
+      const show = !!(f && f.run && duoRun && (state === 'run' || state === 'count' || state === 'pause'));
+      ghost.root.visible = show;
+      if (show) {
+        ghost.gx += (f.x - ghost.gx) * Math.min(1, dt * 8);
+        const tz = -f.dist - (f.speed || 0) * (performance.now() - duo.fsT) / 1000; // where they are now, not 0.3 s ago
+        ghost.gz = Math.abs(ghost.gz - tz) > 20 ? tz : ghost.gz + (tz - ghost.gz) * Math.min(1, dt * 6);
+        ghost.root.position.set(ghost.gx, 0, ghost.gz);
+        ghost.pose({ speed: f.speed || 0, y: f.y || 0, air: !!f.air, duck: !!f.duck, dt, lean: 0, fall: f.fall ? 1 : 0, fallDir: f.fall || -1, roll: 0, tired: 0, stumble: 0 });
+      }
+    }
+    const bar = $('duoBar'), on = duoRun && (state === 'run' || state === 'count' || state === 'pause');
+    bar.classList.toggle('hide', !on);
+    if (!on) return;
+    const fs = f && f.run ? f.steps : (duo.lastFSteps || 0); if (f && f.run) duo.lastFSteps = f.steps;
+    const team = R.steps + fs, g = duo.goal || 2000;
+    $('duoTeamT').textContent = `👥 Team ${fmt(team)} / ${fmt(g)}`;
+    $('duoFillMe').style.width = Math.min(100, R.steps / g * 100) + '%'; $('duoFillF').style.width = Math.min(100 - Math.min(100, R.steps / g * 100), fs / g * 100) + '%';
+    const fn = duo.friend ? duo.friend.name : 'Friend';
+    $('duoMeT').textContent = `You ${fmt(R.steps)}`; $('duoFT').textContent = f ? `${fn} ${fmt(fs)}${f.keys ? ' (Normal mode)' : ''}` : `${fn}: reconnecting…`;
+    if (f && f.run) { const gap = f.dist - runDist(); $('duoGap').textContent = Math.abs(gap) < 3 ? 'side by side' : `${fn} ${Math.round(Math.abs(gap))} m ${gap > 0 ? 'ahead' : 'behind'}` } else $('duoGap').textContent = '';
+    if (state === 'run' && team >= g && !duoTeamDone) { duoTeamDone = true; duo.team(R.steps); endRun('team') }
+  }
   // the clock moves on: check the time of day again every few minutes while on the menu
   setInterval(() => { if (skyPref.mode === 'live' && state === 'menu') { const st = skyState(); if (!skyNow || st.time !== skyNow.time || st.wx !== skyNow.wx) applySky(st); if (skyLive && Date.now() - skyLive.t > 20 * 6e4) refreshLive() } }, 120000);
   $('howX').onclick = () => $('howOv').classList.add('hide');
@@ -532,7 +636,7 @@ function startGame() {
     if (finishArch) { obs.put(finishArch); finishArch = null }
     ['menu', 'lobby', 'over', 'pause', 'chat', 'chapters'].forEach(i => $(i).classList.add('hide'));
     $('hud').classList.remove('hide');
-    $('hearts').classList.toggle('hide', !!story || dur !== 0);
+    $('hearts').classList.toggle('hide', !!story || dur !== 0 || duoRun);
     $('goal').classList.toggle('hide', !story);
     $('sense').classList.toggle('hide', mode === 'keys');
     $('bNext').classList.add('hide');
@@ -599,17 +703,23 @@ function startGame() {
     } else {
       const best = F.meta.best || 0, isBest = score > best;
       if (isBest) F.meta.best = score;
-      $('overLab').textContent = why === 'time' ? 'Workout done' : why === 'crash' ? 'Out of hearts' : 'Run ended';
-      $('overTitle').textContent = R.steps >= 500 ? 'Great workout!' : 'Nice run!';
+      $('overLab').textContent = why === 'time' ? 'Workout done' : why === 'crash' ? 'Out of hearts' : why === 'team' ? 'Team goal done!' : 'Run ended';
+      $('overTitle').textContent = why === 'team' ? 'You did it together!' : R.steps >= 500 ? 'Great workout!' : 'Nice run!';
       $('overNew').textContent = isBest && score > 0 ? `New best score: ${fmt(score)}` : `Score ${fmt(score)} · best ${fmt(F.meta.best || 0)}`;
       $('bAgain').textContent = 'Run again';
+      if (duoRun) {
+        const f = duo.live(), fs = Math.max(f && f.run ? f.steps : 0, duo.lastFSteps || 0), fn = duo.friend ? duo.friend.name : 'Your friend';
+        $('overNew').textContent = `👥 You ${fmt(R.steps)} + ${fn} ${fmt(fs)} = ${fmt(R.steps + fs)} of ${fmt(duo.goal)} team steps`;
+        $('bAgain').textContent = duo.open ? 'Run again together' : 'Run again';
+        if (why === 'team') { A.badge(); toast('🏆', 'Team goal done!', `${fmt(duo.goal)} steps with ${fn}.`, true, 3200) }
+      }
     }
     F.save();
     $('oToday').textContent = todayTxt;
     $('over').classList.remove('hide'); cam.preview.classList.remove('show');
     if (remote) remote.emit('state', { s: 'over' });
   }
-  $('bAgain').onclick = () => { A.init(); startRun() };
+  $('bAgain').onclick = () => { A.init(); if (duoRun && duo.open) { showMenu(); openDuo() } else startRun() };
   $('bMenu').onclick = showMenu;
 
   // ---------- crashes: nothing solid can be run through
@@ -630,7 +740,7 @@ function startGame() {
     if (story) {
       if (story.maxCrashes != null && R.crashes > story.maxCrashes) { setTimeout(() => state === 'run' && endRun('crash'), 1300); toast('💥', `Crash ${R.crashes}!`, 'That\'s three.', false, 1600); return }
       toast('💥', `Ouch! You ran into ${who}`, story.maxCrashes != null ? `Crash ${R.crashes} of ${story.maxCrashes + 1}` : 'Get up and go round it', false, 1700);
-    } else if (dur === 0) {
+    } else if (dur === 0 && !duoRun) {
       R.hearts--; if (R.hearts <= 0) setTimeout(() => state === 'run' && endRun('crash'), 1300);
       toast('💥', `Ouch! You ran into ${who}`, R.hearts > 0 ? `${R.hearts} heart${R.hearts > 1 ? 's' : ''} left` : '', false, 1600);
     } else toast('💥', `Ouch! You ran into ${who}`, 'Get up and go round it', false, 1600);
@@ -753,7 +863,7 @@ function startGame() {
     h.coins.textContent = fmt(R.coins);
     const rd = runDist();
     h.score.textContent = (rd >= 1000 ? (rd / 1000).toFixed(2) + ' km' : Math.round(rd) + ' m');
-    const limit = story ? story.time : dur * 60;
+    const limit = story ? story.time : duoRun ? 0 : dur * 60;
     h.time.textContent = limit ? mmss(Math.max(0, limit - R.time)) : mmss(R.time);
     h.hearts.textContent = '❤'.repeat(Math.max(0, R.hearts)) + '♡'.repeat(Math.max(0, 3 - R.hearts));
     h.steps.innerHTML = (mode === 'keys' ? '—' : fmt(R.steps)) + '<small>steps this run</small>';
@@ -795,7 +905,7 @@ function startGame() {
     const running = state === 'run';
     if (running) {
       R.time += dt;
-      if (!story && dur && R.time >= dur * 60) endRun('time');
+      if (!story && dur && !duoRun && R.time >= dur * 60) endRun('time');
       // with the camera the runner only moves when you do; no auto-jog
       const auto = mode === 'keys' || (mode !== 'cam' && !sensorsLive() && R.time > 3);
       let target = auto ? 8 + Math.min(5, runDist() / 450) : spmToSpeed(c);
@@ -903,6 +1013,7 @@ function startGame() {
     const rc = mode === 'screen' && remoteCam && performance.now() - remoteCam.t < 800 ? remoteCam : null;
     runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: state === 'run' ? (mode === 'cam' ? cam.arms() : rc ? rc.arms : null) : null, tilt: state === 'run' ? Math.max(-0.5, Math.min(0.5, mode === 'cam' ? cam.tilt() : rc ? rc.tilt : 0)) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.backT > 0 ? 2.2 : R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
+    duoTick(dt);
     // pedestrians
     for (const p of peds) {
       if (!p.init || p.d < R.dist - 10 || p.d > R.dist + 170) placePed(p, !p.init);
