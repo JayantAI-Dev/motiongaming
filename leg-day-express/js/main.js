@@ -1,23 +1,24 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=42';
+import * as WX from './weather.js?v=43';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TOON, StylizeShader, paperOverlay } from './toon.js?v=42';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=42';
-import { createRunner, OUTFITS } from './runner.js?v=42';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=42';
-import { createMotion, motionPossible } from './motion.js?v=42';
-import { createCamera, loadTracker } from './camera.js?v=42';
-import { shareCard } from './share.js?v=42';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=42';
-import { createAudio } from './audio.js?v=42';
-import { createDuo } from './duo.js?v=42';
-import * as net from './net.js?v=42';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=42';
+import { TOON, StylizeShader, paperOverlay } from './toon.js?v=43';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=43';
+import { createRunner, OUTFITS } from './runner.js?v=43';
+import { loadFigures } from './figure.js?v=43';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=43';
+import { createMotion, motionPossible } from './motion.js?v=43';
+import { createCamera, loadTracker } from './camera.js?v=43';
+import { shareCard } from './share.js?v=43';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=43';
+import { createAudio } from './audio.js?v=43';
+import { createDuo } from './duo.js?v=43';
+import * as net from './net.js?v=43';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=43';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -147,7 +148,9 @@ function runWalk(onDone) {
 const ENERGY_PER_M = 0.14; // a full bar lasts about 700 m
 const padMatch = location.hash.match(/^#join-([a-z]{4})/i);
 if (padMatch) runPad(padMatch[1].toUpperCase());
-else startGame();
+// the painted runner bodies load first (about 2 MB, cached after the first visit); if they're slow, play with the built-in ones
+else if (qs.has('old')) startGame();
+else Promise.race([loadFigures(), new Promise(r => setTimeout(r, 12000))]).catch(e => console.warn('[figures]', e)).finally(startGame);
 
 
 function startGame() {
@@ -241,7 +244,7 @@ function startGame() {
   const peds = [];
   const PED_COLS = [['#f2efe6', '#4b4f58'], ['#e2304a', '#22252c'], ['#2f6fe0', '#e9e4d8'], ['#f4c81e', '#2b2d42'], ['#9b59b6', '#f2efe6'], ['#16a085', '#20242c']];
   for (let i = 0; i < (Q === 2 ? 9 : Q === 1 ? 6 : 0); i++) {
-    const r = createRunner(1, { lite: true, cast: false, skin: ['#8d5a3b', '#b47552', '#6e4630', '#c58c66'][i % 4], noBand: true, hair: i % 3 ? '#120d0a' : '#3b2a20' });
+    const r = createRunner(1, { lite: true, cast: false, female: i % 2 === 1, skin: ['#8d5a3b', '#b47552', '#6e4630', '#c58c66'][i % 4], noBand: true, hair: i % 3 ? '#120d0a' : '#3b2a20' });
     const c = PED_COLS[i % PED_COLS.length]; r.setOutfit({ shirt: c[0], shorts: c[1], band: '#fff', sole: '#333', shoe: '#4a3a2e' });
     scene.add(r.root); peds.push({ r, x: 0, d: 0, v: 0, sp: 1.1 + Math.random() * 0.5, base: 1.1 + Math.random() * 0.5, init: false });
   }
