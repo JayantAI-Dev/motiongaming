@@ -1,12 +1,13 @@
 // Things on the road: hurdles to jump, banners to duck, carts, cows, wrong-side autos and the No. 11 bus
 // to dodge; coins and power-ups to collect. Distances are "metres run" (world z = -distance).
 import * as THREE from 'three';
-import * as T from './tex.js?v=41';
-import { LANES } from './world.js?v=41';
-import { createRunner } from './runner.js?v=41';
+import * as T from './tex.js?v=42';
+import { LANES } from './world.js?v=42';
+import { createRunner } from './runner.js?v=42';
+import { toon } from './toon.js?v=42';
 
-const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.75, metalness: 0 }, o));
-const lam = (o) => new THREE.MeshLambertMaterial(o);
+const std = (o) => toon(Object.assign({ roughness: 0.75, metalness: 0 }, o), THREE.MeshStandardMaterial);
+const lam = (o) => toon(o);
 
 // printed label for the snack packs
 function snackLabel(text, bg, fg, pack) {

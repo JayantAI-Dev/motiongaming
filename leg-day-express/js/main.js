@@ -1,22 +1,23 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=41';
+import * as WX from './weather.js?v=42';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=41';
-import { createRunner, OUTFITS } from './runner.js?v=41';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=41';
-import { createMotion, motionPossible } from './motion.js?v=41';
-import { createCamera, loadTracker } from './camera.js?v=41';
-import { shareCard } from './share.js?v=41';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=41';
-import { createAudio } from './audio.js?v=41';
-import { createDuo } from './duo.js?v=41';
-import * as net from './net.js?v=41';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=41';
+import { TOON, StylizeShader, paperOverlay } from './toon.js?v=42';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=42';
+import { createRunner, OUTFITS } from './runner.js?v=42';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=42';
+import { createMotion, motionPossible } from './motion.js?v=42';
+import { createCamera, loadTracker } from './camera.js?v=42';
+import { shareCard } from './share.js?v=42';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=42';
+import { createAudio } from './audio.js?v=42';
+import { createDuo } from './duo.js?v=42';
+import * as net from './net.js?v=42';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=42';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -163,7 +164,7 @@ function startGame() {
   const world = createWorld(scene, Q);
   // computers: soft glow on lamps, signs and the sun's warmth, plus a gentle vignette and colour grade.
   // Turned off by itself if the computer can't keep up. ?fx=0 turns it off, ?fx=1 forces it on.
-  let composer = null, bloom = null;
+  let composer = null, bloom = null, stylize = null, paperSheet = null;
   if (qs.get('fx') === '1' || (Q === 2 && qs.get('fx') !== '0')) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
@@ -174,17 +175,12 @@ function startGame() {
     bloom.materialHighPassFilter.needsUpdate = true;
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
-    composer.addPass(new ShaderPass({
-      uniforms: { tDiffuse: { value: null } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-        void main(){ vec4 c = texture2D(tDiffuse, vUv);
-          // a touch more contrast and warmth in the mid-tones, darker corners
-          vec3 g = c.rgb; g = mix(g, g*g*(3.0-2.0*g), 0.18); g *= vec3(1.02, 1.0, 0.98);
-          float d = distance(vUv, vec2(0.5)); g *= mix(1.0, 0.78, smoothstep(0.45, 0.85, d));
-          gl_FragColor = vec4(g, c.a); }`,
-    }));
+    // painted look: soft ink lines, watercolour blotches and paper grain (also the old contrast and vignette)
+    stylize = new ShaderPass(StylizeShader); if (!TOON) { stylize.uniforms.ink.value = 0; stylize.uniforms.paper.value = 0 }
+    composer.addPass(stylize);
   }
+  if (composer) stylize.uniforms.texel.value.set(1 / (innerWidth * renderer.getPixelRatio()), 1 / (innerHeight * renderer.getPixelRatio()));
+  else if (TOON) paperSheet = paperOverlay($('view'));
   // image-based light from the morning sky, so skin, cloth, metal and paint pick up soft colour
   // (rebuilt whenever the time of day or the weather changes)
   const pm = new THREE.PMREMGenerator(renderer);
@@ -213,6 +209,7 @@ function startGame() {
   }
   function applySky(s) {
     skyNow = s; dressCrowd(s);
+    $('keyArt').src = s.wx === 'rain' || s.wx === 'storm' || s.wx === 'drizzle' ? 'img/key-rain.webp' : 'img/key-dawn.webp';
     const r = world.setSky(s.time, s.wx);
     renderer.toneMappingExposure = r.exposure; if (bloom) bloom.strength = r.bloom;
     sunBall.material.color.copy(r.sunCol).multiplyScalar(Math.max(0.3, r.sunI * 2.5));
@@ -235,7 +232,7 @@ function startGame() {
   const portrait = () => camera.aspect < 0.85;
   function resize() {
     renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
-    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight) }
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); stylize.uniforms.texel.value.set(1 / (innerWidth * renderer.getPixelRatio()), 1 / (innerHeight * renderer.getPixelRatio())) }
     camera.fov = camera.aspect < 0.6 ? 72 : camera.aspect < 0.85 ? 68 : camera.aspect < 1.3 ? 64 : 58; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
@@ -249,6 +246,7 @@ function startGame() {
     scene.add(r.root); peds.push({ r, x: 0, d: 0, v: 0, sp: 1.1 + Math.random() * 0.5, base: 1.1 + Math.random() * 0.5, init: false });
   }
   pedList = peds; applySky(skyState());
+  world.panoReady.then(() => skyNow && applySky(skyNow)); // bake the painted sky into the lighting once it's here
   function placePed(p, near) {
     const side = Math.random() < 0.5 ? -1 : 1; p.x = side * (5.9 + Math.random() * 0.4);
     p.d = R.dist + (near ? 15 + Math.random() * 90 : 100 + Math.random() * 50); p.v = (Math.random() < 0.5 ? 1 : -1) * p.sp; p.init = true;
@@ -1096,7 +1094,7 @@ function startGame() {
     fpsAcc += dt; fpsN++; prT += dt;
     if (prT > 2) {
       const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0; prT = 0; let npr = pr;
-      if (avg > 1 / 40 && composer && pr <= 1) { composer = null; bloom = null; console.info('[fx] glow off to keep the frame rate up') }
+      if (avg > 1 / 40 && composer && pr <= 1 && qs.get('fx') !== '1') { composer = null; bloom = null; stylize = null; if (TOON && !paperSheet) paperSheet = paperOverlay($('view')); console.info('[fx] glow off to keep the frame rate up') }
       if (avg > 1 / 45 && pr > 0.75) npr = Math.max(0.75, pr - 0.15); else if (avg < 1 / 58 && pr < Math.min(devicePixelRatio, maxPR)) npr = Math.min(devicePixelRatio, maxPR, pr + 0.1);
       if (npr !== pr) { pr = npr; renderer.setPixelRatio(pr); resize() }
     }
@@ -1104,7 +1102,8 @@ function startGame() {
   obs.reset();
   world.prebuild(0);
   frame();
-  setTimeout(() => $('loading').classList.add('done'), 300);
+  // let the key art be seen for a moment, even on a fast load
+  setTimeout(() => $('loading').classList.add('done'), Math.max(300, 1600 - performance.now()));
   if (location.hash === '#screen') openScreen(); else showMenu();
   if (isTouch && motionPossible()) $('sense').classList.remove('hide');
   window.__b11 = { peds, applySky, WX, R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
