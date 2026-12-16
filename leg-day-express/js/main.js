@@ -1,15 +1,16 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=37';
-import { createRunner, OUTFITS } from './runner.js?v=37';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=37';
-import { createMotion, motionPossible } from './motion.js?v=37';
-import { createCamera, loadTracker } from './camera.js?v=37';
-import { shareCard } from './share.js?v=37';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=37';
-import { createAudio } from './audio.js?v=37';
-import * as net from './net.js?v=37';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=37';
+import * as WX from './weather.js?v=38';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=38';
+import { createRunner, OUTFITS } from './runner.js?v=38';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=38';
+import { createMotion, motionPossible } from './motion.js?v=38';
+import { createCamera, loadTracker } from './camera.js?v=38';
+import { shareCard } from './share.js?v=38';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=38';
+import { createAudio } from './audio.js?v=38';
+import * as net from './net.js?v=38';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=38';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -155,13 +156,23 @@ function startGame() {
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
   const world = createWorld(scene, Q);
   // image-based light from the morning sky, so skin, cloth, metal and paint pick up soft colour
-  {
-    const pm = new THREE.PMREMGenerator(renderer);
-    const es = new THREE.Scene(); es.add(new THREE.Mesh(world.sky.geometry, world.sky.material));
-    const sunBall = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1d6').multiplyScalar(6) })); sunBall.position.set(-200, 260, 230); es.add(sunBall);
-    const gnd = new THREE.Mesh(new THREE.CircleGeometry(450, 24), new THREE.MeshBasicMaterial({ color: '#6f675e' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -5; es.add(gnd);
-    scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.55;
+  // (rebuilt whenever the time of day or the weather changes)
+  const pm = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(world.sky.geometry, world.sky.material));
+  const sunBall = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1d6').multiplyScalar(6) })); sunBall.position.set(-200, 260, 230); envScene.add(sunBall);
+  { const gnd = new THREE.Mesh(new THREE.CircleGeometry(450, 24), new THREE.MeshBasicMaterial({ color: '#6f675e' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -5; envScene.add(gnd) }
+  let skyNow = null;
+  function applySky(s) {
+    skyNow = s;
+    const r = world.setSky(s.time, s.wx);
+    renderer.toneMappingExposure = r.exposure;
+    sunBall.material.color.copy(r.sunCol).multiplyScalar(Math.max(0.3, r.sunI * 2.5));
+    const old = scene.environment; scene.environment = pm.fromScene(envScene, 0.03).texture; scene.environmentIntensity = r.envI;
+    if (old) old.dispose();
   }
+  let skyPref = WX.loadPref(), skyLive = null;
+  const skyState = () => WX.resolve(skyPref, skyLive);
+  applySky(skyState());
   const female = () => F.meta.hero === 'f';
   let runner = createRunner(Q, { female: female() }); scene.add(runner.root);
   let heroThen = null;
@@ -383,6 +394,42 @@ function startGame() {
   $('bShare').onclick = doShare; $('bShare2').onclick = doShare;
   $('heroX').onclick = () => { $('heroOv').classList.add('hide'); const f = heroThen; heroThen = null; if (f) { if (!F.meta.name) { F.meta.name = 'Runner'; F.save(); applyHero() } f() } };
   $('bHow').onclick = () => $('howOv').classList.remove('hide');
+
+  // ---------- sky: live (your clock and the weather where you are) or picked by hand
+  function skyButton() { const st = skyState(); $('bSky').textContent = `${WX.icon(st)} Sky${skyPref.mode === 'live' ? ': live' : ''}` }
+  async function refreshLive(ask = false) {
+    const w = await WX.liveWeather(ask); if (w) skyLive = w;
+    if (skyPref.mode === 'live' && (state === 'menu' || state === 'over')) applySky(skyState());
+    skyButton(); if (!$('skyOv').classList.contains('hide')) renderSky();
+    $('skyAsk').classList.add('hide');
+    return w;
+  }
+  function renderSky() {
+    const live = skyPref.mode === 'live', st = skyState();
+    $('skyMode').innerHTML = [['live', '🌍 Live'], ['pick', '🎨 Pick my own']].map(([k, l]) => `<button class="chip${skyPref.mode === k ? ' on' : ''}" data-m="${k}">${l}</button>`).join('');
+    $('skyMode').querySelectorAll('.chip').forEach(b => b.onclick = () => { skyPref.mode = b.dataset.m; WX.savePref(skyPref); applySky(skyState()); renderSky(); skyButton(); if (skyPref.mode === 'live') refreshLive() });
+    $('skyNowT').textContent = WX.describe(st);
+    const noLoc = live && !skyLive;
+    $('skyHelp').textContent = live ? (skyLive ? 'The game follows your clock and the weather where you are right now. Rain there means rain on the road.' : 'The game follows your clock. Allow your location to bring in the weather where you are too.') : 'Pick the time of day and the weather for your runs.';
+    $('skyLoc').classList.toggle('hide', !noLoc);
+    $('skyPick').classList.toggle('hide', live);
+    const chipsOf = (list, key) => list.map(([k, i, l]) => `<button class="chip${skyPref[key] === k ? ' on' : ''}" data-k="${k}">${i} ${l}</button>`).join('');
+    $('skyTimes').innerHTML = chipsOf(WX.TIMES, 'time'); $('skyWx').innerHTML = chipsOf(WX.WEATHERS, 'wx');
+    for (const [box, key] of [['skyTimes', 'time'], ['skyWx', 'wx']]) $(box).querySelectorAll('.chip').forEach(b => b.onclick = () => { skyPref[key] = b.dataset.k; WX.savePref(skyPref); applySky(skyState()); renderSky(); skyButton() });
+  }
+  $('bSky').onclick = () => { renderSky(); $('skyOv').classList.remove('hide') };
+  $('skyDone').onclick = () => $('skyOv').classList.add('hide');
+  $('skyLoc').onclick = async () => { $('skyLoc').textContent = '📍 Finding your weather…'; const w = await refreshLive(true); $('skyLoc').textContent = '📍 Use my location for live weather'; if (!w) $('skyHelp').textContent = 'Couldn\'t get your location or weather. Allow location for this site in the browser settings, or pick your own sky.' };
+  $('skyYes').onclick = () => refreshLive(true);
+  $('skyNo').onclick = () => { WX.declineLocation(); $('skyAsk').classList.add('hide') };
+  skyButton();
+  // live weather: fetched quietly if location is already allowed; otherwise asked once, on the home screen
+  WX.permission().then(p => {
+    if (p === 'granted') refreshLive();
+    else if (p !== 'denied' && skyPref.mode === 'live' && WX.locationAnswer() == null) $('skyAsk').classList.remove('hide');
+  });
+  // the clock moves on: check the time of day again every few minutes while on the menu
+  setInterval(() => { if (skyPref.mode === 'live' && state === 'menu') { const st = skyState(); if (!skyNow || st.time !== skyNow.time || st.wx !== skyNow.wx) applySky(st); if (skyLive && Date.now() - skyLive.t > 20 * 6e4) refreshLive() } }, 120000);
   $('howX').onclick = () => $('howOv').classList.add('hide');
   $('bLobbyBack').onclick = () => { if (remote) { remote.leave(); remote = null } mode = isTouch ? 'solo' : 'keys'; history.replaceState(null, '', location.pathname + location.search); showMenu() };
   $('bLobbyGo').onclick = () => { A.init(); startRun() };
@@ -479,6 +526,8 @@ function startGame() {
   let countT = 0, finishArch = null, stopSign = null;
   function startRun() {
     const sd = story ? story.startDist : 0;
+    { const st = skyState(); if (!skyNow || st.time !== skyNow.time || st.wx !== skyNow.wx) applySky(st);
+      if (skyPref.mode === 'live' && (st.wx !== 'clear' || st.time === 'night' || st.time === 'dawn' || st.time === 'dusk')) setTimeout(() => toast(WX.icon(st), st.from === 'live' ? 'Live weather' : 'Your time of day', WX.describe(st) + (st.wx === 'rain' || st.wx === 'storm' ? '. Wet roads ahead!' : st.time === 'night' ? '. Street lights are on.' : ''), false, 2600), 600) }
     resetRun(sd); obs.reset(sd); world.reset(); world.prebuild(-sd);
     if (finishArch) { obs.put(finishArch); finishArch = null }
     ['menu', 'lobby', 'over', 'pause', 'chat', 'chapters'].forEach(i => $(i).classList.add('hide'));
@@ -896,5 +945,5 @@ function startGame() {
   setTimeout(() => $('loading').classList.add('done'), 300);
   if (location.hash === '#screen') openScreen(); else showMenu();
   if (isTouch && motionPossible()) $('sense').classList.remove('hide');
-  window.__b11 = { R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
+  window.__b11 = { applySky, WX, R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
 }

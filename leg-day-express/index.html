@@ -18,7 +18,7 @@
 if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
 <script>
 // keep up to date: if a newer release is out (say a tab left open overnight), load it
-window.LDE_V = 37;
+window.LDE_V = 38;
 (function () {
   const check = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     const busy = window.__b11 && ['run', 'count', 'pause', 'chat'].includes(window.__b11.state());
@@ -338,6 +338,9 @@ body.padCamOn #padGrid{flex:0.6}
 .pbtn.story{background:linear-gradient(160deg,#d8453c,#9c1d18);border-color:rgba(255,190,170,.45);color:#fff;box-shadow:0 8px 24px rgba(196,38,31,.3)}
 .pbtn.run{background:linear-gradient(160deg,#9ff7c2,#3cc9a0);color:#05261a;border-color:transparent;box-shadow:0 8px 24px rgba(60,200,150,.28)}
 .chips .chip{padding:6px 13px;font-size:13.5px}
+.skyAsk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:2px auto 10px;padding:9px 12px;border-radius:16px;background:rgba(10,18,26,.66);border:1px solid rgba(124,240,168,.35);font-size:13.5px;max-width:460px}
+.skyAsk.hide{display:none}
+.tool.on{border-color:var(--accent);background:rgba(124,240,168,.16)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .tool{background:rgba(10,18,26,.6);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:8px 13px;font-size:13.5px;color:var(--ink)}
 .tool:hover{border-color:var(--accent)}
@@ -383,7 +386,9 @@ body.padCamOn #padGrid{flex:0.6}
     </div>
     <div class="chips" id="durChips"></div>
     <div class="chips" id="ctlChips"></div>
+    <div class="skyAsk hide" id="skyAsk"><span>🌦 Run in the real weather and time where you are?</span><button class="tool on" id="skyYes">Use my location</button><button class="tool" id="skyNo">Not now</button></div>
     <div class="tools">
+      <button class="tool" id="bSky">🌤 Sky</button>
       <button class="tool" id="bScreen">📺 Big screen</button>
       <button class="tool onlyTouch" id="bJoinOpen">🔗 Join a screen</button>
       <button class="tool onlyTouch" id="bWalk">👟 Walk mode</button>
@@ -418,6 +423,20 @@ body.padCamOn #padGrid{flex:0.6}
   </div>
 </section>
 
+<section id="skyOv" class="ov hide">
+  <div class="card panel">
+    <h2>Sky and weather</h2>
+    <div class="chips" id="skyMode"></div>
+    <p id="skyNowT" style="margin:12px 0 6px;color:var(--ink);font-weight:700"></p>
+    <p id="skyHelp" style="font-size:13.5px"></p>
+    <button class="tool hide" id="skyLoc" style="margin:0 auto 12px">📍 Use my location for live weather</button>
+    <div id="skyPick">
+      <div class="lab" style="margin:6px 0">Time of day</div><div class="chips" id="skyTimes"></div>
+      <div class="lab" style="margin:12px 0 6px">Weather</div><div class="chips" id="skyWx"></div>
+    </div>
+    <button class="big" id="skyDone" style="margin-top:16px">Done</button>
+  </div>
+</section>
 <section id="howOv" class="ov hide">
   <div class="card panel" style="text-align:left">
     <h2 style="text-align:center">How to play</h2>
@@ -572,6 +591,6 @@ body.padCamOn #padGrid{flex:0.6}
   <div id="padHelp" style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.45">Hold the phone at your chest and jog on the spot. Lean to switch lanes, hop to jump. The buttons work too.</div>
 </section>
 
-<script type="module" src="js/main.js?v=37"></script>
+<script type="module" src="js/main.js?v=38"></script>
 </body>
 </html>

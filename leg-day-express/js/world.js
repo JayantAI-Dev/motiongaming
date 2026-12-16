@@ -1,7 +1,7 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=37';
+import * as T from './tex.js?v=38';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];
@@ -91,6 +91,9 @@ export function createWorld(scene, Q) {
     tyre: lam({ color: '#1b1b1d' }), terra: lam({ color: '#b5653d' }), paint: lam({ color: '#ecebe4' }),
   };
   M.road.map.anisotropy = 8;
+  M.pool = new THREE.MeshBasicMaterial({ map: T.soft('rgba(255,206,140,1)'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 });
+  M.halo = new THREE.MeshBasicMaterial({ map: T.soft('rgba(255,226,170,1)'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  M.pool.userData.noCast = M.halo.userData.noCast = true;
   M.sea.map.repeat.set(1, 1);
   M.lampHead.userData.noCast = true; M.sea.userData.noCast = true; M.palm.userData.noCast = Q < 2;
   const FAC = Array.from({ length: 10 }, (_, i) => lam({ map: T.facade(i) }));
@@ -103,13 +106,19 @@ export function createWorld(scene, Q) {
   // ---------- sky dome (no sun disc in view: the sun is behind you, so no glare)
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color('#5b8fd6') }, mid: { value: new THREE.Color('#a9cbe8') }, hor: { value: new THREE.Color('#f6d9bd') } },
+    uniforms: { top: { value: new THREE.Color('#5b8fd6') }, mid: { value: new THREE.Color('#a9cbe8') }, hor: { value: new THREE.Color('#f6d9bd') },
+      cloud: { value: new THREE.Color('#fff7ee') }, cloudAmt: { value: 0.35 }, stars: { value: 0 }, flash: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = gl_Position.w; }',
-    fragmentShader: `uniform vec3 top, mid, hor; varying vec3 vP;
+    fragmentShader: `uniform vec3 top, mid, hor, cloud; uniform float cloudAmt, stars, flash; varying vec3 vP;
+      float hash(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       void main(){ float h = clamp(vP.y, -0.2, 1.); vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.7, h));
-      // soft clouds band
-      float cl = smoothstep(0.55, 1.0, sin(vP.x*9.0+sin(vP.z*5.0)*1.7)*0.5+0.5) * smoothstep(0.05,0.15,h) * (1.0-smoothstep(0.25,0.45,h));
-      c = mix(c, vec3(1.0,0.97,0.93), cl*0.35);
+      // soft clouds band (thicker and lower when it's overcast)
+      float cl = smoothstep(0.55 - cloudAmt*0.5, 1.0, sin(vP.x*9.0+sin(vP.z*5.0)*1.7)*0.5+0.5) * smoothstep(0.03,0.15,h) * (1.0-smoothstep(0.25+cloudAmt*0.4,0.45+cloudAmt*0.5,h));
+      c = mix(c, cloud, cl*min(1.0, cloudAmt));
+      // stars after dark, hidden by cloud
+      vec3 q = floor(vP*360.0); float st = step(0.9975, hash(q)) * smoothstep(0.08, 0.35, h) * stars * (1.0-cl);
+      c += vec3(st*0.9);
+      c += vec3(0.75,0.8,1.0)*flash*(0.4+0.6*h);
       gl_FragColor = vec4(c,1.); }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat);
@@ -128,6 +137,19 @@ export function createWorld(scene, Q) {
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   }
   scene.add(sun); scene.add(sun.target);
+  // after dark: a soft light that travels with you, so the road just ahead is always readable
+  const nightLamp = new THREE.PointLight('#ffd9a8', 0, 30, 1); scene.add(nightLamp);
+  let sunY = 34, sunX = -26;
+
+  // ---------- rain: streaks falling round the camera
+  const RN = Q === 2 ? 1600 : Q === 1 ? 1000 : 600;
+  const rainGeo = new THREE.BufferGeometry(), rp = new Float32Array(RN * 6), rv = new Float32Array(RN);
+  for (let i = 0; i < RN; i++) { const x = (T.rnd() - 0.5) * 30, y = T.rnd() * 18, z = -T.rnd() * 46 + 6; rp.set([x, y, z, x + 0.05, y + 0.7, z + 0.05], i * 6); rv[i] = 16 + T.rnd() * 8 }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+  const rainMat = new THREE.LineBasicMaterial({ color: '#c3d0de', transparent: true, opacity: 0.5, depthWrite: false, fog: false });
+  const rain = new THREE.LineSegments(rainGeo, rainMat); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  let rainK = 0, storm = false, flashT = 0, nextFlash = 6, baseHemi = 1.25;
+  const roadCol = new THREE.Color('#ffffff');
 
   // ground under everything
   const groundT = T.pavement('#9c8f7d'); groundT.repeat.set(60, 60);
@@ -164,6 +186,9 @@ export function createWorld(scene, Q) {
     b.add(M.pole, place(new THREE.CylinderGeometry(0.07, 0.1, 7, 6), x, 3.5, z));
     b.add(M.pole, place(new THREE.BoxGeometry(1.6, 0.08, 0.08), x - side * 0.8, 6.9, z));
     b.add(M.lampHead, place(new THREE.BoxGeometry(0.55, 0.12, 0.25), x - side * 1.5, 6.82, z));
+    // light from the lamp: a warm pool on the ground and a glow round the head (only seen after dark)
+    b.add(M.pool, place(new THREE.PlaneGeometry(7.5, 7.5), x - side * 1.5, 0.04, z, 0, 1, 1, 1, -Math.PI / 2));
+    b.add(M.halo, place(new THREE.PlaneGeometry(2.2, 2.2), x - side * 1.5, 6.6, z + 0.2));
   }
   // composite props: parts are built in local space, then the whole prop is placed
   const _pm = new THREE.Matrix4();
@@ -362,6 +387,57 @@ export function createWorld(scene, Q) {
     p.setXYZ(3, 0, 0, 0.12); p.setXYZ(4, 0, 0, -0.12); p.setXYZ(5, 0.6, w, 0);
     p.needsUpdate = true;
   }
+  const PRE = {
+    dawn:    { top: '#3d5a8f', mid: '#c49ab0', hor: '#ffb98a', fog: '#e2b39c', hs: '#b8c4e8', hg: '#6a5a55', hi: 0.95, sc: '#ffb47a', si: 1.6, sy: 12, sx: -30, exp: 0.98, night: 0.45, cloud: '#ffd2bf', stars: 0.25 },
+    morning: { top: '#5b8fd6', mid: '#a9cbe8', hor: '#f6d9bd', fog: '#efd8c2', hs: '#d4e6ff', hg: '#8a7764', hi: 1.25, sc: '#ffe1b5', si: 2.4, sy: 34, sx: -26, exp: 1.0, night: 0, cloud: '#fff7ee', stars: 0 },
+    noon:    { top: '#3f7fd8', mid: '#9cc8ee', hor: '#e3eef5', fog: '#dde8ef', hs: '#dcecff', hg: '#8f8577', hi: 1.3, sc: '#fff6e6', si: 2.7, sy: 62, sx: -12, exp: 0.98, night: 0, cloud: '#ffffff', stars: 0 },
+    evening: { top: '#4f6fb8', mid: '#e0a9a0', hor: '#ffc58f', fog: '#efc3a2', hs: '#e6d0d8', hg: '#7a6656', hi: 1.1, sc: '#ffb070', si: 2.1, sy: 16, sx: 28, exp: 1.0, night: 0.15, cloud: '#ffd9c0', stars: 0 },
+    dusk:    { top: '#232d5c', mid: '#7b5a8c', hor: '#ff8f6a', fog: '#8c6a82', hs: '#9096c6', hg: '#4a3c40', hi: 0.85, sc: '#ff8a5a', si: 0.9, sy: 7, sx: 30, exp: 1.08, night: 0.8, cloud: '#c98a8a', stars: 0.35 },
+    night:   { top: '#060a1c', mid: '#0f1838', hor: '#28335a', fog: '#1b2342', hs: '#5f72b0', hg: '#2c2834', hi: 0.55, sc: '#a8bcff', si: 0.5, sy: 42, sx: -20, exp: 1.2, night: 1, cloud: '#2a3150', stars: 1 },
+  };
+  const WX = {
+    clear:   { grey: 0, dark: 0, sun: 1, fog: 1, rain: 0, cloud: 0.35, lamps: 0 },
+    cloudy:  { grey: 0.45, dark: 0.08, sun: 0.45, fog: 0.85, rain: 0, cloud: 0.85, lamps: 0.1 },
+    drizzle: { grey: 0.6, dark: 0.15, sun: 0.3, fog: 0.7, rain: 0.5, cloud: 1, lamps: 0.25 },
+    rain:    { grey: 0.72, dark: 0.25, sun: 0.18, fog: 0.55, rain: 1, cloud: 1, lamps: 0.4 },
+    storm:   { grey: 0.82, dark: 0.4, sun: 0.1, fog: 0.5, rain: 1.5, cloud: 1, lamps: 0.55 },
+    fog:     { grey: 0.6, dark: 0.05, sun: 0.4, fog: 0.3, rain: 0, cloud: 1, lamps: 0.3 },
+  };
+  const fogNear = Q < 2 ? 50 : 70, fogFar = Q < 2 ? 200 : 255;
+  const C = c => new THREE.Color(c), grey = new THREE.Color();
+  function applySky(time, wx) {
+    const p = PRE[time] || PRE.morning, w = WX[wx] || WX.clear;
+    // overcast: colours go grey (darker for rain), keeping how bright the time of day is
+    const g = (c, k = 1) => { const col = C(c); const l = col.getHSL({}).l; grey.setHSL(0.6, 0.06, Math.max(0.04, l * (1 - w.dark) * (wx === 'fog' ? 1.08 : 1))); return col.lerp(grey, Math.min(1, w.grey * k)) };
+    const u = skyMat.uniforms;
+    u.top.value.copy(g(p.top)); u.mid.value.copy(g(p.mid)); u.hor.value.copy(g(p.hor, 0.9));
+    u.cloud.value.copy(g(p.cloud, 0.7)); u.cloudAmt.value = w.cloud; u.stars.value = p.stars * (1 - Math.min(1, w.grey * 1.4)); u.flash.value = 0;
+    const fc = g(p.fog, 0.95);
+    scene.fog.color.copy(fc); scene.background.copy(fc);
+    scene.fog.near = fogNear * (wx === 'fog' ? 0.2 : w.fog); scene.fog.far = fogFar * (wx === 'fog' ? 0.38 : Math.max(0.55, w.fog));
+    hemi.color.copy(g(p.hs, 0.6)); hemi.groundColor.copy(C(p.hg)); hemi.intensity = baseHemi = p.hi * (1 - w.dark * 0.35);
+    sun.color.copy(C(p.sc)); sun.intensity = p.si * w.sun; sunY = p.sy; sunX = p.sx;
+    sun.castShadow = Q > 0 && sun.intensity > 0.6;
+    // street lights, lit shop signs and windows after dark (and on dark rainy days)
+    const night = Math.min(1, p.night + w.lamps * (1 - p.night));
+    M.pool.opacity = night * 0.5; M.halo.opacity = night * 0.85;
+    M.pool.visible = M.halo.visible = night > 0.05;
+    for (const m of SIGN) m.emissiveIntensity = 0.08 + night * 0.55;
+    FAC.forEach((m, i) => {
+      const on = night > 0.3; if (on && !m.userData.glow) { m.userData.glow = T.facadeGlow(i); m.userData.glow.repeat.copy(m.map.repeat) }
+      if (!!m.emissiveMap !== on) { m.emissiveMap = on ? m.userData.glow : null; m.needsUpdate = true }
+      m.emissive.set(on ? '#ffffff' : '#000000'); m.emissiveIntensity = on ? 0.35 + night * 0.65 : 0;
+    });
+    nightLamp.intensity = night * 30;
+    // wet road: a little darker in the rain
+    M.road.color.copy(roadCol).multiplyScalar(w.rain ? 0.78 : 1);
+    M.pave.color.copy(roadCol).multiplyScalar(w.rain ? 0.85 : 1);
+    rainK = w.rain; storm = wx === 'storm'; rain.visible = rainK > 0; flashT = 0; nextFlash = 4;
+    rainMat.opacity = (p.night > 0.6 ? 0.32 : 0.5) * Math.min(1, 0.55 + rainK * 0.45);
+    const n = Math.round(RN * Math.min(1, rainK / 1.5 + 0.33)); rainGeo.setDrawRange(0, n * 2);
+    return { exposure: p.exp, envI: 0.55 * (0.35 + 0.65 * (1 - p.night)) * (1 - w.dark * 0.5), sunCol: C(p.sc), sunI: p.si * w.sun };
+  }
+
   let t = 0;
   return {
     M, sun, sky, segs,
@@ -374,10 +450,31 @@ export function createWorld(scene, Q) {
       for (let k = k0; k <= k0 + NSEG + 1 && built < 2; k++) if (!segs.has(k)) { segs.set(k, buildSeg(k)); built++ }
       sky.position.copy(camPos);
       ground.position.z = pz - 60; groundT.offset.y = (pz - 60) / 4;
-      sun.position.set(-26, 34, pz + 30); sun.target.position.set(0, 0, pz - 22);
+      sun.position.set(sunX, sunY, pz + 30); sun.target.position.set(0, 0, pz - 22);
+      nightLamp.position.set(0, 5.5, pz - 7);
+      if (rain.visible) {
+        rain.position.set(camPos.x, 0, camPos.z);
+        const a = rainGeo.attributes.position.array;
+        for (let i = 0; i < RN; i++) {
+          const o = i * 6, d = rv[i] * dt * (storm ? 1.25 : 1);
+          let y = a[o + 1] - d; if (y < -0.5) y += 18.5;
+          a[o + 1] = y; a[o + 4] = y + (storm ? 0.9 : 0.7);
+          a[o + 3] = a[o] + (storm ? 0.18 : 0.05);
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+      // a storm flashes now and then (silent: no thunder rumble)
+      if (storm) {
+        nextFlash -= dt;
+        if (nextFlash <= 0) { flashT = 0.32; nextFlash = 7 + T.rnd() * 9 }
+        if (flashT > 0) { flashT -= dt; const f = flashT > 0.2 || (flashT < 0.12 && flashT > 0.04) ? 1 : 0; skyMat.uniforms.flash.value = f * 0.8; hemi.intensity = baseHemi * (1 + f * 1.6) }
+        else { skyMat.uniforms.flash.value = 0; hemi.intensity = baseHemi }
+      }
       for (const bd of birdList) { bd.a += bd.sp * dt; flap(bd, t); bd.m.position.set(Math.cos(bd.a) * bd.r, bd.h + Math.sin(bd.a * 2) * 1.5, pz + bd.cz + Math.sin(bd.a) * bd.r); bd.m.rotation.y = -bd.a }
       M.sea.map.offset.x = t * 0.012; M.sea.map.offset.y = Math.sin(t * 0.3) * 0.01;
     },
+    // time of day and weather; returns what the renderer needs (exposure, env light)
+    setSky(time, wx) { return applySky(time, wx) },
     prebuild(pz) { for (let i = 0; i < 6; i++) this.update(pz, new THREE.Vector3(0, 3, pz), 0) },
     reset() { for (const k of [...segs.keys()]) dropSeg(k) },
   };
