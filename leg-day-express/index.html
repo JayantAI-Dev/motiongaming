@@ -18,7 +18,7 @@
 if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
 <script>
 // keep up to date: if a newer release is out (say a tab left open overnight), load it
-window.LDE_V = 41;
+window.LDE_V = 42;
 (function () {
   const check = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     const busy = window.__b11 && ['run', 'count', 'pause', 'chat'].includes(window.__b11.state());
@@ -129,6 +129,12 @@ body.touch .onlyDesk{display:none}
 
 /* loading */
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:60;color:var(--dim);font-size:16px;letter-spacing:.06em;transition:opacity .6s}
+#loadArt{position:absolute;max-height:90vh;max-width:92vw;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#loading span{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));padding:8px 16px;border-radius:999px;background:rgba(10,16,22,.7);color:#e9efe9}
+@media (orientation:portrait){#loadArt{inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:0}}
+.keyArt{display:none}
+@media (min-width:1150px) and (min-height:600px) and (orientation:landscape){.keyArt{display:block;position:fixed;left:3vw;top:50%;transform:translateY(-50%) rotate(-1.5deg);height:min(80vh,calc((45vw - 290px) * 1.6));border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);border:3px solid rgba(255,255,255,.85);pointer-events:none}}
+.storyArt{display:block;width:100%;aspect-ratio:16/9;max-height:30dvh;object-fit:cover;border-radius:14px;margin:6px 0 10px}
 #loading.done{opacity:0;pointer-events:none}
 
 /* hud */
@@ -382,9 +388,11 @@ body.padCamOn #padGrid{flex:0.6}
 </head>
 <body>
 <div id="view"></div><div id="vig"></div>
-<div id="loading">Warming up…</div>
+<div id="loading"><img id="loadArt" alt="" src="img/key-dawn.webp" fetchpriority="high"><span>Warming up…</span></div>
+<script>try{var w=JSON.parse(localStorage.getItem('lde-wx')||'null');if(w&&w.code>=51&&w.code!==71&&w.code<100&&!(w.code>=71&&w.code<=77)&&Date.now()-w.t<3*36e5)document.getElementById('loadArt').src='img/key-rain.webp'}catch(e){}</script>
 
 <section id="menu" class="hide">
+  <img class="keyArt" id="keyArt" alt="" src="img/key-dawn.webp" loading="lazy">
   <div class="box">
     <div class="title">
       <div class="plate"><b>11</b><span>LEG DAY EXPRESS</span></div>
@@ -525,6 +533,7 @@ body.padCamOn #padGrid{flex:0.6}
 <section id="chapters" class="hide">
   <div class="in panel">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2>My Legs Are the Bus</h2><button class="ib" id="chapX" aria-label="Close">✕</button></div>
+    <img class="storyArt" alt="" src="img/story.webp" loading="lazy">
     <p class="sub" id="storyBlurb"></p>
     <div id="chapList"></div>
     <p class="sub" style="margin-top:12px">★ finish · ★ one crash or less · ★ 40 coins</p>
@@ -637,6 +646,6 @@ body.padCamOn #padGrid{flex:0.6}
   <div id="padHelp" style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.45">Hold the phone at your chest and jog on the spot. Lean to switch lanes, hop to jump. The buttons work too.</div>
 </section>
 
-<script type="module" src="js/main.js?v=41"></script>
+<script type="module" src="js/main.js?v=42"></script>
 </body>
 </html>

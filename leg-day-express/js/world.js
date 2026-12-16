@@ -1,7 +1,8 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=41';
+import * as T from './tex.js?v=42';
+import { toon } from './toon.js?v=42';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];
@@ -62,7 +63,7 @@ class Bucket {
 
 export function createWorld(scene, Q) {
   if (Q < 2) NSEG = 7;
-  const lam = (o) => new THREE.MeshLambertMaterial(o);
+  const lam = (o) => toon(o); // cel-shaded, see toon.js
   // ---------- shared materials
   const pbr = o => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.92, metalness: 0 }, o));
   const roadT = T.road(); const M = {
@@ -105,28 +106,43 @@ export function createWorld(scene, Q) {
   // on phones only small things cast shadows, to keep the frame rate up
   if (Q < 2) for (const m of [...FAC, M.concrete, M.roof, M.tank, M.tankB]) m.userData.noCast = true;
   const SHOP = Array.from({ length: 4 }, (_, i) => lam({ map: T.shop(i) }));
+  // Jayant's watercolour art: a painted apartment block and a chai stall front
+  const art = (f, o = {}) => { const t = new THREE.TextureLoader().load(new URL('../img/' + f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return lam(Object.assign({ map: t }, o)) };
+  const PAINTED = art('facade-paint.webp'), CHAI = art('chai.webp');
+  const PAINT_WALL = lam({ color: '#e9c6b2' });
   const SIGN = Array.from({ length: T.SIGN_N }, (_, i) => lam({ map: T.sign(i), emissive: '#ffffff', emissiveIntensity: 0.08, emissiveMap: null }));
   const AWN = Array.from({ length: 6 }, (_, i) => lam({ map: T.awning(i), side: THREE.DoubleSide }));
 
+  let panoDone; const panoReady = new Promise(r => panoDone = r);
+  const panoTex = new THREE.TextureLoader().load(new URL('../img/sky-pano.webp', import.meta.url).href, () => panoDone(), undefined, () => panoDone());
+  panoTex.wrapS = THREE.MirroredRepeatWrapping; panoTex.wrapT = THREE.ClampToEdgeWrapping; panoTex.colorSpace = THREE.NoColorSpace;
   // ---------- sky dome (no sun disc in view: the sun is behind you, so no glare)
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color('#5b8fd6') }, mid: { value: new THREE.Color('#a9cbe8') }, hor: { value: new THREE.Color('#f6d9bd') },
-      cloud: { value: new THREE.Color('#fff7ee') }, cloudAmt: { value: 0.35 }, stars: { value: 0 }, flash: { value: 0 }, time: { value: 0 } },
+      cloud: { value: new THREE.Color('#fff7ee') }, cloudAmt: { value: 0.35 }, stars: { value: 0 }, flash: { value: 0 }, time: { value: 0 },
+      pano: { value: panoTex }, panoAmt: { value: 0.7 }, panoTint: { value: new THREE.Color('#ffffff') } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = gl_Position.w; }',
-    fragmentShader: `uniform vec3 top, mid, hor, cloud; uniform float cloudAmt, stars, flash, time; varying vec3 vP;
+    fragmentShader: `uniform vec3 top, mid, hor, cloud; uniform float cloudAmt, stars, flash, time, panoAmt; uniform vec3 panoTint; uniform sampler2D pano; varying vec3 vP;
       float hash(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       void main(){ float h = clamp(vP.y, -0.2, 1.); vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.7, h));
       // soft clouds band (thicker and lower when it's overcast)
       float cl = smoothstep(0.55 - cloudAmt*0.5, 1.0, sin(vP.x*9.0+time*0.03+sin(vP.z*5.0+time*0.02)*1.7)*0.5+0.5) * smoothstep(0.03,0.15,h) * (1.0-smoothstep(0.25+cloudAmt*0.4,0.45+cloudAmt*0.5,h));
-      c = mix(c, cloud, cl*min(1.0, cloudAmt));
+      c = mix(c, cloud, cl*min(1.0, cloudAmt)*(1.0-panoAmt*0.8));
+      // the painted watercolour sky (a dawn panorama over the sea), tinted for the time of day
+      float u = atan(vP.x, -vP.z) / 6.2831853 * 2.0 + 0.5 + time*0.0004;
+      float v = 0.14 + h / 0.62 * 0.86;
+      vec3 pc = texture2D(pano, vec2(u, clamp(v, 0.001, 0.999))).rgb;
+      pc = pow(pc, vec3(2.2)) * panoTint; // the picture is sRGB; the sky is drawn in linear light
+      float pm = panoAmt * (1.0 - smoothstep(0.82, 1.0, v));
+      c = mix(c, pc, pm);
       // stars after dark, hidden by cloud
       vec3 q = floor(vP*360.0); float st = step(0.9975, hash(q)) * smoothstep(0.08, 0.35, h) * stars * (1.0-cl);
       c += vec3(st*0.9);
       c += vec3(0.75,0.8,1.0)*flash*(0.4+0.6*h);
       gl_FragColor = vec4(c,1.); }`,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), skyMat);
   sky.renderOrder = -1; scene.add(sky);
   scene.fog = new THREE.Fog('#efd8c2', Q < 2 ? 50 : 70, Q < 2 ? 200 : 255);
   scene.background = new THREE.Color('#efd8c2');
@@ -252,14 +268,31 @@ export function createWorld(scene, Q) {
       const d = 9 + T.rnd() * 4, x = side * (opts.x + d / 2 + T.rnd() * 0.6), zc = z - w / 2;
       const fac = FAC[Math.floor(T.rnd() * FAC.length)];
       const H = floors * fh;
+      // now and then a painted block from the watercolour art: the picture covers the whole road-facing side
+      const painted = floors >= 3 && w / (H + (opts.shops ? 0 : gh)) > 0.42 && w / (H + (opts.shops ? 0 : gh)) < 1.05 && T.rnd() < 0.4;
+      if (painted) {
+        const up = boxUV(w, H, d, 3, 3); place(up, x, gh + H / 2, zc); b.add(PAINT_WALL, up);
+        const ph = opts.shops ? H : H + gh, pf = new THREE.PlaneGeometry(w, ph); pf.rotateY(-side * Math.PI / 2);
+        if (opts.shops) { const uv = pf.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 0.15 + uv.getY(i) * 0.85) } // upper floors only
+        b.add(PAINTED, place(pf, x - side * (d / 2 + 0.02), (opts.shops ? gh : 0) + ph / 2, zc));
+      } else {
       // upper floors
       const up = boxUV(w, H, d, 3, 3); place(up, x, gh + H / 2, zc); b.add(fac, up);
+      }
       // ground floor
       if (opts.shops) {
         const sh = SHOP[Math.floor(T.rnd() * SHOP.length)];
         b.add(M.concrete, place(boxUV(w, gh, d - 0.6, 3, 3), x + side * 0.3, gh / 2, zc));
+        if (T.rnd() < 0.3 && w > 5) {
+          // the chai stall: its own square front, the rest of the ground floor an ordinary shop
+          const cw = 3.5, cf = new THREE.PlaneGeometry(cw, gh - 0.2); cf.rotateY(-side * Math.PI / 2);
+          b.add(CHAI, place(cf, x - side * (d / 2 - 0.28), gh / 2 - 0.05, zc + (w / 2 - 0.2 - cw / 2)));
+          const rw = w - 0.4 - cw, front = new THREE.PlaneGeometry(rw, gh - 0.2); front.rotateY(-side * Math.PI / 2);
+          b.add(sh, place(front, x - side * (d / 2 - 0.29), gh / 2 - 0.05, zc - (w / 2 - 0.2 - rw / 2)));
+        } else {
         const front = new THREE.PlaneGeometry(w - 0.4, gh - 0.2); front.rotateY(-side * Math.PI / 2);
         b.add(sh, place(front, x - side * (d / 2 - 0.29), gh / 2 - 0.05, zc));
+        }
         // sign board above the shop
         const sg = SIGN[Math.floor(T.rnd() * SIGN.length)];
         const sgw = Math.min(w - 0.6, 5.5); const sgeo = new THREE.BoxGeometry(0.12, 0.95, sgw);
@@ -272,7 +305,7 @@ export function createWorld(scene, Q) {
           b.add(AWN[Math.floor(T.rnd() * AWN.length)], place(aw, x - side * (d / 2 + 0.75), gh - 0.45, zc, 0, 1, 1, 1, 0, side * 0.42));
         }
       } else {
-        b.add(fac, place(boxUV(w, gh, d, 3, 3), x, gh / 2, zc));
+        b.add(painted ? PAINT_WALL : fac, place(boxUV(w, gh, d, 3, 3), x, gh / 2, zc));
       }
       // roof slab + tanks
       b.add(M.roof, place(new THREE.BoxGeometry(w + 0.3, 0.3, d + 0.3), x, gh + H + 0.15, zc));
@@ -400,12 +433,12 @@ export function createWorld(scene, Q) {
     p.needsUpdate = true;
   }
   const PRE = {
-    dawn:    { top: '#3d5a8f', mid: '#c49ab0', hor: '#ffb98a', fog: '#e2b39c', hs: '#b8c4e8', hg: '#6a5a55', hi: 0.95, sc: '#ffb47a', si: 1.6, sy: 12, sx: -30, exp: 0.98, night: 0.45, cloud: '#ffd2bf', stars: 0.25 },
-    morning: { top: '#5b8fd6', mid: '#a9cbe8', hor: '#f6d9bd', fog: '#efd8c2', hs: '#d4e6ff', hg: '#8a7764', hi: 1.25, sc: '#ffe1b5', si: 2.4, sy: 34, sx: -26, exp: 1.0, night: 0, cloud: '#fff7ee', stars: 0 },
-    noon:    { top: '#3f7fd8', mid: '#9cc8ee', hor: '#e3eef5', fog: '#dde8ef', hs: '#dcecff', hg: '#8f8577', hi: 1.3, sc: '#fff6e6', si: 2.7, sy: 62, sx: -12, exp: 0.98, night: 0, cloud: '#ffffff', stars: 0 },
-    evening: { top: '#4f6fb8', mid: '#e0a9a0', hor: '#ffc58f', fog: '#efc3a2', hs: '#e6d0d8', hg: '#7a6656', hi: 1.1, sc: '#ffb070', si: 2.1, sy: 16, sx: 28, exp: 1.0, night: 0.15, cloud: '#ffd9c0', stars: 0 },
-    dusk:    { top: '#232d5c', mid: '#7b5a8c', hor: '#ff8f6a', fog: '#8c6a82', hs: '#9096c6', hg: '#4a3c40', hi: 0.85, sc: '#ff8a5a', si: 0.9, sy: 7, sx: 30, exp: 1.08, night: 0.8, cloud: '#c98a8a', stars: 0.35 },
-    night:   { top: '#060a1c', mid: '#0f1838', hor: '#28335a', fog: '#1b2342', hs: '#5f72b0', hg: '#2c2834', hi: 0.55, sc: '#a8bcff', si: 0.5, sy: 42, sx: -20, exp: 1.2, night: 1, cloud: '#2a3150', stars: 1 },
+    dawn:    { top: '#3d5a8f', mid: '#c49ab0', hor: '#ffb98a', fog: '#e2b39c', hs: '#b8c4e8', hg: '#6a5a55', hi: 0.95, sc: '#ffb47a', si: 1.6, sy: 12, sx: -30, exp: 0.98, night: 0.45, cloud: '#ffd2bf', stars: 0.25, pano: 0.95, pt: '#ffffff' },
+    morning: { top: '#5b8fd6', mid: '#a9cbe8', hor: '#f6d9bd', fog: '#efd8c2', hs: '#d4e6ff', hg: '#8a7764', hi: 1.25, sc: '#ffe1b5', si: 2.4, sy: 34, sx: -26, exp: 1.0, night: 0, cloud: '#fff7ee', stars: 0, pano: 0.8, pt: '#e4ecff' },
+    noon:    { top: '#3f7fd8', mid: '#9cc8ee', hor: '#e3eef5', fog: '#dde8ef', hs: '#dcecff', hg: '#8f8577', hi: 1.3, sc: '#fff6e6', si: 2.7, sy: 62, sx: -12, exp: 0.98, night: 0, cloud: '#ffffff', stars: 0, pano: 0.5, pt: '#d4e4ff' },
+    evening: { top: '#4f6fb8', mid: '#e0a9a0', hor: '#ffc58f', fog: '#efc3a2', hs: '#e6d0d8', hg: '#7a6656', hi: 1.1, sc: '#ffb070', si: 2.1, sy: 16, sx: 28, exp: 1.0, night: 0.15, cloud: '#ffd9c0', stars: 0, pano: 0.85, pt: '#ffe0c4' },
+    dusk:    { top: '#232d5c', mid: '#7b5a8c', hor: '#ff8f6a', fog: '#8c6a82', hs: '#9096c6', hg: '#4a3c40', hi: 0.85, sc: '#ff8a5a', si: 0.9, sy: 7, sx: 30, exp: 1.08, night: 0.8, cloud: '#c98a8a', stars: 0.35, pano: 0.55, pt: '#a07890' },
+    night:   { top: '#060a1c', mid: '#0f1838', hor: '#28335a', fog: '#1b2342', hs: '#5f72b0', hg: '#2c2834', hi: 0.55, sc: '#a8bcff', si: 0.5, sy: 42, sx: -20, exp: 1.2, night: 1, cloud: '#2a3150', stars: 1, pano: 0, pt: '#20263e' },
   };
   const WX = {
     clear:   { grey: 0, dark: 0, sun: 1, fog: 1, rain: 0, cloud: 0.35, lamps: 0 },
@@ -423,6 +456,7 @@ export function createWorld(scene, Q) {
     const g = (c, k = 1) => { const col = C(c); const l = col.getHSL({}).l; grey.setHSL(0.6, 0.06, Math.max(0.04, l * (1 - w.dark) * (wx === 'fog' ? 1.08 : 1))); return col.lerp(grey, Math.min(1, w.grey * k)) };
     const u = skyMat.uniforms;
     u.top.value.copy(g(p.top)); u.mid.value.copy(g(p.mid)); u.hor.value.copy(g(p.hor, 0.9));
+    u.panoAmt.value = p.pano * (1 - Math.min(1, w.grey * 1.15)); u.panoTint.value.copy(C(p.pt));
     u.cloud.value.copy(g(p.cloud, 0.7)); u.cloudAmt.value = w.cloud; u.stars.value = p.stars * (1 - Math.min(1, w.grey * 1.4)); u.flash.value = 0;
     const fc = g(p.fog, 0.95);
     scene.fog.color.copy(fc); scene.background.copy(fc);
@@ -457,7 +491,7 @@ export function createWorld(scene, Q) {
 
   let t = 0;
   return {
-    M, sun, sky, segs,
+    M, sun, sky, segs, panoReady,
     update(pz, camPos, dt) {
       t += dt; skyMat.uniforms.time.value = t;
       const k0 = Math.floor(-pz / L) - 1;

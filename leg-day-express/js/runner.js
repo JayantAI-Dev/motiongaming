@@ -1,7 +1,8 @@
 // The runner: a jointed athlete with shaped (lathe-turned) limbs, cloth and skin materials,
 // and run, walk, jump, duck, stumble and fall poses. Built facing -z; the camera sits behind (+z).
 import * as THREE from 'three';
-import { soft } from './tex.js?v=41';
+import { soft } from './tex.js?v=42';
+import { toon } from './toon.js?v=42';
 
 export const OUTFITS = [
   { id: 'mint', name: 'Mint', shirt: '#22b07d', shorts: '#1f2a3a', band: '#f2f2f2', sole: '#22b07d', shoe: '#f4f4f2' },
@@ -35,7 +36,7 @@ export function createRunner(Q, opts = {}) {
   const lite = !!opts.lite, fem = !!opts.female;
   const lr = fem ? 0.9 : 1; // limb thickness
   const cloth = lite ? null : clothTex();
-  const std = (c, r = 0.7, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: 0 }, extra));
+  const std = (c, r = 0.7, extra = {}) => toon(Object.assign({ color: c, roughness: r, metalness: 0 }, extra), THREE.MeshStandardMaterial);
   const mat = {
     skin: std(opts.skin || '#b47552', 0.52),
     shirt: std('#22b07d', 0.85, cloth ? { bumpMap: cloth, bumpScale: 0.6 } : {}),
@@ -62,7 +63,7 @@ export function createRunner(Q, opts = {}) {
   const collar = mesh(new THREE.TorusGeometry(0.058, 0.012, 6, 16), mat.shirt, 0, 0.515, 0, torso); collar.rotation.x = Math.PI / 2;
   if (!lite) {
     const bibT = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#fbfbf6'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#c4261f'; g.fillRect(0, 0, 128, 14); g.fillStyle = '#111'; g.font = '900 60px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('11', 64, 56); for (const x of [8, 120]) { g.fillStyle = '#999'; g.beginPath(); g.arc(x, 22, 4, 0, 7); g.fill() } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t })();
-    const bib = mesh(new THREE.PlaneGeometry(0.19, 0.14), new THREE.MeshStandardMaterial({ map: bibT, roughness: 0.85 }), 0, 0.27, 0.124, torso); bib.castShadow = false;
+    const bib = mesh(new THREE.PlaneGeometry(0.19, 0.14), toon({ map: bibT, roughness: 0.85 }, THREE.MeshStandardMaterial), 0, 0.27, 0.124, torso); bib.castShadow = false;
   }
   mesh(lathe([[0.048, 0], [0.045, 0.06], [0.047, 0.1]], S, false), mat.skin, 0, 0.48, 0, torso);
   // head
