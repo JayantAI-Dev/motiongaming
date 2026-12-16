@@ -4,6 +4,10 @@
 
 export const TIMES = [['dawn', '🌅', 'Dawn'], ['morning', '🌤', 'Morning'], ['noon', '☀️', 'Noon'], ['evening', '🌇', 'Evening'], ['dusk', '🌆', 'Dusk'], ['night', '🌙', 'Night']];
 export const WEATHERS = [['clear', '☀️', 'Clear'], ['cloudy', '☁️', 'Cloudy'], ['drizzle', '🌦', 'Drizzle'], ['rain', '🌧', 'Rain'], ['storm', '⛈', 'Storm'], ['fog', '🌫', 'Fog']];
+export const TEMPS = [['cold', '🧣', 'Cold'], ['mild', '🙂', 'Mild'], ['hot', '🥵', 'Hot']];
+const TEMP_C = { cold: 9, mild: 24, hot: 37 };
+// how people dress: cold below 16 °C, hot from 33 °C
+export const feel = c => c == null ? 'mild' : c < 16 ? 'cold' : c >= 33 ? 'hot' : 'mild';
 const W_ICON = Object.fromEntries(WEATHERS.map(([k, i]) => [k, i])), T_ICON = Object.fromEntries(TIMES.map(([k, i]) => [k, i]));
 export const label = (list, k) => (list.find(x => x[0] === k) || [k, '', k])[2];
 
@@ -11,7 +15,7 @@ export const label = (list, k) => (list.find(x => x[0] === k) || [k, '', k])[2];
 const PREF = 'lde-sky';
 export function loadPref() {
   try { const p = JSON.parse(localStorage.getItem(PREF)); if (p && p.mode) return p } catch (e) {}
-  return { mode: 'live', time: 'morning', wx: 'clear' };
+  return { mode: 'live', time: 'morning', wx: 'clear', temp: 'mild' };
 }
 export const savePref = p => localStorage.setItem(PREF, JSON.stringify(p));
 
@@ -86,11 +90,11 @@ export const declineLocation = () => localStorage.setItem(ASK, '0');
 
 // What to show now. live: { time, wx, temp, from } where from is 'live' | 'clock'
 export function resolve(pref, live, now = Date.now()) {
-  if (pref.mode !== 'live') return { time: pref.time, wx: pref.wx, from: 'pick' };
+  if (pref.mode !== 'live') return { time: pref.time, wx: pref.wx, temp: TEMP_C[pref.temp || 'mild'], from: 'pick' };
   return { time: phaseAt(now, live && live.sunrise, live && live.sunset), wx: live ? wxFromCode(live.code) : 'clear', temp: live ? live.temp : null, from: live ? 'live' : 'clock' };
 }
 export function describe(s) {
   const t = `${T_ICON[s.time]} ${label(TIMES, s.time)}`, w = `${W_ICON[s.wx]} ${label(WEATHERS, s.wx)}`;
-  return s.from === 'pick' ? `${t} · ${w}` : s.from === 'live' ? `${t} · ${w}${s.temp != null ? ` · ${Math.round(s.temp)}°C` : ''}` : `${t} (your clock)`;
+  return s.from === 'pick' ? `${t} · ${w} · ${({ cold: '🧣 Cold', hot: '🥵 Hot' })[feel(s.temp)] || '🙂 Mild'}` : s.from === 'live' ? `${t} · ${w}${s.temp != null ? ` · ${Math.round(s.temp)}°C` : ''}` : `${t} (your clock)`;
 }
 export const icon = s => s.wx !== 'clear' ? W_ICON[s.wx] : T_ICON[s.time];

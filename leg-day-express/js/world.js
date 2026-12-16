@@ -1,7 +1,7 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=39';
+import * as T from './tex.js?v=40';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];
@@ -64,9 +64,10 @@ export function createWorld(scene, Q) {
   if (Q < 2) NSEG = 7;
   const lam = (o) => new THREE.MeshLambertMaterial(o);
   // ---------- shared materials
+  const pbr = o => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.92, metalness: 0 }, o));
   const roadT = T.road(); const M = {
-    road: lam({ map: roadT }),
-    pave: lam({ map: T.pavement() }),
+    road: pbr({ map: roadT }),
+    pave: pbr({ map: T.pavement(), roughness: 0.95 }),
     paveSea: lam({ map: T.pavement('#c9bfae') }),
     grass: lam({ map: T.grass() }),
     curb: lam({ map: T.curb() }),
@@ -94,6 +95,13 @@ export function createWorld(scene, Q) {
   M.pool = new THREE.MeshBasicMaterial({ map: T.soft('rgba(255,206,140,1)'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 });
   M.halo = new THREE.MeshBasicMaterial({ map: T.soft('rgba(255,226,170,1)'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   M.pool.userData.noCast = M.halo.userData.noCast = true;
+  // light falling from a street lamp: a soft cone, brightest at the top, seen in the night air
+  M.beam = new THREE.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,214,150,0.0)'); gr.addColorStop(0.35, 'rgba(255,214,150,0.25)'); gr.addColorStop(1, 'rgba(255,224,170,0.85)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t })(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true });
+  M.beam.userData.noCast = true;
+  // rain puddles: dark glassy patches that mirror the sky
+  M.puddle = new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.05, metalness: 0.2, envMapIntensity: 1.6, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -1 });
+  M.puddle.visible = false; M.puddle.userData.noCast = true;
+  const puddleGeo = (() => { const g = new THREE.CircleGeometry(1, 18); const p = g.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)); const r = 1 + 0.18 * Math.sin(a * 3 + 1) + 0.1 * Math.sin(a * 5); p.setXY(i, p.getX(i) * r, p.getY(i) * r) } g.rotateX(-Math.PI / 2); return g })();
   M.sea.map.repeat.set(1, 1);
   M.lampHead.userData.noCast = true; M.sea.userData.noCast = true; M.palm.userData.noCast = Q < 2;
   const FAC = Array.from({ length: 10 }, (_, i) => lam({ map: T.facade(i) }));
@@ -107,13 +115,13 @@ export function createWorld(scene, Q) {
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color('#5b8fd6') }, mid: { value: new THREE.Color('#a9cbe8') }, hor: { value: new THREE.Color('#f6d9bd') },
-      cloud: { value: new THREE.Color('#fff7ee') }, cloudAmt: { value: 0.35 }, stars: { value: 0 }, flash: { value: 0 } },
+      cloud: { value: new THREE.Color('#fff7ee') }, cloudAmt: { value: 0.35 }, stars: { value: 0 }, flash: { value: 0 }, time: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = gl_Position.w; }',
-    fragmentShader: `uniform vec3 top, mid, hor, cloud; uniform float cloudAmt, stars, flash; varying vec3 vP;
+    fragmentShader: `uniform vec3 top, mid, hor, cloud; uniform float cloudAmt, stars, flash, time; varying vec3 vP;
       float hash(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       void main(){ float h = clamp(vP.y, -0.2, 1.); vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.7, h));
       // soft clouds band (thicker and lower when it's overcast)
-      float cl = smoothstep(0.55 - cloudAmt*0.5, 1.0, sin(vP.x*9.0+sin(vP.z*5.0)*1.7)*0.5+0.5) * smoothstep(0.03,0.15,h) * (1.0-smoothstep(0.25+cloudAmt*0.4,0.45+cloudAmt*0.5,h));
+      float cl = smoothstep(0.55 - cloudAmt*0.5, 1.0, sin(vP.x*9.0+time*0.03+sin(vP.z*5.0+time*0.02)*1.7)*0.5+0.5) * smoothstep(0.03,0.15,h) * (1.0-smoothstep(0.25+cloudAmt*0.4,0.45+cloudAmt*0.5,h));
       c = mix(c, cloud, cl*min(1.0, cloudAmt));
       // stars after dark, hidden by cloud
       vec3 q = floor(vP*360.0); float st = step(0.9975, hash(q)) * smoothstep(0.08, 0.35, h) * stars * (1.0-cl);
@@ -148,7 +156,11 @@ export function createWorld(scene, Q) {
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3));
   const rainMat = new THREE.LineBasicMaterial({ color: '#c3d0de', transparent: true, opacity: 0.5, depthWrite: false, fog: false });
   const rain = new THREE.LineSegments(rainGeo, rainMat); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
-  let rainK = 0, storm = false, flashT = 0, nextFlash = 6, baseHemi = 1.25;
+  // drops hitting the road: little rings that spread and fade
+  const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.strokeStyle = 'rgba(220,232,245,0.9)'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.stroke(); return new THREE.CanvasTexture(c) })();
+  const ringGeo = new THREE.PlaneGeometry(1, 1); ringGeo.rotateX(-Math.PI / 2);
+  const splashes = Array.from({ length: Q === 0 ? 14 : 34 }, () => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, opacity: 0 })); m.visible = false; m.renderOrder = 2; scene.add(m); return { m, t: 0 } });
+  let wet = 0, rainK = 0, storm = false, flashT = 0, nextFlash = 6, baseHemi = 1.25;
   const roadCol = new THREE.Color('#ffffff');
 
   // ground under everything
@@ -189,6 +201,7 @@ export function createWorld(scene, Q) {
     // light from the lamp: a warm pool on the ground and a glow round the head (only seen after dark)
     b.add(M.pool, place(new THREE.PlaneGeometry(7.5, 7.5), x - side * 1.5, 0.04, z, 0, 1, 1, 1, -Math.PI / 2));
     b.add(M.halo, place(new THREE.PlaneGeometry(2.2, 2.2), x - side * 1.5, 6.6, z + 0.2));
+    b.add(M.beam, place(new THREE.CylinderGeometry(0.25, 2.4, 6.7, 14, 1, true), x - side * 1.5, 3.4, z));
   }
   // composite props: parts are built in local space, then the whole prop is placed
   const _pm = new THREE.Matrix4();
@@ -286,6 +299,9 @@ export function createWorld(scene, Q) {
     const g = new THREE.Group(); const b = new Bucket(); const bNoCast = new Bucket();
     const z0 = -k * L; const D = districtOf(k).id;
     const road = new THREE.Mesh(roadGeo, M.road); road.position.set(0, 0.005, z0 - L / 2); road.receiveShadow = true; g.add(road);
+    // a couple of puddles (only shown in the rain), placed from the segment number so the layout never changes
+    for (let i = 0; i < 3; i++) { const h = n => ((Math.sin(n) * 43758.5453) % 1 + 1) % 1, a = h(k * 12.9 + i * 78.2), c = h(k * 4.1 + i * 9.7);
+      const pd = new THREE.Mesh(puddleGeo, M.puddle); pd.position.set((a - 0.5) * 8, 0.012, z0 - 3 - c * (L - 6)); pd.scale.set(0.5 + c * 0.9, 1, 0.4 + a * 0.6); pd.rotation.y = a * 6; pd.receiveShadow = true; pd.matrixAutoUpdate = false; pd.updateMatrix(); g.add(pd) }
     if (D === 'bazaar') {
       sidewalk(b, z0, -1, 4.5, 8.2, M.pave); sidewalk(b, z0, 1, 4.5, 8.2, M.pave);
       buildings(b, z0, -1, { x: 8.2, floors: [2, 4], shops: true });
@@ -367,7 +383,7 @@ export function createWorld(scene, Q) {
   function dropSeg(k) {
     const g = segs.get(k); if (!g) return;
     scene.remove(g);
-    g.traverse(o => { if (o.geometry && o.geometry !== roadGeo) o.geometry.dispose() });
+    g.traverse(o => { if (o.geometry && o.geometry !== roadGeo && o.geometry !== puddleGeo) o.geometry.dispose() });
     segs.delete(k);
   }
 
@@ -430,19 +446,24 @@ export function createWorld(scene, Q) {
     });
     nightLamp.intensity = night * 30;
     // wet road: a little darker in the rain
-    M.road.color.copy(roadCol).multiplyScalar(w.rain ? 0.78 : 1);
-    M.pave.color.copy(roadCol).multiplyScalar(w.rain ? 0.85 : 1);
+    M.road.color.copy(roadCol).multiplyScalar(w.rain ? 0.72 : 1);
+    M.pave.color.copy(roadCol).multiplyScalar(w.rain ? 0.82 : 1);
+    M.road.roughness = w.rain ? 0.32 : 0.92; M.pave.roughness = w.rain ? 0.45 : 0.95;
+    M.road.envMapIntensity = M.pave.envMapIntensity = w.rain ? 1.8 : 1;
+    M.puddle.visible = w.rain > 0;
+    M.beam.opacity = night * (wx === 'fog' ? 0.3 : w.rain ? 0.2 : 0.12); M.beam.visible = night > 0.2;
     rainK = w.rain; storm = wx === 'storm'; rain.visible = rainK > 0; flashT = 0; nextFlash = 4;
     rainMat.opacity = (p.night > 0.6 ? 0.32 : 0.5) * Math.min(1, 0.55 + rainK * 0.45);
     const n = Math.round(RN * Math.min(1, rainK / 1.5 + 0.33)); rainGeo.setDrawRange(0, n * 2);
-    return { exposure: p.exp, envI: 0.55 * (0.35 + 0.65 * (1 - p.night)) * (1 - w.dark * 0.5), sunCol: C(p.sc), sunI: p.si * w.sun };
+    wet = w.rain;
+    return { bloom: 0.1 + night * 0.45, wet: w.rain, exposure: p.exp, envI: 0.55 * (0.35 + 0.65 * (1 - p.night)) * (1 - w.dark * 0.5), sunCol: C(p.sc), sunI: p.si * w.sun };
   }
 
   let t = 0;
   return {
     M, sun, sky, segs,
     update(pz, camPos, dt) {
-      t += dt;
+      t += dt; skyMat.uniforms.time.value = t;
       const k0 = Math.floor(-pz / L) - 1;
       for (const k of [...segs.keys()]) if (k < k0 || k > k0 + NSEG + 1) dropSeg(k);
       // build at most two new segments per frame to avoid hitches
@@ -463,6 +484,11 @@ export function createWorld(scene, Q) {
         }
         rainGeo.attributes.position.needsUpdate = true;
       }
+      if (rain.visible) for (const sp of splashes) {
+        if (sp.t <= 0) { if (Math.random() < dt * 9 * rainK) { sp.t = 0.38; sp.m.visible = true; sp.m.position.set((Math.random() - 0.5) * 12, 0.03, pz - 1.5 - Math.random() * 22) } else continue }
+        sp.t -= dt; const k = 1 - sp.t / 0.38; sp.m.scale.setScalar(0.08 + k * 0.42); sp.m.material.opacity = (1 - k) * 0.7; if (sp.t <= 0) sp.m.visible = false;
+      }
+      else if (splashes[0].m.visible || splashes.some(s => s.m.visible)) splashes.forEach(s => { s.m.visible = false; s.t = 0 });
       // a storm flashes now and then (silent: no thunder rumble)
       if (storm) {
         nextFlash -= dt;
