@@ -1,9 +1,9 @@
 // Painted look to match the watercolour key art: soft cel shading (three light bands, the darkest
 // one kept fairly light so nothing goes muddy), ink lines and paper grain in the screen pass.
-// ?toon=0 brings back the old smooth shading for comparison.
+// Off by default since v43 (soft shading); ?toon=1 turns the ink-and-paper look back on.
 import * as THREE from 'three';
 
-export const TOON = !/[?&]toon=0\b/.test(location.search);
+export const TOON = /[?&]toon=1\b/.test(location.search);
 let grad = null;
 export function ramp() {
   if (!grad) {

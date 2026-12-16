@@ -1,8 +1,9 @@
 // The runner: a jointed athlete with shaped (lathe-turned) limbs, cloth and skin materials,
 // and run, walk, jump, duck, stumble and fall poses. Built facing -z; the camera sits behind (+z).
 import * as THREE from 'three';
-import { soft } from './tex.js?v=42';
-import { toon } from './toon.js?v=42';
+import { soft } from './tex.js?v=43';
+import { toon } from './toon.js?v=43';
+import { figuresReady, makeFigure } from './figure.js?v=43';
 
 export const OUTFITS = [
   { id: 'mint', name: 'Mint', shirt: '#22b07d', shorts: '#1f2a3a', band: '#f2f2f2', sole: '#22b07d', shoe: '#f4f4f2' },
@@ -50,12 +51,27 @@ export function createRunner(Q, opts = {}) {
   const mesh = (g, m, x = 0, y = 0, z = 0, parent = body) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; parent.add(o); return o };
   const joint = (parent, x, y, z) => { const j = new THREE.Group(); j.position.set(x, y, z); parent.add(j); return j };
   const S = lite ? 8 : 14;
+  // the painted 3D body made from the Gemini drawings, when it has loaded (?old=1 keeps the built-in one)
+  const useFig = figuresReady() && !opts.old;
+  let pelvis, torso, headJ, A, G, tail = null, fig = null;
+  const armSkin = [], legSkin = [];
+  const headG = new THREE.Group(); // hats sit in here, sized to the head
+  if (useFig) {
+    fig = makeFigure(fem, { cast, plain: !!opts.lite });
+    body.add(fig.root);
+    const b = fig.bones;
+    pelvis = b.pelvis; torso = b.torso; headJ = b.head;
+    A = { L: { sh: b.shL, el: b.elL, wr: b.wrL }, R: { sh: b.shR, el: b.elR, wr: b.wrR } };
+    G = { L: { hip: b.hipL, knee: b.knL, ankle: b.anL }, R: { hip: b.hipR, knee: b.knR, ankle: b.anR } };
+    if (b.tail1) tail = { t1: b.tail1, t2: b.tail2 };
+    const hs = fig.meta.headR / 0.116 * 1.06; headG.scale.setScalar(hs); headG.position.y = fig.meta.headTop - fig.meta.headR - 0.095 * hs;
+  } else {
 
   // ---------- pelvis & torso
-  const pelvis = joint(body, 0, 0.96, 0);
+  pelvis = joint(body, 0, 0.96, 0);
   const shortsTop = mesh(lathe([[0.12, -0.12], [0.165, -0.06], [0.172, 0.04], [0.16, 0.12], [0.11, 0.14]], S, false), mat.shorts, 0, -0.04, 0, pelvis);
   shortsTop.scale.set(fem ? 1.17 : 1.1, 1, 0.78);
-  const torso = joint(pelvis, 0, 0.08, 0);
+  torso = joint(pelvis, 0, 0.08, 0);
   const chest = fem
     ? mesh(lathe([[0.15, 0], [0.128, 0.09], [0.13, 0.19], [0.158, 0.29], [0.162, 0.37], [0.145, 0.45], [0.1, 0.5], [0.045, 0.52]], S + 4, false), mat.shirt, 0, 0, 0, torso)
     : mesh(lathe([[0.15, 0], [0.142, 0.08], [0.152, 0.2], [0.176, 0.31], [0.182, 0.39], [0.165, 0.46], [0.11, 0.51], [0.05, 0.53]], S + 4, false), mat.shirt, 0, 0, 0, torso);
@@ -67,14 +83,13 @@ export function createRunner(Q, opts = {}) {
   }
   mesh(lathe([[0.048, 0], [0.045, 0.06], [0.047, 0.1]], S, false), mat.skin, 0, 0.48, 0, torso);
   // head
-  const headJ = joint(torso, 0, 0.6, 0);
+  headJ = joint(torso, 0, 0.6, 0);
   const head = mesh(new THREE.SphereGeometry(0.104, 22, 16), mat.skin, 0, 0.06, 0, headJ); head.scale.set(0.9, 1.12, 1.0);
   const jaw = mesh(new THREE.SphereGeometry(0.08, 16, 12), mat.skin, 0, 0.0, -0.025, headJ); jaw.scale.set(0.92, 0.85, 0.95);
   const hairG = new THREE.SphereGeometry(0.112, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55);
   { const p = hairG.attributes.position; for (let i = 0; i < p.count; i++) { const n = 1 + 0.06 * Math.sin(p.getX(i) * 90) * Math.cos(p.getZ(i) * 80); p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n) } hairG.computeVertexNormals() }
   const hair = mesh(hairG, mat.hair, 0, 0.085, 0.012, headJ); hair.rotation.x = 0.32; hair.scale.set(0.95, 1.05, 1.08);
   // ponytail that swings as she runs
-  let tail = null;
   if (fem) {
     hair.scale.set(1.0, 1.08, 1.12);
     const tJ = joint(headJ, 0, 0.13, 0.1);
@@ -93,7 +108,6 @@ export function createRunner(Q, opts = {}) {
   if (!lite) { const nose = mesh(new THREE.ConeGeometry(0.014, 0.04, 8), mat.skin, 0, 0.04, -0.105, headJ); nose.rotation.x = -Math.PI / 2 - 0.3 }
 
   // ---------- arms
-  const armSkin = [], legSkin = [];
   const arm = s => {
     const sh = joint(torso, s * (fem ? 0.188 : 0.205), 0.43, 0); if (fem) sh.scale.set(0.92, 1, 0.92);
     const delt = mesh(new THREE.SphereGeometry(0.064, 12, 10), mat.shirt, 0, -0.01, 0, sh); delt.scale.set(1, 1.05, 1);
@@ -123,7 +137,9 @@ export function createRunner(Q, opts = {}) {
     if (!lite) for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(0.05, 0.006, 0.012), mat.lace, 0, 0.012 - i * 0.004, -0.06 - i * 0.03, an);
     return { hip, knee: kn, ankle: an };
   };
-  const A = { L: arm(-1), R: arm(1) }, G = { L: leg(-1), R: leg(1) };
+  A = { L: arm(-1), R: arm(1) }; G = { L: leg(-1), R: leg(1) };
+  }
+  headJ.add(headG);
   // water bottle for breaks, held in the right hand
   const bottle = new THREE.Group(); bottle.visible = false; A.R.wr.add(bottle);
   { const pl = new THREE.MeshStandardMaterial({ color: '#8fd3ff', roughness: 0.15, transparent: true, opacity: 0.85 }), capM = std('#1f6fd0', 0.4);
@@ -230,7 +246,9 @@ export function createRunner(Q, opts = {}) {
     }
     return ph;
   }
+  let tint = {};
   function setOutfit(o) {
+    if (fig) { const own = !o.id || o.id !== 'mint'; tint = Object.assign({}, tint, { top: own ? o.shirt : null, bottom: own ? o.shorts : null }); fig.setTint(tint) }
     mat.shirt.color.set(o.shirt); mat.shorts.color.set(o.shorts); mat.band.color.set(o.band); mat.sole.color.set(o.sole); mat.shoe.color.set(o.shoe || '#f4f4f2');
   }
   // ---------- dressed for the weather: long sleeves, track pants, hood, beanie, scarf, cap, umbrella
@@ -238,19 +256,20 @@ export function createRunner(Q, opts = {}) {
   const wear = { long: false, pants: false };
   function part(k, make) { if (!extra[k]) extra[k] = make(); return extra[k] }
   function setWear(w = {}) {
+    if (fig) { tint = Object.assign({}, tint, { sleeves: !!w.long, pants: !!w.pants }); fig.setTint(tint) }
     if (!!w.long !== wear.long) { wear.long = !!w.long; armSkin.forEach(m => { m.material = wear.long ? mat.shirt : mat.skin }) }
     if (!!w.pants !== wear.pants) { wear.pants = !!w.pants; legSkin.forEach((m, i) => { m.material = wear.pants ? mat.shorts : i % 4 === 3 ? mat.sock : mat.skin }) }
     const show = (k, on, make) => { if (on) part(k, make).visible = true; else if (extra[k]) extra[k].visible = false };
     show('hood', w.hood, () => { const h = mesh(new THREE.SphereGeometry(0.13, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat.shirt, 0, 0.47, 0.07, torso); h.rotation.x = 1.9; h.scale.set(1.05, 0.75, 0.9); return h });
-    show('beanie', w.beanie, () => { const m = std(w.beanie || '#c8423a', 0.95); const g = new THREE.Group(); headJ.add(g); mesh(new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), m, 0, 0.09, 0.005, g).scale.set(0.95, 1.05, 1.04); mesh(new THREE.TorusGeometry(0.108, 0.02, 6, 16), m, 0, 0.1, 0.005, g).rotation.x = Math.PI / 2; mesh(new THREE.SphereGeometry(0.03, 8, 6), m, 0, 0.215, 0.005, g); return g });
+    show('beanie', w.beanie, () => { const m = std(w.beanie || '#c8423a', 0.95); const g = new THREE.Group(); headG.add(g); mesh(new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), m, 0, 0.09, 0.005, g).scale.set(0.95, 1.05, 1.04); mesh(new THREE.TorusGeometry(0.108, 0.02, 6, 16), m, 0, 0.1, 0.005, g).rotation.x = Math.PI / 2; mesh(new THREE.SphereGeometry(0.03, 8, 6), m, 0, 0.215, 0.005, g); return g });
     if (extra.beanie && w.beanie) extra.beanie.children[0].material.color.set(w.beanie);
     show('scarf', w.scarf, () => { const m = std(w.scarf || '#2f6fd0', 0.95); const g = new THREE.Group(); torso.add(g); mesh(new THREE.TorusGeometry(0.07, 0.03, 8, 16), m, 0, 0.5, 0, g).rotation.x = Math.PI / 2; const tail = mesh(new THREE.BoxGeometry(0.06, 0.2, 0.02), m, 0.04, 0.38, -0.1, g); tail.rotation.z = 0.1; return g });
     if (extra.scarf && w.scarf) extra.scarf.children.forEach(c => c.material.color.set(w.scarf));
-    show('cap', w.cap, () => { const m = std(w.cap || '#1d3c78', 0.7); const g = new THREE.Group(); headJ.add(g); mesh(new THREE.SphereGeometry(0.115, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), m, 0, 0.09, 0.005, g); const b = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.012, 14, 1, false, -Math.PI / 2, Math.PI), m, 0, 0.1, -0.06, g); b.scale.set(1, 1, 1.2); return g });
+    show('cap', w.cap, () => { const m = std(w.cap || '#1d3c78', 0.7); const g = new THREE.Group(); headG.add(g); mesh(new THREE.SphereGeometry(0.115, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), m, 0, 0.09, 0.005, g); const b = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.012, 14, 1, false, -Math.PI / 2, Math.PI), m, 0, 0.1, -0.06, g); b.scale.set(1, 1, 1.2); return g });
     if (extra.cap && w.cap) extra.cap.children.forEach(c => c.material.color.set(w.cap));
     show('umbrella', w.umbrella, () => {
       const m = std(w.umbrella || '#1b1e24', 0.6, { side: THREE.DoubleSide }), pole = std('#2a2a2a', 0.4);
-      const g = new THREE.Group(); g.position.set(0.16, 0.3, -0.12); torso.add(g);
+      const g = new THREE.Group(); g.position.set(0.16, fig ? 0.16 : 0.3, -0.12); torso.add(g);
       mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.95, 6), pole, 0, 0.47, 0, g);
       const c = mesh(new THREE.ConeGeometry(0.58, 0.2, 8, 1, true), m, 0, 0.98, 0, g); c.castShadow = false;
       const hook = mesh(new THREE.TorusGeometry(0.03, 0.008, 4, 8, Math.PI), pole, 0.03, 0, 0, g); hook.rotation.z = Math.PI;
