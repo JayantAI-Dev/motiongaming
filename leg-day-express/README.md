@@ -84,3 +84,7 @@ The road follows the player's clock (dawn, morning, noon, evening, dusk, night, 
 ## Run with a friend (online, from anywhere)
 
 "👥 Run with a friend" on the home screen opens a room (`js/duo.js`): pick a team step goal (1,000 to 10,000), then invite by WhatsApp or link (`#run-CODE`) or share the 4-letter code. The friend plays on their own device, anywhere, with any controls. Both press Start together; each sees the other's see-through runner with a name tag at their real distance, a shared team bar (you + friend), and who is ahead. The run ends for both when the team goal is reached; steps also count toward each player's own day. The link uses the same pairing as the big screen (PeerJS direct, MQTT relay fallback). A dropped guest rejoins by itself. Normal mode doesn't add steps.
+
+## Dressed for the weather, and the look
+
+People on the pavement follow the temperature and weather (live, or the Sky picker's Cold / Mild / Hot): below 16 °C they wear hoodies, sweaters, track pants, beanies and scarves (and the runner pulls on long sleeves); from 33 °C, caps; in rain most carry umbrellas and the rest put hoods up and hurry (`runner.setWear`). Graphics: on computers a bloom glow on lamps, signs and lit windows plus a light colour grade and vignette (turns itself off if the frame rate drops; `?fx=0/1`); wet, shiny roads with puddles and splash rings in the rain; light beams under street lamps at night; drifting clouds.

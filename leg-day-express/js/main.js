@@ -1,17 +1,22 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=39';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=39';
-import { createRunner, OUTFITS } from './runner.js?v=39';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=39';
-import { createMotion, motionPossible } from './motion.js?v=39';
-import { createCamera, loadTracker } from './camera.js?v=39';
-import { shareCard } from './share.js?v=39';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=39';
-import { createAudio } from './audio.js?v=39';
-import { createDuo } from './duo.js?v=39';
-import * as net from './net.js?v=39';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=39';
+import * as WX from './weather.js?v=40';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=40';
+import { createRunner, OUTFITS } from './runner.js?v=40';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=40';
+import { createMotion, motionPossible } from './motion.js?v=40';
+import { createCamera, loadTracker } from './camera.js?v=40';
+import { shareCard } from './share.js?v=40';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=40';
+import { createAudio } from './audio.js?v=40';
+import { createDuo } from './duo.js?v=40';
+import * as net from './net.js?v=40';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=40';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -156,24 +161,66 @@ function startGame() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
   const world = createWorld(scene, Q);
+  // computers: soft glow on lamps, signs and the sun's warmth, plus a gentle vignette and colour grade.
+  // Turned off by itself if the computer can't keep up. ?fx=0 turns it off, ?fx=1 forces it on.
+  let composer = null, bloom = null;
+  if (qs.get('fx') === '1' || (Q === 2 && qs.get('fx') !== '0')) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.2, 0.55, 0.82);
+    // one bad pixel (NaN/inf) would smear over the whole screen through the blur: drop it at the source
+    bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );',
+      'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.); texel = min(texel, vec4(64.));');
+    bloom.materialHighPassFilter.needsUpdate = true;
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+        void main(){ vec4 c = texture2D(tDiffuse, vUv);
+          // a touch more contrast and warmth in the mid-tones, darker corners
+          vec3 g = c.rgb; g = mix(g, g*g*(3.0-2.0*g), 0.18); g *= vec3(1.02, 1.0, 0.98);
+          float d = distance(vUv, vec2(0.5)); g *= mix(1.0, 0.78, smoothstep(0.45, 0.85, d));
+          gl_FragColor = vec4(g, c.a); }`,
+    }));
+  }
   // image-based light from the morning sky, so skin, cloth, metal and paint pick up soft colour
   // (rebuilt whenever the time of day or the weather changes)
   const pm = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(world.sky.geometry, world.sky.material));
   const sunBall = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1d6').multiplyScalar(6) })); sunBall.position.set(-200, 260, 230); envScene.add(sunBall);
   { const gnd = new THREE.Mesh(new THREE.CircleGeometry(450, 24), new THREE.MeshBasicMaterial({ color: '#6f675e' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -5; envScene.add(gnd) }
-  let skyNow = null;
+  let skyNow = null, pedList = null;
+  // people on the pavement dress for the weather: hoodies, sweaters, beanies and scarves when it's cold,
+  // caps when it's hot, umbrellas (or hoods up) in the rain. The runner pulls on long sleeves when it's cold.
+  const UMB = ['#1b1e24', '#c0392b', '#2f6fd0', '#f4c81e', '#7d3c98', '#16a085', '#e8e2d6'], WOOL = ['#c8423a', '#2f6fd0', '#e7b416', '#3a7d44', '#6b4a8f', '#d9d4c7'];
+  function dressCrowd(s) {
+    const feel = WX.feel(s.temp), wet = s.wx === 'rain' || s.wx === 'storm' || s.wx === 'drizzle';
+    runner.setWear({ long: feel === 'cold' });
+    if (!pedList) return;
+    pedList.forEach((p, i) => {
+      const h = k => ((i * 7919 + k * 104729) % 97) / 97; // steady per person, so outfits don't flicker
+      const cold = feel === 'cold', hot = feel === 'hot';
+      const umb = wet && h(1) < (s.wx === 'drizzle' ? 0.55 : 0.8) ? UMB[i % UMB.length] : null;
+      p.r.setWear({
+        long: cold || (wet && !umb) || h(2) < 0.15, pants: cold || h(3) < 0.35,
+        hood: (cold && h(4) < 0.5) || (wet && !umb), beanie: cold && h(5) < 0.45 && !(cold && h(4) < 0.5) ? WOOL[i % WOOL.length] : null,
+        scarf: cold && h(6) < 0.45 ? WOOL[(i + 3) % WOOL.length] : null, cap: hot && h(7) < 0.6 && !umb ? UMB[(i + 2) % UMB.length] : null, umbrella: umb,
+      });
+      p.sp = p.base * (wet ? 1.25 : hot ? 0.85 : 1); // hurrying in the rain, strolling in the heat
+    });
+  }
   function applySky(s) {
-    skyNow = s;
+    skyNow = s; dressCrowd(s);
     const r = world.setSky(s.time, s.wx);
-    renderer.toneMappingExposure = r.exposure;
+    renderer.toneMappingExposure = r.exposure; if (bloom) bloom.strength = r.bloom;
     sunBall.material.color.copy(r.sunCol).multiplyScalar(Math.max(0.3, r.sunI * 2.5));
     const old = scene.environment; scene.environment = pm.fromScene(envScene, 0.03).texture; scene.environmentIntensity = r.envI;
     if (old) old.dispose();
   }
   let skyPref = WX.loadPref(), skyLive = null;
   const skyState = () => WX.resolve(skyPref, skyLive);
-  applySky(skyState());
   const female = () => F.meta.hero === 'f';
   let runner = createRunner(Q, { female: female() }); scene.add(runner.root);
   let heroThen = null;
@@ -188,6 +235,7 @@ function startGame() {
   const portrait = () => camera.aspect < 0.85;
   function resize() {
     renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight) }
     camera.fov = camera.aspect < 0.6 ? 72 : camera.aspect < 0.85 ? 68 : camera.aspect < 1.3 ? 64 : 58; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
@@ -195,11 +243,12 @@ function startGame() {
   // ---------- people on the pavements
   const peds = [];
   const PED_COLS = [['#f2efe6', '#4b4f58'], ['#e2304a', '#22252c'], ['#2f6fe0', '#e9e4d8'], ['#f4c81e', '#2b2d42'], ['#9b59b6', '#f2efe6'], ['#16a085', '#20242c']];
-  for (let i = 0; i < (Q === 2 ? 6 : Q === 1 ? 4 : 0); i++) {
+  for (let i = 0; i < (Q === 2 ? 9 : Q === 1 ? 6 : 0); i++) {
     const r = createRunner(1, { lite: true, cast: false, skin: ['#8d5a3b', '#b47552', '#6e4630', '#c58c66'][i % 4], noBand: true, hair: i % 3 ? '#120d0a' : '#3b2a20' });
     const c = PED_COLS[i % PED_COLS.length]; r.setOutfit({ shirt: c[0], shorts: c[1], band: '#fff', sole: '#333', shoe: '#4a3a2e' });
-    scene.add(r.root); peds.push({ r, x: 0, d: 0, v: 0, sp: 1.1 + Math.random() * 0.5, init: false });
+    scene.add(r.root); peds.push({ r, x: 0, d: 0, v: 0, sp: 1.1 + Math.random() * 0.5, base: 1.1 + Math.random() * 0.5, init: false });
   }
+  pedList = peds; applySky(skyState());
   function placePed(p, near) {
     const side = Math.random() < 0.5 ? -1 : 1; p.x = side * (5.9 + Math.random() * 0.4);
     p.d = R.dist + (near ? 15 + Math.random() * 90 : 100 + Math.random() * 50); p.v = (Math.random() < 0.5 ? 1 : -1) * p.sp; p.init = true;
@@ -360,7 +409,7 @@ function startGame() {
     if (F.meta.hero === h || (!F.meta.hero && h === 'm')) return;
     F.meta.hero = h; F.save();
     scene.remove(runner.root);
-    runner = createRunner(Q, { female: h === 'f' }); runner.setOutfit(outfit()); scene.add(runner.root);
+    runner = createRunner(Q, { female: h === 'f' }); runner.setOutfit(outfit()); scene.add(runner.root); if (skyNow) dressCrowd(skyNow);
     if (window.__b11) window.__b11.runner = runner;
     applyHero();
   }
@@ -415,8 +464,9 @@ function startGame() {
     $('skyLoc').classList.toggle('hide', !noLoc);
     $('skyPick').classList.toggle('hide', live);
     const chipsOf = (list, key) => list.map(([k, i, l]) => `<button class="chip${skyPref[key] === k ? ' on' : ''}" data-k="${k}">${i} ${l}</button>`).join('');
-    $('skyTimes').innerHTML = chipsOf(WX.TIMES, 'time'); $('skyWx').innerHTML = chipsOf(WX.WEATHERS, 'wx');
-    for (const [box, key] of [['skyTimes', 'time'], ['skyWx', 'wx']]) $(box).querySelectorAll('.chip').forEach(b => b.onclick = () => { skyPref[key] = b.dataset.k; WX.savePref(skyPref); applySky(skyState()); renderSky(); skyButton() });
+    if (!skyPref.temp) skyPref.temp = 'mild';
+    $('skyTimes').innerHTML = chipsOf(WX.TIMES, 'time'); $('skyWx').innerHTML = chipsOf(WX.WEATHERS, 'wx'); $('skyTemp').innerHTML = chipsOf(WX.TEMPS, 'temp');
+    for (const [box, key] of [['skyTimes', 'time'], ['skyWx', 'wx'], ['skyTemp', 'temp']]) $(box).querySelectorAll('.chip').forEach(b => b.onclick = () => { skyPref[key] = b.dataset.k; WX.savePref(skyPref); applySky(skyState()); renderSky(); skyButton() });
   }
   $('bSky').onclick = () => { renderSky(); $('skyOv').classList.remove('hide') };
   $('skyDone').onclick = () => $('skyOv').classList.add('hide');
@@ -630,7 +680,7 @@ function startGame() {
   let countT = 0, finishArch = null, stopSign = null;
   function startRun() {
     const sd = story ? story.startDist : 0;
-    { const st = skyState(); if (!skyNow || st.time !== skyNow.time || st.wx !== skyNow.wx) applySky(st);
+    { const st = skyState(); if (!skyNow || st.time !== skyNow.time || st.wx !== skyNow.wx || st.temp !== skyNow.temp) applySky(st);
       if (skyPref.mode === 'live' && (st.wx !== 'clear' || st.time === 'night' || st.time === 'dawn' || st.time === 'dusk')) setTimeout(() => toast(WX.icon(st), st.from === 'live' ? 'Live weather' : 'Your time of day', WX.describe(st) + (st.wx === 'rain' || st.wx === 'storm' ? '. Wet roads ahead!' : st.time === 'night' ? '. Street lights are on.' : ''), false, 2600), 600) }
     resetRun(sd); obs.reset(sd); world.reset(); world.prebuild(-sd);
     if (finishArch) { obs.put(finishArch); finishArch = null }
@@ -1040,12 +1090,13 @@ function startGame() {
     }
     camera.lookAt(camLook);
     world.update(-R.dist, camera.position, dt);
-    renderer.render(scene, camera);
+    if (composer) composer.render(dt); else renderer.render(scene, camera);
 
     hudT -= dt; if (hudT <= 0 && (running || state === 'count')) { hudT = 0.12; hud() }
     fpsAcc += dt; fpsN++; prT += dt;
     if (prT > 2) {
       const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0; prT = 0; let npr = pr;
+      if (avg > 1 / 40 && composer && pr <= 1) { composer = null; bloom = null; console.info('[fx] glow off to keep the frame rate up') }
       if (avg > 1 / 45 && pr > 0.75) npr = Math.max(0.75, pr - 0.15); else if (avg < 1 / 58 && pr < Math.min(devicePixelRatio, maxPR)) npr = Math.min(devicePixelRatio, maxPR, pr + 0.1);
       if (npr !== pr) { pr = npr; renderer.setPixelRatio(pr); resize() }
     }
@@ -1056,5 +1107,5 @@ function startGame() {
   setTimeout(() => $('loading').classList.add('done'), 300);
   if (location.hash === '#screen') openScreen(); else showMenu();
   if (isTouch && motionPossible()) $('sense').classList.remove('hide');
-  window.__b11 = { applySky, WX, R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
+  window.__b11 = { peds, applySky, WX, R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
 }
