@@ -18,7 +18,7 @@
 if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
 <script>
 // keep up to date: if a newer release is out (say a tab left open overnight), load it
-window.LDE_V = 38;
+window.LDE_V = 39;
 (function () {
   const check = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     const busy = window.__b11 && ['run', 'count', 'pause', 'chat'].includes(window.__b11.state());
@@ -338,6 +338,24 @@ body.padCamOn #padGrid{flex:0.6}
 .pbtn.story{background:linear-gradient(160deg,#d8453c,#9c1d18);border-color:rgba(255,190,170,.45);color:#fff;box-shadow:0 8px 24px rgba(196,38,31,.3)}
 .pbtn.run{background:linear-gradient(160deg,#9ff7c2,#3cc9a0);color:#05261a;border-color:transparent;box-shadow:0 8px 24px rgba(60,200,150,.28)}
 .chips .chip{padding:6px 13px;font-size:13.5px}
+.duoJoin{display:flex;gap:8px;justify-content:center}
+.duoJoin input{width:120px;text-align:center;font-size:20px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:var(--ink);padding:8px}
+.duoCodeT{font-size:44px;font-weight:900;letter-spacing:.3em;margin:2px 0 4px;color:var(--accent)}
+.duoPair{display:flex;align-items:center;justify-content:center;gap:12px}
+.duoPair>div{flex:1;max-width:160px;padding:10px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column}
+.duoPair>div.on{border-color:var(--accent);background:rgba(124,240,168,.12)}
+.duoPair small{color:var(--mute);font-size:12px}
+.duoPair span{font-size:22px;color:var(--mute)}
+#duoGo:disabled{opacity:.45}
+#duoBar{position:absolute;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));flex-direction:column;align-items:stretch;gap:4px;font-size:13px;min-width:220px;max-width:52vw}
+#duoBar .dTop,#duoBar .dSub{display:flex;justify-content:space-between;gap:10px}
+#duoBar .dTop{font-weight:800}
+#duoBar .dSub{font-size:12px;color:var(--dim)}
+#duoBar .gbar{position:relative;height:8px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden;display:flex}
+#duoBar .gbar i{display:block;height:100%;width:0}
+#duoFillMe{background:var(--accent)}
+#duoFillF{background:#7ab8ff}
+@media (max-aspect-ratio:5/6){#duoBar{top:calc(max(12px,env(safe-area-inset-top)) + 46px);max-width:80vw}}
 .skyAsk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:2px auto 10px;padding:9px 12px;border-radius:16px;background:rgba(10,18,26,.66);border:1px solid rgba(124,240,168,.35);font-size:13.5px;max-width:460px}
 .skyAsk.hide{display:none}
 .tool.on{border-color:var(--accent);background:rgba(124,240,168,.16)}
@@ -388,6 +406,7 @@ body.padCamOn #padGrid{flex:0.6}
     <div class="chips" id="ctlChips"></div>
     <div class="skyAsk hide" id="skyAsk"><span>🌦 Run in the real weather and time where you are?</span><button class="tool on" id="skyYes">Use my location</button><button class="tool" id="skyNo">Not now</button></div>
     <div class="tools">
+      <button class="tool on" id="bDuo">👥 Run with a friend</button>
       <button class="tool" id="bSky">🌤 Sky</button>
       <button class="tool" id="bScreen">📺 Big screen</button>
       <button class="tool onlyTouch" id="bJoinOpen">🔗 Join a screen</button>
@@ -423,6 +442,31 @@ body.padCamOn #padGrid{flex:0.6}
   </div>
 </section>
 
+<section id="duoOv" class="ov hide">
+  <div class="card panel">
+    <div id="duoStart">
+      <h2>👥 Run with a friend</h2>
+      <p>Two players, anywhere. Each plays on their own phone or computer. You see each other's runner on the road and fill one team step goal together.</p>
+      <div class="lab" style="margin:4px 0 6px">Team step goal</div>
+      <div class="chips" id="duoGoals"></div>
+      <button class="big" id="duoCreate" style="margin-top:14px">Create a run and invite</button>
+      <div class="lab" style="margin:16px 0 6px">Got a code from a friend?</div>
+      <div class="duoJoin"><input id="duoCode" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Friend's room code"><button class="tool on" id="duoJoinB">Join</button></div>
+    </div>
+    <div id="duoRoom" class="hide">
+      <div class="lab">Room code</div>
+      <div id="duoCodeT" class="duoCodeT">····</div>
+      <div class="tools" id="duoInvite" style="margin:8px 0 10px"><button class="tool on" id="duoWa">💬 Invite on WhatsApp</button><button class="tool" id="duoCopy">🔗 Copy link</button></div>
+      <div class="duoPair"><div><b id="duoMe">You</b><small>ready</small></div><span>+</span><div id="duoFriendBox"><b id="duoFriend">Waiting…</b><small id="duoFriendS">share the code</small></div></div>
+      <p id="duoGoalT" style="margin:12px 0 4px"></p>
+      <div class="chips" id="duoGoals2"></div>
+      <p id="duoNote" style="font-size:13px;margin:10px 0 0"></p>
+      <button class="big" id="duoGo" style="margin-top:12px" disabled>Start together</button>
+      <button class="ghost" id="duoLeave" style="margin-top:10px">Leave room</button>
+    </div>
+    <button class="ghost" id="duoClose" style="margin-top:10px">Close</button>
+  </div>
+</section>
 <section id="skyOv" class="ov hide">
   <div class="card panel">
     <h2>Sky and weather</h2>
@@ -515,6 +559,7 @@ body.padCamOn #padGrid{flex:0.6}
     <div class="hcol"><div class="pill"><i class="coin"></i><span id="hCoins">0</span></div><div id="hScore">0 m</div><div class="pill" id="energy" title="Stamina"><span class="elab">Stamina<b id="eTxt">Fresh</b></span><div class="ebar"><i id="eFill"></i></div><b id="ePct">100%</b></div></div>
     <div class="hright"><div class="pill" id="hTime">3:00</div><div class="pill hide" id="hearts">❤❤❤</div><button class="ib" id="bPause" aria-label="Pause">❚❚</button></div>
   </div>
+  <div id="duoBar" class="pill hide"><div class="dTop"><span id="duoTeamT">Team 0 / 2,000</span><span id="duoGap"></span></div><div class="gbar"><i id="duoFillMe"></i><i id="duoFillF"></i></div><div class="dSub"><span id="duoMeT">You 0</span><span id="duoFT">Friend 0</span></div></div>
   <div id="goal" class="pill hide"><span id="goalTxt"></span><div class="gbar"><i id="goalFill"></i><b id="goalBus"></b></div></div>
   <div id="powers"></div>
   <div id="district"></div>
@@ -591,6 +636,6 @@ body.padCamOn #padGrid{flex:0.6}
   <div id="padHelp" style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.45">Hold the phone at your chest and jog on the spot. Lean to switch lanes, hop to jump. The buttons work too.</div>
 </section>
 
-<script type="module" src="js/main.js?v=38"></script>
+<script type="module" src="js/main.js?v=39"></script>
 </body>
 </html>
