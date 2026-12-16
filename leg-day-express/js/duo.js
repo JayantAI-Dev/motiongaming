@@ -2,7 +2,7 @@
 // One creates the room (a 4-letter code and an invite link), the other joins. Each sees the other's runner
 // on their road and both fill one team step goal. Same link as the big screen mode: PeerJS (direct) with
 // the MQTT relay as a fallback, so it works across different networks.
-import { host, join, newCode } from './net.js?v=42';
+import { host, join, newCode } from './net.js?v=43';
 
 export function createDuo(cb = {}) {
   const fire = (k, ...a) => { try { cb[k] && cb[k](...a) } catch (e) { console.error(e) } };

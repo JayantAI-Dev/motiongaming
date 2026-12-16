@@ -1,23 +1,24 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=42';
+import * as WX from './weather.js?v=43';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TOON, StylizeShader, paperOverlay } from './toon.js?v=42';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=42';
-import { createRunner, OUTFITS } from './runner.js?v=42';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=42';
-import { createMotion, motionPossible } from './motion.js?v=42';
-import { createCamera, loadTracker } from './camera.js?v=42';
-import { shareCard } from './share.js?v=42';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=42';
-import { createAudio } from './audio.js?v=42';
-import { createDuo } from './duo.js?v=42';
-import * as net from './net.js?v=42';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=42';
+import { TOON, StylizeShader, paperOverlay } from './toon.js?v=43';
+import { createPainted } from './paint2d.js?v=43';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=43';
+import { createRunner, OUTFITS } from './runner.js?v=43';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=43';
+import { createMotion, motionPossible } from './motion.js?v=43';
+import { createCamera, loadTracker } from './camera.js?v=43';
+import { shareCard } from './share.js?v=43';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=43';
+import { createAudio } from './audio.js?v=43';
+import { createDuo } from './duo.js?v=43';
+import * as net from './net.js?v=43';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=43';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -151,7 +152,9 @@ else startGame();
 
 
 function startGame() {
-  const Q = qs.has('q') ? clamp(+qs.get('q'), 0, 2) : (isTouch ? 1 : 2);
+  // the painted 2D street is the game's look; ?3d=1 brings back the 3D street (which then also sets the quality)
+  const PAINT = qs.get('3d') !== '1';
+  const Q = PAINT ? 0 : qs.has('q') ? clamp(+qs.get('q'), 0, 2) : (isTouch ? 1 : 2);
   const renderer = new THREE.WebGLRenderer({ antialias: Q === 2 || (isTouch && devicePixelRatio < 2), powerPreference: 'high-performance' });
   const maxPR = Q === 2 ? 2 : Q === 1 ? 1.75 : 1;
   let pr = Math.min(devicePixelRatio, maxPR);
@@ -162,10 +165,13 @@ function startGame() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
   const world = createWorld(scene, Q);
+  const paint = PAINT ? createPainted($('view'), { maxDpr: isTouch ? 1.5 : 2, lanes: LANES }) : null;
+  if (paint) renderer.domElement.style.display = 'none';
+  let stridePh = 0, sideHint = false;
   // computers: soft glow on lamps, signs and the sun's warmth, plus a gentle vignette and colour grade.
   // Turned off by itself if the computer can't keep up. ?fx=0 turns it off, ?fx=1 forces it on.
   let composer = null, bloom = null, stylize = null, paperSheet = null;
-  if (qs.get('fx') === '1' || (Q === 2 && qs.get('fx') !== '0')) {
+  if (!PAINT && (qs.get('fx') === '1' || (Q === 2 && qs.get('fx') !== '0'))) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.35, 0.95);
@@ -180,20 +186,20 @@ function startGame() {
     composer.addPass(stylize);
   }
   if (composer) stylize.uniforms.texel.value.set(1 / (innerWidth * renderer.getPixelRatio()), 1 / (innerHeight * renderer.getPixelRatio()));
-  else if (TOON) paperSheet = paperOverlay($('view'));
+  else if (TOON || PAINT) paperSheet = paperOverlay($('view'));
   // image-based light from the morning sky, so skin, cloth, metal and paint pick up soft colour
   // (rebuilt whenever the time of day or the weather changes)
   const pm = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(world.sky.geometry, world.sky.material));
   const sunBall = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1d6').multiplyScalar(6) })); sunBall.position.set(-200, 260, 230); envScene.add(sunBall);
   { const gnd = new THREE.Mesh(new THREE.CircleGeometry(450, 24), new THREE.MeshBasicMaterial({ color: '#6f675e' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -5; envScene.add(gnd) }
-  let skyNow = null, pedList = null;
+  let skyNow = null, pedList = null, wearLong = false;
   // people on the pavement dress for the weather: hoodies, sweaters, beanies and scarves when it's cold,
   // caps when it's hot, umbrellas (or hoods up) in the rain. The runner pulls on long sleeves when it's cold.
   const UMB = ['#1b1e24', '#c0392b', '#2f6fd0', '#f4c81e', '#7d3c98', '#16a085', '#e8e2d6'], WOOL = ['#c8423a', '#2f6fd0', '#e7b416', '#3a7d44', '#6b4a8f', '#d9d4c7'];
   function dressCrowd(s) {
     const feel = WX.feel(s.temp), wet = s.wx === 'rain' || s.wx === 'storm' || s.wx === 'drizzle';
-    runner.setWear({ long: feel === 'cold' });
+    runner.setWear({ long: feel === 'cold' }); wearLong = feel === 'cold'; if (paint) paint.setWear(feel, wet);
     if (!pedList) return;
     pedList.forEach((p, i) => {
       const h = k => ((i * 7919 + k * 104729) % 97) / 97; // steady per person, so outfits don't flicker
@@ -210,7 +216,9 @@ function startGame() {
   function applySky(s) {
     skyNow = s; dressCrowd(s);
     $('keyArt').src = s.wx === 'rain' || s.wx === 'storm' || s.wx === 'drizzle' ? 'img/key-rain.webp' : 'img/key-dawn.webp';
+    if (paint) paint.setSky(s);
     const r = world.setSky(s.time, s.wx);
+    if (paint) return;
     renderer.toneMappingExposure = r.exposure; if (bloom) bloom.strength = r.bloom;
     sunBall.material.color.copy(r.sunCol).multiplyScalar(Math.max(0.3, r.sunI * 2.5));
     const old = scene.environment; scene.environment = pm.fromScene(envScene, 0.03).texture; scene.environmentIntensity = r.envI;
@@ -231,6 +239,7 @@ function startGame() {
   runner.setOutfit(outfit());
   const portrait = () => camera.aspect < 0.85;
   function resize() {
+    if (paint) paint.resize();
     renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
     if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); stylize.uniforms.texel.value.set(1 / (innerWidth * renderer.getPixelRatio()), 1 / (innerHeight * renderer.getPixelRatio())) }
     camera.fov = camera.aspect < 0.6 ? 72 : camera.aspect < 0.85 ? 68 : camera.aspect < 1.3 ? 64 : 58; camera.updateProjectionMatrix();
@@ -560,6 +569,7 @@ function startGame() {
     if (ghost) {
       const show = !!(f && f.run && duoRun && (state === 'run' || state === 'count' || state === 'pause'));
       ghost.root.visible = show;
+      ghost.f = f;
       if (show) {
         ghost.gx += (f.x - ghost.gx) * Math.min(1, dt * 8);
         const tz = -f.dist - (f.speed || 0) * (performance.now() - duo.fsT) / 1000; // where they are now, not 0.3 s ago
@@ -936,6 +946,24 @@ function startGame() {
     }
   }
   $('calSkip').onclick = () => { if (state !== 'count') return; cam.stop(); cam.preview.classList.remove('show'); mode = 'keys'; $('sense').classList.add('hide'); $('calSkip').classList.add('hide'); countT = 1.2; toast('🎮', 'Normal mode', isTouch ? 'The runner runs by itself. Swipe to switch lanes, jump and roll.' : 'The runner runs by itself. Arrow keys to steer, up to jump, down to roll.', false, 3000) };
+  // the painted street: hand the runner, obstacles and friend to the 2D view
+  function drawPaint(dt, rc) {
+    const run_ = state === 'run', sp = R.backT > 0 ? 2.2 : R.speed;
+    stridePh += sp * dt / 2.4 * Math.PI * 2 * (R.backT > 0 ? -1 : 1);
+    const o = outfit();
+    const rest = run_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null;
+    const pose = { ph: stridePh, sp, air: R.air, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, fall: R.crashT > 0.3 ? 1 : 0, rest, tired: run_ ? clamp((55 - R.energy) / 50, 0, 1) : 0 };
+    const look = { shirt: o.shirt, shorts: o.shorts, shoe: o.shoe, band: o.band, skin: '#b47552', hair: '#120d0a', fem: female(), long: wearLong, bib: true };
+    let gh = null;
+    if (ghost && ghost.root.visible && ghost.f) {
+      const f = ghost.f; ghost.ph = (ghost.ph || 0) + (f.speed || 0) * dt / 2.4 * Math.PI * 2;
+      const go = OUTFITS.find(x => x.id === (duo.friend && duo.friend.outfit)) || OUTFITS[1];
+      gh = { d: -ghost.gz, x: ghost.gx, y: f.y || 0, name: (duo.friend && duo.friend.name || 'Friend').slice(0, 14), pose: { ph: ghost.ph, sp: f.speed || 0, air: !!f.air, roll: f.duck ? 0.5 : 0, fall: f.fall ? 1 : 0 }, look: { shirt: go.shirt, shorts: go.shorts, shoe: go.shoe, band: go.band, skin: '#8d5a3b', fem: duo.friend && duo.friend.hero === 'f', bib: true } };
+    }
+    const finish = finishArch && story ? { d: -finishArch.position.z, text: story.gate } : null;
+    paint.draw({ t, dt, R, obs, ghost: gh, finish, look, pose, state });
+    if (run_ && paint.portrait && !sideHint && R.time > 2) { sideHint = true; toast('📱', 'Turn your phone sideways', 'The street is much bigger in landscape.', false, 2600) }
+  }
   function frame() {
     requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 1 / 20); t += dt;
@@ -1063,16 +1091,18 @@ function startGame() {
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
     duoTick(dt);
     // pedestrians
-    for (const p of peds) {
+    if (!paint) for (const p of peds) {
       if (!p.init || p.d < R.dist - 10 || p.d > R.dist + 170) placePed(p, !p.init);
       p.d += p.v * dt; p.r.root.position.set(p.x, 0.18, -p.d);
       p.r.pose({ speed: Math.abs(p.v), y: 0.18, dt });
     }
     for (const p of dust) if (p.t > 0) { p.t -= dt; p.s.position.addScaledVector(p.v, dt); p.v.y -= dt * 1.5; const k = 1 - p.t / 0.7; p.s.scale.setScalar(0.4 + k * 1.4); p.s.material.opacity = Math.max(0, p.t / 0.7) * 0.8; if (p.t <= 0) p.s.visible = false }
 
+    R.shake = Math.max(0, R.shake - dt);
+    if (paint) drawPaint(dt, rc);
+    else {
     // camera
     const pt = portrait();
-    R.shake = Math.max(0, R.shake - dt);
     const sh = R.shake * 0.3;
     if (qs.has('look')) {
       camera.position.set(R.x + 1.7, 1.25, -R.dist - 2.2); camLook.set(R.x, 1.0, -R.dist);
@@ -1089,6 +1119,7 @@ function startGame() {
     camera.lookAt(camLook);
     world.update(-R.dist, camera.position, dt);
     if (composer) composer.render(dt); else renderer.render(scene, camera);
+    }
 
     hudT -= dt; if (hudT <= 0 && (running || state === 'count')) { hudT = 0.12; hud() }
     fpsAcc += dt; fpsN++; prT += dt;
@@ -1096,7 +1127,8 @@ function startGame() {
       const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0; prT = 0; let npr = pr;
       if (avg > 1 / 40 && composer && pr <= 1 && qs.get('fx') !== '1') { composer = null; bloom = null; stylize = null; if (TOON && !paperSheet) paperSheet = paperOverlay($('view')); console.info('[fx] glow off to keep the frame rate up') }
       if (avg > 1 / 45 && pr > 0.75) npr = Math.max(0.75, pr - 0.15); else if (avg < 1 / 58 && pr < Math.min(devicePixelRatio, maxPR)) npr = Math.min(devicePixelRatio, maxPR, pr + 0.1);
-      if (npr !== pr) { pr = npr; renderer.setPixelRatio(pr); resize() }
+      if (paint) { if (avg > 1 / 45) paint.setDpr(paint.dpr - 0.25); else if (avg < 1 / 58) paint.setDpr(paint.dpr + 0.25) }
+      else if (npr !== pr) { pr = npr; renderer.setPixelRatio(pr); resize() }
     }
   }
   obs.reset();
@@ -1106,5 +1138,5 @@ function startGame() {
   setTimeout(() => $('loading').classList.add('done'), Math.max(300, 1600 - performance.now()));
   if (location.hash === '#screen') openScreen(); else showMenu();
   if (isTouch && motionPossible()) $('sense').classList.remove('hide');
-  window.__b11 = { peds, applySky, WX, R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
+  window.__b11 = { paint, peds, applySky, WX, R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
 }
