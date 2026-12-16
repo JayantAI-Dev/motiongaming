@@ -42,7 +42,7 @@ const small = v => { const vw = v.videoWidth || 640, vh = v.videoHeight || 480, 
 // Start the tracker in a background thread. Resolves to { kind, detect(video, t) -> landmarks or null }.
 function startWorker(wasmBase, wasm, model, delegate, ms) {
   return new Promise((res, rej) => {
-    let w; try { w = new Worker(new URL('./pose-worker.js?v=37', import.meta.url)) } catch (e) { return rej(e) }
+    let w; try { w = new Worker(new URL('./pose-worker.js?v=38', import.meta.url)) } catch (e) { return rej(e) }
     const fail = msg => { clearTimeout(kill); w.terminate(); rej(new Error(msg)) };
     const kill = setTimeout(() => fail(delegate + ' tracker timed out'), ms);
     w.onerror = e => { e.preventDefault && e.preventDefault(); fail('worker: ' + (e.message || 'error')) };
@@ -133,7 +133,7 @@ export function createCamera(cb = {}) {
   const st = {
     on: false, seen: 0, lastSeen: 0, full: false, err: '',
     d: 0, floor: 0.05, amp: 0.2, armed: true, gaps: [], lastStep: 0, regular: 0, pending: 0, times: [], total: 0,
-    fps: 0, detT: 0, kneeT: -1e9, hipT: -1e9, hipLastY: 0, hB: null, sB: null, hY: null, body: false, hips: false,
+    hist: [], fps: 0, detT: 0, kneeT: -1e9, hipT: -1e9, hipLastY: 0, hB: null, sB: null, hY: null, body: false, hips: false,
     cal: null, lane: 1, lastJump: 0, lastDuck: 0, shY: null, leanArmed: true, lean: 0, src: '', view: '', arms: null,
   };
   const emit = (k, v) => { try { cb[k] && cb[k](v) } catch (e) { console.error(e) } };
@@ -212,17 +212,34 @@ export function createCamera(cb = {}) {
     // where you stand slowly becomes the new centre, so a lean is always measured from where you are
     if (Math.abs(lean) < 0.25) st.cal.x += ((1 - sh.x) - st.cal.x) * 0.02;
 
-    // ---- hop and duck, from the shoulders (and hips, when seen) against slowly following baselines
-    if (st.shY == null) st.shY = sh.y;
-    const up = (st.shY - sh.y) / torso, down = (sh.y - st.shY) / torso;
-    let hUp = 0, hDown = 0;
-    if (hips) { const hy = (L(23).y + L(24).y) / 2; if (st.hY == null) st.hY = hy; hUp = (st.hY - hy) / torso; hDown = (hy - st.hY) / torso; if (Math.abs(hUp) < 0.08) st.hY += (hy - st.hY) * 0.05 }
-    else st.hY = null;
-    // the hips must move too: leaning in towards the laptop must not count as a duck
-    const hopOk = st.legs || hUp > 0.12, duckOk = hips ? hDown > 0.15 : st.legs || hipsDropped;
-    if (st.body && up > 0.2 && hopOk && t - st.lastJump > 600) { st.lastJump = t; emit('jump') }
-    else if (st.body && down > 0.28 && duckOk && t - st.lastDuck > 850) { st.lastDuck = t; emit('duck') }
-    if (up < 0.1 && down < 0.12) st.shY += (sh.y - st.shY) * 0.04;
+    // ---- hop and duck, measured against the last moment and a half (never a fixed baseline, which goes
+    // stale when you stand taller or step back, and then every jog step looked like a hop).
+    // A hop is a quick rise of the whole body with BOTH feet (or both knees) leaving the ground; jogging
+    // lifts one foot at a time, so it never counts as a hop.
+    const hy = hips ? (L(23).y + L(24).y) / 2 : null;
+    const H = st.hist;
+    H.push({ t, s: sh.y, h: hy, a: ankles ? [L(27).y, L(28).y] : null, k: knees ? [L(25).y, L(26).y] : null });
+    while (H.length && t - H[0].t > 1500) H.shift();
+    let lowS = sh.y, lowH = hy, topS = sh.y, topH = hy;
+    for (const f of H) {
+      if (f.s < topS) topS = f.s;
+      if (f.h != null && hy != null && f.h < topH) topH = f.h;
+      if (t - f.t > 450) continue;
+      if (f.s > lowS) lowS = f.s;
+      if (f.h != null && hy != null && f.h > lowH) lowH = f.h;
+    }
+    const lift = (key, i, now) => { let g = -1; for (const f of H) if (f[key]) g = Math.max(g, f[key][i]); return g < 0 ? 0 : (g - now) / torso };
+    // and above where you usually stand (standing back up out of a squat is a rise too, but not a hop)
+    const ss = H.map(f => f.s).sort((x, y) => x - y), aboveUsual = (ss[ss.length >> 1] - sh.y) / torso;
+    const rise = (lowS - sh.y) / torso, hRise = hy != null ? (lowH - hy) / torso : 0;
+    const bothUp = ankles ? Math.min(lift('a', 0, L(27).y), lift('a', 1, L(28).y)) > 0.08
+      : knees ? Math.min(lift('k', 0, L(25).y), lift('k', 1, L(26).y)) > 0.12
+      : hRise > 0.15;
+    const drop = (sh.y - topS) / torso, hDrop = hy != null ? (hy - topH) / torso : 0;
+    // the hips must drop too: leaning in towards the laptop must not count as a duck (nor the landing after a hop)
+    const duckOk = hips ? hDrop > 0.15 : st.legs || hipsDropped;
+    if (st.body && rise > 0.2 && aboveUsual > 0.1 && bothUp && t - st.lastJump > 600) { st.lastJump = t; emit('jump') }
+    else if (st.body && drop > 0.28 && duckOk && t - st.lastDuck > 850 && t - st.lastJump > 2000) { st.lastDuck = t; emit('duck') }
 
     // ---- arms: how high each upper arm is raised (0 down, PI/2 out to the side, PI straight up)
     const raise = (s, e) => vis(s) && vis(e) ? Math.atan2(Math.abs(L(e).x - L(s).x) * ar, L(e).y - L(s).y) : null;

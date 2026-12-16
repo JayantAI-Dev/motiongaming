@@ -259,3 +259,15 @@ export function sea() {
   for (let i = 0; i < 900; i++) { g.strokeStyle = pick(['rgba(255,255,255,.18)', 'rgba(20,60,80,.25)', 'rgba(140,210,220,.2)']); g.lineWidth = 1 + rnd() * 2; const x = rnd() * 256, y = rnd() * 256, w = 6 + rnd() * 18; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 2, x + w, y); g.stroke() }
   return tex(c);
 }
+
+// Night: only the windows of a facade glow (same layout as facade(i)), warm room light.
+export function facadeGlow(i) {
+  const [c, g] = cv(128, 128); g.scale(0.5, 0.5);
+  g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
+  const lit = (x, y, w, h) => { const gr = g.createLinearGradient(x, y, x, y + h); gr.addColorStop(0, '#ffd59a'); gr.addColorStop(1, '#e89a52'); g.fillStyle = gr; g.fillRect(x, y, w, h) };
+  const style = i % 3;
+  if (style === 0) lit(70, 76, 116, 108);
+  else if (style === 1) { for (const x of [44, 146]) { g.fillStyle = '#c98a4a'; for (let y = 66; y < 196; y += 9) g.fillRect(x + 5, y + 5, 56, 3) } }
+  else lit(90, 70, 70, 128);
+  return tex(c, true);
+}

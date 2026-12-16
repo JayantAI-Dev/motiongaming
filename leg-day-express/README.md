@@ -76,3 +76,7 @@ Points MediaPipe guesses outside the picture are ignored. Arrow keys still work;
 
 Module imports carry `?v=N`; on each release bump it in index.html (also `window.LDE_V`), every import, and `version.json`. A page that finds a newer `version.json` (on load, or when its tab comes back into view) reloads itself, unless a run is in progress.
 
+
+## Live sky (time of day and weather)
+
+The road follows the player's clock (dawn, morning, noon, evening, dusk, night, using today's sunrise and sunset where known) and, once location is allowed, the real weather where they are: clear, cloudy, drizzle, rain, storm (silent lightning) or fog. `js/weather.js` asks Open-Meteo (free, no key) with coordinates rounded to 2 decimals and caches the answer for 20 minutes (`lde-wx`). Location is asked once from a home-screen strip (`lde-wx-ok`); without it the sky follows the clock only. "🌤 Sky" on the home screen switches between Live and a hand-picked time and weather (`lde-sky`). `world.setSky(time, wx)` sets the sky shader (clouds, stars, lightning flash), fog, lights, rain streaks, wet roads, lamp light pools and lit windows and shop signs after dark.
