@@ -1,7 +1,7 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=40';
+import * as T from './tex.js?v=41';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];
@@ -95,9 +95,6 @@ export function createWorld(scene, Q) {
   M.pool = new THREE.MeshBasicMaterial({ map: T.soft('rgba(255,206,140,1)'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 });
   M.halo = new THREE.MeshBasicMaterial({ map: T.soft('rgba(255,226,170,1)'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   M.pool.userData.noCast = M.halo.userData.noCast = true;
-  // light falling from a street lamp: a soft cone, brightest at the top, seen in the night air
-  M.beam = new THREE.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,214,150,0.0)'); gr.addColorStop(0.35, 'rgba(255,214,150,0.25)'); gr.addColorStop(1, 'rgba(255,224,170,0.85)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t })(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true });
-  M.beam.userData.noCast = true;
   // rain puddles: dark glassy patches that mirror the sky
   M.puddle = new THREE.MeshStandardMaterial({ color: '#2a2f36', roughness: 0.05, metalness: 0.2, envMapIntensity: 1.6, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -1 });
   M.puddle.visible = false; M.puddle.userData.noCast = true;
@@ -201,7 +198,6 @@ export function createWorld(scene, Q) {
     // light from the lamp: a warm pool on the ground and a glow round the head (only seen after dark)
     b.add(M.pool, place(new THREE.PlaneGeometry(7.5, 7.5), x - side * 1.5, 0.04, z, 0, 1, 1, 1, -Math.PI / 2));
     b.add(M.halo, place(new THREE.PlaneGeometry(2.2, 2.2), x - side * 1.5, 6.6, z + 0.2));
-    b.add(M.beam, place(new THREE.CylinderGeometry(0.25, 2.4, 6.7, 14, 1, true), x - side * 1.5, 3.4, z));
   }
   // composite props: parts are built in local space, then the whole prop is placed
   const _pm = new THREE.Matrix4();
@@ -451,12 +447,12 @@ export function createWorld(scene, Q) {
     M.road.roughness = w.rain ? 0.32 : 0.92; M.pave.roughness = w.rain ? 0.45 : 0.95;
     M.road.envMapIntensity = M.pave.envMapIntensity = w.rain ? 1.8 : 1;
     M.puddle.visible = w.rain > 0;
-    M.beam.opacity = night * (wx === 'fog' ? 0.3 : w.rain ? 0.2 : 0.12); M.beam.visible = night > 0.2;
+
     rainK = w.rain; storm = wx === 'storm'; rain.visible = rainK > 0; flashT = 0; nextFlash = 4;
     rainMat.opacity = (p.night > 0.6 ? 0.32 : 0.5) * Math.min(1, 0.55 + rainK * 0.45);
     const n = Math.round(RN * Math.min(1, rainK / 1.5 + 0.33)); rainGeo.setDrawRange(0, n * 2);
     wet = w.rain;
-    return { bloom: 0.1 + night * 0.45, wet: w.rain, exposure: p.exp, envI: 0.55 * (0.35 + 0.65 * (1 - p.night)) * (1 - w.dark * 0.5), sunCol: C(p.sc), sunI: p.si * w.sun };
+    return { bloom: 0.08 + night * 0.1, wet: w.rain, exposure: p.exp, envI: 0.55 * (0.35 + 0.65 * (1 - p.night)) * (1 - w.dark * 0.5), sunCol: C(p.sc), sunI: p.si * w.sun };
   }
 
   let t = 0;

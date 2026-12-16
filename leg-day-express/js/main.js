@@ -1,22 +1,22 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=40';
+import * as WX from './weather.js?v=41';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=40';
-import { createRunner, OUTFITS } from './runner.js?v=40';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=40';
-import { createMotion, motionPossible } from './motion.js?v=40';
-import { createCamera, loadTracker } from './camera.js?v=40';
-import { shareCard } from './share.js?v=40';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=40';
-import { createAudio } from './audio.js?v=40';
-import { createDuo } from './duo.js?v=40';
-import * as net from './net.js?v=40';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=40';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=41';
+import { createRunner, OUTFITS } from './runner.js?v=41';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=41';
+import { createMotion, motionPossible } from './motion.js?v=41';
+import { createCamera, loadTracker } from './camera.js?v=41';
+import { shareCard } from './share.js?v=41';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=41';
+import { createAudio } from './audio.js?v=41';
+import { createDuo } from './duo.js?v=41';
+import * as net from './net.js?v=41';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=41';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -167,7 +167,7 @@ function startGame() {
   if (qs.get('fx') === '1' || (Q === 2 && qs.get('fx') !== '0')) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.2, 0.55, 0.82);
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.35, 0.95);
     // one bad pixel (NaN/inf) would smear over the whole screen through the blur: drop it at the source
     bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );',
       'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.); texel = min(texel, vec4(64.));');
