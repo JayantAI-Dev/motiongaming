@@ -281,9 +281,24 @@ if FEM:
 # ---- UVs: front projection into the cropped texture
 cw, ch = CROP[2] - CROP[0], CROP[3] - CROP[1]
 K_IN = 26
+HEADMAP = None
+if SCULPT:
+    # the sculpt's head is not exactly the drawing's: map head points with their own scale, top to top
+    Vh = np.array([v.co[:] for v in body.data.vertices])
+    zt = Vh[:, 2].max(); zc_ = P(0, j['headc'][1])[1]
+    band = np.abs(Vh[:, 2] - (zt - (zt - zc_) * 1.0)) < 0.01
+    sw = Vh[band, 0].max() - Vh[band, 0].min()
+    yy = int(j['headc'][1]); row = np.where(M[yy])[0]; row = row[np.abs(row - CX) < 200]
+    dw = (row.max() - row.min()) * S
+    hs = sw / dw; HEADMAP = (zt, hs, P(0, j['neck'][1])[1])
+    print('head map', zt, hs, sw, dw)
 def uv_of(co, n=None):
     xpx = CX - co.x / S
     ypx = anY - (co.z - 0.09) / S
+    if HEADMAP and co.z > HEADMAP[2] - 0.03:
+        zt, hs, zn = HEADMAP; w = min(1, (co.z - (zn - 0.03)) / 0.05)
+        hx = CX - co.x / (S * hs); hy = j['top'][1] + (zt - co.z) / (S * hs)
+        xpx += (hx - xpx) * w; ypx += (hy - ypx) * w
     if n is not None:  # on the sides and tops, sample a little inside the drawing, away from its outline
         k = K_IN * (1 - abs(n.y)) ** 1.5
         xpx += n.x * k; ypx += n.z * k
@@ -297,13 +312,14 @@ for o in [body] + ([pt] if FEM else []):
         for li in poly.loop_indices:
             v = me.vertices[me.loops[li].vertex_index]
             uvl.data[li].uv = uv_of(v.co, v.normal)
+HAIRPX = j['top'][1] + (j['headc'][1] - j['top'][1]) * 0.55  # hairline on the drawing (px)
 mF, mB, mS, mH, mSo = mat('front'), mat('back'), mat('shoe'), mat('hair'), mat('sole')
 body.data.materials.append(mF); body.data.materials.append(mB); body.data.materials.append(mS); body.data.materials.append(mSo)
 for poly in body.data.polygons:
     c = poly.center; n = poly.normal
     if c.z < 0.118 and c.z < 0.09 + 0.03 or (c.z < 0.125 and abs(c.y) > 0.07):
         poly.material_index = 3 if c.z < 0.026 else 2
-    elif n.y < -0.2 or (SCULPT and c.z > P(0, j['chin'][1])[1] + 0.02 and n.y < 0.55):
+    elif n.y < -0.2 or (SCULPT and c.z > P(0, j['chin'][1])[1] + 0.02 and (n.y < -0.05 or (HEADMAP and c.z > HEADMAP[0] - (j['top'][1] and (HAIRPX - j['top'][1]) * S * HEADMAP[1]) and n.y < 0.7))):
         poly.material_index = 1
     else:
         poly.material_index = 0
