@@ -262,6 +262,25 @@ if SCULPT:
     bpy.ops.object.shade_smooth()
     me.calc_normals_split() if hasattr(me, 'calc_normals_split') else None
     print('sculpt faces', len(me.polygons))
+    # v48: the sculpt's open fingers read as claws in motion; swap each hand for a smooth rounded fist
+    import bmesh as _bmh
+    bmh = _bmh.new(); bmh.from_mesh(me); bmh.verts.ensure_lookup_table()
+    FISTS = []
+    for wn in ('wrR', 'wrL'):
+        wx, wz = P(*j[wn]); sg = 1 if wx > 0 else -1
+        hv = [v for v in bmh.verts if v.co.z < wz - 0.005 and v.co.z > wz - 0.16 and v.co.x * sg > 0.185]
+        c = Vector((sum(v.co.x for v in hv), sum(v.co.y for v in hv), sum(v.co.z for v in hv))) / max(1, len(hv))
+        print('hand', wn, len(hv), tuple(round(t, 3) for t in c))
+        _bmh.ops.delete(bmh, geom=hv, context='VERTS')
+        cz = wz - 0.062
+        r = _bmh.ops.create_uvsphere(bmh, u_segments=14, v_segments=10, radius=1.0)
+        for v in r['verts']:
+            v.co = Vector((wx + sg * 0.004 + v.co.x * 0.04, c.y + v.co.y * 0.047, cz + v.co.z * 0.066))
+        FISTS.append(('wrL' if wx < 0 else 'wrR', [v for v in r['verts']]))
+    bmh.verts.ensure_lookup_table(); bmh.verts.index_update()
+    FISTC = [(g, [tuple(v.co) for v in vs]) for g, vs in FISTS]
+    bmh.normal_update(); bmh.to_mesh(me); bmh.free(); me.update()
+    bpy.ops.object.shade_smooth()
 
 # ---- ponytail (separate, not fused)
 tailInfo = None
@@ -396,6 +415,14 @@ else:
     for m_ in list(body.modifiers): body.modifiers.remove(m_)
     body.parent = None
     bpy.data.objects.remove(hr, do_unlink=True)
+    # fists: rigid on their wrist bone
+    allg = list(body.vertex_groups)
+    for gname_, cos in FISTC:
+        cs = {tuple(round(t, 5) for t in c_) for c_ in cos}
+        ids = [v.index for v in body.data.vertices if tuple(round(t, 5) for t in v.co) in cs]
+        print('fist', gname_, len(ids))
+        for g in allg: g.remove(ids)
+        body.vertex_groups[gname_].add(ids, 1.0, 'REPLACE')
     # bone heat bleeds between the hanging hands and the thighs: inside the hip line, below the waist, no arm weights
     armg = {g.index for g in body.vertex_groups if g.name[:2] in ('sh', 'el', 'wr')}
     xin = abs(J3('hipL').x) + 0.075; zw = J3('waist').z

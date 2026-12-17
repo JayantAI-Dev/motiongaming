@@ -1,9 +1,9 @@
 // The runner: a jointed athlete with shaped (lathe-turned) limbs, cloth and skin materials,
 // and run, walk, jump, duck, stumble and fall poses. Built facing -z; the camera sits behind (+z).
 import * as THREE from 'three';
-import { soft } from './tex.js?v=47';
-import { toon } from './toon.js?v=47';
-import { figuresReady, makeFigure } from './figure.js?v=47';
+import { soft } from './tex.js?v=48';
+import { toon } from './toon.js?v=48';
+import { figuresReady, makeFigure } from './figure.js?v=48';
 
 export const OUTFITS = [
   { id: 'mint', name: 'Mint', shirt: '#22b07d', shorts: '#1f2a3a', band: '#f2f2f2', sole: '#22b07d', shoe: '#f4f4f2' },

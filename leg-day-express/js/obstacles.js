@@ -1,11 +1,11 @@
 // Things on the road: hurdles to jump, banners to duck, carts, cows, wrong-side autos and the No. 11 bus
 // to dodge; coins and power-ups to collect. Distances are "metres run" (world z = -distance).
 import * as THREE from 'three';
-import * as T from './tex.js?v=47';
-import { LANES } from './world.js?v=47';
-import { createRunner } from './runner.js?v=47';
-import { toon } from './toon.js?v=47';
-import { propParts } from './figure.js?v=47';
+import * as T from './tex.js?v=48';
+import { LANES } from './world.js?v=48';
+import { createRunner } from './runner.js?v=48';
+import { toon } from './toon.js?v=48';
+import { propParts } from './figure.js?v=48';
 
 const std = (o) => toon(Object.assign({ roughness: 0.75, metalness: 0 }, o), THREE.MeshStandardMaterial);
 const lam = (o) => toon(o);
@@ -27,12 +27,15 @@ function group(...meshes) { const g = new THREE.Group(); meshes.forEach(m => g.a
 function m(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; return o }
 
 // ---------- models (each returns a Group whose origin is on the road at the obstacle's near edge centre)
+const BANNER_MATS = [];
 function makeModels() {
   const stripeT = T.stripes(); stripeT.wrapS = THREE.RepeatWrapping; stripeT.repeat.set(2, 1);
   const stripe = lam({ map: stripeT }), metal = std({ color: '#7d848c', roughness: 0.5, metalness: 0.4 }), white = lam({ color: '#efefe9' });
   const bamboo = lam({ color: '#c9a66b' }), concrete = lam({ color: '#a9a49b' }), dark = lam({ color: '#222326' }), tyre = lam({ color: '#1a1a1a' });
   const wood = lam({ color: '#8a5a33' }), woodD = lam({ color: '#6a4325' });
-  const BANN = Array.from({ length: 6 }, (_, i) => lam({ map: T.banner(i), side: THREE.DoubleSide }));
+  // banners light up from their own print at night so the text stays readable (setNight)
+  const BANN = Array.from({ length: 6 }, (_, i) => { const t = T.banner(i); return lam({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.04, side: THREE.DoubleSide }) });
+  BANNER_MATS.push(...BANN);
   const blinkM = new THREE.MeshBasicMaterial({ color: '#ff3b30' });
   const M = {};
   M.barrier = () => {
@@ -364,6 +367,7 @@ export function createObstacles(scene, Q) {
     live, coins, pows, items, MODELS, get, put, addObs, addItem,
     setAvoid(lanes) { avoid = new Set(lanes || []) },
     setHunger(h) { hunger = h },
+    setNight(k) { for (const m of BANNER_MATS) m.emissiveIntensity = 0.04 + k * 0.62 },
     reset(startD = 0) {
       while (live.length) put(live.pop().o);
       coins.length = 0; for (const p of pows) scene.remove(p.s); pows.length = 0;
