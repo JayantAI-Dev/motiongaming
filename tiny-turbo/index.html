@@ -86,6 +86,35 @@ body.touch .onlyDesk{display:none}
 #sheet ul{margin:0;padding-left:18px;color:var(--dim);line-height:1.6;font-size:15px}
 kbd{font:600 12px ui-monospace,monospace;background:rgba(255,255,255,.12);border-radius:5px;padding:1px 6px;color:var(--ink)}
 
+/* garage */
+#garage{position:fixed;inset:0;z-index:22;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#garage>*{pointer-events:auto}
+.gTop{display:flex;align-items:center;gap:14px;align-self:stretch}
+.gTop b{font-size:26px;font-weight:900;font-style:italic;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.gTop span{flex:1;color:#e3efec;font-size:14.5px;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.gTop em{font-style:normal;color:var(--accent);font-weight:800}
+.gTop .ghost{background:rgba(6,16,18,.5)}
+.gCard{align-self:flex-end;width:min(380px,92vw);background:rgba(8,24,26,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(111,240,216,.22);border-radius:24px;padding:16px 18px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.gRow{display:flex;align-items:center;gap:10px}
+.gMid{flex:1}
+.gName{font-size:30px;font-weight:900;font-style:italic;letter-spacing:-.01em}
+.gArrow{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);font-size:18px}
+.gDots{display:flex;gap:6px;justify-content:center;margin-top:4px}
+.gDots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}
+.gDots i.on{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.gDots i.lock:not(.on){background:rgba(255,255,255,.1)}
+.gCard p{color:var(--dim);font-size:14.5px;margin:8px 0 10px;min-height:2.6em}
+.gStat{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.gStat span{width:64px;text-align:left}
+.gStat u{flex:1;height:7px;border-radius:7px;background:rgba(255,255,255,.1);overflow:hidden}
+.gStat i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#3fd0b8,#b5fff0)}
+#gPick{margin-top:12px;width:100%}
+#gPick:disabled{opacity:1;background:rgba(255,255,255,.1);color:var(--ink);box-shadow:none}
+#garage.locked #gPick:disabled{color:#ffe7a0}
+.gNeed{font-size:12.5px;color:var(--dim);margin-top:8px}
+@media (max-height:460px){.gCard{padding:10px 14px;width:min(330px,60vw)}.gName{font-size:24px}.gCard p{margin:4px 0 6px;font-size:13px;min-height:0}.gStat{margin:3px 0}#gPick{margin-top:8px;padding:9px}.gTop b{font-size:22px}}
+@media (orientation:portrait){.gCard{align-self:center}}
+
 /* road map */
 #map{place-items:stretch;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .mapPanel{max-width:640px;width:100%;margin:0 auto;display:flex;flex-direction:column;height:100%;background:linear-gradient(180deg,rgba(10,32,34,.86),rgba(6,18,20,.9));border:1px solid rgba(111,240,216,.16);border-radius:24px;overflow:hidden;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -237,6 +266,7 @@ body.touch #batts{display:none}
     <div class="tools">
       <button class="tool onlyDesk" id="screenB">Big screen + phones</button>
       <button class="tool" id="joinB">Join a screen</button>
+      <button class="tool" id="garageB">Garage</button>
       <button class="tool" id="howB">How to play</button>
       <button class="tool" id="muteB">Sound on</button>
     </div>
@@ -247,6 +277,7 @@ body.touch #batts{display:none}
   <div class="mapPanel">
     <div class="mapTop">
       <div style="flex:1"><b>The road to the Terrace Cup</b><span id="mapSub"></span></div>
+      <button class="ghost" id="mapGarage">Garage</button>
       <button class="ghost" id="mapBack">Back</button>
     </div>
     <div class="parts" id="parts"></div>
@@ -281,8 +312,19 @@ body.touch #batts{display:none}
   <div class="stats" id="ovStats"></div>
   <div class="partNote hide" id="ovPart"></div>
   <p class="story" id="ovStory"></p>
-  <div class="row"><button class="big" id="ovNext">Next race</button><button class="ghost" id="ovRe">Race again</button><button class="ghost" id="ovMap">Map</button></div>
+  <div class="row"><button class="big" id="ovNext">Next race</button><button class="ghost hide" id="ovGarage">Garage</button><button class="ghost" id="ovRe">Race again</button><button class="ghost" id="ovMap">Map</button></div>
 </div></div>
+
+<div id="garage" class="hide">
+  <div class="gTop"><b>Garage</b><span>🔋 <em id="gBank">0</em> batteries collected</span><button class="ghost" id="gBack">Done</button></div>
+  <div class="gCard">
+    <div class="gRow"><button class="gArrow" id="gPrev">◀</button><div class="gMid"><div class="gName" id="gName"></div><div id="gDots" class="gDots"></div></div><button class="gArrow" id="gNext">▶</button></div>
+    <p id="gLine"></p>
+    <div id="gStats"></div>
+    <button class="big" id="gPick">Drive</button>
+    <div class="gNeed" id="gNeed"></div>
+  </div>
+</div>
 
 <div id="sheet" class="ov hide"><div class="card">
   <h2>How to play</h2>
@@ -299,6 +341,7 @@ body.touch #batts{display:none}
     <li>Grab batteries to store boosts (up to three). Mint arrows on the track give a free boost.</li>
     <li>Hold <b>Drift</b> through a bend. When sparks turn gold, let go for a little boost.</li>
     <li>Book and plank ramps make you jump. Flour slows you down, puddles are slippery.</li>
+    <li>Every battery you grab counts toward the <b>Garage</b>: new cars unlock at 25, 60, 120 and 200 batteries collected.</li>
     <li>Each race gives up to 3 stars: top three, the mission, and first place. A top-three finish opens the next race.</li>
   </ul>
   <h3>Friends</h3>
@@ -339,6 +382,6 @@ body.touch #batts{display:none}
 </div>
 <div id="ctlRot">Turn your phone sideways and hold it like a steering wheel.</div>
 
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

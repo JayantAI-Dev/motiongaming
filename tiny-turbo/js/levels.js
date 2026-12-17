@@ -116,3 +116,19 @@ export function parts(stars) {
   const done = p => LEVELS.every((L, i) => L.place !== p || stars[i] > 0);
   return { spoiler: done('living'), tyres: done('kitchen'), battery: done('yard'), cup: done('roof') };
 }
+
+// The garage: cars you unlock as your total of collected batteries grows (they are never spent).
+// top = top speed, grip = cornering grip, charge = how many boosts it can store.
+export const CARS = [
+  { id: 'chhotu', name: 'Chhotu', body: 'buggy', color: 0x5fe0c8, trim: 0xf4f7f6, rim: 0xf4f7f6, need: 0, top: 1, grip: 1, charge: 3, line: "Nanu's first build. Good at everything." },
+  { id: 'patakha', name: 'Patakha', body: 'sport', color: 0xe8394a, trim: 0x1b1d22, rim: 0x2a2d33, need: 25, top: 1.05, grip: 0.9, charge: 3, line: 'Quick on the straights, slides in the bends.' },
+  { id: 'tempo', name: 'Tempo', body: 'truck', color: 0xffcf3a, trim: 0x1e2a2a, rim: 0x2a2d33, need: 60, top: 0.97, grip: 1.25, charge: 4, line: 'Big tyres that stick to the floor. Holds 4 boosts.' },
+  { id: 'chandni', name: 'Chandni', body: 'sport', color: 0xeef2f6, trim: 0x5fe0c8, rim: 0xd8dde4, metal: 1, need: 120, top: 1.06, grip: 1.1, charge: 3, line: 'Chrome and quick, with grip to match.' },
+  { id: 'toofan', name: 'Toofan', body: 'buggy', color: 0x2f55d4, trim: 0xffd86a, rim: 0xffd86a, need: 200, top: 1.08, grip: 1.05, charge: 4, line: 'The storm. The fastest car in the house. Holds 4 boosts.' },
+];
+const BANK = 'tt-batts', CAR = 'tt-car';
+export const battBank = () => +localStorage.getItem(BANK) || 0;
+export function addBatts(n) { const b = battBank() + Math.max(0, n | 0); localStorage.setItem(BANK, String(b)); return b }
+export const carUnlocked = c => battBank() >= c.need || /[?&]all=1/.test(location.search);
+export function selectedCar() { const c = CARS.find(c => c.id === localStorage.getItem(CAR)); return c && carUnlocked(c) ? c : CARS[0] }
+export function selectCar(id) { localStorage.setItem(CAR, id) }

@@ -3,8 +3,8 @@
 // Each returns its group, its lights (one sun-like light casts the shadows), sky and grade.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTex, rng, makeSky, softDot, shadowBlob } from './scene.js?v=4';
-import { W } from './track.js?v=4';
+import { canvasTex, rng, makeSky, softDot, shadowBlob } from './scene.js?v=6';
+import { W } from './track.js?v=6';
 
 const M = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function add(g, geo, mat, x, y, z, ry = 0, cast = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; g.add(m); return m }
