@@ -3,7 +3,7 @@
 // #join or #join-CODE turns this page into the phone pad (bat or ball) for a big screen.
 import * as THREE from 'three';
 import { loadKids, Kid, CAST } from './kids.js?v=1';
-import { Match, TYPES, TYPE_KEYS } from './match.js?v=3';
+import { Match, TYPES, TYPE_KEYS } from './match.js?v=4';
 import { TEAMS, PLACES, LEVELS, loadStars, saveStars, unlocked, missionDone, missionProgress } from './levels.js?v=1';
 import { askMotion, createSensor, buzz, hitBuzz } from './motion.js?v=1';
 import { createAudio } from './audio.js?v=1';
@@ -198,7 +198,7 @@ function startGame() {
     if (!(M && M.L === L && M.state === 'idle')) { if (M) M.dispose(); M = new Match(renderer, L, onEv); M.resize(W, H) }
     if (Q.has('auto')) M.auto = true;
     M.lag = remote() ? 0.25 : CTL === 'cam' ? 0.12 : 0.04;
-    M.win = CTL === 'cam' ? 0.2 : 0.16;
+    M.win = CTL === 'cam' ? 0.26 : CTL === 'phone' ? 0.2 : 0.24;
     show('hud'); hudStatic(); hudCtl(); hudScore(); updCode();
     if (CTL === 'phone' && mobile) {
       await askMotion();
@@ -254,7 +254,7 @@ function startGame() {
     else if (t === 'aimInfo') { $('hHint').textContent = `${TYPES[d.type].name} · ${d.len} · ${d.line}`; markTypes() }
     else if (t === 'release') {
       ballId++;
-      const pr = M.delivery.pr, hittable = !!(pr.at && !M.delivery.wide && pr.at.p.x > -0.75 && pr.at.p.x < 1.05);
+      const pr = M.delivery.pr, hittable = !!(pr.at && !M.delivery.wide && pr.at.p.x > -0.95 && pr.at.p.x < 1.25);
       if (d.bat) { padSend('ball', { id: ballId, eta: d.eta, hit: hittable, win: M.win }); $('hHint').textContent = `${TYPES[d.type].name} · ${d.kmh} km/h` ; $('hMk').style.opacity = 0; $('hBall').style.opacity = 0 }
       audio.whistle();
     }
@@ -296,6 +296,7 @@ function startGame() {
     $('hTeam').textContent = bat ? TEAMS.shanti.name.toUpperCase() : them.name.toUpperCase();
     $('hTeam').style.color = bat ? 'var(--mint)' : '#ff9db0';
     $('hBar').style.display = $('hLab').style.display = bat ? '' : 'none';
+    { const z = M.win / METER * 50; $('hBar').style.background = `linear-gradient(90deg,rgba(255,210,63,.55) 0 ${50 - z}%,var(--mint) ${50 - z}% ${50 + z}%,rgba(255,93,122,.55) ${50 + z}%)` }
     $('hTypes').style.display = bat ? 'none' : '';
     $('hTypes').innerHTML = TYPE_KEYS.map((k, i) => `<button class="chip" data-t="${k}">${i + 1} ${TYPES[k].name}</button>`).join('');
     $('hTypes').querySelectorAll('button').forEach(b => b.onclick = () => { M.setType(b.dataset.t); audio.click() });
