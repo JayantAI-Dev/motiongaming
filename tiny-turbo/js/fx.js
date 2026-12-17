@@ -1,6 +1,6 @@
 // Particles (sparks, dust, flour puffs, splashes) and skid marks.
 import * as THREE from 'three';
-import { softDot } from './scene.js?v=3';
+import { softDot } from './scene.js?v=4';
 
 function pointsSystem(scene, max, additive) {
   const g = new THREE.BufferGeometry();

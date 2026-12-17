@@ -1,16 +1,16 @@
 // Tiny Turbo: race a little RC car through the house. Home, road map, races, results,
 // the big screen with phones as controllers, and the phone controller page.
 import * as THREE from 'three';
-import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=3';
-import { buildTrack } from './track.js?v=3';
-import { buildPlace } from './places.js?v=3';
-import { makeRace, PCOLS, TOP } from './race.js?v=3';
-import { makeFx } from './fx.js?v=3';
-import { makeTilt } from './tilt.js?v=3';
-import { createCamera, loadTracker } from './camera.js?v=3';
-import { audio } from './audio.js?v=3';
-import { LEVELS, PLACES, RIVALS, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=3';
-import * as net from './net.js?v=3';
+import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=4';
+import { buildTrack } from './track.js?v=4';
+import { buildPlace } from './places.js?v=4';
+import { makeRace, PCOLS, TOP } from './race.js?v=4';
+import { makeFx } from './fx.js?v=4';
+import { makeTilt } from './tilt.js?v=4';
+import { createCamera, loadTracker } from './camera.js?v=4';
+import { audio } from './audio.js?v=4';
+import { LEVELS, PLACES, RIVALS, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=4';
+import * as net from './net.js?v=4';
 
 const $ = id => document.getElementById(id);
 const show = (el, on = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !on);
@@ -140,26 +140,27 @@ function runGame() {
   });
   addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false });
   const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); on() }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { b.classList.remove('on'); off() }) };
-  // the round pad: thumb left/right steers (when tilt is off), up boosts, down drifts
+  // the round steering pad (left thumb): the knob slides left and right; gentle near the middle
   {
     const pad = $('pad'), nub = $('nub'), sp = k => pad.querySelector('.p' + k);
-    let pid = null, inBoost = false;
-    const set = (dx, dy) => {
-      const r = Math.hypot(dx, dy), m = Math.min(1, r); const x = r > 1 ? dx / r : dx, y = r > 1 ? dy / r : dy;
-      const R = pad.clientWidth / 2 - nub.clientWidth / 2 - 4; nub.style.transform = `translate(${x * R}px,${y * R}px)`;
-      tSteer = Math.abs(x) < 0.15 ? 0 : clamp((x - Math.sign(x) * 0.15) / 0.65, -1, 1);
-      tDrift = y > 0.42; const up = y < -0.48; if (up && !inBoost) { tBoostN++; navigator.vibrate && navigator.vibrate(15) } inBoost = up;
-      sp('l').classList.toggle('on', !tiltOn && tSteer < 0); sp('r').classList.toggle('on', !tiltOn && tSteer > 0); sp('d').classList.toggle('on', tDrift); sp('u').classList.toggle('on', up);
-      void m;
+    let pid = null;
+    const set = dx => {
+      const x = clamp(dx, -1, 1), R = pad.clientWidth / 2 - nub.clientWidth / 2 - 6;
+      nub.style.transform = `translateX(${x * R}px)`;
+      const a = Math.max(0, Math.abs(x) - 0.1) / 0.75;
+      tSteer = Math.sign(x) * Math.min(1, Math.pow(a, 1.35));
+      sp('l').classList.toggle('on', tSteer < -0.05); sp('r').classList.toggle('on', tSteer > 0.05);
     };
-    const at = e => { const b = pad.getBoundingClientRect(), h = b.width / 2; set((e.clientX - b.left - h) / (h * 0.8), (e.clientY - b.top - h) / (h * 0.8)) };
+    const at = e => { const b = pad.getBoundingClientRect(), h = b.width / 2; set((e.clientX - b.left - h) / (h * 0.78)) };
     pad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pid = e.pointerId; try { pad.setPointerCapture(pid) } catch (er) {} nub.classList.remove('back'); at(e) });
     pad.addEventListener('pointermove', e => { if (e.pointerId === pid) at(e) });
-    const up = e => { if (e.pointerId !== pid) return; pid = null; nub.classList.add('back'); set(0, 0) };
+    const up = e => { if (e.pointerId !== pid) return; pid = null; nub.classList.add('back'); set(0) };
     pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
   }
+  hold('fDrift', () => tDrift = true, () => tDrift = false);
+  hold('fBoost', () => { tBoostN++; navigator.vibrate && navigator.vibrate(15) }, () => {});
   $('tiltB').onclick = () => { tiltOn = !tiltOn; localStorage.setItem('tt-tilt', tiltOn ? '1' : '0'); setTiltUI(); if (tiltOn) { tilt.start(); tilt.recenter() } };
-  function setTiltUI() { $('tiltB').textContent = tiltOn ? 'Tilt on' : 'Tilt off'; $('tiltB').classList.toggle('off', !tiltOn); $('pad').classList.toggle('tilt', tiltOn) }
+  function setTiltUI() { $('tiltB').textContent = tiltOn ? 'Tilt on' : 'Tilt off'; $('tiltB').classList.toggle('off', !tiltOn); document.body.classList.toggle('tiltOn', tiltOn) }
   function localInput(c) {
     const i = c.input;
     let s = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
@@ -245,6 +246,7 @@ function runGame() {
       $('plist').innerHTML = '';
       const ms = missionState(G.L.m, me.st), e = $('hMisT');
       e.textContent = `${missionText(G.L.m)} · ${ms.txt}`; e.className = ms.fail ? 'fail' : (ms.done && !['clean', 'time'].includes(G.L.m.k)) ? 'ok' : '';
+      if ($('fCharge')) $('fCharge').textContent = '▮'.repeat(me.charge) || '–';
       $('batts').innerHTML = Array.from({ length: me.maxCharge }, (_, k) => `<u class="${k < me.charge ? 'on' : ''}"></u>`).join('') + (ctl === 'cam' ? '<small>Raise your hand high to boost</small>' : '<small>Shift to boost · Space to drift</small>');
       if (me.wrongT > 0.8) toast('Wrong way!', 900, true);
     } else {
@@ -263,7 +265,9 @@ function runGame() {
   const setMute = () => { $('muteB').textContent = audio.muted ? 'Sound off' : 'Sound on'; $('hMute').classList.toggle('off', audio.muted) };
   $('muteB').onclick = () => { audio.toggle(); setMute() }; $('hMute').onclick = () => { audio.toggle(); setMute() }; setMute();
   $('howB').onclick = () => show('sheet'); $('sheetX').onclick = () => show('sheet', false);
-  $('playB').onclick = () => { audio.unlock(); audio.start(); openMap() };
+  $('playB').onclick = () => { audio.unlock(); audio.start(); landscape(); openMap() };
+  // on phones, go full screen and hold the screen sideways where the browser allows it
+  function landscape() { if (!isTouch) return; try { const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen; const p = rq && rq.call(el); const lock = () => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); p && p.then ? p.then(lock).catch(() => {}) : lock() } catch (e) {} }
   $('screenB').onclick = () => { location.hash = '#screen'; location.reload() };
   $('joinB').onclick = () => { const c = prompt('Code shown on the big screen'); if (c && /^[A-Za-z]{4}$/.test(c.trim())) { location.hash = '#join-' + c.trim().toUpperCase(); location.reload() } };
   $('lobbyGo').onclick = () => { audio.unlock(); audio.start(); show('lobby', false); openMap() };
@@ -317,7 +321,7 @@ function runGame() {
       $('inCam').appendChild(cam.preview); $('readyStat').textContent = 'Starting the camera…';
       cam.start(t => $('readyStat').textContent = t).then(() => { $('readyStat').textContent = 'Hold up one hand. Move it left and right to steer.' })
         .catch(e => { $('readyStat').textContent = 'Camera unavailable, so you will drive with the keys. (' + (e.message || e) + ')'; setCtl('normal') });
-    } else if (!multi && isTouch) $('readyStat').textContent = tiltOn ? 'Tilt the phone to steer. Round pad: up boosts, down drifts.' : 'Round pad: slide left or right to steer, up to boost, down to drift.';
+    } else if (!multi && isTouch) $('readyStat').textContent = tiltOn ? 'Tilt the phone to steer. Boost and Drift are on the right.' : 'Steer with the round pad on the left. Boost and Drift are on the right.';
     else if (!multi) $('readyStat').textContent = '← → to steer · Space to drift · Shift to boost';
     else $('readyStat').textContent = 'Phones: hold sideways and turn to steer.';
   }
@@ -341,7 +345,7 @@ function runGame() {
     snapCam = true;
     // countdown
     [3, 2, 1].forEach((n, k) => setTimeout(() => { if (G.race === R && G.state === 'race') { count(String(n)); audio.beep(false) } }, 200 + k * 1000));
-    hint(humans.length > 1 ? '' : isTouch ? (tiltOn ? 'Tilt to steer · pad up = boost, down = drift' : 'Slide on the pad to steer') : ctl === 'cam' ? 'Hold up one hand to steer' : '← → steer · Space drift · Shift boost');
+    hint(humans.length > 1 ? '' : isTouch ? (tiltOn ? 'Tilt the phone to steer' : 'Slide the round pad to steer') : ctl === 'cam' ? 'Hold up one hand to steer' : '← → steer · Space drift · Shift boost');
     setTimeout(() => hint(''), 5200);
     if (G.li === 0 && !stars[0]) setTimeout(() => G.state === 'race' && hint('Grab the batteries, then boost!'), 9000);
     if (G.li === 4 && !stars[4]) setTimeout(() => G.state === 'race' && hint('Hold Drift in the bends: gold sparks, then let go'), 7000);

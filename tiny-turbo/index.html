@@ -152,31 +152,41 @@ body.touch #batts small{display:none}
 #hint{position:absolute;left:50%;bottom:24vh;transform:translateX(-50%);font-size:15px;color:var(--ink);opacity:0;transition:opacity .5s;text-align:center;text-shadow:0 1px 8px #000;white-space:nowrap}
 #hint.on{opacity:.92}
 /* touch controls */
-#touchL{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));z-index:7}
-/* one round PSP-style pad: slide the thumb left/right to steer, up to boost, down to drift */
-#pad{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:7;width:184px;height:184px;border-radius:50%;touch-action:none;
-  background:radial-gradient(circle at 50% 38%,rgba(70,84,90,.72),rgba(18,26,30,.82) 62%,rgba(8,12,14,.9));
-  box-shadow:inset 0 2px 1px rgba(255,255,255,.22),inset 0 -6px 14px rgba(0,0,0,.55),0 10px 30px rgba(0,0,0,.45),0 0 0 2px rgba(111,240,216,.35),0 0 0 7px rgba(10,16,18,.55);
+#touchL,#touchR{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));z-index:7;touch-action:none}
+#touchL{left:max(22px,env(safe-area-inset-left));display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+#touchR{right:max(22px,env(safe-area-inset-right));width:200px;height:170px}
+/* PSP-style round steering pad: the knob slides left and right only */
+#pad{position:relative;width:176px;height:176px;border-radius:50%;touch-action:none;
+  background:radial-gradient(circle at 50% 38%,rgba(70,84,90,.7),rgba(18,26,30,.82) 62%,rgba(8,12,14,.9));
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.22),inset 0 -6px 14px rgba(0,0,0,.55),0 10px 30px rgba(0,0,0,.45),0 0 0 2px rgba(111,240,216,.35),0 0 0 7px rgba(10,16,18,.5);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#pad::before{content:'';position:absolute;inset:30%;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.07),rgba(0,0,0,.25));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-#pad span{position:absolute;font-weight:800;letter-spacing:.1em;color:rgba(235,250,247,.78);transition:color .1s,text-shadow .1s;pointer-events:none}
-#pad .pu{top:13px;left:50%;transform:translateX(-50%);font-size:12px}
-#pad .pd{bottom:13px;left:50%;transform:translateX(-50%);font-size:12px}
-#pad .pl{left:14px;top:50%;transform:translateY(-50%);font-size:24px}
-#pad .pr{right:14px;top:50%;transform:translateY(-50%);font-size:24px}
+#pad::before{content:'';position:absolute;left:12%;right:12%;top:50%;height:30px;margin-top:-15px;border-radius:15px;background:rgba(0,0,0,.32);box-shadow:inset 0 2px 6px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.08)}
+#pad span{position:absolute;top:50%;transform:translateY(-50%);font-size:22px;color:rgba(235,250,247,.55);pointer-events:none;transition:color .1s,text-shadow .1s}
+#pad .pl{left:14px}#pad .pr{right:14px}
 #pad span.on{color:#9ffbe9;text-shadow:0 0 12px rgba(111,240,216,.9)}
-#pad .pu.on{color:#ffe7a0;text-shadow:0 0 12px rgba(255,216,106,.9)}
-#pad.tilt .pl,#pad.tilt .pr{opacity:.25}
-#nub{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;pointer-events:none;
+#pad small{position:absolute;left:0;right:0;bottom:20px;text-align:center;font-size:10px;letter-spacing:.2em;color:rgba(235,250,247,.45);font-weight:700;pointer-events:none}
+#nub{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 40% 32%,#f4fffc,#8ff2df 45%,#2fae98);box-shadow:0 6px 14px rgba(0,0,0,.5),inset 0 -3px 6px rgba(0,60,50,.4),0 0 18px rgba(111,240,216,.35)}
-#nub.back{transition:transform .15s ease-out}
-body.touch #batts{left:auto;transform:none;right:max(20px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + 196px);width:184px;justify-content:center}
-@media (orientation:portrait){#pad{right:50%;margin-right:-92px;bottom:max(26px,env(safe-area-inset-bottom))}body.touch #batts{right:50%;margin-right:-92px;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 196px)}#hint{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 240px)}}
+#nub.back{transition:transform .12s ease-out}
+body.tiltOn #pad{display:none}
+/* PSP-style face buttons */
+.face{position:absolute;border-radius:50%;touch-action:none;font-weight:800;letter-spacing:.08em;color:#eafffb;border:0;
+  background:radial-gradient(circle at 42% 32%,rgba(90,104,110,.85),rgba(20,28,32,.9) 70%);
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.25),inset 0 -5px 10px rgba(0,0,0,.55),0 8px 22px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.18)}
+.face.on{transform:scale(.94);box-shadow:inset 0 3px 10px rgba(0,0,0,.6),0 0 0 3px var(--accent),0 0 22px rgba(111,240,216,.6)}
+#fBoost{right:0;top:0;width:104px;height:104px;font-size:15px;box-shadow:inset 0 2px 1px rgba(255,255,255,.25),inset 0 -5px 10px rgba(0,0,0,.55),0 8px 22px rgba(0,0,0,.45),0 0 0 2px var(--accent),0 0 18px rgba(111,240,216,.35)}
+#fDrift{left:0;bottom:0;width:86px;height:86px;font-size:13px}
+#fBoost i{display:block;font-style:normal;font-size:11px;color:var(--accent);margin-top:2px;letter-spacing:.04em}
+body.touch #batts{display:none}
+#rot{position:fixed;inset:0;z-index:60;background:#0b1a1c;display:none;place-items:center;text-align:center;padding:30px;color:var(--dim);font-size:18px}
+#rot b{display:block;font-size:56px;margin-bottom:14px;color:var(--accent);animation:rot 1.8s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){body.touch:not(.pad) #rot{display:grid}}
 #tiltB{align-self:flex-end;height:40px}
 .camPrev{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:180px;height:135px;border-radius:14px;border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:6;pointer-events:none}
 #camPip{display:none}#camPip.show{display:block}
 @media (max-width:560px){#hMis{top:calc(max(12px,env(safe-area-inset-top)) + 96px);left:max(14px,env(safe-area-inset-left));transform:none;text-align:left;max-width:70vw}#mini{width:96px;height:72px}}
-@media (max-height:460px){#hMis span{font-size:13px}.rb{min-width:34px;height:34px}#pad{width:150px;height:150px}#nub{width:52px;height:52px;margin:-26px 0 0 -26px}body.touch #batts{width:150px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 160px)}#mini{width:100px;height:72px}#hPlace{font-size:34px}}
+@media (max-height:460px){#hMis span{font-size:13px}.rb{min-width:34px;height:34px}#pad{width:150px;height:150px}#nub{width:54px;height:54px;margin:-27px 0 0 -27px}#touchR{width:176px;height:146px}#fBoost{width:90px;height:90px}#fDrift{width:76px;height:76px}#mini{width:100px;height:72px}#hPlace{font-size:34px}}
 
 /* big-screen lobby */
 #lobby{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:22;background:rgba(8,24,26,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(111,240,216,.22);border-radius:24px;padding:22px 30px;display:grid;grid-template-columns:auto auto;gap:30px;align-items:center;max-width:94vw}
@@ -280,7 +290,7 @@ body.touch #batts{left:auto;transform:none;right:max(20px,env(safe-area-inset-ri
   <h3>Driving</h3>
   <ul>
     <li>Chhotu speeds up by itself. You steer.</li>
-    <li><b>Phone:</b> hold it sideways like a steering wheel and turn it. Or tap <b>Tilt on</b> to turn tilt off and steer with the round pad: slide your thumb left or right, up to boost, down to drift.</li>
+    <li><b>Phone:</b> hold it sideways like a steering wheel and turn it. Or tap <b>Tilt on</b> to turn tilt off and steer with the round pad on the left. Boost and Drift are the round buttons on the right.</li>
     <li><b>Keys:</b> <kbd>←</kbd> <kbd>→</kbd> steer, <kbd>Space</kbd> drift, <kbd>Shift</kbd> or <kbd>X</kbd> boost, <kbd>↓</kbd> brake.</li>
     <li><b>Laptop camera:</b> hold up one hand like an RC remote stick. Move it left and right to steer, lift it high above your head to boost.</li>
   </ul>
@@ -317,8 +327,9 @@ body.touch #batts{left:auto;transform:none;right:max(20px,env(safe-area-inset-ri
   <div id="batts"></div>
   <div id="count"></div><div id="toast"></div><div id="hint"></div>
 </div>
-<div id="touchL" class="hide"><button class="rb" id="tiltB">Tilt on</button></div>
-<div id="touchR" class="hide"><div id="pad"><span class="pu">BOOST</span><span class="pd">DRIFT</span><span class="pl">◀</span><span class="pr">▶</span><div id="nub"></div></div></div>
+<div id="touchL" class="hide"><button class="rb" id="tiltB">Tilt on</button><div id="pad"><span class="pl">◀</span><span class="pr">▶</span><small>STEER</small><div id="nub"></div></div></div>
+<div id="touchR" class="hide"><button class="face" id="fDrift">DRIFT</button><button class="face" id="fBoost">BOOST<i id="fCharge"></i></button></div>
+<div id="rot"><div><b>📱</b>Turn your phone sideways to race.</div></div>
 <div id="camPip"></div>
 
 <div id="ctl" class="hide">
@@ -328,6 +339,6 @@ body.touch #batts{left:auto;transform:none;right:max(20px,env(safe-area-inset-ri
 </div>
 <div id="ctlRot">Turn your phone sideways and hold it like a steering wheel.</div>
 
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>
