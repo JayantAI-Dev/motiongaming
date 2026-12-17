@@ -1,24 +1,24 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=43';
+import * as WX from './weather.js?v=44';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TOON, StylizeShader, paperOverlay } from './toon.js?v=43';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=43';
-import { createRunner, OUTFITS } from './runner.js?v=43';
-import { loadFigures } from './figure.js?v=43';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=43';
-import { createMotion, motionPossible } from './motion.js?v=43';
-import { createCamera, loadTracker } from './camera.js?v=43';
-import { shareCard } from './share.js?v=43';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=43';
-import { createAudio } from './audio.js?v=43';
-import { createDuo } from './duo.js?v=43';
-import * as net from './net.js?v=43';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=43';
+import { TOON, StylizeShader, paperOverlay } from './toon.js?v=44';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=44';
+import { createRunner, OUTFITS } from './runner.js?v=44';
+import { loadFigures } from './figure.js?v=44';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=44';
+import { createMotion, motionPossible } from './motion.js?v=44';
+import { createCamera, loadTracker } from './camera.js?v=44';
+import { shareCard } from './share.js?v=44';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=44';
+import { createAudio } from './audio.js?v=44';
+import { createDuo } from './duo.js?v=44';
+import * as net from './net.js?v=44';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=44';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -212,7 +212,6 @@ function startGame() {
   }
   function applySky(s) {
     skyNow = s; dressCrowd(s);
-    $('keyArt').src = s.wx === 'rain' || s.wx === 'storm' || s.wx === 'drizzle' ? 'img/key-rain.webp' : 'img/key-dawn.webp';
     const r = world.setSky(s.time, s.wx);
     renderer.toneMappingExposure = r.exposure; if (bloom) bloom.strength = r.bloom;
     sunBall.material.color.copy(r.sunCol).multiplyScalar(Math.max(0.3, r.sunI * 2.5));
