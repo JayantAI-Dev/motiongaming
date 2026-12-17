@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Gully Cricket</title>
+<meta name="description" content="Street cricket where your phone is the bat. Swing it, feel the hit, and take Shanti Nagar from the colony gully to the Sea-face Cup.">
+<meta property="og:title" content="Gully Cricket">
+<meta property="og:description" content="Your phone is the bat. Swing, feel the hit, win the Sea-face Cup.">
+<meta property="og:image" content="https://jayantai-dev.github.io/motiongaming/gully-cricket/og-cover.jpg">
+<meta name="theme-color" content="#0d1726">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="fonts/fonts.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+<style>
+:root{--mint:#7ff0e0;--teal:#16b3a1;--deep:#0d1726;--panel:rgba(10,20,34,.78);--sun:#ffd23f;--rose:#ff5d7a;--safeb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:#fff;font-family:Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+h1,h2,h3,.b{font-family:'Baloo 2',system-ui,sans-serif;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;display:none;z-index:5}
+.screen.on{display:block}
+.panel{background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(127,240,224,.25);border-radius:18px}
+.star{display:inline-block;width:1em;height:1em;background:var(--sun);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.star.off{background:rgba(255,255,255,.22)}
+.btn{font:800 20px 'Baloo 2';padding:10px 26px;border-radius:40px;background:var(--mint);color:#073b35;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.btn.ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);box-shadow:none}
+.btn:active{transform:scale(.97)}
+.chip{font:700 15px 'Baloo 2';padding:6px 14px;border-radius:20px;background:rgba(255,255,255,.12);color:#fff}
+.chip.on{background:var(--mint);color:#073b35}
+.small{font-size:13px;opacity:.8}
+/* home */
+#home{background:radial-gradient(ellipse at 50% 120%,rgba(22,179,161,.35),transparent 60%),linear-gradient(rgba(8,14,24,.35),rgba(8,14,24,.85))}
+#home .mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:min(92vw,560px)}
+#home h1{font:800 clamp(54px,11vw,110px)/.9 'Baloo 2';text-shadow:0 0 30px rgba(127,240,224,.6),0 6px 0 #0a7f72;letter-spacing:.01em}
+#home p{margin:12px auto 26px;max-width:440px;font-size:16px;opacity:.9;line-height:1.45}
+#home .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#home .foot{position:absolute;left:0;right:0;bottom:calc(16px + var(--safeb));display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#home .foot button{font:600 14px Inter;opacity:.85;padding:8px 14px;border-radius:20px;background:rgba(255,255,255,.08)}
+/* map */
+#map{background:#0b1320;overflow:auto}
+#map .regs{position:absolute;inset:0;display:flex}
+#map .reg{flex:1;background-size:cover;background-position:center;position:relative}
+#map .reg:after{content:'';position:absolute;inset:0;background:linear-gradient(rgba(8,14,24,.6),rgba(8,14,24,.3) 40%,rgba(8,14,24,.75))}
+#map .rname{position:absolute;top:19%;left:0;right:0;text-align:center;z-index:2}
+#map .rname b{font:800 clamp(18px,2.4vw,30px) 'Baloo 2';display:block;text-shadow:0 3px 10px #000}
+#map .rname span{font-size:13px;opacity:.9;text-shadow:0 2px 6px #000}
+#map header{position:absolute;left:0;right:0;top:0;z-index:4;padding:18px 24px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#map header h2{font:800 clamp(24px,3.4vw,42px)/1 'Baloo 2';text-shadow:0 3px 12px #000}
+#map header p{margin:6px 0 0;opacity:.9;font-size:14px;max-width:720px;text-shadow:0 2px 6px #000}
+#map .tot{padding:8px 16px;font:800 22px 'Baloo 2';display:flex;gap:8px;align-items:center;white-space:nowrap}
+#map svg{position:absolute;inset:0;z-index:2;width:100%;height:100%}
+#map .node{position:absolute;z-index:3;transform:translate(-50%,-30px);text-align:center;width:130px}
+#map .node .c{width:56px;height:56px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font:800 24px 'Baloo 2';background:#fff;color:#0b1320;box-shadow:0 6px 16px rgba(0,0,0,.5);border:5px solid var(--mint)}
+#map .node.lock .c{background:#2a3442;color:#8a97a8;border-color:#3b4656}
+#map .node.now .c{background:var(--mint);border-color:#fff;box-shadow:0 0 0 9px rgba(127,240,224,.25),0 0 34px rgba(127,240,224,.8)}
+#map .node.final .c{width:72px;height:72px;font-size:18px;background:var(--sun);border-color:#fff}
+#map .node.final.lock .c{background:#5a4c1e;color:#d8c27a}
+#map .node .s{display:flex;gap:3px;justify-content:center;font-size:15px;margin-top:5px;min-height:15px}
+#map .node .t{font:800 14px 'Baloo 2';display:block;margin-top:2px;text-shadow:0 2px 6px #000}
+#map .node .m{font:600 11.5px/1.25 Inter;margin-top:3px;background:rgba(8,14,24,.75);padding:3px 7px;border-radius:9px;display:inline-block}
+#map .back{position:absolute;left:24px;bottom:calc(18px + var(--safeb));z-index:5}
+/* intro */
+#intro{background:rgba(6,12,22,.55)}
+#intro .card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,620px);padding:22px 24px;max-height:94vh;overflow:auto}
+#intro .who{display:flex;gap:16px;align-items:center}
+#intro .face{width:96px;height:96px;border-radius:50%;background:#1a2a3c center/cover;border:3px solid var(--mint);flex:none}
+#intro .lbl{font:800 13px 'Baloo 2';letter-spacing:.12em;color:var(--mint)}
+#intro h2{font:800 30px/1.05 'Baloo 2'}
+#intro .say{margin:14px 0 4px;font:600 18px/1.4 Inter;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.07);position:relative}
+#intro .say b{font:800 15px 'Baloo 2';color:var(--mint);display:block}
+#intro .facts{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+#intro .facts div{padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.07);font-size:14px}
+#intro .facts b{font:800 17px 'Baloo 2';display:block;color:#fff}
+#intro .ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 16px}
+#intro .ctl button{padding:12px 8px;border-radius:14px;background:rgba(255,255,255,.07);border:2px solid transparent;text-align:center}
+#intro .ctl button b{font:800 17px 'Baloo 2';display:block}
+#intro .ctl button span{font-size:12px;opacity:.8;display:block;line-height:1.3;margin-top:2px}
+#intro .ctl button.on{border-color:var(--mint);background:rgba(127,240,224,.12)}
+#intro .ctl i{font-style:normal;font-size:24px}
+#intro .go{display:flex;gap:10px;justify-content:space-between;align-items:center}
+#intro .room{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:rgba(127,240,224,.1);border:1px dashed rgba(127,240,224,.5);font-size:14px;line-height:1.45;display:none}
+#intro .room b.code{font:800 30px/1 'Baloo 2';letter-spacing:.12em;color:var(--mint)}
+#intro .room .st{font-weight:700}
+/* hud */
+#hud{pointer-events:none}
+#hud .score{position:absolute;left:16px;top:14px;padding:10px 16px 12px;min-width:230px}
+#hud .team{font:800 14px 'Baloo 2';letter-spacing:.08em;color:var(--mint)}
+#hud .runs{font:800 42px/1 'Baloo 2';margin:2px 0}
+#hud .runs small{font-size:17px;opacity:.7;margin-left:6px}
+#hud .meta{font-size:13px;opacity:.85}
+#hud .balls{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#hud .balls i{font:700 12px 'Baloo 2';width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);font-style:normal}
+#hud .balls i.b4{background:var(--teal)}#hud .balls i.b6{background:var(--sun);color:#222}#hud .balls i.w{background:var(--rose)}#hud .balls i.next{border:2px dashed rgba(255,255,255,.4);background:none}
+#hud .need{margin-top:8px;font:700 17px 'Baloo 2';color:var(--sun)}
+#hud .mission{position:absolute;right:16px;top:14px;width:270px;padding:10px 14px}
+#hud .mission .lbl{font:800 12px 'Baloo 2';letter-spacing:.12em;color:var(--mint)}
+#hud .mission .txt{font:700 18px/1.15 'Baloo 2';margin:2px 0 7px}
+#hud .prog{height:7px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden}#hud .prog i{display:block;height:100%;width:0;background:var(--mint);transition:width .3s}
+#hud .top{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:6px 18px;text-align:center;border-radius:30px;white-space:nowrap}
+#hud .top b{font:700 16px 'Baloo 2'}#hud .top span{font-size:12px;opacity:.8;display:block}
+#hud .timing{position:absolute;left:50%;bottom:calc(18px + var(--safeb));transform:translateX(-50%);width:min(520px,80vw);padding:8px 16px 10px;text-align:center}
+#hud .timing .hint{font:700 17px 'Baloo 2'}
+#hud .bar{position:relative;height:16px;border-radius:10px;background:linear-gradient(90deg,rgba(255,210,63,.55) 0 36%,var(--mint) 36% 64%,rgba(255,93,122,.55) 64%);margin:6px 0 4px}
+#hud .bar .mk{position:absolute;top:-6px;left:50%;width:6px;height:28px;margin-left:-3px;border-radius:4px;background:#fff;box-shadow:0 0 14px #fff;opacity:0;transition:left .15s}
+#hud .lab{display:flex;justify-content:space-between;font:700 11px 'Baloo 2';opacity:.85}
+#hud .types{display:flex;gap:7px;justify-content:center;margin-top:6px;flex-wrap:wrap;pointer-events:auto}
+#hud .ctlp{position:absolute;left:16px;bottom:calc(18px + var(--safeb));padding:9px 13px;max-width:300px;font-size:12.5px;line-height:1.35}
+#hud .ctlp b{font:700 15px 'Baloo 2';display:block}
+#hud .code{position:absolute;right:16px;bottom:calc(18px + var(--safeb));padding:6px 14px;font:700 14px 'Baloo 2';border-radius:30px}
+#hud .tag{position:absolute;transform:translate(-50%,-100%);background:rgba(10,20,34,.8);border:1px solid rgba(255,93,122,.6);padding:2px 9px;border-radius:12px;font:700 13px 'Baloo 2';white-space:nowrap}
+#hud .bands{position:absolute;inset:0}
+#hud .bands div{position:absolute;font:800 13px 'Baloo 2';text-shadow:0 2px 6px #000;letter-spacing:.06em;transform:translateY(-50%)}
+#hud .camPrev{position:absolute;right:16px;bottom:calc(60px + var(--safeb));width:200px;height:150px;border-radius:12px;border:2px solid rgba(127,240,224,.5)}
+.pauseB{position:fixed;z-index:8;right:16px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:var(--panel);border:1px solid rgba(127,240,224,.3);font:800 16px 'Baloo 2';display:none}
+.tiltB{position:fixed;z-index:8;left:50%;top:76px;transform:translateX(-50%);display:none}
+/* touch buttons */
+#touch{position:fixed;inset:auto 0 0 0;z-index:7;display:none;padding:0 12px calc(12px + var(--safeb));pointer-events:none}
+#touch .row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+#touch button{pointer-events:auto}
+#touch .aim{display:flex;gap:6px;background:var(--panel);padding:6px;border-radius:40px}
+#touch .aim button{font:800 15px 'Baloo 2';padding:10px 14px;border-radius:30px;background:rgba(255,255,255,.08)}
+#touch .aim button.on{background:var(--mint);color:#073b35}
+#touch .hit{display:flex;gap:10px}
+#touch .hit button{width:96px;height:96px;border-radius:50%;font:800 17px/1.05 'Baloo 2';background:var(--teal);box-shadow:0 6px 20px rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.35)}
+#touch .hit button.big{background:var(--sun);color:#3a2a00}
+#touch .hit button:active{transform:scale(.94)}
+/* big call */
+#call{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%);z-index:6;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
+#call h1{font:800 clamp(60px,13vw,170px)/.9 'Baloo 2';color:#fff;text-shadow:0 0 30px rgba(127,240,224,.9),0 0 80px rgba(127,240,224,.6),0 8px 0 #0a7f72;transform:rotate(-4deg)}
+#call.out h1{text-shadow:0 0 30px rgba(255,93,122,.9),0 8px 0 #8a1f33}
+#call.small h1{font-size:clamp(34px,6vw,64px)}
+#call p{font:700 clamp(16px,2.4vw,26px) 'Baloo 2';margin:6px 0 0;color:var(--sun);text-shadow:0 2px 8px #000}
+#toast{position:fixed;left:50%;bottom:calc(150px + var(--safeb));transform:translateX(-50%);z-index:7;padding:9px 18px;font:700 16px 'Baloo 2';display:none;text-align:center;max-width:90vw}
+/* result */
+#result{background:rgba(6,12,22,.6)}
+#result .card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,560px);padding:22px;text-align:center;max-height:94vh;overflow:auto}
+#result h2{font:800 46px/1 'Baloo 2'}
+#result .bigstars{font-size:54px;display:flex;gap:12px;justify-content:center;margin:12px 0 6px}
+#result .why{display:flex;justify-content:center;gap:16px;font-size:13px;opacity:.85;flex-wrap:wrap}
+#result .why span.ok{color:var(--mint);opacity:1}
+#result .say{margin:16px 0;display:flex;gap:12px;align-items:center;text-align:left;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.07)}
+#result .say .face{width:64px;height:64px;border-radius:50%;background:#1a2a3c center/cover;border:3px solid var(--mint);flex:none}
+#result .say b{font:800 14px 'Baloo 2';color:var(--mint);display:block}
+#result .stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+#result .stats div{padding:6px 12px;border-radius:10px;background:rgba(255,255,255,.07);font-size:13px}
+#result .stats b{font:800 18px 'Baloo 2';display:block}
+#result .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+/* loading */
+#load{background:var(--deep);place-items:center;text-align:center}#load.on{display:grid}
+#load h1{font:800 48px 'Baloo 2'}#load .pb{width:220px;height:8px;border-radius:6px;background:rgba(255,255,255,.12);margin:14px auto;overflow:hidden}#load .pb i{display:block;height:100%;width:0;background:var(--mint)}
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(4,8,16,.7);display:none}
+.sheet.on{display:block}
+.sheet .card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,560px);padding:22px;max-height:92vh;overflow:auto}
+.sheet h3{font:800 26px 'Baloo 2';margin-bottom:8px}
+.sheet p,.sheet li{font-size:14.5px;line-height:1.5;opacity:.92}
+.sheet input{font:800 28px 'Baloo 2';letter-spacing:.2em;text-transform:uppercase;width:160px;text-align:center;padding:6px;border-radius:12px;border:2px solid var(--mint);background:rgba(255,255,255,.06);color:#fff}
+/* phone pad */
+#pad{background:linear-gradient(#0f1d30,#0a1320);display:none;position:fixed;inset:0;z-index:10;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(14px + var(--safeb));flex-direction:column;gap:10px}
+#pad.on{display:flex}
+#pad .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#pad .ph b{font:800 20px 'Baloo 2'}
+#pad .ph .st{font-size:12px;opacity:.8}
+#pad .view{flex:1;display:none;flex-direction:column;gap:10px;min-height:0}
+#pad .view.on{display:flex}
+#pad .msg{flex:1;display:grid;place-items:center;text-align:center;font:700 20px/1.35 'Baloo 2';opacity:.9;padding:20px}
+#pad .swing{flex:1;border-radius:26px;background:radial-gradient(circle at 50% 55%,rgba(127,240,224,.25),rgba(22,179,161,.12) 60%);border:2px solid rgba(127,240,224,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative;overflow:hidden;min-height:180px}
+#pad .swing b{font:800 46px/1 'Baloo 2'}
+#pad .swing span{font-size:14px;opacity:.85;text-align:center;padding:0 16px}
+#pad .swing.hit{animation:flash .35s}
+@keyframes flash{0%{background:rgba(127,240,224,.9)}100%{}}
+#pad .dial{position:relative;height:48px;border-radius:30px;background:rgba(255,255,255,.07)}
+#pad .dial i{position:absolute;top:6px;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--mint);left:50%;transition:left .08s}
+#pad .dial span{position:absolute;top:14px;font:700 13px 'Baloo 2';opacity:.7}
+#pad .aim3{display:flex;gap:8px}
+#pad .aim3 button{flex:1;padding:14px 0;border-radius:16px;background:rgba(255,255,255,.08);font:800 18px 'Baloo 2'}
+#pad .aim3 button.on{background:var(--mint);color:#073b35}
+#pad .big2{display:flex;gap:8px}
+#pad .big2 button{flex:1;padding:16px 0;border-radius:16px;font:800 20px 'Baloo 2';background:var(--teal)}
+#pad .big2 button.big{background:var(--sun);color:#3a2a00}
+#pad .pitch{position:relative;flex:1;min-height:200px;border-radius:20px;background:linear-gradient(#a98a62,#8f7350);overflow:hidden;touch-action:none}
+#pad .pitch canvas{position:absolute;inset:0;width:100%;height:100%}
+#pad .types{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#pad .bowlB{padding:18px 0;border-radius:18px;font:800 22px 'Baloo 2';background:var(--teal)}
+#pad .bowlB.hold{background:var(--sun);color:#3a2a00}
+#pad .row2{display:flex;gap:8px;justify-content:center}
+#pad .last{font:700 16px 'Baloo 2';text-align:center;min-height:22px;color:var(--mint)}
+#pad .join{display:flex;flex-direction:column;align-items:center;gap:14px;margin:auto;text-align:center}
+.rot{display:none}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="load" class="screen on"><div><h1>Gully Cricket</h1><div class="pb"><i id="loadBar"></i></div><div class="small" id="loadTxt">Getting the kids ready…</div></div></div>
+
+<div id="home" class="screen">
+  <div class="mid">
+    <h1>Gully<br>Cricket</h1>
+    <p>Your phone is the bat. Swing it, feel the hit, and take Shanti Nagar from the colony gully to the Sea-face Cup.</p>
+    <div class="row"><button class="btn" id="bPlay">Play</button><button class="btn ghost" id="bQuick">Quick match</button></div>
+  </div>
+  <div class="foot"><button id="bJoinSheet">📱 Use this phone as the bat</button><button id="bHow">How to play</button><button id="bSound">Sound on</button></div>
+</div>
+
+<div id="map" class="screen">
+  <div class="regs"><div class="reg" style="background-image:url(img/gully.jpg)"><div class="rname"><b>Colony Gully</b><span>Shanti Nagar · evening</span></div></div><div class="reg" style="background-image:url(img/roof.jpg)"><div class="rname"><b>Terrace</b><span>kite season · noon</span></div></div><div class="reg" style="background-image:url(img/maidan.jpg)"><div class="rname"><b>Maidan</b><span>Sunday league · sunset</span></div></div><div class="reg" style="background-image:url(img/beach.jpg)"><div class="rname"><b>Sea-face Beach</b><span>the Cup final · night</span></div></div></div>
+  <header><div><h2>Road to the Sea-face Cup</h2><p>Golu just moved to Shanti Nagar with Nanaji's old taped bat. The colony team has never beaten Bunty's Lal Bagh Lions. Twelve matches, four places, one cup.</p></div><div class="panel tot"><i class="star"></i> <span id="totStars">0</span> / 36</div></header>
+  <svg id="mapSvg" preserveAspectRatio="none"><path id="mapPath" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="6" stroke-dasharray="2 14" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+  <div id="nodes"></div>
+  <button class="btn ghost back" id="mapBack">← Home</button>
+</div>
+
+<div id="intro" class="screen">
+  <div class="card panel">
+    <div class="who"><div class="face" id="inFace"></div><div><div class="lbl" id="inLbl">MATCH 1 · COLONY GULLY</div><h2 id="inTitle">Nets with Meera</h2><div class="small" id="inSub"></div></div></div>
+    <div class="say"><b id="inName">Meera</b><span id="inSay"></span></div>
+    <div class="facts" id="inFacts"></div>
+    <div class="lbl">HOW DO YOU WANT TO PLAY?</div>
+    <div class="ctl" id="ctl">
+      <button data-c="phone"><i>📱</i><b>Phone</b><span>Swing your phone like a bat. It buzzes when you hit.</span></button>
+      <button data-c="cam"><i>🙌</i><b>Camera</b><span>Empty hands. Swing your arms in front of the camera.</span></button>
+      <button data-c="keys"><i>🎮</i><b>Buttons</b><span>Tap or keys. Space to swing, arrows to aim.</span></button>
+    </div>
+    <div class="room" id="room"></div>
+    <div class="go"><button class="btn ghost" id="inBack">Map</button><button class="btn" id="inGo">Play</button></div>
+  </div>
+</div>
+
+<div id="hud" class="screen">
+  <div class="panel score"><div class="team" id="hTeam">SHANTI NAGAR</div><div class="runs" id="hRuns">0/0</div><div class="meta" id="hMeta"></div><div class="balls" id="hBalls"></div><div class="need" id="hNeed"></div></div>
+  <div class="panel top"><b id="hTop"></b><span id="hTopSub"></span></div>
+  <div class="panel mission"><div class="lbl">MISSION</div><div class="txt" id="hMis"></div><div class="prog"><i id="hProg"></i></div></div>
+  <div class="bands" id="hBands"></div>
+  <div class="tag" id="hTag" style="display:none"></div>
+  <div class="panel timing" id="hTiming"><div class="hint" id="hHint"></div><div class="bar" id="hBar"><i class="mk" id="hMk"></i></div><div class="lab" id="hLab"><span>EARLY</span><span style="color:var(--mint)">PERFECT</span><span>LATE</span></div><div class="types" id="hTypes"></div></div>
+  <div class="panel ctlp" id="hCtl"></div>
+  <div class="panel code" id="hCode" style="display:none"></div>
+</div>
+<button class="pauseB" id="bPause">II</button>
+<button class="chip tiltB" id="bTilt">Tilt aim: ON</button>
+<div id="touch"><div class="row"><div class="aim" id="tAim"><button data-a="-1">◀ Leg</button><button data-a="0" class="on">▲</button><button data-a="1">Off ▶</button></div><div class="hit" id="tHit"><button id="tGround">Ground<br>shot</button><button id="tBig" class="big">Big<br>hit</button></div></div></div>
+<div id="call"><h1 id="callH"></h1><p id="callP"></p></div>
+<div id="toast" class="panel"></div>
+
+<div id="result" class="screen">
+  <div class="card panel">
+    <h2 id="rTitle">You won!</h2>
+    <div class="small" id="rSub"></div>
+    <div class="bigstars" id="rStars"></div>
+    <div class="why" id="rWhy"></div>
+    <div class="say"><div class="face" id="rFace"></div><div><b id="rName"></b><span id="rSay"></span></div></div>
+    <div class="stats" id="rStats"></div>
+    <div class="row"><button class="btn ghost" id="rMap">Map</button><button class="btn ghost" id="rRetry">Play again</button><button class="btn" id="rNext">Next match</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="sPause"><div class="card panel" style="text-align:center"><h3>Paused</h3><div class="row" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn ghost" id="pQuit">Quit match</button><button class="btn ghost" id="pRestart">Restart</button><button class="btn" id="pResume">Resume</button></div></div></div>
+<div class="sheet" id="sHow"><div class="card panel"><h3>How to play</h3>
+<p><b>Batting.</b> The ball pitches on the teal ring. Swing as it reaches you. The bar at the bottom shows your timing: early sends it to the left (leg side), late to the right (off side), perfect goes far.</p>
+<p><b>Phone.</b> Hold your phone like the bat handle and swing. Tilt aim ON: lean the phone left or right as you swing to aim. Tilt aim OFF: pick Leg, Straight or Off on the phone and swing (or tap). The phone buzzes the moment the ball touches the bat.</p>
+<p><b>Camera.</b> No phone needed. Stand back so the camera sees you from the waist up. Swing your hands across like a bat; finish high for a big hit. To bowl, hold a hand up and move it to place the ring, then swing your arm over.</p>
+<p><b>Buttons.</b> Space = swing, Shift + Space = big hit, ← → = aim. Bowling: arrows move the ring, 1 to 5 pick the ball, hold Space and let go to bowl. On touch screens use the on-screen buttons.</p>
+<p><b>Gully rules.</b> Hit a window: out. Caught after one bounce with one hand: out. On the terrace, over the wall is out.</p>
+<p><b>Big screen.</b> Open this page on a laptop or TV, pick Phone, then open the link it shows on your phone and type the room code.</p>
+<div style="text-align:right"><button class="btn" data-close>Got it</button></div></div></div>
+<div class="sheet" id="sJoin"><div class="card panel" style="text-align:center"><h3>Use this phone as the bat</h3><p>Open Gully Cricket on the big screen, pick <b>Phone</b>, and type the room code shown there.</p><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off"><div style="margin-top:14px;display:flex;gap:10px;justify-content:center"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="joinGo">Join</button></div></div></div>
+
+<div id="pad">
+  <div class="ph"><div><b id="pdTitle">Gully Cricket</b><div class="st" id="pdSt">Connecting…</div></div><button class="chip" id="pdTilt">Tilt aim: ON</button></div>
+  <div class="view" id="pvJoin"><div class="join"><h3 class="b" style="font-size:24px">Type the code on the big screen</h3><input id="pdCode" maxlength="4" placeholder="CODE" autocomplete="off" style="font:800 36px 'Baloo 2';letter-spacing:.2em;text-transform:uppercase;width:200px;text-align:center;padding:8px;border-radius:14px;border:2px solid var(--mint);background:rgba(255,255,255,.06);color:#fff"><button class="btn" id="pdJoin">Join</button><div class="small" id="pdErr"></div></div></div>
+  <div class="view" id="pvWait"><div class="msg" id="pdMsg">Connected! Look at the big screen.</div><div class="row2"><button class="btn" id="pdOk">OK / Play</button></div></div>
+  <div class="view" id="pvBat">
+    <div class="last" id="pdLast"></div>
+    <div class="swing" id="pdSwing"><b>SWING</b><span id="pdSwingTxt">Hold the phone like the bat handle and swing when the ball reaches you</span></div>
+    <div class="dial" id="pdDial"><span style="left:14px">LEG</span><span style="right:14px">OFF</span><i id="pdDialK"></i></div>
+    <div class="aim3" id="pdAim3" style="display:none"><button data-a="-1">◀ Leg</button><button data-a="0" class="on">Straight</button><button data-a="1">Off ▶</button></div>
+    <div class="big2" id="pdBig2" style="display:none"><button id="pdTap">Swing</button><button id="pdTapBig" class="big">Big hit</button></div>
+  </div>
+  <div class="view" id="pvBowl">
+    <div class="last" id="pdBLast">Drag the ring, pick a ball</div>
+    <div class="pitch" id="pdPitch"><canvas id="pdPitchC"></canvas></div>
+    <div class="types" id="pdTypes"></div>
+    <button class="bowlB" id="pdBowl">Swing your arm over to bowl</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,468 @@
+// Gully Cricket: app flow. Home → road map → match intro (story, mission, how to play) → the match → result.
+// Controls: Phone (swing the phone; big screen + phone pad, or this phone alone), Camera (empty hands), Buttons/keys.
+// #join or #join-CODE turns this page into the phone pad (bat or ball) for a big screen.
+import * as THREE from 'three';
+import { loadKids, Kid, CAST } from './kids.js?v=1';
+import { Match, TYPES, TYPE_KEYS } from './match.js?v=1';
+import { TEAMS, PLACES, LEVELS, loadStars, saveStars, unlocked, missionDone, missionProgress } from './levels.js?v=1';
+import { askMotion, createSensor, buzz, hitBuzz } from './motion.js?v=1';
+import { createAudio } from './audio.js?v=1';
+import { host, join, newCode } from './net.js?v=1';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const Q = new URLSearchParams(location.search);
+const touch = matchMedia('(pointer:coarse)').matches;
+const mobile = touch && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const audio = createAudio();
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch (e) { } };
+
+// ---------------- phone pad (#join) ----------------
+if (location.hash.startsWith('#join')) { import('./pad.js?v=1').then(m => m.startPad(location.hash.slice(6).toUpperCase())); }
+else startGame();
+
+function startGame() {
+  const canvas = $('gl');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 1.75));
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  let W = 0, H = 0;
+  function resize() { W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); if (M) M.resize(W, H) }
+  addEventListener('resize', resize);
+
+  let M = null, L = null, LI = -1, mode = 'menu', paused = false;
+  let CTL = store('gc-ctl') || (mobile ? 'phone' : 'keys');
+  let tilt = store('gc-tilt') !== '0';
+  const faces = {};
+
+  // ---------------- screens ----------------
+  function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); mode = id; $('toast').style.display = 'none'; $('call').style.opacity = 0;
+    $('bPause').style.display = id === 'hud' ? 'block' : 'none';
+    $('touch').style.display = id === 'hud' && touchButtons() ? 'block' : 'none';
+    $('bTilt').style.display = id === 'hud' && CTL === 'phone' && !remote() && mobile ? 'block' : 'none';
+    padSend('mode', padMode());
+  }
+  const sheet = (id, on) => $(id).classList.toggle('on', on);
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.sheet').classList.remove('on'));
+
+  // ---------------- loading ----------------
+  resize();
+  loadKids(p => $('loadBar').style.width = Math.round(p * 100) + '%').then(() => {
+    makeFaces();
+    attract();
+    show('home');
+    if (Q.has('level')) openIntro(+Q.get('level'));
+  }).catch(e => { $('loadTxt').textContent = 'Could not load the game: ' + e.message });
+
+  // portraits of the cast for the story cards, rendered once from the 3D kids
+  function makeFaces() {
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    r.setSize(192, 192); r.toneMapping = THREE.NeutralToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x8a6a4a, 1.6));
+    const d = new THREE.DirectionalLight(0xfff2e0, 2.4); d.position.set(1.5, 2.5, 3); sc.add(d);
+    const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
+    for (const k of ['golu', 'meera', 'pappu', 'bunty', 'dadi']) {
+      const kid = new Kid(CAST[k]); kid.play('idle', {}); kid.update(0.5); sc.add(kid.root);
+      kid.model.updateMatrixWorld(true);
+      const hp = new THREE.Vector3(); kid.b.head.getWorldPosition(hp);
+      cam.position.set(0.35, hp.y + 0.22, 1.45); cam.lookAt(0, hp.y + 0.14, 0);
+      r.render(sc, cam); faces[k] = r.domElement.toDataURL('image/png'); sc.remove(kid.root);
+    }
+    r.dispose();
+  }
+  const face = k => faces[k] ? `url(${faces[k]})` : 'none';
+
+  // ---------------- home ----------------
+  $('bPlay').onclick = () => { audio.init(); openMap() };
+  $('bQuick').onclick = () => { audio.init(); openIntro(-1) };
+  $('bHow').onclick = () => sheet('sHow', true);
+  $('bJoinSheet').onclick = () => { sheet('sJoin', true); $('joinCode').focus() };
+  $('joinGo').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) { location.hash = '#join-' + c; location.reload() } };
+  $('bSound').onclick = () => { audio.set(!audio.on); $('bSound').textContent = audio.on ? 'Sound on' : 'Sound off' };
+  $('bSound').textContent = audio.on ? 'Sound on' : 'Sound off';
+
+  // an all-computer match plays behind the menus
+  function attract() {
+    if (M) M.dispose();
+    const places = ['gully', 'roof', 'maidan', 'beach'];
+    const place = places[Math.floor(Math.random() * 4)];
+    L = { place, title: 'Attract', opp: 'bldgb', kind: 'bat', balls: 999, target: 999, wkts: 99, pace: 0.7, m: { k: 'fours', n: 9, text: '' } };
+    LI = -2; M = new Match(renderer, L, () => { }); M.auto = true; M.resize(W, H); M.start();
+  }
+
+  // ---------------- map ----------------
+  function openMap() {
+    if (LI !== -2) attract();
+    const st = loadStars(); const tot = st.reduce((a, b) => a + (b || 0), 0); $('totStars').textContent = tot;
+    // 12 nodes, three per place, on a winding road
+    const P = []; const ys = [[46, 64, 44], [64, 45, 63], [45, 63, 46], [64, 46, 58]];
+    for (let r = 0; r < 4; r++) for (let j = 0; j < 3; j++) P.push([r * 25 + 5.6 + j * 6.9, ys[r][j]]);
+    let d = `M${P[0][0]} ${P[0][1]}`;
+    for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; d += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}, ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}, ${p2[0]} ${p2[1]}` }
+    $('mapSvg').setAttribute('viewBox', '0 0 100 100'); $('mapPath').setAttribute('d', d);
+    const N = $('nodes'); N.innerHTML = '';
+    let cur = LEVELS.findIndex((_, i) => unlocked(i) && !st[i]); if (cur < 0) cur = 11;
+    LEVELS.forEach((lv, i) => {
+      const el = document.createElement('div'); const lock = !unlocked(i), fin = !!lv.final;
+      el.className = 'node' + (lock ? ' lock' : '') + (i === cur && !lock ? ' now' : '') + (fin ? ' final' : '');
+      el.style.left = P[i][0] + '%'; el.style.top = P[i][1] + '%';
+      const s = st[i] || 0;
+      el.innerHTML = `<div class="c">${fin ? 'CUP' : i + 1}</div><div class="s">${lock ? '' : [0, 1, 2].map(j => `<i class="star ${j < s ? '' : 'off'}"></i>`).join('')}</div><span class="t">${lv.title}</span><div class="m">${lock ? '🔒 ' : ''}${lv.m.text}</div>`;
+      el.style.cursor = lock ? 'default' : 'pointer';
+      el.onclick = () => { if (!lock) { audio.click(); openIntro(i) } };
+      N.appendChild(el);
+    });
+    show('map');
+  }
+  $('mapBack').onclick = () => show('home');
+
+  // ---------------- intro ----------------
+  function quickLevel() {
+    const places = ['gully', 'roof', 'maidan', 'beach'], opps = ['bldgb', 'kites', 'station', 'sea', 'lions'];
+    const place = places[Math.floor(Math.random() * 4)];
+    const kind = Math.random() < 0.5 ? 'bat' : 'bowl';
+    return { place, title: 'Quick match', opp: opps[Math.floor(Math.random() * opps.length)], kind, balls: 12, target: 18 + Math.floor(Math.random() * 8), wkts: 2, pace: 0.75,
+      m: kind === 'bat' ? { k: 'fours', n: 2, text: 'Hit 2 fours' } : { k: 'dots', n: 4, text: 'Bowl 4 dot balls' },
+      pre: ['meera', kind === 'bat' ? 'Quick game before dinner. You bat!' : 'Quick game before dinner. You bowl!'], post: ['meera', 'Good game!'] };
+  }
+  function openIntro(i) {
+    LI = i; L = i < 0 ? quickLevel() : LEVELS[i];
+    const who = L.pre[0];
+    $('inFace').style.backgroundImage = face(who);
+    $('inLbl').textContent = (i < 0 ? 'QUICK MATCH' : L.final ? 'THE FINAL' : 'MATCH ' + (i + 1)) + ' · ' + PLACES[L.place].name.toUpperCase();
+    $('inTitle').textContent = L.title; $('inSub').textContent = PLACES[L.place].sub + ' · vs ' + TEAMS[L.opp].name;
+    $('inName').textContent = who[0].toUpperCase() + who.slice(1); $('inSay').textContent = L.pre[1];
+    const job = L.kind === 'bat' ? `Score ${L.target} off ${L.balls} balls` : L.kind === 'bowl' ? `Stop them scoring ${L.target} in ${L.balls} balls` : `Bowl ${L.balls} balls, then chase`;
+    $('inFacts').innerHTML = `<div><b>${L.kind === 'bat' ? '🏏 You bat' : L.kind === 'bowl' ? '🎾 You bowl' : '🎾 + 🏏 Both'}</b>${job}</div><div><b>⭐ Mission</b>${L.m.text}</div><div><b>${L.kind === 'bat' ? L.wkts + ' wickets' : L.wkts + ' wickets'}</b>${L.kind === 'bowl' ? 'take them all to win early' : 'lose them all and it ends'}</div>`;
+    if (M) M.dispose();
+    M = new Match(renderer, L, onEv); M.resize(W, H); M.arrange(); M.setCam(true);
+    setCtl(CTL); show('intro');
+  }
+  document.querySelectorAll('#ctl button').forEach(b => b.onclick = () => { audio.click(); setCtl(b.dataset.c) });
+  function setCtl(c) {
+    CTL = c; store('gc-ctl', c);
+    document.querySelectorAll('#ctl button').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+    const R = $('room');
+    if (c === 'phone' && !mobile) { R.style.display = 'block'; openRoom() }
+    else if (c === 'phone') { R.style.display = 'block'; R.innerHTML = 'You will swing <b>this phone</b>. Hold it like the bat handle, firmly. Want a big screen? Open this page on a laptop or TV and pick Phone there.' }
+    else if (c === 'cam') { R.style.display = 'block'; R.innerHTML = 'Stand back so the camera sees you from the waist up. <b>Batting:</b> swing both hands across like a bat. <b>Bowling:</b> raise a hand to place the ring, swing your arm over to bowl. Nothing leaves this device.'; import('./webcam.js?v=1').then(m => m.preloadCamera()) }
+    else { R.style.display = 'none' }
+  }
+  $('inBack').onclick = () => openMap();
+  $('inGo').onclick = () => { audio.init(); startMatch() };
+
+  // ---------------- big screen room for the phone ----------------
+  let room = null, roomCode = '', phones = 0, padTilt = true, owdPad = 0.05;
+  const remote = () => CTL === 'phone' && !mobile;
+  function roomHTML(st) {
+    const url = location.origin + location.pathname;
+    $('room').innerHTML = `<div>On your phone open <b>${url.replace(/^https?:\/\//, '')}</b>, tap <b>“Use this phone as the bat”</b> and type</div><b class="code">${roomCode || '····'}</b> <span class="st">${st}</span>`;
+  }
+  async function openRoom() {
+    if (room) { roomHTML(phones ? '✅ Phone connected' : 'Waiting for your phone…'); return }
+    roomCode = newCode(); roomHTML('Opening the room…');
+    try {
+      room = await host(roomCode);
+      roomHTML('Waiting for your phone…');
+      room.onPeers(p => { const n = p.length; if (n > phones) { audio.click(); toast('📱 Phone connected') } phones = n; if (mode === 'intro') roomHTML(n ? '✅ Phone connected' : 'Waiting for your phone…'); updCode(); padSend('mode', padMode()) });
+      room.on('sw', d => onPadSwing(d));
+      room.on('bowl', d => { if (M && !M.batting && M.state === 'aim') { if (d.x != null) M.setAim(d.x, d.z); if (d.type) M.setType(d.type); M.bowl(d.power ?? 0.7) } else if (mode !== 'hud') nav() });
+      room.on('aim', d => { if (M && !M.batting) { M.setAim(d.x, d.z); if (d.type) M.setType(d.type) } });
+      room.on('ok', () => nav());
+      room.on('tilt', d => { padTilt = !!d.on; hudCtl() });
+      room.on('png', d => room.emit('pong', d));
+      room.on('owd', d => { owdPad = clamp(d.v || 0.05, 0, 0.3) });
+    } catch (e) { roomHTML('Could not open a room (' + (e.code || e.message || e) + '). Try Camera or Buttons.') }
+  }
+  function padSend(t, d) { if (room) room.emit(t, d) }
+  function padMode() {
+    if (mode !== 'hud' || !M) return { v: 'wait', msg: mode === 'result' ? 'Match over! Tap OK for the next one.' : mode === 'intro' ? 'Tap OK to start the match.' : 'Look at the big screen.' };
+    return { v: M.batting ? 'bat' : 'bowl', title: L.title, aim: M.aim };
+  }
+  function updCode() { $('hCode').style.display = remote() ? 'block' : 'none'; $('hCode').textContent = `Room ${roomCode} · ${phones ? '📱 connected' : 'no phone yet'}` }
+  // a press of OK on the phone: the main button of whatever is on screen
+  function nav() {
+    if (mode === 'home') openMap(); else if (mode === 'map') { const st = loadStars(); let c = LEVELS.findIndex((_, i) => unlocked(i) && !st[i]); openIntro(c < 0 ? 11 : c) }
+    else if (mode === 'intro') startMatch(); else if (mode === 'result') ($('rNext').style.display !== 'none' ? $('rNext') : $('rRetry')).click();
+  }
+
+  // ---------------- the match ----------------
+  let sensor = null, cam = null, batAim = 0;
+  async function startMatch() {
+    if (!(M && M.L === L && M.state === 'idle')) { if (M) M.dispose(); M = new Match(renderer, L, onEv); M.resize(W, H) }
+    if (Q.has('auto')) M.auto = true;
+    M.lag = remote() ? 0.25 : CTL === 'cam' ? 0.12 : 0.04;
+    M.win = CTL === 'cam' ? 0.2 : 0.16;
+    show('hud'); hudStatic(); hudCtl(); hudScore(); updCode();
+    if (CTL === 'phone' && mobile) {
+      await askMotion();
+      if (!sensor) sensor = createSensor({ onSwing: (p, tp) => onLocalSwing(p, tp), onLean: x => { batAim = x } });
+      sensor.calibrate();
+    }
+    if (CTL === 'cam') startCam();
+    M.start();
+  }
+  function startCam() {
+    import('./webcam.js?v=1').then(async m => {
+      if (!cam) cam = m.makeWebcam({ onSwing: o => onCamSwing(o) });
+      if (!cam.preview.parentNode) $('hud').appendChild(cam.preview);
+      try { await cam.start(s => toast('📷 ' + s, 1200)); toast('📷 Camera on. Swing when the ball arrives!') }
+      catch (e) { toast('Camera did not start (' + (e.message || e) + '). Using buttons.', 4000); setCtl('keys'); hudCtl(); $('touch').style.display = touchButtons() ? 'block' : 'none' }
+    });
+  }
+  function touchButtons() { return M && touch && (CTL === 'keys' || (CTL === 'phone' && mobile && !tilt)) }
+  // timing: how far from perfect (s) a swing made at performance-time tp was
+  function dtAt(tp) { const pr = M.delivery && M.delivery.pr; if (!pr || !pr.at || M.state !== 'flight') return null; return M.flightT - pr.at.t - (performance.now() - tp) / 1000 }
+  function swingNow(o) {
+    if (!M || paused || mode !== 'hud') return;
+    if (M.batting) { const r = M.swing(o); if (r && !r.early && r.dt != null) showTiming(r.dt) }
+  }
+  function onLocalSwing(power, tp) {
+    if (!M || mode !== 'hud') return;
+    if (M.batting) swingNow({ power, aim: tilt ? batAim : tAim, loft: power, dt: dtAt(tp) });
+    else if (M.state === 'aim') M.bowl(0.35 + 0.65 * power);
+  }
+  function onCamSwing(o) {
+    if (!M || mode !== 'hud') return;
+    if (M.batting) swingNow({ power: o.power, aim: o.aim, loft: o.loft, dt: (() => { const d = dtAt(o.at); return d == null ? null : d - 0.06 })() });
+    else if (M.state === 'aim' && o.over) M.bowl(0.35 + 0.65 * o.power);
+  }
+  function onPadSwing(d) {
+    if (!M || mode !== 'hud' || !M.batting) return;
+    if (d.id != null && d.id !== ballId) return;
+    // the phone measured its own timing against the ball's arrival; trust it
+    swingNow({ power: d.power ?? 0.6, aim: d.aim ?? 0, loft: d.loft ?? d.power ?? 0.6, dt: d.dt ?? dtAt(performance.now() - owdPad * 1000) });
+  }
+  // camera bowling: a raised hand moves the ring
+  function camPoint() {
+    if (!cam || CTL !== 'cam' || !M || M.batting || M.state !== 'aim') return;
+    const p = cam.point; if (!p) return;
+    M.setAim(-p.x * 1.0, -9.2 + p.y * 8.4);
+  }
+
+  // ---------------- match events ----------------
+  let ballId = 0;
+  function onEv(t, d) {
+    if (t === 'innings') { hudStatic(); hudCtl(); hudScore(); padSend('mode', padMode()); toast(d.bat ? (d.target ? `Your turn to bat! Need ${d.target} to win` : 'You bat!') : 'You bowl! Place the ring, pick a ball, bowl', 2600) }
+    else if (t === 'aim') { padSend('mode', padMode()); hudCtl() }
+    else if (t === 'aimInfo') { $('hHint').textContent = `${TYPES[d.type].name} · ${d.len} · ${d.line}`; markTypes() }
+    else if (t === 'release') {
+      ballId++;
+      const pr = M.delivery.pr, hittable = !!(pr.at && !M.delivery.wide && pr.at.p.x > -0.75 && pr.at.p.x < 1.05);
+      if (d.bat) { padSend('ball', { id: ballId, eta: d.eta, hit: hittable, win: M.win }); $('hHint').textContent = `${TYPES[d.type].name} · ${d.kmh} km/h` ; $('hMk').style.opacity = 0 }
+      audio.whistle();
+    }
+    else if (t === 'pitch') audio.bounce();
+    else if (t === 'hit') {
+      audio[d.edge ? 'edge' : 'hit'](d.pct / 100);
+      if (d.bat) {
+        // the buzz: the moment the ball meets the bat
+        if (CTL === 'phone' && mobile) hitBuzz(d.pct / 100, d.power > 0.8);
+        padSend('buzz', { id: ballId, q: d.pct / 100, big: d.power > 0.8 });
+        callOut(d.edge ? 'EDGE' : d.pct >= 90 ? 'PERFECT' : d.pct >= 60 ? 'GOOD' : 'OK', `${d.pct}% timing`, false, true);
+      }
+    }
+    else if (t === 'bounce') audio.bounce();
+    else if (t === 'stumps') audio.crate();
+    else if (t === 'window') audio.glass();
+    else if (t === 'wall') audio.wall();
+    else if (t === 'tank') { audio.tank(); toast('💦 Water tank!') }
+    else if (t === 'drop') toast('Dropped!');
+    else if (t === 'ball') {
+      const big = d.six || d.four;
+      callOut(d.text, d.sub, !!d.out, !big && !d.out);
+      if (d.out) audio[d.bat ? 'out' : 'cheer'](true); else if (big) audio[d.bat ? 'cheer' : 'out'](d.six);
+      if (d.out && !d.bat) audio.cheer(true);
+      padSend('res', { id: ballId, text: d.text });
+      hudScore();
+      if (LI >= 0 && missionDone(L, M.st) && !M.misToast) { M.misToast = true; toast('⭐ Mission done: ' + L.m.text, 2600) }
+    }
+    else if (t === 'switch') { toast(`They made ${d.oppRuns}. You need ${d.target} to win the cup!`, 3000); setTimeout(() => { if (M && M.state === 'switch') M.beginInnings() }, 2600) }
+    else if (t === 'end') setTimeout(() => endMatch(d.win), 1400);
+  }
+
+  // ---------------- HUD ----------------
+  function hudStatic() {
+    const bat = M.batting; const them = TEAMS[L.opp];
+    $('hTop').textContent = (LI < 0 ? 'Quick match' : L.final ? 'Final · Sea-face Cup' : `Match ${LI + 1} · ${L.title}`);
+    $('hTopSub').textContent = `${PLACES[L.place].name} · ${bat ? 'you bat' : 'you bowl'}`;
+    $('hMis').textContent = L.m.text;
+    $('hTeam').textContent = bat ? TEAMS.shanti.name.toUpperCase() : them.name.toUpperCase();
+    $('hTeam').style.color = bat ? 'var(--mint)' : '#ff9db0';
+    $('hBar').style.display = $('hLab').style.display = bat ? '' : 'none';
+    $('hTypes').style.display = bat ? 'none' : '';
+    $('hTypes').innerHTML = TYPE_KEYS.map((k, i) => `<button class="chip" data-t="${k}">${i + 1} ${TYPES[k].name}</button>`).join('');
+    $('hTypes').querySelectorAll('button').forEach(b => b.onclick = () => { M.setType(b.dataset.t); audio.click() });
+    $('hHint').textContent = bat ? 'Swing when the ball reaches you' : '';
+    $('hBands').innerHTML = bat ? '' : [['YORKER', -1.65, '#16b3a1'], ['FULL', -3.5, '#7ff0e0'], ['GOOD', -5.9, '#ffd23f'], ['SHORT', -8.6, '#ff5d7a']].map(([t, z, c]) => `<div data-z="${z}" style="color:${c}">◀ ${t}</div>`).join('');
+    touchSet();
+  }
+  function markTypes() { $('hTypes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === M.aim.type)) }
+  function hudCtl() {
+    if (!M) return;
+    const bat = M.batting; let h = '';
+    if (CTL === 'phone') {
+      if (remote()) h = bat ? `<b>📱 Your phone = bat ${padTilt ? '· Tilt aim ON' : '· Tilt OFF'}</b>${padTilt ? 'Swing the phone when the ball arrives. Lean it left or right as you swing to aim.' : 'Pick Leg / Straight / Off on the phone, then swing or tap.'}` : `<b>📱 Your phone = ball</b>Drag the ring on your phone, pick a ball, then swing your arm over (or hold and let go).`;
+      else h = bat ? `<b>📱 This phone = bat</b>${tilt ? 'Hold it like the handle and swing. Lean to aim.' : 'Use the buttons below.'}` : `<b>📱 Bowling</b>Tap the pitch to place the ring, pick a ball, swing the phone over (or use the button).`;
+    } else if (CTL === 'cam') h = bat ? '<b>🙌 Camera</b>Swing both hands across like a bat. Finish high for a big hit.' : '<b>🙌 Camera</b>Raise a hand and move it to place the ring. Swing your arm over to bowl.';
+    else h = touch ? (bat ? '<b>🎮 Buttons</b>Pick a side, then Ground shot or Big hit when the ball arrives.' : '<b>🎮 Buttons</b>Tap the pitch to place the ring, pick a ball, hold Bowl and let go.') : (bat ? '<b>⌨️ Keys</b>Space = swing · Shift+Space = big hit · ← → aim' : '<b>⌨️ Keys</b>Arrows / click = ring · 1-5 = ball · hold Space, let go = bowl');
+    $('hCtl').innerHTML = h;
+    $('bTilt').textContent = 'Tilt aim: ' + (tilt ? 'ON' : 'OFF');
+  }
+  function hudScore() {
+    const bat = M.batting, st = M.st;
+    const runs = M.inRuns || 0, w = M.inWkts || 0, b = M.inBalls || 0, tot = L.balls;
+    $('hRuns').innerHTML = `${runs}/${w}<small>${bat ? 'v ' + TEAMS[L.opp].short : 'batting'}</small>`;
+    const tgt = M.target;
+    $('hMeta').textContent = `Ball ${Math.min(b + 1, tot)} of ${tot}` + (tgt ? (bat ? ` · Target ${tgt}` : ` · You defend ${tgt - 1}`) : ' · keep it low');
+    const ov = M.over.slice(-6);
+    $('hBalls').innerHTML = ov.map(x => `<i class="${x === '4' ? 'b4' : x === '6' ? 'b6' : x === 'W' ? 'w' : ''}">${x === '0' ? '•' : x}</i>`).join('') + '<i class="next"></i>'.repeat(Math.max(0, Math.min(6 - ov.length, tot - b)));
+    const left = tot - b, need = tgt ? tgt - runs : 0;
+    $('hNeed').textContent = !tgt ? `${L.wkts - w} wickets left` : bat ? (need > 0 ? `Need ${need} off ${left} ball${left === 1 ? '' : 's'}` : 'Target reached!') : (need > 0 ? `They need ${need} off ${left}` : 'They got there');
+    $('hNeed').style.color = bat ? 'var(--sun)' : 'var(--mint)';
+    if (LI >= -1) $('hProg').style.width = Math.round(missionProgress(L, st) * 100) + '%';
+  }
+  function showTiming(dt) {
+    const x = clamp(50 + dt / (2 * M.win) * 50, 2, 98);
+    $('hMk').style.left = x + '%'; $('hMk').style.opacity = 1;
+  }
+  let callT = 0;
+  function callOut(h, p, out, small) {
+    const c = $('call'); $('callH').textContent = h; $('callP').textContent = p || '';
+    c.className = (out ? 'out' : '') + (small ? ' small' : ''); c.style.opacity = 1; callT = small ? 0.9 : 1.8;
+  }
+  let toastT = 0;
+  function toast(s, ms = 1800) { const t = $('toast'); t.textContent = s; t.style.display = 'block'; toastT = ms / 1000 }
+
+  // name tags and length labels follow the 3D scene
+  const _v = new THREE.Vector3();
+  function hudFollow() {
+    if (!M || mode !== 'hud') return;
+    const proj = (p) => { _v.copy(p).project(M.cam); return { x: (_v.x + 1) / 2 * W, y: (1 - _v.y) / 2 * H, ok: _v.z < 1 } };
+    const tag = $('hTag');
+    const who = M.batting ? M.bowler : M.striker;
+    if (who && (M.state === 'wait' || M.state === 'runup' || M.state === 'aim')) {
+      const p = proj(_v.copy(who.root.position).add(new THREE.Vector3(0, 1.85, 0)));
+      const nm = who.o === CAST.bunty ? 'Bunty' : who.o === CAST.meera ? 'Meera' : who.o === CAST.pappu ? 'Pappu' : TEAMS[L.opp].short.split(' ')[0];
+      tag.style.display = p.ok ? 'block' : 'none'; tag.style.left = p.x + 'px'; tag.style.top = p.y + 'px';
+      tag.textContent = M.batting ? `${nm} · ${M.aiNext ? TYPES[M.aiNext.type].name.toLowerCase() : 'bowling'}` : `${nm} · batting`;
+    } else tag.style.display = 'none';
+    if (!M.batting) $('hBands').querySelectorAll('div').forEach(el => { const p = proj(new THREE.Vector3(-0.95, 0, +el.dataset.z)); el.style.left = (p.x + 4) + 'px'; el.style.top = p.y + 'px'; el.style.display = M.state === 'aim' ? 'block' : 'none' });
+  }
+
+  // ---------------- touch + keys ----------------
+  let tAim = 0;
+  $('tAim').querySelectorAll('button').forEach(b => b.onpointerdown = e => { e.preventDefault(); tAim = +b.dataset.a; $('tAim').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)) });
+  $('tGround').onpointerdown = e => { e.preventDefault(); if (M.batting) swingNow({ power: 0.55, aim: tAim, loft: 0.2, dt: dtAt(performance.now()) }) };
+  let holdT = 0;
+  $('tBig').onpointerdown = e => { e.preventDefault(); if (M.batting) swingNow({ power: 1, aim: tAim, loft: 1, dt: dtAt(performance.now()) }); else holdT = performance.now() };
+  $('tBig').onpointerup = e => { if (!M.batting && holdT) { M.bowl(clamp((performance.now() - holdT) / 700, 0.2, 1)); holdT = 0 } };
+  function touchSet() {
+    const bat = M && M.batting;
+    $('tAim').style.visibility = bat ? 'visible' : 'hidden'; $('tGround').style.display = bat ? '' : 'none';
+    $('tBig').innerHTML = bat ? 'Big<br>hit' : 'Hold,<br>let go';
+    $('touch').style.display = mode === 'hud' && touchButtons() ? 'block' : 'none';
+  }
+  $('bTilt').onclick = () => { tilt = !tilt; store('gc-tilt', tilt ? '1' : '0'); hudCtl(); touchSet(); if (sensor) sensor.calibrate() };
+  // tap/click on the pitch places the bowling ring
+  const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  canvas.addEventListener('pointerdown', e => {
+    if (!M || mode !== 'hud' || M.batting || M.state !== 'aim') return;
+    ray.setFromCamera(new THREE.Vector2(e.clientX / W * 2 - 1, -(e.clientY / H) * 2 + 1), M.cam);
+    const p = new THREE.Vector3(); if (ray.ray.intersectPlane(plane, p)) { M.setAim(p.x, p.z); audio.click() }
+  });
+  const keys = {};
+  let spaceT = 0;
+  addEventListener('keydown', e => {
+    if (e.repeat) return; keys[e.code] = true;
+    if (e.code === 'Escape' && mode === 'hud') { togglePause(); return }
+    if (mode !== 'hud' || !M || paused) { if (e.code === 'Enter' || e.code === 'Space') { if (mode !== 'hud' && !document.querySelector('.sheet.on')) { e.preventDefault(); nav() } } return }
+    if (M.batting) {
+      if (e.code === 'Space') { e.preventDefault(); const big = e.shiftKey; const a = keys.ArrowLeft ? -1 : keys.ArrowRight ? 1 : 0; swingNow({ power: big ? 1 : 0.6, aim: a, loft: big ? 1 : 0.25, dt: dtAt(performance.now()) }) }
+    } else {
+      if (e.code === 'Space') { e.preventDefault(); spaceT = performance.now() }
+      const n = +e.key; if (n >= 1 && n <= 5) M.setType(TYPE_KEYS[n - 1]);
+    }
+  });
+  addEventListener('keyup', e => {
+    keys[e.code] = false;
+    if (e.code === 'Space' && spaceT && M && !M.batting) { M.bowl(clamp((performance.now() - spaceT) / 700, 0.2, 1)); spaceT = 0 }
+  });
+  function keyAim(dt) {
+    if (!M || M.batting || M.state !== 'aim' || mode !== 'hud') return;
+    const dx = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0), dz = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+    if (dx || dz) M.nudgeAim(dx * 1.2 * dt, dz * 5 * dt);
+  }
+
+  // ---------------- pause / result ----------------
+  function togglePause() { paused = !paused; sheet('sPause', paused) }
+  $('bPause').onclick = togglePause;
+  $('pResume').onclick = togglePause;
+  $('pRestart').onclick = () => { paused = false; sheet('sPause', false); startMatch() };
+  $('pQuit').onclick = () => { paused = false; sheet('sPause', false); if (cam) cam.stop(); LI >= 0 ? openMap() : (attract(), show('home')) };
+
+  function endMatch(win) {
+    if (mode !== 'hud') return;
+    const st = M.st;
+    const mis = missionDone(L, st);
+    let third, thirdTxt;
+    if (L.kind === 'bowl') { third = st.oppRuns <= Math.floor(L.target / 2) || st.oppWkts >= L.wkts; thirdTxt = 'bowl them out or give away half' }
+    else { const avg = st.timingN ? st.timingSum / st.timingN : 0; third = avg >= 80; thirdTxt = `timing 80%+ (${Math.round(avg)}%)` }
+    const stars = win ? 1 + (mis ? 1 : 0) + (third ? 1 : 0) : 0;
+    if (LI >= 0 && stars) saveStars(LI, stars);
+    audio.win(win);
+    $('rTitle').textContent = win ? (L.final ? 'Sea-face Cup won!' : 'You won!') : 'So close!';
+    $('rSub').textContent = L.kind === 'bowl' ? `They made ${st.oppRuns}/${st.oppWkts} (needed ${L.target})` : L.kind === 'bat' ? `You made ${st.runs}/${st.wkts} (needed ${L.target})` : `They made ${st.oppRuns}, you made ${st.runs}/${st.wkts}`;
+    $('rStars').innerHTML = [0, 1, 2].map(i => `<i class="star ${i < stars ? '' : 'off'}"></i>`).join('');
+    $('rWhy').innerHTML = `<span class="${win ? 'ok' : ''}">${win ? '✓' : '✗'} win</span><span class="${mis ? 'ok' : ''}">${mis ? '✓' : '✗'} ${L.m.text}</span><span class="${third ? 'ok' : ''}">${third ? '✓' : '✗'} ${thirdTxt}</span>`;
+    const [who, line] = win ? L.post : ['meera', ['Shake it off. Watch the ring and swing a little earlier.', 'Next time, Golu. Again?', 'Bunty is laughing. Let us show him.'][Math.floor(Math.random() * 3)]];
+    $('rFace').style.backgroundImage = face(who); $('rName').textContent = who[0].toUpperCase() + who.slice(1); $('rSay').textContent = line;
+    $('rStats').innerHTML = (L.kind !== 'bowl' ? `<div><b>${st.runs}</b>runs</div><div><b>${st.fours}</b>fours</div><div><b>${st.sixes}</b>sixes</div><div><b>${st.timingN ? Math.round(st.timingSum / st.timingN) + '%' : '-'}</b>timing</div>` : '') + (L.kind !== 'bat' ? `<div><b>${st.wktsTaken}</b>wickets</div><div><b>${st.dots}</b>dot balls</div>` : '');
+    const next = LI >= 0 && LI < 11 && unlocked(LI + 1);
+    $('rNext').style.display = next ? '' : 'none';
+    $('rNext').textContent = 'Next match';
+    show('result');
+  }
+  $('rMap').onclick = () => { if (cam) cam.stop(); LI >= 0 ? openMap() : (attract(), show('home')) };
+  $('rRetry').onclick = () => { LI < 0 ? openIntro(-1) : startMatch() };
+  $('rNext').onclick = () => openIntro(LI + 1);
+
+  // ---------------- auto player (menus, tests) ----------------
+  function autoPlay() {
+    if (!M || !M.auto) return;
+    if (M.batting && M.state === 'flight' && !M.swung && M.delivery && M.delivery.pr.at) {
+      if (M._autoAt == null) M._autoAt = M.delivery.pr.at.t + (Math.random() - 0.5) * 0.18 * (M.autoSkill ?? 1);
+      if (M.flightT >= M._autoAt) { M.swing({ power: Math.random(), aim: Math.random() * 2 - 1, loft: Math.random() }); M._autoAt = null }
+    }
+    if (M.state !== 'flight') M._autoAt = null;
+    if (!M.batting && M.state === 'aim') { M._autoW = (M._autoW || 0) + 1 / 60; if (M._autoW > 1) { M._autoW = 0; M.setAim(Math.random() * 0.8 - 0.2, -2 - Math.random() * 6); M.setType(TYPE_KEYS[Math.floor(Math.random() * 5)]); M.bowl(0.5 + Math.random() * 0.5) } }
+    if (M.state === 'over' && LI === -2) attract();
+  }
+
+  // ---------------- loop ----------------
+  let last = performance.now(), fpsN = 0, fpsT = 0, lowQ = false;
+  let stopped = Q.has('stop');
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (stopped) return;
+    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!M) return;
+    if (!paused) {
+      autoPlay(); keyAim(dt); camPoint();
+      M.update(dt);
+    }
+    // menu camera: a slow drift
+    if (mode !== 'hud' && LI === -2) { const t = now / 1000; M.cam.position.x += Math.sin(t * 0.2) * 0.6; M.cam.lookAt(M.camLook) }
+    M.render();
+    hudFollow();
+    if (callT > 0) { callT -= dt; if (callT <= 0) $('call').style.opacity = 0 }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none' }
+    // drop the resolution a little on slow devices
+    fpsN++; fpsT += dt; if (fpsT > 3) { const fps = fpsN / fpsT; fpsN = fpsT = 0; if (fps < 32 && !lowQ) { lowQ = true; renderer.setPixelRatio(1); resize() } }
+  }
+  requestAnimationFrame(frame);
+
+  window.__gc = { stepNR(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { autoPlay(); M.update(dt) } }, step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { autoPlay(); M.update(dt) } M.render(); hudFollow() }, stop() { stopped = true }, get M() { return M }, openIntro, startMatch, setCtl, nav, get mode() { return mode }, onPadSwing, swingNow, dtAt };
+}
