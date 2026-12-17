@@ -1,9 +1,9 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=45';
-import { toon } from './toon.js?v=45';
-import { propParts } from './figure.js?v=45';
+import * as T from './tex.js?v=46';
+import { toon } from './toon.js?v=46';
+import { propParts } from './figure.js?v=46';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];
@@ -159,6 +159,7 @@ export function createWorld(scene, Q) {
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   }
   scene.add(sun); scene.add(sun.target);
+  const _so = new THREE.Vector3(), _sf = new THREE.Vector3(), _sr = new THREE.Vector3(), _su = new THREE.Vector3(), _st = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   // after dark: a soft light that travels with you, so the road just ahead is always readable
   const nightLamp = new THREE.PointLight('#ffd9a8', 0, 30, 1); scene.add(nightLamp);
   let sunY = 34, sunX = -26;
@@ -509,7 +510,15 @@ export function createWorld(scene, Q) {
       for (let k = k0; k <= k0 + NSEG + 1 && built < 2; k++) if (!segs.has(k)) { segs.set(k, buildSeg(k)); built++ }
       sky.position.copy(camPos);
       ground.position.z = pz - 60; groundT.offset.y = (pz - 60) / 4;
-      sun.position.set(sunX, sunY, pz + 30); sun.target.position.set(0, 0, pz - 22);
+      // follow the runner in whole shadow-map texels, so shadow edges don't shimmer as we move
+      _so.set(sunX, sunY, 52); _sf.copy(_so).normalize(); _sr.crossVectors(_up, _sf).normalize(); _su.crossVectors(_sf, _sr);
+      _st.set(0, 0, pz - 22);
+      if (sun.castShadow) {
+        const c = sun.shadow.camera, n = sun.shadow.mapSize.x, tx = (c.right - c.left) / n, ty = (c.top - c.bottom) / n;
+        const a = Math.round(_st.dot(_sr) / tx) * tx, b = Math.round(_st.dot(_su) / ty) * ty, f = _st.dot(_sf);
+        _st.copy(_sr).multiplyScalar(a).addScaledVector(_su, b).addScaledVector(_sf, f);
+      }
+      sun.target.position.copy(_st); sun.position.copy(_st).add(_so);
       nightLamp.position.set(0, 5.5, pz - 7);
       if (rain.visible) {
         rain.position.set(camPos.x, 0, camPos.z);
