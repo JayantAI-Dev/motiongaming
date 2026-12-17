@@ -3,7 +3,7 @@
 // Car forward is +z. About 1 unit long.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { softDot, shadowBlob } from './scene.js?v=5';
+import { softDot, shadowBlob } from './scene.js?v=6';
 
 const G = {};
 const geo = (k, f) => G[k] || (G[k] = f());
@@ -160,4 +160,11 @@ export function makeBattery() {
   body.castShadow = true;
   g.userData.inner = inner; g.userData.halo = halo;
   return g;
+}
+
+// a garage car driven by the player, with Nanu's parts
+export function makePlayerCar(c, parts = {}) {
+  const m = makeCar({ body: c.body, color: c.color, trim: c.trim, metal: c.metal, player: true, spoiler: parts.spoiler || c.body === 'sport', bigTyres: parts.tyres, glow: 0x7ff0dc, rim: c.rim });
+  m.setParts(parts); if (c.body === 'sport') m.spoiler.visible = true;
+  return m;
 }

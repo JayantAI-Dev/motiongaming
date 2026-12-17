@@ -1,11 +1,11 @@
 // One race: the cars' physics (grip, drift, jumps, barrier hits), the computer drivers,
 // batteries and boosts, laps and places.
 import * as THREE from 'three';
-import { EDGE, W } from './track.js?v=5';
-import { DS } from './path.js?v=5';
-import { makeCar, makeChhotu, makeBattery } from './car.js?v=5';
-import { RIVALS } from './levels.js?v=5';
-import { clamp } from './scene.js?v=5';
+import { EDGE, W } from './track.js?v=6';
+import { DS } from './path.js?v=6';
+import { makeCar, makeChhotu, makePlayerCar, makeBattery } from './car.js?v=6';
+import { RIVALS } from './levels.js?v=6';
+import { clamp } from './scene.js?v=6';
 
 export const TOP = 9.4, GRAV = 17;
 const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a };
@@ -23,15 +23,16 @@ export function makeRace(scene, track, L, humans, parts, ev = {}) {
   grid.forEach((g, k) => {
     const a = P.at(-1.6 - k * 1.25, (k % 2 ? -1 : 1) * 0.8);
     let model, name, isH = !!g.h;
-    if (isH) { model = makeChhotu(g.h.color, humans.length === 1 ? parts : {}); name = g.h.name; model.setParts(humans.length === 1 ? parts : {}) }
+    const cs = isH && g.h.car ? g.h.car : null;
+    if (isH) { const pp = humans.length === 1 ? parts : {}; if (cs) model = makePlayerCar(cs, pp); else { model = makeChhotu(g.h.color, pp); model.setParts(pp) } name = g.h.name }
     else { model = makeCar({ body: g.r.body, color: g.r.color, trim: g.r.trim, metal: g.r.metal }); name = g.r.name }
     group.add(model.group); group.add(model.shadow);
     const c = {
       k, name, human: isH, hid: isH ? g.h.id : null, model, color: isH ? g.h.color : g.r.color,
       x: a.x, z: a.z, y: 0, vy: 0, a: Math.atan2(a.tx, a.tz), v: 0, vl: 0, steer: 0, yawRate: 0, acc: 0, t: Math.random() * 10, ground: 0, air: false, airT: 0,
       i: a.i, prevI: a.i, lap: 0, half: false, prog: 0, finished: false, finishT: 0, place: 0,
-      boostT: 0, charge: 0, maxCharge: isH && parts.battery && humans.length === 1 ? 4 : 3, drift: false, driftT: 0, spark: 0, stuckT: 0, wrongT: 0, lapStart: 0, lapTimes: [], bump: 0,
-      topK: isH ? (parts.spoiler && humans.length === 1 ? 1.03 : 1) : 1, gripK: isH && parts.tyres && humans.length === 1 ? 1.2 : 1,
+      boostT: 0, charge: 0, maxCharge: (cs ? cs.charge : 3) + (isH && parts.battery && humans.length === 1 ? 1 : 0), drift: false, driftT: 0, spark: 0, stuckT: 0, wrongT: 0, lapStart: 0, lapTimes: [], bump: 0,
+      topK: isH ? (parts.spoiler && humans.length === 1 ? 1.03 : 1) * (cs ? cs.top : 1) : 1, gripK: (isH && parts.tyres && humans.length === 1 ? 1.2 : 1) * (cs ? cs.grip : 1),
       input: { steer: 0, brake: false, drift: false, boost: false, throttle: 1 },
       st: { batts: 0, hits: 0, jumps: 0, drift: 0, boosts: 0, time: 0, finished: false },
       ai: isH ? null : { lane: (Math.random() - 0.5) * 1.6, laneT: 0, skill: L.skill * (g.r.id === 'rex' ? 1.02 : 0.97 + Math.random() * 0.03), boostWait: 2 + Math.random() * 3 },
