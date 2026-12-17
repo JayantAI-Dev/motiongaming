@@ -1,16 +1,16 @@
 // Tiny Turbo: race a little RC car through the house. Home, road map, races, results,
 // the big screen with phones as controllers, and the phone controller page.
 import * as THREE from 'three';
-import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=1';
-import { buildTrack } from './track.js?v=1';
-import { buildPlace } from './places.js?v=1';
-import { makeRace, PCOLS, TOP } from './race.js?v=1';
-import { makeFx } from './fx.js?v=1';
-import { makeTilt } from './tilt.js?v=1';
-import { createCamera, loadTracker } from './camera.js?v=1';
-import { audio } from './audio.js?v=1';
-import { LEVELS, PLACES, RIVALS, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=1';
-import * as net from './net.js?v=1';
+import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=2';
+import { buildTrack } from './track.js?v=2';
+import { buildPlace } from './places.js?v=2';
+import { makeRace, PCOLS, TOP } from './race.js?v=2';
+import { makeFx } from './fx.js?v=2';
+import { makeTilt } from './tilt.js?v=2';
+import { createCamera, loadTracker } from './camera.js?v=2';
+import { audio } from './audio.js?v=2';
+import { LEVELS, PLACES, RIVALS, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=2';
+import * as net from './net.js?v=2';
 
 const $ = id => document.getElementById(id);
 const show = (el, on = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !on);
@@ -129,7 +129,7 @@ function runGame() {
 
   // ---- local input
   const keys = {};
-  let tLeft = false, tRight = false, tDrift = false, tBoostN = 0, lastBoostN = 0, kBoost = false;
+  let tSteer = 0, tDrift = false, tBoostN = 0, lastBoostN = 0, kBoost = false;
   addEventListener('keydown', e => {
     if (e.repeat && (e.key === 'Shift' || e.key === 'x' || e.key === 'X')) return;
     keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
@@ -139,16 +139,30 @@ function runGame() {
   });
   addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false });
   const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); on() }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { b.classList.remove('on'); off() }) };
-  hold('tLeft', () => tLeft = true, () => tLeft = false);
-  hold('tRight', () => tRight = true, () => tRight = false);
-  hold('tDrift', () => tDrift = true, () => tDrift = false);
-  hold('tBoost', () => tBoostN++, () => {});
+  // the round pad: thumb left/right steers (when tilt is off), up boosts, down drifts
+  {
+    const pad = $('pad'), nub = $('nub'), sp = k => pad.querySelector('.p' + k);
+    let pid = null, inBoost = false;
+    const set = (dx, dy) => {
+      const r = Math.hypot(dx, dy), m = Math.min(1, r); const x = r > 1 ? dx / r : dx, y = r > 1 ? dy / r : dy;
+      const R = pad.clientWidth / 2 - nub.clientWidth / 2 - 4; nub.style.transform = `translate(${x * R}px,${y * R}px)`;
+      tSteer = Math.abs(x) < 0.15 ? 0 : clamp((x - Math.sign(x) * 0.15) / 0.65, -1, 1);
+      tDrift = y > 0.42; const up = y < -0.48; if (up && !inBoost) { tBoostN++; navigator.vibrate && navigator.vibrate(15) } inBoost = up;
+      sp('l').classList.toggle('on', !tiltOn && tSteer < 0); sp('r').classList.toggle('on', !tiltOn && tSteer > 0); sp('d').classList.toggle('on', tDrift); sp('u').classList.toggle('on', up);
+      void m;
+    };
+    const at = e => { const b = pad.getBoundingClientRect(), h = b.width / 2; set((e.clientX - b.left - h) / (h * 0.8), (e.clientY - b.top - h) / (h * 0.8)) };
+    pad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pid = e.pointerId; try { pad.setPointerCapture(pid) } catch (er) {} nub.classList.remove('back'); at(e) });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === pid) at(e) });
+    const up = e => { if (e.pointerId !== pid) return; pid = null; nub.classList.add('back'); set(0, 0) };
+    pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  }
   $('tiltB').onclick = () => { tiltOn = !tiltOn; localStorage.setItem('tt-tilt', tiltOn ? '1' : '0'); setTiltUI(); if (tiltOn) { tilt.start(); tilt.recenter() } };
-  function setTiltUI() { $('tiltB').textContent = tiltOn ? 'Tilt on' : 'Tilt off'; $('tiltB').classList.toggle('off', !tiltOn); show('tLeft', !tiltOn); show('tRight', !tiltOn) }
+  function setTiltUI() { $('tiltB').textContent = tiltOn ? 'Tilt on' : 'Tilt off'; $('tiltB').classList.toggle('off', !tiltOn); $('pad').classList.toggle('tilt', tiltOn) }
   function localInput(c) {
     const i = c.input;
     let s = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
-    if (isTouch && !tiltOn) s = (tRight ? 1 : 0) - (tLeft ? 1 : 0);
+    if (isTouch && !tiltOn) s = tSteer;
     if (isTouch && tiltOn && tilt.live()) s = clamp(tilt.read().bank * 1.1, -1, 1);
     let camBoost = false;
     if (ctl === 'cam' && cam.live()) { const r = cam.read(); if (!s) s = r.steer; camBoost = r.boost }
@@ -302,7 +316,7 @@ function runGame() {
       $('inCam').appendChild(cam.preview); $('readyStat').textContent = 'Starting the camera…';
       cam.start(t => $('readyStat').textContent = t).then(() => { $('readyStat').textContent = 'Hold up one hand. Move it left and right to steer.' })
         .catch(e => { $('readyStat').textContent = 'Camera unavailable, so you will drive with the keys. (' + (e.message || e) + ')'; setCtl('normal') });
-    } else if (!multi && isTouch) $('readyStat').textContent = tiltOn ? 'Hold the phone sideways like a steering wheel.' : 'Steer with the ◀ ▶ buttons.';
+    } else if (!multi && isTouch) $('readyStat').textContent = tiltOn ? 'Tilt the phone to steer. Round pad: up boosts, down drifts.' : 'Round pad: slide left or right to steer, up to boost, down to drift.';
     else if (!multi) $('readyStat').textContent = '← → to steer · Space to drift · Shift to boost';
     else $('readyStat').textContent = 'Phones: hold sideways and turn to steer.';
   }
@@ -326,7 +340,7 @@ function runGame() {
     snapCam = true;
     // countdown
     [3, 2, 1].forEach((n, k) => setTimeout(() => { if (G.race === R && G.state === 'race') { count(String(n)); audio.beep(false) } }, 200 + k * 1000));
-    hint(humans.length > 1 ? '' : isTouch ? (tiltOn ? 'Turn the phone to steer' : 'Steer with ◀ ▶') : ctl === 'cam' ? 'Hold up one hand to steer' : '← → steer · Space drift · Shift boost');
+    hint(humans.length > 1 ? '' : isTouch ? (tiltOn ? 'Tilt to steer · pad up = boost, down = drift' : 'Slide on the pad to steer') : ctl === 'cam' ? 'Hold up one hand to steer' : '← → steer · Space drift · Shift boost');
     setTimeout(() => hint(''), 5200);
     if (G.li === 0 && !stars[0]) setTimeout(() => G.state === 'race' && hint('Grab the batteries, then boost!'), 9000);
     if (G.li === 4 && !stars[4]) setTimeout(() => G.state === 'race' && hint('Hold Drift in the bends: gold sparks, then let go'), 7000);
