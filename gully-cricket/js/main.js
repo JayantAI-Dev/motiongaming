@@ -40,7 +40,7 @@ function startGame() {
   // ---------------- screens ----------------
   function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); mode = id; $('toast').style.display = 'none'; $('call').style.opacity = 0;
     $('bPause').style.display = id === 'hud' ? 'block' : 'none';
-    $('touch').style.display = id === 'hud' && touchButtons() ? 'block' : 'none';
+    $('touch').style.display = id === 'hud' && touchButtons() ? 'block' : 'none'; document.body.classList.toggle('tb', id === 'hud' && !!touchButtons());
     $('bTilt').style.display = id === 'hud' && CTL === 'phone' && !remote() && mobile ? 'block' : 'none';
     padSend('mode', padMode());
   }
@@ -97,8 +97,10 @@ function startGame() {
     if (LI !== -2) attract();
     const st = loadStars(); const tot = st.reduce((a, b) => a + (b || 0), 0); $('totStars').textContent = tot;
     // 12 nodes, three per place, on a winding road
-    const P = []; const ys = [[46, 64, 44], [64, 45, 63], [45, 63, 46], [64, 46, 58]];
-    for (let r = 0; r < 4; r++) for (let j = 0; j < 3; j++) P.push([r * 25 + 5.6 + j * 6.9, ys[r][j]]);
+    const P = []; const vert = innerWidth < 760 || innerHeight < 520 || innerHeight > innerWidth * 1.05;
+    $('map').classList.toggle('vert', vert);
+    if (vert) { for (let r = 0; r < 4; r++) for (let j = 0; j < 3; j++) P.push([(r * 3 + j) % 2 ? 72 : 28, r * 25 + 8 + j * 5.6]) }
+    else { const ys = [[46, 64, 44], [64, 45, 63], [45, 63, 46], [64, 46, 58]]; for (let r = 0; r < 4; r++) for (let j = 0; j < 3; j++) P.push([r * 25 + 5.6 + j * 6.9, ys[r][j]]) }
     let d = `M${P[0][0]} ${P[0][1]}`;
     for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; d += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}, ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}, ${p2[0]} ${p2[1]}` }
     $('mapSvg').setAttribute('viewBox', '0 0 100 100'); $('mapPath').setAttribute('d', d);
@@ -115,8 +117,10 @@ function startGame() {
       N.appendChild(el);
     });
     show('map');
+    if ($('map').classList.contains('vert')) { const c = N.querySelector('.now') || N.lastChild; requestAnimationFrame(() => c && c.scrollIntoView({ block: 'center' })) }
   }
   $('mapBack').onclick = () => show('home');
+  addEventListener('resize', () => { if (mode === 'map') { clearTimeout(openMap.t); openMap.t = setTimeout(openMap, 150) } });
 
   // ---------------- intro ----------------
   function quickLevel() {
@@ -364,6 +368,7 @@ function startGame() {
     $('tAim').style.visibility = bat ? 'visible' : 'hidden'; $('tGround').style.display = bat ? '' : 'none';
     $('tBig').innerHTML = bat ? 'Big<br>hit' : 'Hold,<br>let go';
     $('touch').style.display = mode === 'hud' && touchButtons() ? 'block' : 'none';
+    document.body.classList.toggle('tb', mode === 'hud' && !!touchButtons());
   }
   $('bTilt').onclick = () => { tilt = !tilt; store('gc-tilt', tilt ? '1' : '0'); hudCtl(); touchSet(); if (sensor) sensor.calibrate() };
   // tap/click on the pitch places the bowling ring
