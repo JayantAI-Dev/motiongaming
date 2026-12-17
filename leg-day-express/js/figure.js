@@ -21,16 +21,16 @@ export function loadFigures(base = new URL('../models/', import.meta.url).href) 
   if (loading) return loading;
   const tl = new THREE.TextureLoader(), gl = new GLTFLoader();
   const tex = async (f, srgb = true) => {
-    const t = await tl.loadAsync(base + f + '?v=47');
+    const t = await tl.loadAsync(base + f + '?v=48');
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.anisotropy = 4; return t;
   };
   const one = async k => {
     // the male drawing wears a race bib; people on the pavement get a copy with it painted out
-    const [g, front, back, mask, plain] = await Promise.all([gl.loadAsync(base + k + '.glb?v=47'), tex(k + '-front.webp'), tex(k + '-back.webp'), tex(k + '-mask.webp', false), k === 'male' ? tex(k + '-plain.webp') : null]);
+    const [g, front, back, mask, plain] = await Promise.all([gl.loadAsync(base + k + '.glb?v=48'), tex(k + '-front.webp'), tex(k + '-back.webp'), tex(k + '-mask.webp', false), k === 'male' ? tex(k + '-plain.webp') : null]);
     return { scene: g.scene, front, back, mask, plain: plain || front, meta: META[k] };
   };
   // street props modelled in CAD (build123d, tools/props): nodes named <prop>_<part>
-  const props = gl.loadAsync(base + 'props.glb?v=47').then(g => {
+  const props = gl.loadAsync(base + 'props.glb?v=48').then(g => {
     const out = {}; g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => { if (!o.isMesh) return; const [k, part] = (o.name || o.parent.name).split('_'); const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); geo.deleteAttribute('uv'); (out[k] = out[k] || {})[part] = geo });
     PROPS = out;

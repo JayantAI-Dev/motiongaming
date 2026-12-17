@@ -1,9 +1,9 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=47';
-import { toon } from './toon.js?v=47';
-import { propParts } from './figure.js?v=47';
+import * as T from './tex.js?v=48';
+import { toon } from './toon.js?v=48';
+import { propParts } from './figure.js?v=48';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];
@@ -111,7 +111,7 @@ export function createWorld(scene, Q) {
   const art = (f, o = {}) => { const t = new THREE.TextureLoader().load(new URL('../img/' + f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return lam(Object.assign({ map: t }, o)) };
   const PAINTED = art('facade-paint.webp'), CHAI = art('chai.webp');
   const PAINT_WALL = lam({ color: '#e9c6b2' });
-  const SIGN = Array.from({ length: T.SIGN_N }, (_, i) => lam({ map: T.sign(i), emissive: '#ffffff', emissiveIntensity: 0.08, emissiveMap: null }));
+  const SIGN = Array.from({ length: T.SIGN_N }, (_, i) => { const t = T.sign(i); return lam({ map: t, emissive: '#ffffff', emissiveIntensity: 0.08, emissiveMap: t }) });
   const AWN = Array.from({ length: 6 }, (_, i) => lam({ map: T.awning(i), side: THREE.DoubleSide }));
 
   let panoDone; const panoReady = new Promise(r => panoDone = r);
@@ -495,7 +495,7 @@ export function createWorld(scene, Q) {
     rainMat.opacity = (p.night > 0.6 ? 0.32 : 0.5) * Math.min(1, 0.55 + rainK * 0.45);
     const n = Math.round(RN * Math.min(1, rainK / 1.5 + 0.33)); rainGeo.setDrawRange(0, n * 2);
     wet = w.rain;
-    return { bloom: 0.08 + night * 0.1, wet: w.rain, exposure: p.exp, envI: 0.55 * (0.35 + 0.65 * (1 - p.night)) * (1 - w.dark * 0.5), sunCol: C(p.sc), sunI: p.si * w.sun };
+    return { night, bloom: 0.08 + night * 0.1, wet: w.rain, exposure: p.exp, envI: 0.55 * (0.35 + 0.65 * (1 - p.night)) * (1 - w.dark * 0.5), sunCol: C(p.sc), sunI: p.si * w.sun };
   }
 
   let t = 0;
