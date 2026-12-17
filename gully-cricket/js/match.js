@@ -140,15 +140,15 @@ export class Match {
     // fielders: the bowling side (when we bowl, Meera and Pappu field)
     const pool = bat ? this.theirField.filter(k => k !== this.oppBowler && k !== this.oppBatter) : this.ourField;
     this.fielders = P.field.map((p, i) => { const k = pool[i % pool.length]; return k }).filter((k, i, a) => a.indexOf(k) === i);
-    this.fielders.forEach((k, i) => { const [x, z] = P.field[i]; k.home = V(x, 0, z); k.root.visible = true });
+    this.fielders.forEach((k, i) => { const [x, z] = P.field[i]; k.home = V(x, 0, z); k.root.visible = true; k.placed = false });
     for (const k of [this.striker, this.bowler, this.keeper]) k.root.visible = true;
-    this.resetPositions();
+    this.resetPositions(true);
   }
-  resetPositions() {
+  resetPositions(snap) {
     const s = this.striker; s.root.position.set(-0.32, 0, 0.1); s.root.rotation.set(0, Math.PI / 2, 0); s.play('bat', { mode: 'ready', w: 0 }); s.holdBat();
     const b = this.bowler; b.root.position.set(0.35, 0, -21.5); b.root.rotation.set(0, 0, 0); b.play('idle', {});
     const kp = this.keeper; kp.root.position.set(-0.85, 0, 2.5); kp.root.rotation.set(0, Math.PI + 0.3, 0); kp.play('field');
-    this.fielders.forEach(k => { k.root.position.copy(k.home); k.root.rotation.y = Math.atan2(-k.home.x, -k.home.z) + Math.PI; k.play('field'); k.target = null });
+    this.fielders.forEach(k => { if (snap || !k.placed) { k.root.position.copy(k.home); k.root.rotation.y = Math.atan2(-k.home.x, -0.5 - k.home.z) ; k.placed = true } k.play('idle', {}); k.target = null; k.fidget = Math.random() * 3 });
     this.ball.visible = false; this.glow.material.opacity = 0; this.trailPts = []; this.updTrail();
     this.ring.visible = false; this.dot.visible = false; this.aimPath.visible = false; this.bands.visible = false;
   }
@@ -201,7 +201,7 @@ export class Match {
   }
   // ---------- deliveries ----------
   planDelivery(type, bx, bz, power, rel) {
-    const T = TYPES[type]; const v = T.v * (0.78 + 0.32 * power) * (this.batting ? (0.75 + 0.3 * (this.L.pace || 0.7)) : 1);
+    const T = TYPES[type]; const v = T.v * (0.78 + 0.32 * power) * (this.batting ? (0.62 + 0.3 * (this.L.pace || 0.7)) : 1);
     const p0 = rel.clone();
     const dh = Math.hypot(bx - p0.x, bz - p0.z); const tb = dh / v;
     const sw = T.swing * (type === 'swing' ? (bx > 0.2 ? -1 : 1) : 0) + this.wind * 0.6;
@@ -266,7 +266,7 @@ export class Match {
     this.pendingHit = { dt: t, power, aim, loft: loft ?? power };
     return { dt: t, contact: this.contactOK(t) };
   }
-  contactOK(dt) { const pr = this.delivery && this.delivery.pr; return !!(pr && pr.at && !this.delivery.wide && Math.abs(dt) <= this.win && pr.at.p.x > -0.75 && pr.at.p.x < 1.05) }
+  contactOK(dt) { const pr = this.delivery && this.delivery.pr; return !!(pr && pr.at && !this.delivery.wide && Math.abs(dt) <= this.win && pr.at.p.x > -0.95 && pr.at.p.x < 1.25) }
   // the computer bats against your ball
   aiPlan(d) {
     const pr = d.pr; const skill = this.them.skill ?? 0.45;
@@ -294,7 +294,7 @@ export class Match {
   // resolve the bat meeting the ball
   resolveHit(h) {
     const d = this.delivery, pr = d.pr, P = this.P;
-    const q = 1 - Math.pow(Math.min(1, Math.abs(h.dt) / this.win), 1.3);
+    const q = 1 - Math.pow(Math.min(1, Math.abs(h.dt) / this.win), 1.8);
     const pct = Math.round(q * 100);
     this.ball.position.copy(pr.at.p);
     let phi = h.aim * 0.85 + (h.dt / this.win) * 0.55 + gauss() * (1 - q) * 0.25;
@@ -302,7 +302,7 @@ export class Match {
     let speed = 9 + 23 * h.power * (0.35 + 0.65 * q) + 0.2 * d.speed;
     let elev = (h.loft > 0.62 ? 0.32 + 0.35 * (h.loft - 0.62) / 0.38 : 0.05 + h.loft * 0.2) + (1 - q) * rnd(-0.05, 0.35);
     let edge = false;
-    if (q < 0.3 && Math.random() < 0.55) { edge = true; phi = rnd(2.3, 3.1) * (Math.random() < 0.5 ? -1 : 1); speed *= 0.45; elev = rnd(0.1, 0.6) }
+    if (q < 0.2 && Math.random() < (this.batting ? 0.3 : 0.5)) { edge = true; phi = rnd(2.3, 3.1) * (Math.random() < 0.5 ? -1 : 1); speed *= 0.45; elev = rnd(0.1, 0.6) }
     const dir = V(Math.sin(phi), 0, -Math.cos(phi));
     this.bv = dir.multiplyScalar(speed * Math.cos(elev)); this.bv.y = speed * Math.sin(elev);
     this.delivery.bounced = false; this.delivery.sw = this.wind * 0.5; this.delivery.turn = 0;
@@ -382,7 +382,7 @@ export class Match {
     else if (this.state === 'result') { this.resT -= dt; if (this.resT <= 0) this.afterBall() }
     if (this.state === 'flight' && this.runT != null) { this.runT += dt; const u = clamp((this.runT - this.runDur) / 0.55, 0, 1); if (u < 1) this.bowler.set('bowl', { running: false, u }); else this.bowler.set('idle') }
     // bat swing animation
-    if (this.swingAnim && this.striker) {
+    if (this.swingAnim && this.striker && !this.runner) {
       this.swingAnim.t += dt; const u = clamp(this.swingAnim.t / 0.38, 0, 1);
       this.striker.set('bat', { mode: 'swing', u, aim: this.swingAnim.aim, loft: this.swingAnim.loft });
       if (u >= 1 && this.state !== 'play' && this.state !== 'flight') { if (this.swingAnim.t > 0.9) { this.swingAnim = null } }
@@ -442,7 +442,7 @@ export class Match {
       v.y -= G * h; v.x += (this.wind * 0.5) * h; p.addScaledVector(v, h);
       // walls of the gully: windows above the ground floor
       if (this.place === 'gully' && Math.abs(p.x) > 4.3) {
-        if (p.y > 1.8 && H.bounces === 0) { this.ev('window', {}); p.x = Math.sign(p.x) * 4.3; this.ballResult({ out: 'window', text: 'WINDOW! OUT', sub: 'Gully rule: hit a window, you are out' }); return }
+        if (p.y > 2.2 && H.bounces === 0) { this.ev('window', {}); p.x = Math.sign(p.x) * 4.3; this.ballResult({ out: 'window', text: 'WINDOW! OUT', sub: 'Gully rule: hit a window, you are out' }); return }
         p.x = Math.sign(p.x) * 4.3; v.x = -v.x * 0.45; v.z *= 0.7; this.ev('wall', {});
       }
       if (this.place === 'roof' && this.P.tanks) {
@@ -467,7 +467,7 @@ export class Match {
       }
       // behind the batter (edges): keeper
       if (p.z > 2.2 && p.y < 2.0) {
-        if (H.edge && H.bounces === 0 && Math.random() < 0.55) { this.keeper.play('catch', { at: V(0, 1, 0.4) }); this.ballResult({ out: 'caught', text: 'CAUGHT BEHIND!', sub: 'A thin edge to the keeper' }); return }
+        if (H.edge && H.bounces === 0 && Math.random() < (this.batting ? 0.35 : 0.55)) { this.keeper.play('catch', { at: V(0, 1, 0.4) }); this.ballResult({ out: 'caught', text: 'CAUGHT BEHIND!', sub: 'A thin edge to the keeper' }); return }
         this.keeper.play('catch', { at: V(0, 0.7, 0.4) }); this.ballResult({ runs: 0, text: 'Edged', sub: 'The keeper stops it' }); return;
       }
     }
@@ -477,13 +477,13 @@ export class Match {
       const fp = f.root.position; const dx = p.x - fp.x, dz = p.z - fp.z, d = Math.hypot(dx, dz);
       if (d < 1.0 && p.y < 2.4) {
         if (H.bounces === 0 && p.y > 0.25) {
-          const pc = clamp(0.98 - Math.hypot(v.x, v.y, v.z) / 30, 0.15, 0.85);
+          const pc = clamp(0.98 - Math.hypot(v.x, v.y, v.z) / 30, 0.15, 0.85) * (this.batting ? 0.7 : 1);
           if (Math.random() < pc) { this.caught(f, 'caught'); return }
           this.ev('drop', {}); this.chaser = null; v.multiplyScalar(0.4); H.dropped = true; return;
         }
         if (H.bounces === 1 && p.y > 0.25 && p.y < 1.8 && !H.oneTip) {
           H.oneTip = true;
-          if (Math.random() < 0.4) { this.caught(f, 'onetip'); return }
+          if (Math.random() < (this.batting ? 0.25 : 0.4)) { this.caught(f, 'onetip'); return }
         }
         if (p.y < 0.6) { this.field(f); return }
       }
@@ -502,7 +502,7 @@ export class Match {
       p.lerpVectors(this.throwFrom, V(0.1, 1.0, 2.2), u); p.y += Math.sin(u * Math.PI) * 2.2;
       if (this.returnT <= 0) { const n = this.runs; this.ballResult({ runs: n, text: n ? (n === 1 ? '1 run' : `${n} runs`) : 'Dot ball', sub: n ? '' : 'Fielded' }) }
     }
-    if (this.playT > 14) this.ballResult({ runs: this.runs || 0, text: `${this.runs || 0} runs`, sub: '' });
+    if (this.playT > 14) { const n = this.runs || 0; this.ballResult({ runs: n, text: n ? (n === 1 ? '1 run' : `${n} runs`) : 'Dot ball', sub: '' }) }
   }
   caught(f, how) {
     f.play('catch', { at: V(0, 1.3, 0.35) }); this.ball.visible = false;
@@ -522,27 +522,58 @@ export class Match {
     const s = this.striker, p = this.ball.position;
     if (!this.runner) {
       if (this.playT > 0.4 && Math.hypot(p.x, p.z) > 6 && this.hitInfo.bounces >= 0) {
-        this.runner = { t: 0, leg: 0 }; s.dropBat(); s.play('run', { rate: 13 });
+        this.runner = { t: 0, leg: 0 }; this.swingAnim = null; s.dropBat(); s.play('run', { rate: 14, amt: 1.15 });
       } else return;
     }
     const R = this.runner; R.t += dt;
     const legT = 2.6, leg = Math.floor(R.t / legT), u = (R.t % legT) / legT;
-    if (this.fielded && leg >= this.runs) { s.set('idle'); return }
+    if (this.fielded && leg >= this.runs) { s.set('idle', { look: 0 }); return }
     const z0 = leg % 2 === 0 ? 0.1 : -16.5, z1 = leg % 2 === 0 ? -16.5 : 0.1;
-    s.root.position.set(-0.9, 0, lerp(z0, z1, u)); s.root.rotation.y = z1 < z0 ? Math.PI : 0;
-    s.set('run', { rate: 13 });
+    // speed up out of the crease, slow and turn at the far end
+    const e = u < 0.15 ? (u / 0.15) ** 2 * 0.075 : u > 0.88 ? 1 - ((1 - u) / 0.12) ** 2 * 0.06 : 0.075 + (u - 0.15) / 0.73 * 0.865;
+    s.root.position.set(-0.9, 0, lerp(z0, z1, e)); s.root.rotation.y = z1 < z0 ? Math.PI : 0;
+    s.set('run', { rate: u > 0.88 ? 9 : 14, amt: u > 0.88 ? 0.7 : 1.15 });
   }
   updFielders(dt) {
     if (!this.fielders) return;
+    const bp = this.ball.position, st = this.state;
+    const walk = (f, goal, speed, face) => {
+      const fp = f.root.position, d = goal.clone().sub(fp); d.y = 0; const L = d.length();
+      if (L > 0.25) { fp.addScaledVector(d.normalize(), Math.min(speed * dt, L)); f.root.rotation.y = Math.atan2(d.x, d.z); f.set('run', speed > 3 ? { rate: 12, amt: 1 } : { rate: 6.5, amt: 0.42 }); return false }
+      if (face) f.root.rotation.y = Math.atan2(face.x - fp.x, face.z - fp.z);
+      return true;
+    };
+    const toBat = V(-0.3, 0, 0);
     for (const f of this.fielders) {
-      if (f.target && !this.fielded && this.state === 'play') {
-        const fp = f.root.position, d = f.target.clone().sub(fp); d.y = 0; const L = d.length();
-        // aim for the ball itself once close
-        if (f === this.chaser) { const bp = this.ball.position; if (Math.hypot(bp.x - fp.x, bp.z - fp.z) < 3 && this.hitInfo.bounces > 0) d.set(bp.x - fp.x, 0, bp.z - fp.z) }
-        if (L > 0.3) { const sp = Math.min(5.6, L / dt); fp.addScaledVector(d.normalize(), sp * dt); f.root.rotation.y = Math.atan2(d.x, d.z); f.set('run', { rate: 12 }) }
-        else { f.set('field'); f.root.rotation.y = Math.atan2(this.ball.position.x - fp.x, this.ball.position.z - fp.z) }
+      const fp = f.root.position;
+      if (st === 'play' && !this.fielded) {
+        if (f.target) {
+          const d = f.target.clone().sub(fp); d.y = 0; const L = d.length();
+          // aim for the ball itself once close
+          if (f === this.chaser && Math.hypot(bp.x - fp.x, bp.z - fp.z) < 3 && this.hitInfo.bounces > 0) d.set(bp.x - fp.x, 0, bp.z - fp.z);
+          if (L > 0.3) { const sp = Math.min(5.6, L / dt); fp.addScaledVector(d.normalize(), sp * dt); f.root.rotation.y = Math.atan2(d.x, d.z); f.set('run', { rate: 12, amt: 1 }) }
+          else { f.set('field'); f.root.rotation.y = Math.atan2(bp.x - fp.x, bp.z - fp.z) }
+        } else {
+          // the others back up: jog a few steps towards where the ball is going, then watch it
+          const g = f.home.clone().lerp(V(bp.x, 0, bp.z), 0.25); if (g.distanceTo(f.home) > 3) g.sub(f.home).setLength(3).add(f.home);
+          if (walk(f, g, 3.2, bp)) f.set('field');
+        }
+      } else if (st === 'runup' || st === 'flight') {
+        // walking in with the bowler, crouched and ready when the ball is bowled
+        const g = f.home.clone().add(toBat.clone().sub(f.home).setLength(1.2));
+        if (st === 'flight' || walk(f, g, 1.5, toBat)) { f.root.rotation.y = Math.atan2(toBat.x - fp.x, toBat.z - fp.z); f.set('field') }
+      } else if (st === 'wait' || st === 'aim' || st === 'idle') {
+        // between balls: stroll back to their spot, then fidget, look around, stretch
+        if (walk(f, f.home, 1.4, toBat)) {
+          f.fidget -= dt;
+          if (f.fidget <= 0) { f.fidget = 2 + Math.random() * 3; const r = Math.random(); f.play(r < 0.25 ? 'watch' : r < 0.4 ? 'field' : 'idle', { look: (Math.random() - 0.5) * 1.4 }) }
+        }
       }
     }
+    // the keeper crouches as the bowler runs in
+    if (this.keeper) { if (st === 'runup' || st === 'flight') { if (this.keeper.anim !== 'catch') this.keeper.set('field') } else if (st === 'wait' || st === 'aim') this.keeper.set('idle', { look: Math.sin(this.time * 0.5) * 0.5 }) }
+    // the crowd follows the ball with their heads
+    if (this.crowd) this.crowd.forEach((k, i) => { if (k.anim === 'watch' || k.anim === 'sit' || k.anim === 'idle') k.prm.look = this.ball.visible ? clamp(Math.atan2(bp.x - k.root.position.x, bp.z - k.root.position.z) - k.root.rotation.y, -1, 1) : Math.sin(this.time * 0.4 + i) * 0.5 });
     if (this.timers) { for (const t of this.timers) { t.t -= dt; if (t.t <= 0 && !t.done) { t.done = true; t.f() } } this.timers = this.timers.filter(t => !t.done) }
   }
   // ---------- results ----------
