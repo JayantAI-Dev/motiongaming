@@ -39,15 +39,18 @@ export function shadowBlob() {
 
 // colour grade, vignette and a touch of speed blur at the edges
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.32 }, uSpeed: { value: 0 }, uWarm: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.32 }, uSpeed: { value: 0 }, uWarm: { value: 0 }, uSat: { value: 1.22 }, uCon: { value: 1.08 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uSpeed, uWarm; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uSpeed, uWarm, uSat, uCon; varying vec2 vUv;
 void main(){
   vec2 d = vUv - 0.5; float r = length(d);
   vec4 c = texture2D(tDiffuse, vUv);
   if (uSpeed > 0.01) { vec4 acc = c; float w = 1.0; for (int i = 1; i <= 5; i++) { float k = float(i) * 0.005 * uSpeed * smoothstep(0.18, 0.7, r); acc += texture2D(tDiffuse, vUv - d * k); w += 1.0; } c = acc / w; }
   c.rgb *= 1.0 - uVig * smoothstep(0.35, 0.85, r);
   c.rgb = mix(c.rgb, c.rgb * vec3(1.04, 1.0, 0.95), uWarm);
+  float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+  c.rgb = max(mix(vec3(l), c.rgb, uSat), 0.0);
+  c.rgb = max((c.rgb - 0.18) * uCon + 0.18, 0.0);
   gl_FragColor = c;
 }`,
 };
@@ -56,7 +59,7 @@ export function makeRenderer(el) {
   const renderer = new THREE.WebGLRenderer({ antialias: Q === 0, powerPreference: 'high-performance', preserveDrawingBuffer: qs.has('shot') });
   let pr = Math.min(devicePixelRatio, [1, 1.5, 2][Q]);
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = Q > 0 || qs.has('shadows'); renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -69,7 +72,7 @@ export function makeRenderer(el) {
     const rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: Q === 2 ? 4 : 0 });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.86);
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.45, 0.95);
     composer.addPass(bloom);
     grade = new ShaderPass(GradeShader); composer.addPass(grade);
     composer.addPass(new OutputPass());

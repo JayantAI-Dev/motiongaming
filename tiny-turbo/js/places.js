@@ -3,8 +3,8 @@
 // Each returns its group, its lights (one sun-like light casts the shadows), sky and grade.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTex, rng, makeSky, softDot, shadowBlob } from './scene.js?v=1';
-import { W } from './track.js?v=1';
+import { canvasTex, rng, makeSky, softDot, shadowBlob } from './scene.js?v=2';
+import { W } from './track.js?v=2';
 
 const M = (c, r = 0.6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 function add(g, geo, mat, x, y, z, ry = 0, cast = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; g.add(m); return m }
@@ -150,7 +150,7 @@ export function buildPlace(id, tr, L) {
     const a = P.at(f * P.L); build(a.x, a.z, Math.atan2(a.tx, a.tz) + Math.PI / 2, across, along, h);
   };
   if (id === 'living') {
-    room(g, 52, 34, 9, new THREE.MeshPhysicalMaterial({ map: woodFloor(), roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 }), new THREE.MeshStandardMaterial({ map: plaster('#e9dccb'), roughness: 0.95 }));
+    room(g, 52, 34, 9, new THREE.MeshPhysicalMaterial({ map: woodFloor(), roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 }), new THREE.MeshStandardMaterial({ map: plaster('#dcc7ae'), roughness: 0.95 }));
     const rug = new THREE.Mesh(new THREE.PlaneGeometry(30, 18.75), new THREE.MeshStandardMaterial({ map: rugTex(), roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.004; rug.receiveShadow = true; g.add(rug);
     windowOn(g, -8, 4.6, -16.95, 0, 7, 5, 0xcfe4ff); windowOn(g, 10, 4.6, -16.95, 0, 7, 5, 0xcfe4ff);
     // curtains
@@ -177,8 +177,8 @@ export function buildPlace(id, tr, L) {
     const lampX = -21, lampZ = -12;
     add(g, new THREE.CylinderGeometry(0.9, 1.0, 0.2, 20), M(0x222222, 0.3, 0.8), lampX, 0.1, lampZ);
     add(g, new THREE.CylinderGeometry(0.08, 0.08, 7, 8), M(0x222222, 0.3, 0.8), lampX, 3.6, lampZ);
-    add(g, new THREE.CylinderGeometry(1.0, 1.6, 1.6, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0.8, side: THREE.DoubleSide, roughness: 0.9 }), lampX, 7.2, lampZ, 0, false);
-    const lamp = new THREE.PointLight(0xffc98a, 40, 30, 1.6); lamp.position.set(lampX, 6.6, lampZ); g.add(lamp);
+    add(g, new THREE.CylinderGeometry(1.0, 1.6, 1.6, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), lampX, 7.2, lampZ, 0, false);
+    const lamp = new THREE.PointLight(0xffc98a, 14, 22, 1.8); lamp.position.set(lampX, 6.6, lampZ); g.add(lamp);
     plant(g, 22, -14, 1.6); plant(g, -22.5, 13.5, 1.8, 0x2c6f66);
     // toys around the floor
     const cols = ['#e0484e', '#3a8de0', '#f2b134', '#33b38a', '#8a5ce0'];
@@ -186,10 +186,10 @@ export function buildPlace(id, tr, L) {
     scatter(g, 2, 22, [-20, 20, -12, 12], 1.2, clear, (x, z) => { add(g, new THREE.SphereGeometry(1.0, 24, 16), new THREE.MeshPhysicalMaterial({ color: 0xff6b5a, roughness: 0.35, clearcoat: 0.6 }), x, 1.0, z); blobUnder(g, x, z, 2.4, 2.4, 0.55) });
     scatter(g, 3, 23, [-20, 20, -12, 12], 1.0, clear, (x, z, r) => { const c = add(g, RB(2.0, 0.6, 2.0, 0.28), M([0xe8b13a, 0x5fe0c8, 0xd4566a][r() * 3 | 0], 0.95), x, 0.3, z, r() * 3) });
     if (decor.table) overTrack(decor.table, 3.2, W + 1.6, 2.1, (x, z, ry, w, d, h) => { table(g, x, z, ry, w, d, h, new THREE.MeshPhysicalMaterial({ color: 0x8a5a34, roughness: 0.35, clearcoat: 0.8 }), M(0x5b3a22, 0.5)); const cup = add(g, new THREE.CylinderGeometry(0.3, 0.25, 0.6, 16), M(0xf2f2f2, 0.3), x + 0.8, h + 0.4, z) });
-    rig = lightRig({ sunCol: 0xffe2c0, sunI: 2.1, sunDir: [-0.35, 0.8, 0.5], sky: 0xcfe0ff, ground: 0x7a5234, hemiI: 0.75 });
-    bg = 0xe9dccb; look = { exposure: 1.0, envI: 0.45, warm: 0.6 };
+    rig = lightRig({ sunCol: 0xffe2c0, sunI: 2.3, sunDir: [-0.35, 0.8, 0.5], sky: 0xcfe0ff, ground: 0x7a5234, hemiI: 0.45 });
+    bg = 0xd9c8b4; look = { exposure: 0.92, envI: 0.3, warm: 0.5 };
   } else if (id === 'kitchen') {
-    room(g, 52, 34, 9, new THREE.MeshPhysicalMaterial({ map: tileTex(), roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.1 }), new THREE.MeshStandardMaterial({ map: plaster('#f3f1ec'), roughness: 0.9 }));
+    room(g, 52, 34, 9, new THREE.MeshPhysicalMaterial({ map: tileTex(), roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.1 }), new THREE.MeshStandardMaterial({ map: plaster('#e4ddd0'), roughness: 0.9 }));
     // counters along the back and left walls
     const cab = M(0x2f7f74, 0.55), top = new THREE.MeshPhysicalMaterial({ color: 0x2a2c30, roughness: 0.25, clearcoat: 1 }), handle = M(0xd8dde4, 0.2, 1);
     for (let x = -24; x < 16; x += 3.2) { add(g, RB(3.1, 3.4, 2.8, 0.05), cab, x + 1.6, 1.7, -15.6); add(g, new THREE.BoxGeometry(1.2, 0.12, 0.12), handle, x + 1.6, 3.0, -14.15, 0, false) }
@@ -217,8 +217,8 @@ export function buildPlace(id, tr, L) {
     // the flour tin, tipped over by the flour patches
     for (const p of tr.patches) if (p.kind === 'flour') { const a = P.at((p.s0 + p.s1) / 2, Math.sign(p.l || 1) * (W / 2 + 1.6)); if (clear(a.x, a.z, 0.8)) { const tin = add(g, new THREE.CylinderGeometry(0.7, 0.7, 1.5, 20), M(0xc93b3b, 0.4, 0.3), a.x, 0.7, a.z); tin.rotation.z = Math.PI / 2; tin.rotation.y = Math.random() * 6 } }
     plant(g, 23, 14, 1.4, 0xe8e2d4);
-    rig = lightRig({ sunCol: 0xfff6ea, sunI: 2.5, sunDir: [0.3, 0.85, 0.45], sky: 0xe6f2ff, ground: 0x8aa8a0, hemiI: 0.9 });
-    bg = 0xf3f1ec; look = { exposure: 1.0, envI: 0.6, warm: 0.2 };
+    rig = lightRig({ sunCol: 0xfff6ea, sunI: 2.5, sunDir: [0.3, 0.85, 0.45], sky: 0xe6f2ff, ground: 0x8aa8a0, hemiI: 0.55 });
+    bg = 0xe6e1d6; look = { exposure: 0.9, envI: 0.35, warm: 0.2 };
   } else if (id === 'yard') {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 90), new THREE.MeshStandardMaterial({ map: grassTex(), roughness: 0.95 })); grassTex().repeat.set(26, 20); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
     sky = makeSky(0x3f86d6, 0xcfe6f5, 0xfff2cc, [0.4, 0.75, -0.5], 600);
@@ -257,8 +257,8 @@ export function buildPlace(id, tr, L) {
       pts.push(new THREE.Vector3(26, 0.25, 15));
       add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.22, 10), new THREE.MeshPhysicalMaterial({ color: 0x3aa35a, roughness: 0.4, clearcoat: 0.6 }), 0, 0, 0);
     }
-    rig = lightRig({ sunCol: 0xfff1d8, sunI: 2.9, sunDir: [0.4, 0.75, -0.5], sky: 0xbfdcff, ground: 0x4f7a35, hemiI: 0.85 });
-    bg = 0xcfe6f5; look = { exposure: 0.95, envI: 0.55, warm: 0.3, fog: [0xcfe6f5, 60, 220] };
+    rig = lightRig({ sunCol: 0xfff1d8, sunI: 2.9, sunDir: [0.4, 0.75, -0.5], sky: 0xbfdcff, ground: 0x4f7a35, hemiI: 0.6 });
+    bg = 0xcfe6f5; look = { exposure: 0.92, envI: 0.4, warm: 0.3, fog: [0xcfe6f5, 60, 220] };
   } else {
     // rooftop at sunset
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(58, 40), new THREE.MeshStandardMaterial({ map: roofTex(), roughness: 0.85 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; g.add(fl);
@@ -313,8 +313,8 @@ export function buildPlace(id, tr, L) {
         for (const s of [-1, 1]) add(g, new THREE.TorusGeometry(0.35, 0.07, 8, 16, Math.PI), gold, a.x + s * 0.8, 4.0, a.z).rotation.z = s * Math.PI / 2;
       }
     }
-    rig = lightRig({ sunCol: 0xffb07a, sunI: 2.6, sunDir: [-0.75, 0.32, -0.6], sky: 0x9a8cd8, ground: 0xb5745a, hemiI: 0.85 });
-    bg = 0xffb27a; look = { exposure: 1.0, envI: 0.5, warm: 0.7, fog: [0xd9a08a, 70, 320] };
+    rig = lightRig({ sunCol: 0xffb07a, sunI: 2.6, sunDir: [-0.75, 0.32, -0.6], sky: 0x9a8cd8, ground: 0xb5745a, hemiI: 0.6 });
+    bg = 0xffb27a; look = { exposure: 0.95, envI: 0.35, warm: 0.7, fog: [0xd9a08a, 70, 320] };
   }
   g.add(rig.hemi); g.add(rig.sun); g.add(rig.sun.target);
   if (sky) g.add(sky);

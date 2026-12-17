@@ -1,11 +1,11 @@
 // One race: the cars' physics (grip, drift, jumps, barrier hits), the computer drivers,
 // batteries and boosts, laps and places.
 import * as THREE from 'three';
-import { EDGE, W } from './track.js?v=1';
-import { DS } from './path.js?v=1';
-import { makeCar, makeChhotu, makeBattery } from './car.js?v=1';
-import { RIVALS } from './levels.js?v=1';
-import { clamp } from './scene.js?v=1';
+import { EDGE, W } from './track.js?v=2';
+import { DS } from './path.js?v=2';
+import { makeCar, makeChhotu, makeBattery } from './car.js?v=2';
+import { RIVALS } from './levels.js?v=2';
+import { clamp } from './scene.js?v=2';
 
 export const TOP = 9.4, GRAV = 17;
 const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a };
