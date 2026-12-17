@@ -36,7 +36,7 @@ const PLACE = {
     field: [[3.5, -7], [-3.8, -11], [4.2, -20], [-4.6, -21], [-4.4, -2]],
     crowd: [[-6.5, 3.5, 'cheer'], [6.4, -4, 'sit', 1.0]],
     tanks: [[-5, -22], [5.2, -21], [-5.5, 2]],
-    cam: { bat: [[1.5, 3.0, 6.0], [-0.3, 0.1, -8], 40], bowl: [[-1.1, 3.9, -24.2], [0.1, 0.1, -5], 32] },
+    cam: { bat: [[1.5, 3.0, 6.0], [-0.3, 0.1, -8], 40], bowl: [[-1.0, 5.4, -24.4], [0.1, 0.2, -4.5], 32] },
   },
   maidan: {
     roll: 3.4, bounce: 0.58,
@@ -595,7 +595,7 @@ export class Match {
   setCam(snap) {
     const c = this.P.cam[this.batting ? 'bat' : 'bowl'];
     this.camGoal = { pos: V(...c[0]), look: V(...c[1]), fov: c[2] };
-    if (snap) { this.camPos.copy(this.camGoal.pos); this.camLook.copy(this.camGoal.look); this.cam.fov = c[2] * (this.cam.aspect < 1 ? 1.6 : 1); this.cam.updateProjectionMatrix() }
+    if (snap) { this.camPos.copy(this.camGoal.pos); this.camLook.copy(this.camGoal.look); this.cam.fov = c[2] * (this.cam.aspect < 1 ? 1.6 : 1); this.cam.updateProjectionMatrix(); this.cam.position.copy(this.camPos); this.cam.lookAt(this.camLook); this.cam.updateMatrixWorld() }
   }
   updCam(dt) {
     let goal = this.camGoal; if (!goal) this.setCam(true), goal = this.camGoal;

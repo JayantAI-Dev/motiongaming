@@ -113,8 +113,9 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud .top b{font:700 16px 'Baloo 2'}#hud .top span{font-size:12px;opacity:.8;display:block}
 #hud .timing{position:absolute;left:50%;bottom:calc(18px + var(--safeb));transform:translateX(-50%);width:min(520px,80vw);padding:8px 16px 10px;text-align:center}
 #hud .timing .hint{font:700 17px 'Baloo 2'}
-#hud .bar{position:relative;height:16px;border-radius:10px;background:linear-gradient(90deg,rgba(255,210,63,.55) 0 36%,var(--mint) 36% 64%,rgba(255,93,122,.55) 64%);margin:6px 0 4px}
-#hud .bar .mk{position:absolute;top:-6px;left:50%;width:6px;height:28px;margin-left:-3px;border-radius:4px;background:#fff;box-shadow:0 0 14px #fff;opacity:0;transition:left .15s}
+#hud .bar{position:relative;height:16px;border-radius:10px;background:linear-gradient(90deg,rgba(255,210,63,.55) 0 34%,var(--mint) 34% 66%,rgba(255,93,122,.55) 66%);margin:6px 0 4px}
+#hud .bar .mk{position:absolute;top:-6px;left:0;width:6px;height:28px;margin-left:-3px;border-radius:4px;background:#fff;box-shadow:0 0 14px #fff;opacity:0}
+#hud .bar .mk.ball{width:14px;height:14px;top:1px;margin-left:-7px;border-radius:50%;background:#ffe9a8;box-shadow:0 0 10px #ffd23f}
 #hud .lab{display:flex;justify-content:space-between;font:700 11px 'Baloo 2';opacity:.85}
 #hud .types{display:flex;gap:7px;justify-content:center;margin-top:6px;flex-wrap:wrap;pointer-events:auto}
 #hud .ctlp{position:absolute;left:16px;bottom:calc(18px + var(--safeb));padding:9px 13px;max-width:300px;font-size:12.5px;line-height:1.35}
@@ -127,19 +128,21 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 .pauseB{position:fixed;z-index:8;right:16px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:var(--panel);border:1px solid rgba(127,240,224,.3);font:800 16px 'Baloo 2';display:none}
 .tiltB{position:fixed;z-index:8;left:50%;top:76px;transform:translateX(-50%);display:none}
 /* touch buttons */
-#touch{position:fixed;inset:auto 0 0 0;z-index:7;display:none;padding:0 12px calc(12px + var(--safeb));pointer-events:none}
-#touch .row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+#touch{position:fixed;inset:0;z-index:7;display:none;pointer-events:none}
 #touch button{pointer-events:auto}
-#touch .aim{display:flex;gap:6px;background:var(--panel);padding:6px;border-radius:40px}
-#touch .aim button{font:800 15px 'Baloo 2';padding:10px 14px;border-radius:30px;background:rgba(255,255,255,.08)}
-#touch .aim button.on{background:var(--mint);color:#073b35}
-#touch .hit{display:flex;gap:10px}
-#touch .hit button{width:96px;height:96px;border-radius:50%;font:800 17px/1.05 'Baloo 2';background:var(--teal);box-shadow:0 6px 20px rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.35)}
-#touch .hit button.big{background:var(--sun);color:#3a2a00}
-#touch .hit button:active{transform:scale(.94)}
+#touch .seg{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(112px + var(--safeb));display:flex;gap:4px;background:var(--panel);padding:5px;border-radius:40px;border:1px solid rgba(127,240,224,.25)}
+#touch .seg button{font:800 16px 'Baloo 2';padding:9px 16px;border-radius:30px;white-space:nowrap}
+#touch .seg button.on{background:var(--mint);color:#073b35}
+#tBowl{position:absolute;right:14px;bottom:calc(132px + var(--safeb));width:92px;height:92px;border-radius:50%;font:800 17px/1.05 'Baloo 2';background:var(--sun);color:#3a2a00;box-shadow:0 6px 20px rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.4)}
+#tBowl.hold{transform:scale(.92);background:#ffe27a}
+#swArrow{position:fixed;z-index:6;height:0;pointer-events:none;display:none;transform-origin:0 50%}
+#swArrow i{position:absolute;left:0;top:-4px;height:8px;width:100%;border-radius:6px;background:linear-gradient(90deg,rgba(127,240,224,.1),var(--mint))}
+#swArrow i:after{content:'';position:absolute;right:-10px;top:-8px;border:12px solid transparent;border-left:14px solid var(--mint);border-right:0}
 /* phones */
 body.tb #hud .ctlp{display:none}
-body.tb #hud .timing{bottom:calc(128px + var(--safeb))}
+body.tb #hud .timing{bottom:calc(12px + var(--safeb))}
+body.tb #hud .types{gap:5px}body.tb #hud .types .chip{font-size:13px;padding:5px 9px}
+body.tb.bowl #hud .timing{width:calc(100vw - 20px);max-width:560px}
 body.tb #hud .code{display:none!important}
 @media (max-width:760px){
  #hud .top{display:none}
@@ -151,17 +154,20 @@ body.tb #hud .code{display:none!important}
  #hud .mission .txt{font-size:15px}
  #hud .timing{width:calc(100vw - 20px)}
  #hud .ctlp{max-width:calc(100vw - 20px);bottom:calc(112px + var(--safeb));left:10px}
- #toast{bottom:auto;top:calc(170px + env(safe-area-inset-top,0px))}
+ body #toast{bottom:auto;top:calc(165px + env(safe-area-inset-top,0px));width:max-content;max-width:86vw;font-size:14px;padding:7px 14px}
  #hud .camPrev{width:120px;height:90px;bottom:calc(170px + var(--safeb))}
- #touch .hit button{width:84px;height:84px;font-size:16px}
- #touch .aim button{padding:10px 11px;font-size:14px}
 }
 @media (max-height:520px){
  #hud .top{display:none}
  #hud .score{padding:6px 12px;top:8px;left:10px}#hud .runs{font-size:28px}#hud .balls{margin-top:4px}#hud .need{margin-top:4px;font-size:14px}
  #hud .mission{top:8px;right:10px;padding:6px 10px}
  #hud .timing{padding:5px 12px 7px}
- body.tb #hud .timing{bottom:calc(10px + var(--safeb));width:min(380px,40vw)}
+ body.tb #hud .timing{bottom:calc(8px + var(--safeb));width:min(420px,50vw)}
+ #touch .seg{left:12px;transform:none;bottom:calc(10px + var(--safeb))}
+ body.tb:not(.bowl) #hud .timing{left:auto;right:12px;transform:none;width:min(420px,calc(100vw - 260px))}
+ body #toast{bottom:auto;top:10px;font-size:14px;padding:6px 14px}
+ #tBowl{bottom:calc(10px + var(--safeb));width:80px;height:80px}
+ body.tb.bowl #hud .timing{left:12px;transform:none;width:min(520px,calc(100vw - 120px))}
  #intro .card{padding:14px 18px}#intro .face{width:64px;height:64px}#intro h2{font-size:24px}#intro .say{font-size:15px;margin:8px 0 2px}#intro .facts{margin:8px 0}
  #intro .ctl button span{display:none}
 }
@@ -205,7 +211,7 @@ body.tb #hud .code{display:none!important}
 #pad .view{flex:1;display:none;flex-direction:column;gap:10px;min-height:0}
 #pad .view.on{display:flex}
 #pad .msg{flex:1;display:grid;place-items:center;text-align:center;font:700 20px/1.35 'Baloo 2';opacity:.9;padding:20px}
-#pad .swing{flex:1;border-radius:26px;background:radial-gradient(circle at 50% 55%,rgba(127,240,224,.25),rgba(22,179,161,.12) 60%);border:2px solid rgba(127,240,224,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative;overflow:hidden;min-height:180px}
+#pad .swing{flex:1;touch-action:none;border-radius:26px;background:radial-gradient(circle at 50% 55%,rgba(127,240,224,.25),rgba(22,179,161,.12) 60%);border:2px solid rgba(127,240,224,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative;overflow:hidden;min-height:180px}
 #pad .swing b{font:800 46px/1 'Baloo 2'}
 #pad .swing span{font-size:14px;opacity:.85;text-align:center;padding:0 16px}
 #pad .swing.hit{animation:flash .35s}
@@ -274,13 +280,14 @@ body.tb #hud .code{display:none!important}
   <div class="panel mission"><div class="lbl">MISSION</div><div class="txt" id="hMis"></div><div class="prog"><i id="hProg"></i></div></div>
   <div class="bands" id="hBands"></div>
   <div class="tag" id="hTag" style="display:none"></div>
-  <div class="panel timing" id="hTiming"><div class="hint" id="hHint"></div><div class="bar" id="hBar"><i class="mk" id="hMk"></i></div><div class="lab" id="hLab"><span>EARLY</span><span style="color:var(--mint)">PERFECT</span><span>LATE</span></div><div class="types" id="hTypes"></div></div>
+  <div class="panel timing" id="hTiming"><div class="hint" id="hHint"></div><div class="bar" id="hBar"><i class="mk ball" id="hBall"></i><i class="mk" id="hMk"></i></div><div class="lab" id="hLab"><span>EARLY</span><span style="color:var(--mint)">PERFECT</span><span>LATE</span></div><div class="types" id="hTypes"></div></div>
   <div class="panel ctlp" id="hCtl"></div>
   <div class="panel code" id="hCode" style="display:none"></div>
 </div>
 <button class="pauseB" id="bPause">II</button>
 <button class="chip tiltB" id="bTilt">Tilt aim: ON</button>
-<div id="touch"><div class="row"><div class="aim" id="tAim"><button data-a="-1">◀ Leg</button><button data-a="0" class="on">▲</button><button data-a="1">Off ▶</button></div><div class="hit" id="tHit"><button id="tGround">Ground<br>shot</button><button id="tBig" class="big">Big<br>hit</button></div></div></div>
+<div id="touch"><div class="seg" id="tShot"><button data-s="g" class="on">Ground shot</button><button data-s="l">Lofted</button></div><button id="tBowl">Hold,<br>let go</button></div>
+<div id="swArrow"><i></i></div>
 <div id="call"><h1 id="callH"></h1><p id="callP"></p></div>
 <div id="toast" class="panel"></div>
 
@@ -315,17 +322,16 @@ body.tb #hud .code{display:none!important}
     <div class="last" id="pdLast"></div>
     <div class="swing" id="pdSwing"><b>SWING</b><span id="pdSwingTxt">Hold the phone like the bat handle and swing when the ball reaches you</span></div>
     <div class="dial" id="pdDial"><span style="left:14px">LEG</span><span style="right:14px">OFF</span><i id="pdDialK"></i></div>
-    <div class="aim3" id="pdAim3" style="display:none"><button data-a="-1">◀ Leg</button><button data-a="0" class="on">Straight</button><button data-a="1">Off ▶</button></div>
-    <div class="big2" id="pdBig2" style="display:none"><button id="pdTap">Swing</button><button id="pdTapBig" class="big">Big hit</button></div>
+    <div class="aim3" id="pdAim3" style="display:none"><button data-s="g" class="on">Ground shot</button><button data-s="l">Lofted</button></div>
   </div>
   <div class="view" id="pvBowl">
-    <div class="last" id="pdBLast">Drag the ring, pick a ball</div>
+    <div class="last" id="pdBLast">Drag to move the ring, pick a ball</div>
     <div class="pitch" id="pdPitch"><canvas id="pdPitchC"></canvas></div>
     <div class="types" id="pdTypes"></div>
     <button class="bowlB" id="pdBowl">Swing your arm over to bowl</button>
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=2"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>
