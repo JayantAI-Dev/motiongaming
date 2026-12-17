@@ -49,7 +49,8 @@ function schedule() {
 
 export const audio = {
   unlock() { if (!ensure()) return; if (ctx.state === 'suspended') ctx.resume() },
-  start() { if (!ensure()) return; playing = true; nextT = Math.max(nextT, ctx.currentTime + 0.1); if (!timer) timer = setInterval(schedule, 120) },
+  // no background music (Jayant asked for sound effects only); the tune code is kept unused
+  start() { if (!ensure()) return },
   stop() { playing = false },
   setIntensity(v) { intensity = v },
   get muted() { return !on },

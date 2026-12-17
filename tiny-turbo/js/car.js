@@ -3,7 +3,7 @@
 // Car forward is +z. About 1 unit long.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { softDot, shadowBlob } from './scene.js?v=4';
+import { softDot, shadowBlob } from './scene.js?v=5';
 
 const G = {};
 const geo = (k, f) => G[k] || (G[k] = f());

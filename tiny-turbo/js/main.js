@@ -1,16 +1,16 @@
 // Tiny Turbo: race a little RC car through the house. Home, road map, races, results,
 // the big screen with phones as controllers, and the phone controller page.
 import * as THREE from 'three';
-import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=4';
-import { buildTrack } from './track.js?v=4';
-import { buildPlace } from './places.js?v=4';
-import { makeRace, PCOLS, TOP } from './race.js?v=4';
-import { makeFx } from './fx.js?v=4';
-import { makeTilt } from './tilt.js?v=4';
-import { createCamera, loadTracker } from './camera.js?v=4';
-import { audio } from './audio.js?v=4';
-import { LEVELS, PLACES, RIVALS, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=4';
-import * as net from './net.js?v=4';
+import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=5';
+import { buildTrack } from './track.js?v=5';
+import { buildPlace } from './places.js?v=5';
+import { makeRace, PCOLS, TOP } from './race.js?v=5';
+import { makeFx } from './fx.js?v=5';
+import { makeTilt } from './tilt.js?v=5';
+import { createCamera, loadTracker } from './camera.js?v=5';
+import { audio } from './audio.js?v=5';
+import { LEVELS, PLACES, RIVALS, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=5';
+import * as net from './net.js?v=5';
 
 const $ = id => document.getElementById(id);
 const show = (el, on = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !on);
