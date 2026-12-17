@@ -42,7 +42,7 @@ const small = v => { const vw = v.videoWidth || 640, vh = v.videoHeight || 480, 
 // Start the tracker in a background thread. Resolves to { kind, detect(video, t) -> landmarks or null }.
 function startWorker(wasmBase, wasm, model, delegate, ms) {
   return new Promise((res, rej) => {
-    let w; try { w = new Worker(new URL('./pose-worker.js?v=43', import.meta.url)) } catch (e) { return rej(e) }
+    let w; try { w = new Worker(new URL('./pose-worker.js?v=44', import.meta.url)) } catch (e) { return rej(e) }
     const fail = msg => { clearTimeout(kill); w.terminate(); rej(new Error(msg)) };
     const kill = setTimeout(() => fail(delegate + ' tracker timed out'), ms);
     w.onerror = e => { e.preventDefault && e.preventDefault(); fail('worker: ' + (e.message || 'error')) };

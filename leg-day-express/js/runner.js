@@ -1,9 +1,9 @@
 // The runner: a jointed athlete with shaped (lathe-turned) limbs, cloth and skin materials,
 // and run, walk, jump, duck, stumble and fall poses. Built facing -z; the camera sits behind (+z).
 import * as THREE from 'three';
-import { soft } from './tex.js?v=43';
-import { toon } from './toon.js?v=43';
-import { figuresReady, makeFigure } from './figure.js?v=43';
+import { soft } from './tex.js?v=44';
+import { toon } from './toon.js?v=44';
+import { figuresReady, makeFigure } from './figure.js?v=44';
 
 export const OUTFITS = [
   { id: 'mint', name: 'Mint', shirt: '#22b07d', shorts: '#1f2a3a', band: '#f2f2f2', sole: '#22b07d', shoe: '#f4f4f2' },
@@ -185,11 +185,14 @@ export function createRunner(Q, opts = {}) {
       G[k].hip.rotation.x = hip; G[k].knee.rotation.x = knee; G[k].ankle.rotation.x = ank;
       G[k].hip.rotation.z = (k === 'L' ? -1 : 1) * (0.02 + fallW * 0.25);
       // arms swing opposite the leg on the same side, elbows bent near 90 degrees
-      let arm = (-s * (0.3 + 0.55 * run) * (1 - 0.4 * tiredW) + 0.08) * amp;
+      // the drawn figure swings mostly forward: a big backward swing folds the shoulder skin into a lump
+      let arm = fig ? (-s * (0.24 + 0.3 * run) * (1 - 0.4 * tiredW) + 0.22) * amp : (-s * (0.3 + 0.55 * run) * (1 - 0.4 * tiredW) + 0.08) * amp;
       arm = lerp(arm, 2.5 - sg * 0.25, airW * 0.9); arm = lerp(arm, 0.6 - s * 0.25, duckW); arm = lerp(arm, 1.6 + sg * 0.6, fallW);
-      A[k].sh.rotation.x = arm; A[k].sh.rotation.z = (k === 'L' ? -1 : 1) * (0.08 + airW * 0.3 + fallW * 0.6);
+      A[k].sh.rotation.x = arm; A[k].sh.rotation.z = (k === 'L' ? -1 : 1) * ((fig ? 0.2 : 0.08) + airW * 0.3 + fallW * 0.6);
       A[k].el.rotation.x = lerp(lerp(0.25, 1.55 + s * 0.15 * run, walk), 0.4, Math.max(airW * 0.6, fallW));
       A[k].wr.rotation.x = 0.15;
+      // drawn figure: elbows a little out, forearms angled in toward the belly so the hands show from behind
+      if (fig) { A[k].el.rotation.x *= 0.85; A[k].el.rotation.z = (k === 'L' ? 1 : -1) * 0.45 * walk * (1 - fallW) }
       // hands on knees, catching breath
       if (kneesW > 0.01) {
         G[k].hip.rotation.x = lerp(G[k].hip.rotation.x, 0.5, kneesW); G[k].knee.rotation.x = lerp(G[k].knee.rotation.x, -0.6, kneesW); G[k].ankle.rotation.x = lerp(G[k].ankle.rotation.x, 0.12, kneesW);
@@ -212,7 +215,7 @@ export function createRunner(Q, opts = {}) {
         const sg = k === 'L' ? -1 : 1, w = armW[k];
         A[k].sh.rotation.z = lerp(A[k].sh.rotation.z, sg * Math.min(3.0, armA[k]), w);
         A[k].sh.rotation.x = lerp(A[k].sh.rotation.x, 0, w);
-        A[k].el.rotation.x = lerp(A[k].el.rotation.x, 0.15, w);
+        A[k].el.rotation.x = lerp(A[k].el.rotation.x, 0.15, w); A[k].el.rotation.z = lerp(A[k].el.rotation.z, 0, w);
       }
     }
     // body bob: highest in the flight phase, twice per stride
@@ -240,9 +243,11 @@ export function createRunner(Q, opts = {}) {
     if (tail) {
       // trails behind with speed, bounces with each stride, flicks up in the air
       const sw = Math.sin(ph * 2) * 0.12 * amp, side = Math.sin(ph) * 0.22 * amp;
-      tail.t1.rotation.x = lerp(tail.t1.rotation.x, 0.35 + run * 0.7 + sw + airW * 0.6 - duckW * 0.3, 1 - Math.exp(-dt * 10));
+      // the drawn figure's ponytail hangs down the back from its bones, so "back" is the other way round
+      const td = fig ? -0.7 : 1;
+      tail.t1.rotation.x = lerp(tail.t1.rotation.x, td * (0.35 + run * 0.7 + sw + airW * 0.6 - duckW * 0.3), 1 - Math.exp(-dt * 10));
       tail.t1.rotation.z = lerp(tail.t1.rotation.z, side, 1 - Math.exp(-dt * 8));
-      tail.t2.rotation.x = lerp(tail.t2.rotation.x, 0.15 + run * 0.35 + sw * 1.5, 1 - Math.exp(-dt * 8));
+      tail.t2.rotation.x = lerp(tail.t2.rotation.x, td * (0.15 + run * 0.35 + sw * 1.5), 1 - Math.exp(-dt * 8));
     }
     return ph;
   }

@@ -291,7 +291,7 @@ def segd(p, a, b):
 def weigh(o, segs):
     groups = {n_: o.vertex_groups.new(name=n_) for n_ in joints}
     for v in o.data.vertices:
-        p = v.co.copy(); p.y = 0  # segments live in the picture plane
+        p = v.co.copy()  # 3D: segments lie in the picture plane, so depth keeps the back of the shoulder off the arm bones
         if p.z < 0.13 and o.name == 'body' and v.co.z < 0.13:  # feet
             side = 'anL' if v.co.x < 0 else 'anR'
             k = max(0, min(1, (v.co.z - 0.07) / 0.06))

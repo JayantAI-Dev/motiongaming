@@ -197,7 +197,7 @@ export function awning(i) {
   return tex(c, false);
 }
 
-const BANNERS = [['KEEP MOVING!', '#1b998b', '#fffbea'], ['MORNING RUN 11 KM', '#3d348b', '#f7b801'], ['DIWALI SALE', '#c1121f', '#fdf0d5'], ['YOGA CAMP', '#2a9d8f', '#ffffff'], ['GANPATI UTSAV', '#e76f51', '#fff3b0'], ['10,000 STEPS', '#264653', '#7cf0a8']];
+const BANNERS = [['KEEP MOVING!', '#1b998b', '#fffbea'], ['MORNING RUN 11 KM', '#3d348b', '#f7b801'], ['DIWALI SALE', '#c1121f', '#fdf0d5'], ['YOGA CAMP', '#2a9d8f', '#ffffff'], ['GANPATI UTSAV', '#e76f51', '#fff3b0'], ['MONSOON MELA', '#264653', '#7cf0a8']];
 export function banner(i) {
   const [txt, bg, fg] = BANNERS[i % BANNERS.length];
   const [c, g] = cv(512, 160);
