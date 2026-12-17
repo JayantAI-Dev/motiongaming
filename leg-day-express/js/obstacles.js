@@ -1,10 +1,11 @@
 // Things on the road: hurdles to jump, banners to duck, carts, cows, wrong-side autos and the No. 11 bus
 // to dodge; coins and power-ups to collect. Distances are "metres run" (world z = -distance).
 import * as THREE from 'three';
-import * as T from './tex.js?v=44';
-import { LANES } from './world.js?v=44';
-import { createRunner } from './runner.js?v=44';
-import { toon } from './toon.js?v=44';
+import * as T from './tex.js?v=45';
+import { LANES } from './world.js?v=45';
+import { createRunner } from './runner.js?v=45';
+import { toon } from './toon.js?v=45';
+import { propParts } from './figure.js?v=45';
 
 const std = (o) => toon(Object.assign({ roughness: 0.75, metalness: 0 }, o), THREE.MeshStandardMaterial);
 const lam = (o) => toon(o);
@@ -89,6 +90,15 @@ function makeModels() {
   M.auto = () => {
     const g = new THREE.Group(); const green = std({ color: '#1f8f4e', roughness: 0.45 }), yellow = std({ color: '#f4c81e', roughness: 0.5 }), canopy = std({ color: '#1d1d1f', roughness: 0.8 });
     const glass = std({ color: '#9fc7d8', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.6 });
+    const cad = propParts('auto');
+    if (cad) {
+      // CAD model (tools/props): front at z = 0, facing the runner
+      const body = new THREE.Group(); body.rotation.y = Math.PI; g.add(body);
+      const mt = { green, yellow, canopy, glass, tyre, metal: std({ color: '#9aa0a6', roughness: 0.4, metalness: 0.5 }), dark: lam({ color: '#26262a' }), light: new THREE.MeshBasicMaterial({ color: '#fff6c8' }), tail: new THREE.MeshBasicMaterial({ color: '#ff8a2a' }) };
+      for (const k in cad) { const o = m(cad[k], mt[k] || green); if (k === 'glass' || k === 'light' || k === 'tail') o.castShadow = false; body.add(o) }
+      g.add(m(new THREE.SphereGeometry(0.13, 10, 8), lam({ color: '#6b4a35' }), 0, 1.35, -0.95));
+      return g;
+    }
     g.add(m(new THREE.BoxGeometry(1.4, 0.7, 2.2), green, 0, 0.6, -1.4));
     const nose = m(new THREE.CylinderGeometry(0.5, 0.65, 0.7, 12, 1, false, -Math.PI / 2, Math.PI), green, 0, 0.6, -0.3, 0, 0, 0); g.add(nose);
     g.add(m(new THREE.BoxGeometry(1.42, 0.62, 1.7), yellow, 0, 1.25, -1.6));

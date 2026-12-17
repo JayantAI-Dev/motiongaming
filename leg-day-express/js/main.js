@@ -1,24 +1,24 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=44';
+import * as WX from './weather.js?v=45';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TOON, StylizeShader, paperOverlay } from './toon.js?v=44';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=44';
-import { createRunner, OUTFITS } from './runner.js?v=44';
-import { loadFigures } from './figure.js?v=44';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=44';
-import { createMotion, motionPossible } from './motion.js?v=44';
-import { createCamera, loadTracker } from './camera.js?v=44';
-import { shareCard } from './share.js?v=44';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=44';
-import { createAudio } from './audio.js?v=44';
-import { createDuo } from './duo.js?v=44';
-import * as net from './net.js?v=44';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=44';
+import { TOON, StylizeShader, paperOverlay } from './toon.js?v=45';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=45';
+import { createRunner, OUTFITS } from './runner.js?v=45';
+import { loadFigures } from './figure.js?v=45';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=45';
+import { createMotion, motionPossible } from './motion.js?v=45';
+import { createCamera, loadTracker } from './camera.js?v=45';
+import { shareCard } from './share.js?v=45';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=45';
+import { createAudio } from './audio.js?v=45';
+import { createDuo } from './duo.js?v=45';
+import * as net from './net.js?v=45';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=45';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);

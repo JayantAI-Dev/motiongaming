@@ -104,3 +104,7 @@ The male and female runners, and the people on the pavement, are 3D models built
 - `models/*-front.webp`, `*-back.webp`: the painting; `male-plain.webp` is the front without the race bib, used by pedestrians.
 - `models/*-mask.webp`: recolour mask (R top, G shorts, B bare arms and legs) so outfits, weather sleeves and track pants recolour the painting while keeping its shading.
 - `js/figure.js` loads them and makes copies; `js/runner.js` uses them when they loaded (12 s limit) and falls back to the old built-in runner otherwise. `?old=1` forces the old runner.
+
+## Street props from CAD (v45)
+
+Parked scooters, the auto-rickshaw obstacle and the street lamps are rounded models built in code with build123d (the `render` skill) instead of stacked boxes; see `tools/props/`. `?props=0` shows the old boxes.
