@@ -1,11 +1,11 @@
 // One race: the cars' physics (grip, drift, jumps, barrier hits), the computer drivers,
 // batteries and boosts, laps and places.
 import * as THREE from 'three';
-import { EDGE, W } from './track.js?v=2';
-import { DS } from './path.js?v=2';
-import { makeCar, makeChhotu, makeBattery } from './car.js?v=2';
-import { RIVALS } from './levels.js?v=2';
-import { clamp } from './scene.js?v=2';
+import { EDGE, W } from './track.js?v=3';
+import { DS } from './path.js?v=3';
+import { makeCar, makeChhotu, makeBattery } from './car.js?v=3';
+import { RIVALS } from './levels.js?v=3';
+import { clamp } from './scene.js?v=3';
 
 export const TOP = 9.4, GRAV = 17;
 const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a };
@@ -134,13 +134,17 @@ export function makeRace(scene, track, L, humans, parts, ev = {}) {
       }
     }
     // ground and jumps
-    const ground = P.h[i]; c.ground = ground;
+    // ground height between samples (so the ramp is a smooth slope, not steps)
+    const along = (c.x - P.X[i]) * P.tx[i] + (c.z - P.Z[i]) * P.tz[i];
+    const j = along >= 0 ? (i + 1) % N : (i - 1 + N) % N, f = Math.min(1, Math.abs(along) / DS);
+    const ground = P.h[i] + (P.h[j] - P.h[i]) * f; c.ground = ground;
     if (!c.air) {
-      if (c.y - ground > 0.06 && c.vy > 0.3) { c.air = true; c.airT = 0 }
-      else { c.vy = (ground - c.y) / Math.max(dt, 1e-3); c.y = ground }
+      // off the lip of a ramp: fly (with a little extra kick, it's a toy car)
+      if (c.y - ground > 0.05 && c.vy > 0.3) { c.air = true; c.airT = 0; c.vy = c.vy * 1.5 + 0.8; ev.launch && ev.launch(c) }
+      else { const nv = (ground - c.y) / Math.max(dt, 1e-3); c.vy = ground > 0.01 ? nv : 0; c.y = ground }
     }
     if (c.air) {
-      c.vy -= GRAV * dt; c.y += c.vy * dt; c.airT += dt;
+      c.vy -= GRAV * 0.8 * dt; c.y += c.vy * dt; c.airT += dt;
       if (c.y <= ground) { c.y = ground; c.air = false; if (c.airT > 0.22) { if (c.human && go) c.st.jumps++; ev.land && ev.land(c, c.airT) } c.bump = -0.05; c.vy = 0 }
     }
     c.bump *= Math.exp(-10 * dt);

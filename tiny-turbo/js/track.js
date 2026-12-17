@@ -3,8 +3,8 @@
 // flour or puddle patches.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { makePath, DS } from './path.js?v=2';
-import { canvasTex, rng } from './scene.js?v=2';
+import { makePath, DS } from './path.js?v=3';
+import { canvasTex, rng } from './scene.js?v=3';
 
 export const W = 3.6;           // track width
 export const EDGE = W / 2 - 0.3; // how far from the centre a car's middle may go

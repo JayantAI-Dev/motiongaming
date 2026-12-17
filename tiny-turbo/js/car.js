@@ -3,7 +3,7 @@
 // Car forward is +z. About 1 unit long.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { softDot, shadowBlob } from './scene.js?v=2';
+import { softDot, shadowBlob } from './scene.js?v=3';
 
 const G = {};
 const geo = (k, f) => G[k] || (G[k] = f());
@@ -127,6 +127,9 @@ export function makeCar(opts) {
       // body roll into corners, pitch on throttle and brake, a little bounce
       shell.rotation.z += ((-c.yawRate * c.v * 0.012) - shell.rotation.z) * Math.min(1, dt * 8);
       shell.rotation.x += ((-c.acc * 0.006) - shell.rotation.x) * Math.min(1, dt * 6);
+      // nose up the ramp and through the air, a little nose-down on the way down
+      const pt = -Math.atan2(c.vy, Math.max(2, Math.abs(c.v))) * (c.air ? 0.8 : 1);
+      chassis.rotation.x += (clampN(pt, -0.6, 0.6) - chassis.rotation.x) * Math.min(1, dt * (c.air ? 5 : 12));
       shell.position.y = rideY + Math.sin(c.t * 31) * 0.004 * Math.min(1, Math.abs(c.v) / 4) + (c.bump || 0);
       ant.rotation.x = clampN(-c.acc * 0.02 + Math.sin(c.t * 9) * 0.05 * Math.min(1, Math.abs(c.v) / 5), -0.5, 0.5); ant.rotation.z = clampN(c.yawRate * c.v * 0.02, -0.5, 0.5);
       const bo = c.boostT > 0 ? 1 : c.spark > 0 ? 0.5 : 0;
