@@ -1,16 +1,16 @@
 // Tiny Turbo: race a little RC car through the house. Home, road map, races, results,
 // the big screen with phones as controllers, and the phone controller page.
 import * as THREE from 'three';
-import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=2';
-import { buildTrack } from './track.js?v=2';
-import { buildPlace } from './places.js?v=2';
-import { makeRace, PCOLS, TOP } from './race.js?v=2';
-import { makeFx } from './fx.js?v=2';
-import { makeTilt } from './tilt.js?v=2';
-import { createCamera, loadTracker } from './camera.js?v=2';
-import { audio } from './audio.js?v=2';
-import { LEVELS, PLACES, RIVALS, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=2';
-import * as net from './net.js?v=2';
+import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=3';
+import { buildTrack } from './track.js?v=3';
+import { buildPlace } from './places.js?v=3';
+import { makeRace, PCOLS, TOP } from './race.js?v=3';
+import { makeFx } from './fx.js?v=3';
+import { makeTilt } from './tilt.js?v=3';
+import { createCamera, loadTracker } from './camera.js?v=3';
+import { audio } from './audio.js?v=3';
+import { LEVELS, PLACES, RIVALS, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=3';
+import * as net from './net.js?v=3';
 
 const $ = id => document.getElementById(id);
 const show = (el, on = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !on);
@@ -113,7 +113,8 @@ function runGame() {
     miniBoost(c) { if (isMine(c)) { audio.pad(); buzz(c, 20) } },
     hit(c, v, p) { if (isMine(c)) { audio.hit(v); buzz(c, 30); } fx.sparks(p, 8, 0xffffff, 2, 0.08, 0.35) },
     bump(a, b, v) { if (a.human || b.human) audio.hit(v * 0.5) },
-    land(c, air) { if (isMine(c)) { audio.land(); buzz(c, 25) } fx.puff({ x: c.x, y: c.y, z: c.z }, 6, G.placeId === 'yard' ? 0x8a7a5a : 0xd8d0c4, 0.5, 1.2, 0.6, 0.35) },
+    launch(c) { if (isMine(c)) audio.pad() },
+    land(c, air) { if (isMine(c)) { audio.land(); buzz(c, 25); if (air > 0.3) toast(`Jump! ${air.toFixed(1)} s`, 900) } fx.puff({ x: c.x, y: c.y, z: c.z }, 6, G.placeId === 'yard' ? 0x8a7a5a : 0xd8d0c4, 0.5, 1.2, 0.6, 0.35) },
     surface(c, kind) { if (Math.random() < 0.5) { const back = { x: c.x - Math.sin(c.a) * 0.4, y: c.y + 0.05, z: c.z - Math.cos(c.a) * 0.4 }; kind === 'flour' ? fx.puff(back, 1, 0xf8f6f0, 0.6, 0.8, 0.9, 0.55) : fx.puff(back, 1, 0xcfe8ff, 0.25, 1.4, 0.4, 0.45) } },
     lap(c) { if (isMine(c)) { audio.lap(); if (c.lap === G.L.laps - 1) toast(G.humans() > 1 ? `Car ${c.hid + 1}: final lap!` : 'Final lap!'); else toast(`Lap ${c.lap + 1}`) } },
     finish(c) { if (isMine(c)) { audio.finish(c.place); buzz(c, 80); toast(G.humans() > 1 ? `Car ${c.hid + 1} finishes ${ord(c.place)}` : `You finished ${ord(c.place)}!`, 2600) } },
