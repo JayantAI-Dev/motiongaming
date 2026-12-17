@@ -132,3 +132,12 @@ export function addBatts(n) { const b = battBank() + Math.max(0, n | 0); localSt
 export const carUnlocked = c => battBank() >= c.need || /[?&]all=1/.test(location.search);
 export function selectedCar() { const c = CARS.find(c => c.id === localStorage.getItem(CAR)); return c && carUnlocked(c) ? c : CARS[0] }
 export function selectCar(id) { localStorage.setItem(CAR, id) }
+
+// Names players give their cars (kept per car on each device). Only letters, numbers and simple
+// punctuation survive, so a name is always safe to show in the page.
+const NAMES = 'tt-names';
+export const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} .\-_!?']/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+const names = () => { try { return JSON.parse(localStorage.getItem(NAMES) || '{}') } catch (e) { return {} } };
+export const nickOf = id => cleanName(names()[id]);
+export const carName = c => nickOf(c.id) || c.name;
+export function setCarName(id, n) { const m = names(); n = cleanName(n); if (n) m[id] = n; else delete m[id]; localStorage.setItem(NAMES, JSON.stringify(m)) }

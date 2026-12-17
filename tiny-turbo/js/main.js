@@ -1,17 +1,17 @@
 // Tiny Turbo: race a little RC car through the house. Home, road map, races, results,
 // the big screen with phones as controllers, and the phone controller page.
 import * as THREE from 'three';
-import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=6';
-import { buildTrack } from './track.js?v=6';
-import { buildPlace } from './places.js?v=6';
-import { makeRace, PCOLS, TOP } from './race.js?v=6';
-import { makeFx } from './fx.js?v=6';
-import { makeTilt } from './tilt.js?v=6';
-import { createCamera, loadTracker } from './camera.js?v=6';
-import { audio } from './audio.js?v=6';
-import { LEVELS, PLACES, RIVALS, CARS, battBank, addBatts, carUnlocked, selectedCar, selectCar, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=6';
-import { makePlayerCar } from './car.js?v=6';
-import * as net from './net.js?v=6';
+import { makeRenderer, qs, isTouch, Q, clamp, lerp } from './scene.js?v=7';
+import { buildTrack } from './track.js?v=7';
+import { buildPlace } from './places.js?v=7';
+import { makeRace, PCOLS, TOP } from './race.js?v=7';
+import { makeFx } from './fx.js?v=7';
+import { makeTilt } from './tilt.js?v=7';
+import { createCamera, loadTracker } from './camera.js?v=7';
+import { audio } from './audio.js?v=7';
+import { LEVELS, PLACES, RIVALS, CARS, battBank, addBatts, carUnlocked, selectedCar, selectCar, cleanName, nickOf, carName, setCarName, missionText, missionState, loadStars, saveStars, unlocked, parts as partsOf, timeTarget } from './levels.js?v=7';
+import { makePlayerCar } from './car.js?v=7';
+import * as net from './net.js?v=7';
 
 const $ = id => document.getElementById(id);
 const show = (el, on = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !on);
@@ -52,12 +52,41 @@ function runPad() {
     $('ctlWheel').style.transform = `rotate(${inp.s * 90}deg)`;
     if (link) link.emit('in', inp);
   }, 40);
+  // pick a car from the ones the big screen has unlocked, and name it
+  let carsOk = ['chhotu'], csI = 0, greeted = false, myIdx = 0;
+  const myCar = () => { const id = localStorage.getItem('tt-pad-car'); return carsOk.includes(id) ? id : carsOk[0] };
+  const sendMe = () => { if (link) link.emit('me', { car: myCar(), name: nickOf(myCar()) }) };
+  const renderSetup = () => {
+    const c = CARS[csI], ok = carsOk.includes(c.id);
+    $('csCar').textContent = c.name; $('csSw').style.background = $('csSw').style.color = HEX(c.color);
+    $('csDots').innerHTML = CARS.map((q, i) => `<i class="${i === csI ? 'on' : ''} ${carsOk.includes(q.id) ? '' : 'lock'}"></i>`).join('');
+    $('csSub').textContent = ok ? c.line : `🔒 Unlocks at ${c.need} batteries`;
+    $('csName').value = nickOf(c.id); $('csName').placeholder = `Name ${c.name}…`; $('csName').disabled = !ok;
+    $('csGo').disabled = !ok; $('csGo').textContent = ok ? 'Ready' : 'Locked';
+  };
+  const openSetup = () => { csI = Math.max(0, CARS.findIndex(c => c.id === myCar())); renderSetup(); show('ctlSetup') };
+  $('csPrev').onclick = () => { csI = (csI + CARS.length - 1) % CARS.length; renderSetup() };
+  $('csNext').onclick = () => { csI = (csI + 1) % CARS.length; renderSetup() };
+  $('csName').addEventListener('keydown', e => { if (e.key === 'Enter') $('csName').blur() });
+  $('csGo').onclick = () => {
+    const c = CARS[csI]; if (!carsOk.includes(c.id)) return;
+    localStorage.setItem('tt-pad-car', c.id); setCarName(c.id, $('csName').value);
+    $('csName').blur(); show('ctlSetup', false); sendMe(); navigator.vibrate && navigator.vibrate(20);
+  };
+  $('ctlCar').onclick = openSetup;
+  window.__ttPad = { openSetup, setCars: ids => { carsOk = ids } };
   const connect = () => {
     $('ctlStat').textContent = 'Connecting to ' + code + '…';
     net.join(code).then(l => {
       link = l; $('ctlStat').textContent = 'Connected. Watch the big screen.';
       l.presence({ name: 'Phone' });
-      l.on('hello', d => { $('ctlStat').innerHTML = `You are <b style="color:${d.color}">car ${d.idx + 1}</b>`; $('ctlWheel').style.borderColor = d.color });
+      l.on('hello', d => {
+        myIdx = d.idx; if (Array.isArray(d.cars) && d.cars.length) carsOk = CARS.map(c => c.id).filter(id => d.cars.includes(id));
+        const nm = cleanName(d.label) || 'car ' + (d.idx + 1);
+        $('ctlStat').innerHTML = `You are <b style="color:${d.color}">${nm}</b>`; $('ctlWheel').style.borderColor = d.color;
+        if (d.car !== myCar() || cleanName(d.nick) !== nickOf(myCar())) sendMe();
+        if (!greeted) { greeted = true; openSetup() } else if (!$('ctlSetup').classList.contains('hide')) renderSetup();
+      });
       l.on('buzz', d => { navigator.vibrate && navigator.vibrate(d.ms || 15) });
       l.on('hud', d => { $('ctlPlace').innerHTML = d.place ? `${ord(d.place)} · lap ${d.lap}` : ''; $('ctlBattsP').textContent = '🔋'.repeat(d.charge || 0) || 'no boosts' });
       l.onLost = () => { link = null; $('ctlStat').textContent = 'Lost the screen. Reconnecting…'; setTimeout(connect, 1500) };
@@ -99,8 +128,21 @@ function runGame() {
     G.L = L; G.li = li;
     const race = makeRace(scene, tr, L, humans, humans.length === 1 ? partsOf(stars) : {}, events);
     G.race = race;
+    if (humans.length > 1) for (const c of race.cars) if (c.human) c.model.group.add(nameTag(c.name, c.color));
     buildMini();
     return race;
+  }
+
+  // a floating name over each phone player's car on the big screen
+  function nameTag(txt, col) {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');
+    x.font = '900 italic 64px system-ui, -apple-system, Segoe UI, sans-serif'; const w = Math.min(500, x.measureText(txt).width + 70);
+    x.fillStyle = 'rgba(6,18,20,.78)'; x.beginPath(); x.roundRect(256 - w / 2, 14, w, 92, 46); x.fill();
+    x.strokeStyle = HEX(col); x.lineWidth = 7; x.stroke();
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 256, 62);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, toneMapped: false, transparent: true }));
+    sp.scale.set(1.9, 0.48, 1); sp.position.y = 1.35; sp.renderOrder = 10; return sp;
   }
 
   // ---- race events: sounds, particles, toasts, phone buzz
@@ -117,8 +159,8 @@ function runGame() {
     launch(c) { if (isMine(c)) audio.pad() },
     land(c, air) { if (isMine(c)) { audio.land(); buzz(c, 25); if (air > 0.3) toast(`Jump! ${air.toFixed(1)} s`, 900) } fx.puff({ x: c.x, y: c.y, z: c.z }, 6, G.placeId === 'yard' ? 0x8a7a5a : 0xd8d0c4, 0.5, 1.2, 0.6, 0.35) },
     surface(c, kind) { if (Math.random() < 0.5) { const back = { x: c.x - Math.sin(c.a) * 0.4, y: c.y + 0.05, z: c.z - Math.cos(c.a) * 0.4 }; kind === 'flour' ? fx.puff(back, 1, 0xf8f6f0, 0.6, 0.8, 0.9, 0.55) : fx.puff(back, 1, 0xcfe8ff, 0.25, 1.4, 0.4, 0.45) } },
-    lap(c) { if (isMine(c)) { audio.lap(); if (c.lap === G.L.laps - 1) toast(G.humans() > 1 ? `Car ${c.hid + 1}: final lap!` : 'Final lap!'); else toast(`Lap ${c.lap + 1}`) } },
-    finish(c) { if (isMine(c)) { audio.finish(c.place); buzz(c, 80); toast(G.humans() > 1 ? `Car ${c.hid + 1} finishes ${ord(c.place)}` : `You finished ${ord(c.place)}!`, 2600) } },
+    lap(c) { if (isMine(c)) { audio.lap(); if (c.lap === G.L.laps - 1) toast(G.humans() > 1 ? `${c.name}: final lap!` : 'Final lap!'); else toast(`Lap ${c.lap + 1}`) } },
+    finish(c) { if (isMine(c)) { audio.finish(c.place); buzz(c, 80); toast(G.humans() > 1 ? `${c.name} finishes ${ord(c.place)}` : `You finished ${ord(c.place)}!`, 2600) } },
     respawn(c) { if (isMine(c)) toast('Back on the track') },
     allDone() { const R = G.race; setTimeout(() => { if (G.state === 'race' && G.race === R) endRace() }, 2200) },
   };
@@ -189,22 +231,49 @@ function runGame() {
       $('lobbyStatus').textContent = 'Room open. Join with up to four phones.';
       link.onPeers(syncPeers);
       link.on('in', (d, id) => { const r = remotes.get(id); if (r) r.inp = d });
+      link.on('me', (d, id) => {
+        const r = remotes.get(id); if (!r || !d) return;
+        const c = CARS.find(q => q.id === d.car); r.car = c && carUnlocked(c) ? c.id : 'chhotu'; r.nick = cleanName(d.name);
+        helloAll(); renderLobby(); if (G.state === 'intro') renderGrid();
+      });
       renderLobby();
     } catch (e) { $('lobbyStatus').textContent = 'Could not open a room (' + (e.code || e.message || e) + '). Check your connection and try again.' }
   }
   function syncPeers(peers) {
     const ids = peers.map(p => p.id);
-    for (const [id, r] of remotes) if (!ids.includes(id)) { remotes.delete(id); toast(`Car ${r.idx + 1} left`) }
+    let changed = false;
+    for (const [id, r] of remotes) if (!ids.includes(id)) { remotes.delete(id); changed = true; toast(`${rLabel(r)} left`) }
     for (const id of ids) if (!remotes.has(id)) {
       const used = [...remotes.values()].map(r => r.idx); let idx = [0, 1, 2, 3].find(i => !used.includes(i)); if (idx == null) continue;
-      remotes.set(id, { idx, inp: { s: 0, d: 0, b: 0, k: 0 }, lastB: 0 });
-      link.emit('hello', { idx, color: HEX(PCOLS[idx]) }, id); toast(`Car ${idx + 1} joined`);
+      remotes.set(id, { idx, inp: { s: 0, d: 0, b: 0, k: 0 }, lastB: 0, car: 'chhotu', nick: '' }); changed = true;
+      toast(`Car ${idx + 1} joined`);
     }
+    if (changed) helloAll();
     renderLobby();
   }
+  // each phone drives a car from this screen's garage, with a name it chose; two of the same car get different paint
+  const rList = () => [...remotes.values()].sort((a, b) => a.idx - b.idx);
+  const rDef = r => CARS.find(c => c.id === r.car) || CARS[0];
+  function rColor(r) {
+    const used = [];
+    for (const q of rList()) {
+      let col = rDef(q).color; if (used.includes(col)) col = [q.idx, 0, 1, 2, 3].map(i => PCOLS[i]).find(c => !used.includes(c));
+      used.push(col); if (q === r) return col;
+    }
+    return PCOLS[r.idx];
+  }
+  function rLabel(r) {
+    if (r.nick) return r.nick;
+    const d = rDef(r); return rList().filter(q => !q.nick && q.car === r.car).length > 1 ? `${d.name} ${r.idx + 1}` : d.name;
+  }
+  const tag = (col, txt) => `<span><i style="background:${HEX(col)}"></i>${txt}</span>`;
+  function helloAll() {
+    if (!link) return; const cars = CARS.filter(carUnlocked).map(c => c.id);
+    for (const [id, r] of remotes) link.emit('hello', { idx: r.idx, color: HEX(rColor(r)), cars, car: r.car, nick: r.nick, label: rLabel(r) }, id);
+  }
   function renderLobby() {
-    const ps = [...remotes.values()].sort((a, b) => a.idx - b.idx);
-    $('lobbyPlayers').innerHTML = ps.map(p => `<span><i style="background:${HEX(PCOLS[p.idx])}"></i>Car ${p.idx + 1}</span>`).join('');
+    const ps = rList();
+    $('lobbyPlayers').innerHTML = ps.map(p => tag(rColor(p), rLabel(p))).join('');
     $('lobbyGo').disabled = !link || !ps.length; $('lobbyStatus').textContent = ps.length ? `${ps.length} phone${ps.length > 1 ? 's' : ''} ready. Open the map when everyone is in.` : 'Room open. Join with up to four phones.';
   }
   function remoteInput(c) {
@@ -252,7 +321,7 @@ function runGame() {
       if (me.wrongT > 0.8) toast('Wrong way!', 900, true);
     } else {
       $('hPlace').innerHTML = `Lap ${Math.min(G.L.laps, Math.max(...hs.map(c => c.lap)) + 1)}<small>of ${G.L.laps}</small>`; $('hLap').innerHTML = `<span style="margin:0">${fmt(Math.max(0, R.t))}</span>`;
-      $('plist').innerHTML = hs.map(c => `<div><i style="background:${HEX(c.color)}"></i>Car ${c.hid + 1} · ${ord(c.place)} · ${'▮'.repeat(c.charge)}</div>`).join('');
+      $('plist').innerHTML = hs.map(c => `<div><i style="background:${HEX(c.color)}"></i>${c.name} · ${ord(c.place)} · ${'▮'.repeat(c.charge)}</div>`).join('');
       $('hMisT').textContent = 'Win the race'; $('batts').innerHTML = '';
       if (link) for (const [id, r] of remotes) { const c = hs.find(h => h.hid === r.idx); if (c) link.emit('hud', { place: c.place, lap: Math.min(G.L.laps, c.lap + 1), charge: c.charge }, id) }
     }
@@ -332,7 +401,8 @@ function runGame() {
     showcase.group.traverse(o => { if (o.isMesh && o !== showcase.under) o.castShadow = true });
     scene.add(showcase.group); scene.add(showcase.shadow);
     $('gBank').textContent = bank;
-    $('gName').textContent = c.name; $('gLine').textContent = c.line;
+    $('gName').textContent = carName(c); $('gLine').textContent = (nickOf(c.id) ? c.name + ' · ' : '') + c.line;
+    if (document.activeElement !== $('gNick')) { $('gNick').value = nickOf(c.id); $('gNick').placeholder = `Name ${c.name}…` }
     const bar = (lab, v) => `<div class="gStat"><span>${lab}</span><u><i style="width:${Math.round(clamp(v, 0.08, 1) * 100)}%"></i></u></div>`;
     $('gStats').innerHTML = bar('Speed', (c.top - 0.94) / 0.14) + bar('Grip', (c.grip - 0.82) / 0.45) + bar('Boosts', c.charge / 4);
     $('gDots').innerHTML = CARS.map((q, i) => `<i class="${i === gIdx ? 'on' : ''} ${carUnlocked(q) ? '' : 'lock'}"></i>`).join('');
@@ -345,7 +415,10 @@ function runGame() {
   $('gNext').onclick = () => { gIdx = (gIdx + 1) % CARS.length; audio.click(); renderGarage() };
   $('gPick').onclick = () => { const c = CARS[gIdx]; if (!carUnlocked(c)) return; selectCar(c.id); audio.batt(); renderGarage() };
   $('gBack').onclick = () => closeGarage();
-  addEventListener('keydown', e => { if (G.state !== 'garage') return; if (e.key === 'ArrowLeft') $('gPrev').click(); if (e.key === 'ArrowRight') $('gNext').click(); if (e.key === 'Enter') $('gPick').click(); if (e.key === 'Escape') closeGarage() });
+  $('gNick').addEventListener('input', () => { const c = CARS[gIdx]; setCarName(c.id, $('gNick').value); $('gName').textContent = carName(c) });
+  $('gNick').addEventListener('change', () => { $('gNick').value = nickOf(CARS[gIdx].id); renderGarage() });
+  $('gNick').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') $('gNick').blur() });
+  addEventListener('keydown', e => { if (G.state !== 'garage' || e.target === $('gNick')) return; if (e.key === 'ArrowLeft') $('gPrev').click(); if (e.key === 'ArrowRight') $('gNext').click(); if (e.key === 'Enter') $('gPick').click(); if (e.key === 'Escape') closeGarage() });
 
   function openIntro(i) {
     hideAll(); show('intro'); G.state = 'intro'; G.pending = i;
@@ -353,10 +426,9 @@ function runGame() {
     $('inNum').textContent = `Race ${i + 1} of 12 · ${PLACES[L.place].name}`; $('inName').textContent = L.name;
     $('inStory').innerHTML = L.story.join('<br>');
     const multi = MODE === 'screen' && remotes.size > 0;
-    const me = multi ? [...remotes.values()].sort((a, b) => a.idx - b.idx).map(r => `<span><i style="background:${HEX(PCOLS[r.idx])}"></i>Car ${r.idx + 1}</span>`).join('') : `<span><i style="background:${HEX(selectedCar().color)}"></i>${selectedCar().name} (you)</span>`;
-    $('inGrid').innerHTML = me + L.rivals.map(id => { const r = RIVALS.find(q => q.id === id); return `<span><i style="background:${HEX(r.color)}"></i>${r.name}</span>` }).join('');
+    renderGrid();
     const m = Object.assign({}, L.m); if (m.k === 'time') m.n = timeTarget(lengthOf(i), L.laps);
-    $('inMis').innerHTML = multi ? `<div><u>★</u>Finish in the top three</div><div><u>★</u>${missionText(m)} (car 1)</div><div><u>★</u>Win the race</div>` : `<div><u>★</u>Finish in the top three</div><div><u>★</u>${missionText(m)}</div><div><u>★</u>Win the race</div>`;
+    $('inMis').innerHTML = multi ? `<div><u>★</u>Finish in the top three</div><div><u>★</u>${missionText(m)} (${rLabel(rList()[0])})</div><div><u>★</u>Win the race</div>` : `<div><u>★</u>Finish in the top three</div><div><u>★</u>${missionText(m)}</div><div><u>★</u>Win the race</div>`;
     $('inCam').innerHTML = ''; $('readyStat').textContent = '';
     if (!multi && ctl === 'cam') {
       $('inCam').appendChild(cam.preview); $('readyStat').textContent = 'Starting the camera…';
@@ -375,9 +447,15 @@ function runGame() {
   };
   $('inBack').onclick = () => openMap();
 
+  function renderGrid() {
+    const L = LEVELS[G.pending], multi = MODE === 'screen' && remotes.size > 0;
+    const me = multi ? rList().map(r => tag(rColor(r), rLabel(r))).join('') : tag(selectedCar().color, `${carName(selectedCar())} (you)`);
+    $('inGrid').innerHTML = me + L.rivals.map(id => { const r = RIVALS.find(q => q.id === id); return tag(r.color, r.name) }).join('');
+  }
+
   function startRace(i) {
     stopAttract(); hideAll();
-    const humans = MODE === 'screen' && remotes.size ? [...remotes.values()].sort((a, b) => a.idx - b.idx).map(r => ({ id: r.idx, name: 'Car ' + (r.idx + 1), color: PCOLS[r.idx] })) : [{ id: 0, name: selectedCar().name, color: selectedCar().color, car: selectedCar() }];
+    const humans = MODE === 'screen' && remotes.size ? rList().map(r => { const color = rColor(r); return { id: r.idx, name: rLabel(r), color, car: Object.assign({}, rDef(r), { color }) } }) : [{ id: 0, name: carName(selectedCar()), color: selectedCar().color, car: selectedCar() }];
     const R = build(i, humans);
     G.state = 'race'; G.paused = false; G.camMode = humans.length > 1 ? 'over' : 'chase'; G.intro = 1;
     show('hud'); $('hName').textContent = G.L.name;
@@ -402,12 +480,12 @@ function runGame() {
     const n = got.filter(Boolean).length; const before = partsOf(stars);
     stars = saveStars(G.li, n); const after = partsOf(stars);
     $('ovNum').textContent = `Race ${G.li + 1} of 12 · ${L.name}`;
-    $('ovPlace').innerHTML = hs.length > 1 ? `Car ${hs.find(c => c.place === best).hid + 1}` : sup(me.place);
+    $('ovPlace').innerHTML = hs.length > 1 ? hs.find(c => c.place === best).name : sup(me.place);
     $('ovT').textContent = hs.length > 1 ? `wins it for the team${best === 1 ? '!' : ` in ${ord(best)}`}` : me.place === 1 ? (G.li === 11 ? 'The Terrace Cup is yours!' : 'You won!') : me.place <= 3 ? 'On the podium' : 'Not this time';
     $('ovStars').querySelectorAll('i').forEach((e, k) => { e.classList.toggle('on', k < n); e.style.animationDelay = (0.25 + k * 0.25) + 's' });
     $('ovGoals').innerHTML = [`Finish in the top three`, `${missionText(L.m)} (${ms.txt})`, `Win the race`].map((t, k) => `<div class="goal ${got[k] ? 'ok' : ''}">${t}</div>`).join('');
     const bl = me.lapTimes.length ? Math.min(...me.lapTimes) : 0;
-    $('ovStats').innerHTML = hs.length > 1 ? hs.map(c => `<div><b>${ord(c.place)}</b><span>Car ${c.hid + 1}</span></div>`).join('') : `<div><b>${fmt(me.st.time)}</b><span>time</span></div><div><b>${bl ? bl.toFixed(1) + 's' : '–'}</b><span>best lap</span></div><div><b>${me.st.batts}</b><span>batteries</span></div>`;
+    $('ovStats').innerHTML = hs.length > 1 ? hs.map(c => `<div><b>${ord(c.place)}</b><span>${c.name}</span></div>`).join('') : `<div><b>${fmt(me.st.time)}</b><span>time</span></div><div><b>${bl ? bl.toFixed(1) + 's' : '–'}</b><span>best lap</span></div><div><b>${me.st.batts}</b><span>batteries</span></div>`;
     const bank0 = battBank(), got1 = hs.reduce((a, c) => a + c.st.batts, 0), bank1 = addBatts(got1);
     const newCars = CARS.filter(c => c.need > bank0 && c.need <= bank1);
     const nextCar = CARS.find(c => c.need > bank1);
@@ -415,7 +493,8 @@ function runGame() {
     const pk = { spoiler: 'living', tyres: 'kitchen', battery: 'yard' }[newPart];
     const notes = [];
     if (newPart) notes.push('🔧 ' + PLACES[pk].partNote);
-    newCars.forEach(c => notes.push(`🔓 New car: <b>${c.name}</b>! Pick it in the Garage.`));
+    newCars.forEach(c => notes.push(`🔓 New car: <b>${c.name}</b>! ${hs.length > 1 ? 'Tap My car on your phone to drive it.' : 'Pick it in the Garage.'}`));
+    if (MODE === 'screen') helloAll();
     notes.push(`🔋 +${got1} batteries · ${bank1} collected` + (nextCar ? ` · ${nextCar.name} unlocks at ${nextCar.need}` : ' · every car unlocked'));
     $('ovPart').innerHTML = notes.join('<br>'); show('ovPart', true);
     $('ovGarage').classList.toggle('hide', !newCars.length);

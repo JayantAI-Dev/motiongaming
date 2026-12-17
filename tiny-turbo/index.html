@@ -244,6 +244,21 @@ body.touch #batts{display:none}
 #ctlBattsP{position:absolute;top:8px;left:0;right:0;font-size:13px;color:var(--dim)}
 .ctlArrows{display:flex;gap:12px;width:100%;height:100%}
 .ctlArrows .ctlBtn{font-size:34px}
+.gNick{display:flex;align-items:center;gap:8px;margin:10px auto 0;max-width:260px;border:1px solid rgba(111,240,216,.3);border-radius:14px;padding:0 12px;background:rgba(255,255,255,.05)}
+.gNick span{color:var(--accent);font-size:15px}
+.gNick input,#csName{flex:1;min-width:0;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;font-weight:700;padding:9px 0;outline:none;text-align:center}
+.gNick input::placeholder,#csName::placeholder{color:rgba(255,255,255,.38);font-weight:600}
+#garage.locked .gNick{opacity:.35;pointer-events:none}
+#ctlSetup{position:fixed;inset:0;z-index:32;display:grid;place-items:center;background:rgba(6,16,18,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#ctlSetup.hide{display:none}
+.csCard{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:min(720px,100%);background:rgba(8,24,26,.9);border:1px solid rgba(111,240,216,.25);border-radius:24px;padding:16px 18px;text-align:center}
+.csHead{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+.csSw{display:block;width:44px;height:22px;margin:0 auto 4px;border-radius:8px 8px 4px 4px;box-shadow:0 0 14px currentColor}
+.csCar{font-size:24px;font-weight:900;font-style:italic}
+.csSub{color:var(--dim);font-size:13px;margin-top:8px;min-height:1.3em}
+.csR{display:flex;flex-direction:column;justify-content:center}
+#csName{border:1px solid rgba(111,240,216,.35);border-radius:14px;background:rgba(255,255,255,.05);flex:none}
+#csGo{margin-top:12px}
 #ctlRot{position:fixed;inset:0;z-index:31;background:#0b1a1c;display:none;place-items:center;text-align:center;padding:30px;color:var(--dim);font-size:17px}
 @media (orientation:portrait){body.pad #ctlRot{display:grid}}
 </style>
@@ -319,6 +334,7 @@ body.touch #batts{display:none}
   <div class="gTop"><b>Garage</b><span>🔋 <em id="gBank">0</em> batteries collected</span><button class="ghost" id="gBack">Done</button></div>
   <div class="gCard">
     <div class="gRow"><button class="gArrow" id="gPrev">◀</button><div class="gMid"><div class="gName" id="gName"></div><div id="gDots" class="gDots"></div></div><button class="gArrow" id="gNext">▶</button></div>
+    <label class="gNick"><span>✎</span><input id="gNick" maxlength="12" autocomplete="off" enterkeyhint="done" spellcheck="false"></label>
     <p id="gLine"></p>
     <div id="gStats"></div>
     <button class="big" id="gPick">Drive</button>
@@ -341,11 +357,11 @@ body.touch #batts{display:none}
     <li>Grab batteries to store boosts (up to three). Mint arrows on the track give a free boost.</li>
     <li>Hold <b>Drift</b> through a bend. When sparks turn gold, let go for a little boost.</li>
     <li>Book and plank ramps make you jump. Flour slows you down, puddles are slippery.</li>
-    <li>Every battery you grab counts toward the <b>Garage</b>: new cars unlock at 25, 60, 120 and 200 batteries collected.</li>
+    <li>Every battery you grab counts toward the <b>Garage</b>: new cars unlock at 25, 60, 120 and 200 batteries collected. Tap ✎ in the Garage to give your car a name.</li>
     <li>Each race gives up to 3 stars: top three, the mission, and first place. A top-three finish opens the next race.</li>
   </ul>
   <h3>Friends</h3>
-  <ul><li>On a laptop or TV choose <b>Big screen + phones</b>. Up to four phones join with the code; each is its own car.</li></ul>
+  <ul><li>On a laptop or TV choose <b>Big screen + phones</b>. Up to four phones join with the code. Each phone picks a car this screen has unlocked and names it (tap <b>My car</b> to change).</li></ul>
   <div class="row"><button class="big" id="sheetX">Got it</button></div>
 </div></div>
 
@@ -376,12 +392,25 @@ body.touch #batts{display:none}
 <div id="camPip"></div>
 
 <div id="ctl" class="hide">
-  <div id="ctlTop"><h2>Tiny Turbo · <b id="ctlCode"></b></h2><div id="ctlPlace"></div><div id="ctlStat">Connecting…</div><div><button class="ghost" id="ctlTilt">Tilt on</button> <button class="ghost" id="ctlCen">Centre</button></div></div>
+  <div id="ctlTop"><h2>Tiny Turbo · <b id="ctlCode"></b></h2><div id="ctlPlace"></div><div id="ctlStat">Connecting…</div><div><button class="ghost" id="ctlCar">My car</button> <button class="ghost" id="ctlTilt">Tilt on</button> <button class="ghost" id="ctlCen">Centre</button></div></div>
   <div class="ctlSide" id="ctlLeft"><div id="ctlWheel"></div><div class="ctlArrows hide" id="ctlArrows"><button class="ctlBtn" id="cL">◀</button><button class="ctlBtn" id="cR">▶</button></div></div>
   <div class="ctlSide"><div id="ctlBattsP"></div><button class="ctlBtn" id="cDrift">DRIFT</button><button class="ctlBtn" id="cBoost">BOOST</button><button class="ctlBtn" id="cBrake" style="flex-basis:100%;min-height:48px;font-size:14px">BRAKE</button></div>
 </div>
+<div id="ctlSetup" class="hide"><div class="csCard">
+  <div class="csL">
+    <div class="csHead">Pick your car</div>
+    <div class="gRow"><button class="gArrow" id="csPrev">◀</button><div class="gMid"><i class="csSw" id="csSw"></i><div class="csCar" id="csCar"></div><div class="gDots" id="csDots"></div></div><button class="gArrow" id="csNext">▶</button></div>
+    <div class="csSub" id="csSub"></div>
+  </div>
+  <div class="csR">
+    <div class="csHead">Give it a name</div>
+    <input id="csName" maxlength="12" autocomplete="off" enterkeyhint="done" spellcheck="false">
+    <button class="big" id="csGo">Ready</button>
+    <div class="csSub" id="csNote">The big screen unlocks more cars as you collect batteries.</div>
+  </div>
+</div></div>
 <div id="ctlRot">Turn your phone sideways and hold it like a steering wheel.</div>
 
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js?v=7"></script>
 </body>
 </html>
