@@ -89,9 +89,12 @@ The road follows the player's clock (dawn, morning, noon, evening, dusk, night, 
 
 People on the pavement follow the temperature and weather (live, or the Sky picker's Cold / Mild / Hot): below 16 °C they wear hoodies, sweaters, track pants, beanies and scarves (and the runner pulls on long sleeves); from 33 °C, caps; in rain most carry umbrellas and the rest put hoods up and hurry (`runner.setWear`). Graphics: on computers a bloom glow on lamps, signs and lit windows plus a light colour grade and vignette (turns itself off if the frame rate drops; `?fx=0/1`); wet, shiny roads with puddles and splash rings in the rain; drifting clouds.
 
-## Painted look and key art
+## Painted look
 
-The game follows the watercolour key art in `img/` (made in Gemini, cropped and compressed to WebP): dawn and rain posters on the loading screen and home (the rain one when it's raining), the runner card on the story screen, the dawn coastal panorama painted into the sky (tinted per time of day, faded by cloud), a painted apartment block and a chai stall front mixed in with the street's buildings. The 3D is cel-shaded (`js/toon.js`: `MeshToonMaterial` with a soft three-band ramp; wet road and puddles stay glossy). On computers a screen pass adds soft brown ink lines, watercolour blotches and paper grain (part of the glow pass, so it turns off with it); phones get a faint paper-grain sheet instead. Since v43 the cel shading, ink lines and paper grain are off by default (soft shading reads better next to the new runners); `?toon=1` turns them back on.
+The home, loading and story screens used to show watercolour posters; they were removed in v44 because they clashed with the 3D game.
+
+
+Painted pieces from Gemini in `img/` (WebP): the dawn coastal panorama painted into the sky (tinted per time of day, faded by cloud), a painted apartment block and a chai stall front mixed in with the street's buildings. The 3D is cel-shaded (`js/toon.js`: `MeshToonMaterial` with a soft three-band ramp; wet road and puddles stay glossy). On computers a screen pass adds soft brown ink lines, watercolour blotches and paper grain (part of the glow pass, so it turns off with it); phones get a faint paper-grain sheet instead. Since v43 the cel shading, ink lines and paper grain are off by default (soft shading reads better next to the new runners); `?toon=1` turns them back on.
 
 ## Runners from the drawings (v43)
 
