@@ -12,22 +12,30 @@ const META = {
   male: { top: '#85af75', shorts: '#3a3834', skin: '#ce9772', cx: 0.496, legHalf: 0.299, vHip: 0.512, headTop: 0.29, headR: 0.125, hair: '#302c26' },
   female: { top: '#7eafab', shorts: '#383937', skin: '#d09c7a', cx: 0.506, legHalf: 0.283, vHip: 0.512, headTop: 0.34, headR: 0.12, hair: '#57453a' },
 };
-let FIG = null, loading = null;
+let FIG = null, loading = null, PROPS = null;
+// parts of a CAD prop as { part: BufferGeometry (a fresh copy) }, or null before they load
+export function propParts(k) { const p = PROPS && !/[?&]props=0\b/.test(location.search) && PROPS[k]; if (!p) return null; const o = {}; for (const n in p) o[n] = p[n].clone(); return o }
 export const figuresReady = () => !!FIG;
 
 export function loadFigures(base = new URL('../models/', import.meta.url).href) {
   if (loading) return loading;
   const tl = new THREE.TextureLoader(), gl = new GLTFLoader();
   const tex = async (f, srgb = true) => {
-    const t = await tl.loadAsync(base + f + '?v=44');
+    const t = await tl.loadAsync(base + f + '?v=45');
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.anisotropy = 4; return t;
   };
   const one = async k => {
     // the male drawing wears a race bib; people on the pavement get a copy with it painted out
-    const [g, front, back, mask, plain] = await Promise.all([gl.loadAsync(base + k + '.glb?v=44'), tex(k + '-front.webp'), tex(k + '-back.webp'), tex(k + '-mask.webp', false), k === 'male' ? tex(k + '-plain.webp') : null]);
+    const [g, front, back, mask, plain] = await Promise.all([gl.loadAsync(base + k + '.glb?v=45'), tex(k + '-front.webp'), tex(k + '-back.webp'), tex(k + '-mask.webp', false), k === 'male' ? tex(k + '-plain.webp') : null]);
     return { scene: g.scene, front, back, mask, plain: plain || front, meta: META[k] };
   };
-  loading = Promise.all([one('male'), one('female')]).then(([male, female]) => { FIG = { male, female }; return FIG });
+  // street props modelled in CAD (build123d, tools/props): nodes named <prop>_<part>
+  const props = gl.loadAsync(base + 'props.glb?v=45').then(g => {
+    const out = {}; g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => { if (!o.isMesh) return; const [k, part] = (o.name || o.parent.name).split('_'); const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); geo.deleteAttribute('uv'); (out[k] = out[k] || {})[part] = geo });
+    PROPS = out;
+  }).catch(e => console.warn('[props]', e));
+  loading = Promise.all([one('male'), one('female'), props]).then(([male, female]) => { FIG = { male, female }; return FIG });
   return loading;
 }
 

@@ -1,8 +1,9 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=44';
-import { toon } from './toon.js?v=44';
+import * as T from './tex.js?v=45';
+import { toon } from './toon.js?v=45';
+import { propParts } from './figure.js?v=45';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];
@@ -208,9 +209,13 @@ export function createWorld(scene, Q) {
     }
   }
   function lamp(b, x, z, side) {
-    b.add(M.pole, place(new THREE.CylinderGeometry(0.07, 0.1, 7, 6), x, 3.5, z));
-    b.add(M.pole, place(new THREE.BoxGeometry(1.6, 0.08, 0.08), x - side * 0.8, 6.9, z));
-    b.add(M.lampHead, place(new THREE.BoxGeometry(0.55, 0.12, 0.25), x - side * 1.5, 6.82, z));
+    const cad = Q > 0 && propParts('lamp');
+    if (cad) prop(b, [[M.pole, cad.pole], [M.pole, cad.head], [M.lampHead, cad.light]], x, z, side > 0 ? Math.PI : 0);
+    else {
+      b.add(M.pole, place(new THREE.CylinderGeometry(0.07, 0.1, 7, 6), x, 3.5, z));
+      b.add(M.pole, place(new THREE.BoxGeometry(1.6, 0.08, 0.08), x - side * 0.8, 6.9, z));
+      b.add(M.lampHead, place(new THREE.BoxGeometry(0.55, 0.12, 0.25), x - side * 1.5, 6.82, z));
+    }
     // light from the lamp: a warm pool on the ground and a glow round the head (only seen after dark)
     b.add(M.pool, place(new THREE.PlaneGeometry(7.5, 7.5), x - side * 1.5, 0.04, z, 0, 1, 1, 1, -Math.PI / 2));
     b.add(M.halo, place(new THREE.PlaneGeometry(2.2, 2.2), x - side * 1.5, 6.6, z + 0.2));
@@ -223,8 +228,11 @@ export function createWorld(scene, Q) {
   }
   const SC = ['#d63031', '#0984e3', '#f5f6fa', '#2d3436', '#00b894', '#fdcb6e'].map(c => lam({ color: c }));
   const P = (g, x, y, z, rx = 0, ry = 0, rz = 0) => place(g, x, y, z, ry, 1, 1, 1, rx, rz);
+  const SCM = { seat: lam({ color: '#2a2a2c' }), metal: lam({ color: '#a3a8ae' }), tail: lam({ color: '#c0392b' }) };
   function scooter(b, x, z, ry) {
     const c = SC[Math.floor(T.rnd() * SC.length)];
+    const cad = Q > 0 && propParts('scooter');
+    if (cad) return prop(b, [[c, cad.paint], [SCM.seat, cad.seat], [M.tyre, cad.tyre], [SCM.metal, cad.metal], [M.tyre, cad.dark], [M.lampHead, cad.light], [SCM.tail, cad.tail]], x, z, ry, 0.18);
     prop(b, [
       [M.tyre, P(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 14), 0, 0.22, -0.55, 0, 0, Math.PI / 2)],
       [M.tyre, P(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 14), 0, 0.22, 0.55, 0, 0, Math.PI / 2)],
