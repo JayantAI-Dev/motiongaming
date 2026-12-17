@@ -14,15 +14,15 @@ export function startPad(code) {
   $('pad').classList.add('on');
   let tilt = localStorage.getItem('gc-pad-tilt') !== '0';
   let net = null, view = 'join', ballId = 0, ball = null, buzzed = {}, owd = 0.05, rtts = [];
-  let aim = 0, aim3 = 0, sensor = null, bowlAim = { x: 0.15, z: -5.5, type: 'fast' };
+  let aim = 0, lofted = false, sensor = null, bowlAim = { x: 0.15, z: -5.5, type: 'fast' };
   const views = { join: 'pvJoin', wait: 'pvWait', bat: 'pvBat', bowl: 'pvBowl' };
   function setView(v) { view = v; for (const k in views) $(views[k]).classList.toggle('on', k === v); tiltUI(); if (v === 'bowl') drawPitch() }
   function tiltUI() {
     $('pdTilt').textContent = 'Tilt aim: ' + (tilt ? 'ON' : 'OFF');
     $('pdTilt').style.display = view === 'bat' || view === 'bowl' ? '' : 'none';
     $('pdDial').style.display = tilt ? '' : 'none';
-    $('pdAim3').style.display = $('pdBig2').style.display = tilt ? 'none' : 'flex';
-    $('pdSwingTxt').textContent = tilt ? 'Hold the phone like the bat handle. Swing when the ball reaches you. Lean left or right as you swing to aim.' : 'Pick a side, then tap Swing or Big hit when the ball reaches you.';
+    $('pdAim3').style.display = tilt ? 'none' : 'flex';
+    $('pdSwingTxt').textContent = tilt ? 'Hold the phone like the bat handle. Swing when the ball reaches you. Lean left or right as you swing to aim.' : 'Pick Ground shot or Lofted. Swipe on this pad toward where you want to hit, as the ball reaches you.';
     $('pdBowl').textContent = tilt ? 'Swing your arm over to bowl' : 'Hold, then let go to bowl';
   }
   $('pdTilt').onclick = () => { tilt = !tilt; localStorage.setItem('gc-pad-tilt', tilt ? '1' : '0'); tiltUI(); if (sensor) sensor.calibrate(); net && net.emit('tilt', { on: tilt }) };
@@ -72,10 +72,19 @@ export function startPad(code) {
     else if (view === 'bowl' && tilt) bowl(0.35 + 0.65 * power);
     else if (view === 'wait') { }
   }
-  $('pdAim3').querySelectorAll('button').forEach(b => b.onclick = () => { aim3 = +b.dataset.a; $('pdAim3').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)) });
-  $('pdTap').onpointerdown = e => { e.preventDefault(); swing(0.55, performance.now(), aim3, 0.2) };
-  $('pdTapBig').onpointerdown = e => { e.preventDefault(); swing(1, performance.now(), aim3, 1) };
-  $('pdSwing').onpointerdown = e => { if (!tilt) { e.preventDefault(); swing(0.6, performance.now(), aim3, 0.3) } };
+  $('pdAim3').querySelectorAll('button').forEach(b => b.onclick = () => { lofted = b.dataset.s === 'l'; $('pdAim3').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)) });
+  // tilt off: swipe on the pad toward where you want to hit
+  let sw = null;
+  const sws = $('pdSwing');
+  sws.onpointerdown = e => { if (tilt) return; e.preventDefault(); sws.setPointerCapture(e.pointerId); sw = { x0: e.clientX, y0: e.clientY, t0: performance.now(), done: false } };
+  const swMove = (e, fin) => {
+    if (!sw || sw.done) return; const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0, len = Math.hypot(dx, dy);
+    if (len < (fin ? 18 : 46)) return; sw.done = true;
+    const a = clamp(Math.atan2(dx, -dy) / (Math.PI / 2.4), -1.5, 1.5), sp = len / Math.max(16, performance.now() - sw.t0), pw = clamp(0.45 + sp * 0.35, 0.45, 1);
+    swing(lofted ? Math.max(pw, 0.8) : pw, performance.now(), a, lofted ? 1 : 0.15);
+  };
+  sws.onpointermove = e => swMove(e, false);
+  sws.onpointerup = e => { swMove(e, true); sw = null };
 
   // ---------- bowling ----------
   $('pdTypes').innerHTML = TYPES.map(([k, n]) => `<button class="chip" data-t="${k}">${n}</button>`).join('');
@@ -98,10 +107,16 @@ export function startPad(code) {
   }
   let lastSend = 0;
   function sendAim(force) { const n = performance.now(); if (net && (force || n - lastSend > 60)) { lastSend = n; net.emit('aim', bowlAim) } }
-  const drag = e => { const r = pc.getBoundingClientRect(); const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; bowlAim.x = clamp((0.5 - u) * 2 * XR, -1.1, 1.1); bowlAim.z = clamp(Z0 - v * (Z0 - Z1), -10, -0.6); drawPitch(); sendAim() };
-  $('pdPitch').onpointerdown = e => { e.preventDefault(); $('pdPitch').setPointerCapture(e.pointerId); drag(e) };
-  $('pdPitch').onpointermove = e => { if (e.buttons) drag(e) };
-  $('pdPitch').onpointerup = () => sendAim(true);
+  // the ring moves with your finger (relative drag): a tap does not make it jump
+  let pd = null;
+  $('pdPitch').onpointerdown = e => { e.preventDefault(); $('pdPitch').setPointerCapture(e.pointerId); pd = { x: e.clientX, y: e.clientY, ax: bowlAim.x, az: bowlAim.z } };
+  $('pdPitch').onpointermove = e => {
+    if (!pd) return; const r = pc.getBoundingClientRect();
+    bowlAim.x = clamp(pd.ax - (e.clientX - pd.x) / r.width * 2 * XR, -1.1, 1.1);
+    bowlAim.z = clamp(pd.az - (e.clientY - pd.y) / r.height * (Z0 - Z1), -10, -0.6);
+    drawPitch(); sendAim();
+  };
+  $('pdPitch').onpointerup = () => { pd = null; sendAim(true) };
   addEventListener('resize', drawPitch);
   function bowl(power) { if (!net) return; net.emit('bowl', Object.assign({ power }, bowlAim)); $('pdBLast').textContent = 'Bowled!'; buzz(30) }
   let holdT = 0;

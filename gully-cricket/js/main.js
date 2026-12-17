@@ -3,7 +3,7 @@
 // #join or #join-CODE turns this page into the phone pad (bat or ball) for a big screen.
 import * as THREE from 'three';
 import { loadKids, Kid, CAST } from './kids.js?v=1';
-import { Match, TYPES, TYPE_KEYS } from './match.js?v=1';
+import { Match, TYPES, TYPE_KEYS } from './match.js?v=3';
 import { TEAMS, PLACES, LEVELS, loadStars, saveStars, unlocked, missionDone, missionProgress } from './levels.js?v=1';
 import { askMotion, createSensor, buzz, hitBuzz } from './motion.js?v=1';
 import { createAudio } from './audio.js?v=1';
@@ -18,7 +18,7 @@ const audio = createAudio();
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch (e) { } };
 
 // ---------------- phone pad (#join) ----------------
-if (location.hash.startsWith('#join')) { import('./pad.js?v=1').then(m => m.startPad(location.hash.slice(6).toUpperCase())); }
+if (location.hash.startsWith('#join')) { import('./pad.js?v=2').then(m => m.startPad(location.hash.slice(6).toUpperCase())); }
 else startGame();
 
 function startGame() {
@@ -225,7 +225,7 @@ function startGame() {
   }
   function onLocalSwing(power, tp) {
     if (!M || mode !== 'hud') return;
-    if (M.batting) swingNow({ power, aim: tilt ? batAim : tAim, loft: power, dt: dtAt(tp) });
+    if (M.batting) swingNow({ power, aim: batAim, loft: power, dt: dtAt(tp) });
     else if (M.state === 'aim') M.bowl(0.35 + 0.65 * power);
   }
   function onCamSwing(o) {
@@ -255,7 +255,7 @@ function startGame() {
     else if (t === 'release') {
       ballId++;
       const pr = M.delivery.pr, hittable = !!(pr.at && !M.delivery.wide && pr.at.p.x > -0.75 && pr.at.p.x < 1.05);
-      if (d.bat) { padSend('ball', { id: ballId, eta: d.eta, hit: hittable, win: M.win }); $('hHint').textContent = `${TYPES[d.type].name} · ${d.kmh} km/h` ; $('hMk').style.opacity = 0 }
+      if (d.bat) { padSend('ball', { id: ballId, eta: d.eta, hit: hittable, win: M.win }); $('hHint').textContent = `${TYPES[d.type].name} · ${d.kmh} km/h` ; $('hMk').style.opacity = 0; $('hBall').style.opacity = 0 }
       audio.whistle();
     }
     else if (t === 'pitch') audio.bounce();
@@ -299,8 +299,8 @@ function startGame() {
     $('hTypes').style.display = bat ? 'none' : '';
     $('hTypes').innerHTML = TYPE_KEYS.map((k, i) => `<button class="chip" data-t="${k}">${i + 1} ${TYPES[k].name}</button>`).join('');
     $('hTypes').querySelectorAll('button').forEach(b => b.onclick = () => { M.setType(b.dataset.t); audio.click() });
-    $('hHint').textContent = bat ? 'Swing when the ball reaches you' : '';
-    $('hBands').innerHTML = bat ? '' : [['YORKER', -1.65, '#16b3a1'], ['FULL', -3.5, '#7ff0e0'], ['GOOD', -5.9, '#ffd23f'], ['SHORT', -8.6, '#ff5d7a']].map(([t, z, c]) => `<div data-z="${z}" style="color:${c}">◀ ${t}</div>`).join('');
+    $('hHint').textContent = bat ? (touchButtons() ? 'Swipe as the ball hits the green' : 'Swing as the ball hits the green') : '';
+    $('hBands').innerHTML = bat ? '' : [['YORKER', -1.65, '#16b3a1'], ['FULL', -3.5, '#7ff0e0'], ['GOOD', -5.9, '#ffd23f'], ['SHORT', -8.6, '#ff5d7a']].map(([t, z, c]) => `<div data-z="${z}" style="color:${c}">‹ ${t}</div>`).join('');
     touchSet();
   }
   function markTypes() { $('hTypes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === M.aim.type)) }
@@ -309,9 +309,9 @@ function startGame() {
     const bat = M.batting; let h = '';
     if (CTL === 'phone') {
       if (remote()) h = bat ? `<b>📱 Your phone = bat ${padTilt ? '· Tilt aim ON' : '· Tilt OFF'}</b>${padTilt ? 'Swing the phone when the ball arrives. Lean it left or right as you swing to aim.' : 'Pick Leg / Straight / Off on the phone, then swing or tap.'}` : `<b>📱 Your phone = ball</b>Drag the ring on your phone, pick a ball, then swing your arm over (or hold and let go).`;
-      else h = bat ? `<b>📱 This phone = bat</b>${tilt ? 'Hold it like the handle and swing. Lean to aim.' : 'Use the buttons below.'}` : `<b>📱 Bowling</b>Tap the pitch to place the ring, pick a ball, swing the phone over (or use the button).`;
+      else h = bat ? `<b>📱 This phone = bat</b>${tilt ? 'Hold it like the handle and swing. Lean to aim.' : 'Swipe toward where you want to hit.'}` : `<b>📱 Bowling</b>Drag to move the ring, pick a ball, swing the phone over (or use the button).`;
     } else if (CTL === 'cam') h = bat ? '<b>🙌 Camera</b>Swing both hands across like a bat. Finish high for a big hit.' : '<b>🙌 Camera</b>Raise a hand and move it to place the ring. Swing your arm over to bowl.';
-    else h = touch ? (bat ? '<b>🎮 Buttons</b>Pick a side, then Ground shot or Big hit when the ball arrives.' : '<b>🎮 Buttons</b>Tap the pitch to place the ring, pick a ball, hold Bowl and let go.') : (bat ? '<b>⌨️ Keys</b>Space = swing · Shift+Space = big hit · ← → aim' : '<b>⌨️ Keys</b>Arrows / click = ring · 1-5 = ball · hold Space, let go = bowl');
+    else h = touch ? (bat ? '<b>🎮 Touch</b>Pick Ground shot or Lofted. Swipe toward where you want to hit as the ball arrives.' : '<b>🎮 Touch</b>Drag to move the ring, pick a ball, hold the button and let go.') : (bat ? '<b>⌨️ Keys</b>Space = swing · Shift+Space = big hit · ← → aim · or swipe with the mouse' : '<b>⌨️ Keys</b>Arrows or drag = ring · 1-5 = ball · hold Space, let go = bowl');
     $('hCtl').innerHTML = h;
     $('bTilt').textContent = 'Tilt aim: ' + (tilt ? 'ON' : 'OFF');
   }
@@ -328,8 +328,9 @@ function startGame() {
     $('hNeed').style.color = bat ? 'var(--sun)' : 'var(--mint)';
     if (LI >= -1) $('hProg').style.width = Math.round(missionProgress(L, st) * 100) + '%';
   }
+  const METER = 0.5; // the bar shows half a second either side of perfect
   function showTiming(dt) {
-    const x = clamp(50 + dt / (2 * M.win) * 50, 2, 98);
+    const x = clamp(50 + dt / METER * 50, 2, 98);
     $('hMk').style.left = x + '%'; $('hMk').style.opacity = 1;
   }
   let callT = 0;
@@ -344,6 +345,10 @@ function startGame() {
   const _v = new THREE.Vector3();
   function hudFollow() {
     if (!M || mode !== 'hud') return;
+    // timing meter: a ball runs along the bar as the real ball comes in; swing when it is in the green
+    const hb = $('hBall'), pr = M.delivery && M.delivery.pr;
+    if (M.batting && M.state === 'flight' && pr && pr.at) { const x = 50 + (M.flightT - pr.at.t) / METER * 50; hb.style.opacity = x < 0 ? 0.35 : 1; hb.style.left = clamp(x, 0, 100) + '%' }
+    else hb.style.opacity = 0;
     const proj = (p) => { _v.copy(p).project(M.cam); return { x: (_v.x + 1) / 2 * W, y: (1 - _v.y) / 2 * H, ok: _v.z < 1 } };
     const tag = $('hTag');
     const who = M.batting ? M.bowler : M.striker;
@@ -357,27 +362,60 @@ function startGame() {
   }
 
   // ---------------- touch + keys ----------------
-  let tAim = 0;
-  $('tAim').querySelectorAll('button').forEach(b => b.onpointerdown = e => { e.preventDefault(); tAim = +b.dataset.a; $('tAim').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)) });
-  $('tGround').onpointerdown = e => { e.preventDefault(); if (M.batting) swingNow({ power: 0.55, aim: tAim, loft: 0.2, dt: dtAt(performance.now()) }) };
+  // batting: pick Ground shot / Lofted, then swipe toward where you want to hit; the swing happens as you swipe.
+  // bowling: drag anywhere to move the ring (it moves with your finger, a tap does nothing); hold the button and let go.
+  let lofted = false;
+  $('tShot').querySelectorAll('button').forEach(b => b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); lofted = b.dataset.s === 'l'; $('tShot').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); audio.click() });
   let holdT = 0;
-  $('tBig').onpointerdown = e => { e.preventDefault(); if (M.batting) swingNow({ power: 1, aim: tAim, loft: 1, dt: dtAt(performance.now()) }); else holdT = performance.now() };
-  $('tBig').onpointerup = e => { if (!M.batting && holdT) { M.bowl(clamp((performance.now() - holdT) / 700, 0.2, 1)); holdT = 0 } };
+  $('tBowl').onpointerdown = e => { e.preventDefault(); if (M && !M.batting && M.state === 'aim') { holdT = performance.now(); $('tBowl').classList.add('hold') } };
+  const bowlUp = () => { $('tBowl').classList.remove('hold'); if (holdT && M && !M.batting) { M.bowl(clamp((performance.now() - holdT) / 700, 0.2, 1)); holdT = 0 } };
+  $('tBowl').onpointerup = bowlUp; $('tBowl').onpointercancel = bowlUp;
   function touchSet() {
-    const bat = M && M.batting;
-    $('tAim').style.visibility = bat ? 'visible' : 'hidden'; $('tGround').style.display = bat ? '' : 'none';
-    $('tBig').innerHTML = bat ? 'Big<br>hit' : 'Hold,<br>let go';
-    $('touch').style.display = mode === 'hud' && touchButtons() ? 'block' : 'none';
-    document.body.classList.toggle('tb', mode === 'hud' && !!touchButtons());
+    const bat = M && M.batting, on = mode === 'hud' && !!touchButtons();
+    $('tShot').style.display = bat ? '' : 'none'; $('tBowl').style.display = bat ? 'none' : '';
+    $('touch').style.display = on ? 'block' : 'none';
+    document.body.classList.toggle('tb', on); document.body.classList.toggle('bowl', on && !bat);
   }
   $('bTilt').onclick = () => { tilt = !tilt; store('gc-tilt', tilt ? '1' : '0'); hudCtl(); touchSet(); if (sensor) sensor.calibrate() };
-  // tap/click on the pitch places the bowling ring
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const groundAt = (x, y) => { ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, -(y / H) * 2 + 1), M.cam); const p = new THREE.Vector3(); return ray.ray.intersectPlane(plane, p) ? p : null };
+  let drag = null;
+  const arrow = $('swArrow');
+  function showArrow(d) {
+    if (!d) { arrow.style.display = 'none'; return }
+    const dx = d.x - d.x0, dy = d.y - d.y0, len = Math.hypot(dx, dy);
+    arrow.style.display = len > 8 ? 'block' : 'none'; arrow.style.left = d.x0 + 'px'; arrow.style.top = d.y0 + 'px';
+    arrow.style.width = len + 'px'; arrow.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+  }
+  function swipeSwing(d, final) {
+    if (d.done) return;
+    const dx = d.x - d.x0, dy = d.y - d.y0, len = Math.hypot(dx, dy);
+    if (len < (final ? 18 : 46)) return;
+    d.done = true;
+    // straight up the screen = straight back past the bowler; sideways = across the line
+    const ang = Math.atan2(dx, -dy);
+    const aim = clamp(ang / (Math.PI / 2.4), -1.5, 1.5);
+    const sp = len / Math.max(16, performance.now() - d.t0); // px per ms
+    const power = clamp(0.45 + sp * 0.35, 0.45, 1);
+    swingNow({ power: lofted ? Math.max(power, 0.8) : power, aim, loft: lofted ? 1 : 0.15, dt: dtAt(performance.now()) });
+  }
   canvas.addEventListener('pointerdown', e => {
-    if (!M || mode !== 'hud' || M.batting || M.state !== 'aim') return;
-    ray.setFromCamera(new THREE.Vector2(e.clientX / W * 2 - 1, -(e.clientY / H) * 2 + 1), M.cam);
-    const p = new THREE.Vector3(); if (ray.ray.intersectPlane(plane, p)) { M.setAim(p.x, p.z); audio.click() }
+    if (!M || mode !== 'hud' || paused) return;
+    if (M.batting) { if (touchButtons() || CTL === 'keys') { drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), bat: true }; try { canvas.setPointerCapture(e.pointerId) } catch (er) { } } return }
+    if (M.state !== 'aim') return;
+    const p = groundAt(e.clientX, e.clientY);
+    drag = { p0: p, a0: { x: M.aim.x, z: M.aim.z }, x0: e.clientX, y0: e.clientY }; try { canvas.setPointerCapture(e.pointerId) } catch (er) { }
   });
+  canvas.addEventListener('pointermove', e => {
+    if (!drag || !M) return;
+    if (drag.bat) { drag.x = e.clientX; drag.y = e.clientY; showArrow(drag); swipeSwing(drag, false); return }
+    if (M.batting || M.state !== 'aim') return;
+    const p = groundAt(e.clientX, e.clientY);
+    if (p && drag.p0) M.setAim(drag.a0.x + (p.x - drag.p0.x) * 0.45, drag.a0.z + (p.z - drag.p0.z) * 0.8);
+    else M.setAim(drag.a0.x - (e.clientX - drag.x0) / 120, drag.a0.z - (e.clientY - drag.y0) / 30);
+  });
+  const endDrag = e => { if (!drag) return; if (drag.bat) { drag.x = e.clientX; drag.y = e.clientY; swipeSwing(drag, true); setTimeout(() => showArrow(null), 250) } drag = null };
+  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
   const keys = {};
   let spaceT = 0;
   addEventListener('keydown', e => {
