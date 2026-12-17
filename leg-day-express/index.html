@@ -18,7 +18,7 @@
 if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
 <script>
 // keep up to date: if a newer release is out (say a tab left open overnight), load it
-window.LDE_V = 45;
+window.LDE_V = 46;
 (function () {
   const check = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
     const busy = window.__b11 && ['run', 'count', 'pause', 'chat'].includes(window.__b11.state());
@@ -128,8 +128,19 @@ body.touch .onlyDesk{display:none}
 .tog:checked::after{left:21px}
 
 /* loading */
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:60;color:var(--dim);font-size:16px;letter-spacing:.06em;transition:opacity .6s}
-#loading span{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));padding:8px 16px;border-radius:999px;background:rgba(10,16,22,.7);color:#e9efe9}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(120% 80% at 50% 38%,#1b2430 0%,var(--bg) 70%);z-index:60;color:var(--dim);font-size:15px;letter-spacing:.06em;transition:opacity .6s}
+#loading .plate{animation:ldIn .7s cubic-bezier(.2,1.4,.4,1) both,ldBob .42s ease-in-out .7s infinite alternate}
+#loading .plate b{display:inline-block;animation:ldNum 1.6s ease-in-out .7s infinite}
+.ldRoad{position:relative;width:min(320px,70vw);height:44px;overflow:hidden;border-radius:10px;background:linear-gradient(#262b33,#1a1e24);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.ldRoad i{position:absolute;left:-60px;right:-60px;top:20px;height:4px;background:repeating-linear-gradient(90deg,#e9efe9 0 26px,transparent 26px 52px);opacity:.75;animation:ldDash .5s linear infinite}
+.ldRoad u{position:absolute;left:0;bottom:0;height:3px;width:0;background:#7cf0a8;transition:width .4s;text-decoration:none}
+.ldTxt{color:#c9d2cc;animation:ldFade 1.4s ease-in-out infinite alternate}
+@keyframes ldIn{from{transform:translateY(16px) scale(.85);opacity:0}to{transform:none;opacity:1}}
+@keyframes ldBob{to{transform:translateY(-3px)}}
+@keyframes ldNum{0%,70%,100%{transform:none}80%{transform:scale(1.12)}}
+@keyframes ldDash{to{transform:translateX(-52px)}}
+@keyframes ldFade{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#loading .plate,#loading .plate b,.ldRoad i,.ldTxt{animation:none}}
 #loading.done{opacity:0;pointer-events:none}
 
 /* hud */
@@ -383,7 +394,7 @@ body.padCamOn #padGrid{flex:0.6}
 </head>
 <body>
 <div id="view"></div><div id="vig"></div>
-<div id="loading"><div class="title"><div class="plate"><b>11</b><span>LEG DAY EXPRESS</span></div></div><span>Warming up…</span></div>
+<div id="loading"><div class="title"><div class="plate"><b>11</b><span>LEG DAY EXPRESS</span></div></div><div class="ldRoad"><i></i><u id="ldBar"></u></div><div class="ldTxt">Warming up…</div></div>
 
 <section id="menu" class="hide">
   <div class="box">
@@ -638,6 +649,6 @@ body.padCamOn #padGrid{flex:0.6}
   <div id="padHelp" style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.45">Hold the phone at your chest and jog on the spot. Lean to switch lanes, hop to jump. The buttons work too.</div>
 </section>
 
-<script type="module" src="js/main.js?v=45"></script>
+<script type="module" src="js/main.js?v=46"></script>
 </body>
 </html>

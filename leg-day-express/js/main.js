@@ -1,24 +1,24 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=45';
+import * as WX from './weather.js?v=46';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TOON, StylizeShader, paperOverlay } from './toon.js?v=45';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=45';
-import { createRunner, OUTFITS } from './runner.js?v=45';
-import { loadFigures } from './figure.js?v=45';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=45';
-import { createMotion, motionPossible } from './motion.js?v=45';
-import { createCamera, loadTracker } from './camera.js?v=45';
-import { shareCard } from './share.js?v=45';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=45';
-import { createAudio } from './audio.js?v=45';
-import { createDuo } from './duo.js?v=45';
-import * as net from './net.js?v=45';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=45';
+import { TOON, StylizeShader, paperOverlay } from './toon.js?v=46';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=46';
+import { createRunner, OUTFITS } from './runner.js?v=46';
+import { loadFigures } from './figure.js?v=46';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=46';
+import { createMotion, motionPossible } from './motion.js?v=46';
+import { createCamera, loadTracker } from './camera.js?v=46';
+import { shareCard } from './share.js?v=46';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=46';
+import { createAudio } from './audio.js?v=46';
+import { createDuo } from './duo.js?v=46';
+import * as net from './net.js?v=46';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=46';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -150,7 +150,7 @@ const padMatch = location.hash.match(/^#join-([a-z]{4})/i);
 if (padMatch) runPad(padMatch[1].toUpperCase());
 // the painted runner bodies load first (about 2 MB, cached after the first visit); if they're slow, play with the built-in ones
 else if (qs.has('old')) startGame();
-else Promise.race([loadFigures(), new Promise(r => setTimeout(r, 12000))]).catch(e => console.warn('[figures]', e)).finally(startGame);
+else { const lb = document.getElementById('ldBar'); if (lb) lb.style.width = '30%'; Promise.race([loadFigures(), new Promise(r => setTimeout(r, 12000))]).catch(e => console.warn('[figures]', e)).finally(() => { if (lb) lb.style.width = '80%'; startGame() }) }
 
 
 function startGame() {
@@ -1105,7 +1105,8 @@ function startGame() {
   world.prebuild(0);
   frame();
   // let the key art be seen for a moment, even on a fast load
-  setTimeout(() => $('loading').classList.add('done'), Math.max(300, 1600 - performance.now()));
+  const lb = $('ldBar'); if (lb) lb.style.width = '100%';
+  setTimeout(() => $('loading').classList.add('done'), Math.max(400, 1600 - performance.now()));
   if (location.hash === '#screen') openScreen(); else showMenu();
   if (isTouch && motionPossible()) $('sense').classList.remove('hide');
   window.__b11 = { peds, applySky, WX, R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
