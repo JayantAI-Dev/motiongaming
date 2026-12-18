@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makeRenderer, makeSky, SKIES, qs, isTouch, Q, clamp } from './scene.js?v=1';
 import { buildCity } from './city.js?v=1';
-import { createGame } from './game.js?v=1';
+import { createGame } from './game.js?v=2';
 import { LEVELS, PLACES, DESIGNS, REWARDS, MISSION_TEXT, GOAL_TEXT, loadStars, saveStars, totalStars, unlockedTo, rewardsOwned, designOpen } from './levels.js?v=1';
 import { audio } from './audio.js?v=1';
 import { makeKeys, makeMotion, makeTouch, buzz, buzzPattern } from './input.js?v=1';
@@ -347,11 +347,15 @@ function screenMain() {
     const playing = state.s === 'play' || state.s === 'battle';
     // name tags
     const want = new Set();
+    const pr = $('pech').classList.contains('on') ? $('pech').getBoundingClientRect() : null, mr = $('hMis').getBoundingClientRect();
+    const topBand = Math.max(mr.bottom, pr && pr.top < innerHeight / 2 ? pr.bottom : 0) + 24;
     if (playing) for (const k of game.kites) {
       if (k.state === 'cut' || !k.name) continue;
       const s = game.toScreen(k.mesh.position); if (s.behind || s.x < -40 || s.x > innerWidth + 40) continue;
       let el = tagEls.get(k); if (!el) { el = document.createElement('div'); el.className = 'tag' + (k === me ? ' me' : ''); $('tags').appendChild(el); tagEls.set(k, el) }
-      el.textContent = k === me ? 'You' : k.name; el.style.left = s.x + 'px'; el.style.top = (s.y - 14 * k.mesh.scale.x - 6) + 'px';
+      el.textContent = k === me ? 'You' : k.name; el.style.left = s.x + 'px';
+      // above the kite, or below it when that would sit on the bars at the top of the screen
+      let ty = s.y - 14 * k.mesh.scale.x - 6; if (ty < topBand) ty = s.y + 14 * k.mesh.scale.x + 26; el.style.top = ty + 'px';
       if (k.human && game.mode === 'battle') el.style.borderColor = k.col, el.style.background = k.col + '66';
       want.add(k);
     }
