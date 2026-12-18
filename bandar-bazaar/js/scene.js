@@ -31,18 +31,18 @@ export function softDot() {
 // The times of day. sun: direction toward the sun (the player looks toward -z, so the sun sits in
 // front and the paper kites glow with it behind them).
 export const SKIES = {
-  // Johari Bazaar, a pink-city morning
-  morning: { top: '#4f86cf', mid: '#a8c6ea', hor: '#ffd9b8', sun: '#ffe2b8', sunDir: [0.55, 0.32, -1], sunSize: 1500, sunLight: '#ffe0bc', sunI: 2.6, hemiSky: '#cfe0ff', hemiGround: '#b0806a', hemiI: 0.6, fog: '#f3cdb6', fogD: 0.006, cloud: '#fff4ea', cloudShade: '#b9a6bd', clouds: 0.45, exposure: 0.88, stars: 0, bloom: 0.32, thr: 0.86, warm: 0.25 },
-  // Galta Ji, the monkey temple at noon
-  noon: { top: '#2c74cf', mid: '#6aa7e6', hor: '#e2efe9', sun: '#fff6e0', sunDir: [-0.3, 0.9, -0.4], sunSize: 1600, sunLight: '#fff3df', sunI: 3.0, hemiSky: '#d3e8ff', hemiGround: '#c09a70', hemiI: 0.65, fog: '#d8e6e6', fogD: 0.006, cloud: '#ffffff', cloudShade: '#a8bccf', clouds: 0.55, exposure: 0.88, stars: 0, bloom: 0.28, thr: 0.88, warm: 0.05 },
-  // Nahargarh Fort at sunset
-  sunset: { top: '#3a3d82', mid: '#c45f86', hor: '#ff9d50', sun: '#ffb469', sunDir: [-0.5, 0.06, -1], sunSize: 2600, sunLight: '#ffa862', sunI: 2.7, hemiSky: '#a99ad8', hemiGround: '#7a4a3c', hemiI: 0.6, fog: '#e08a6a', fogD: 0.0035, cloud: '#ffc08a', cloudShade: '#7c4d79', clouds: 0.55, exposure: 0.85, stars: 0.12, bloom: 0.32, thr: 0.88, warm: 0.4 },
-  // the Teej mela at night
-  night: { top: '#060a22', mid: '#151c48', hor: '#3a2a5e', sun: '#e6ecff', sunDir: [0.45, 0.45, -1], sunSize: 2600, sunLight: '#a7b6ff', sunI: 0.8, hemiSky: '#4a4f9a', hemiGround: '#4a2a22', hemiI: 0.45, fog: '#24204a', fogD: 0.008, cloud: '#56608e', cloudShade: '#141a38', clouds: 0.3, exposure: 0.9, stars: 1, moon: true, bloom: 0.55, thr: 0.78, warm: 0.15 },
+  // Johari Bazaar night market: deep indigo, a big moon
+  morning: { top: '#040820', mid: '#0e1a46', hor: '#3a2a62', sun: '#e8eeff', sunDir: [0.5, 0.42, -1], sunSize: 2400, sunLight: '#9fb0ff', sunI: 0.9, hemiSky: '#3a4a9a', hemiGround: '#3a2030', hemiI: 0.5, fog: '#1a1838', fogD: 0.022, cloud: '#3a4278', cloudShade: '#0c1028', clouds: 0.3, exposure: 0.95, stars: 1, moon: true, bloom: 0.75, thr: 0.62, warm: 0.1 },
+  // Galta Ji: blue night, diyas on the steps
+  noon: { top: '#020a1e', mid: '#0a2240', hor: '#1e3a5a', sun: '#e8f2ff', sunDir: [-0.4, 0.5, -1], sunSize: 2600, sunLight: '#8fb8ff', sunI: 0.8, hemiSky: '#2a5a8a', hemiGround: '#2a2018', hemiI: 0.5, fog: '#0e2034', fogD: 0.02, cloud: '#2a4a6a', cloudShade: '#081420', clouds: 0.25, exposure: 0.95, stars: 1, moon: true, bloom: 0.75, thr: 0.62, warm: 0.05 },
+  // Nahargarh: last violet light, the city sparkling below
+  sunset: { top: '#070420', mid: '#1c0e40', hor: '#4a1a50', sun: '#ffe6d0', sunDir: [-0.3, 0.38, -1], sunSize: 2400, moon: true, sunLight: '#c08aff', sunI: 0.8, hemiSky: '#5a3a9a', hemiGround: '#3a1a24', hemiI: 0.4, fog: '#1e0e34', fogD: 0.006, cloud: '#5a2a6a', cloudShade: '#1a0a2a', clouds: 0.4, exposure: 0.95, stars: 0.8, bloom: 0.75, thr: 0.62, warm: 0.15 },
+  // the Teej mela
+  night: { top: '#060a22', mid: '#151c48', hor: '#3a2a5e', sun: '#e6ecff', sunDir: [0.45, 0.45, -1], sunSize: 2600, sunLight: '#a7b6ff', sunI: 0.8, hemiSky: '#4a4f9a', hemiGround: '#4a2a22', hemiI: 0.45, fog: '#1c1a40', fogD: 0.016, cloud: '#56608e', cloudShade: '#141a38', clouds: 0.3, exposure: 0.95, stars: 1, moon: true, bloom: 0.75, thr: 0.62, warm: 0.1 },
 };
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.3 }, uSat: { value: 1.18 }, uCon: { value: 1.12 }, uWarm: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.55 }, uSat: { value: 1.3 }, uCon: { value: 1.12 }, uWarm: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uSat, uCon, uWarm; varying vec2 vUv;
 void main(){
@@ -117,7 +117,7 @@ void main(){
   float s = max(dot(d, normalize(uDir)), 0.0);
   // sun disc, glow and wide haze
   float disc = smoothstep(1.0 - 1.3/uSize, 1.0 - 0.9/uSize, s);
-  c += uSun * (disc * (uMoon > 0.5 ? 1.6 : 7.0) + pow(s, 14.0) * 0.32 + pow(s, 3.0) * 0.14 * (1.0 - uMoon * 0.7));
+  c += uSun * (disc * (uMoon > 0.5 ? 1.6 : 7.0) + (pow(s, 14.0) * 0.32 + pow(s, 3.0) * 0.14) * (1.0 - uMoon * 0.75));
   // moon craters
   if (uMoon > 0.5 && disc > 0.0) { c -= vec3(0.25, 0.22, 0.18) * fbm(d.xy * 400.0) * disc; }
   // stars

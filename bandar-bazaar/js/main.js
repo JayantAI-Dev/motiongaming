@@ -2,16 +2,16 @@
 // and the phone as a knife.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { makeRenderer, makeSky, SKIES, qs, isTouch, Q, clamp } from './scene.js?v=1';
-import { buildWorld } from './world.js?v=1';
-import { createGame } from './game.js?v=1';
-import { setFruitEnv, fruitIcon, TYPES } from './fruit.js?v=1';
-import { KNIVES } from './fx.js?v=1';
-import { LEVELS, PLACES, MISSION_TEXT, GOAL_TEXT, CLEAN_TEXT, loadStars, saveStars, totalStars, unlockedTo, pages } from './levels.js?v=1';
-import { audio } from './audio.js?v=1';
-import { makePointer, makeAirPointer, makeTiltKnife, buzz, buzzPattern } from './input.js?v=1';
-import { createCamera } from './camera.js?v=1';
-import { host, join, newCode } from './net.js?v=1';
+import { makeRenderer, makeSky, SKIES, qs, isTouch, Q, clamp } from './scene.js?v=2';
+import { buildWorld } from './world.js?v=2';
+import { createGame } from './game.js?v=2';
+import { setFruitEnv, fruitIcon, TYPES } from './fruit.js?v=2';
+import { KNIVES } from './fx.js?v=2';
+import { LEVELS, PLACES, MISSION_TEXT, GOAL_TEXT, CLEAN_TEXT, loadStars, saveStars, totalStars, unlockedTo, pages } from './levels.js?v=2';
+import { audio } from './audio.js?v=2';
+import { makePointer, makeAirPointer, makeTiltKnife, buzz, buzzPattern } from './input.js?v=2';
+import { createCamera } from './camera.js?v=2';
+import { host, join, newCode } from './net.js?v=2';
 
 const $ = id => document.getElementById(id);
 const show = id => $(id).classList.remove('hide'), hide = id => $(id).classList.add('hide');
@@ -193,7 +193,7 @@ function screenMain() {
     setPlace(P.sky); if (game.mode !== 'attract') game.begin('attract', null);
     $('inNum').textContent = `Day ${i + 1} of 12 · ${P.name}`;
     $('inName').textContent = L.name; $('inStory').textContent = L.story;
-    $('inMis').innerHTML = `<div><u>★</u>${GOAL_TEXT(L)} in ${fmt(L.time)}</div><div><u>★</u>${MISSION_TEXT(L.mission)}</div><div><u>★</u>${CLEAN_TEXT}</div>`;
+    $('inMis').innerHTML = `<div><u>★</u>${GOAL_TEXT(L)} (starts at ${fmt(L.time)}, each glass adds 4 s)</div><div><u>★</u>${MISSION_TEXT(L.mission)}</div><div><u>★</u>${CLEAN_TEXT}</div>`;
     $('inCam').innerHTML = ''; $('readyStat').textContent = readyText();
     $('inGo').textContent = 'Open the cart'; $('inGo').disabled = false;
     if (ctlMode === 'cam' && MODE !== 'screen') camReady($('inGo'));
@@ -202,7 +202,7 @@ function screenMain() {
   function readyThen(f) {
     if (ctlMode !== 'cam' || MODE === 'screen') return f();
     hideAll(); show('intro'); state.s = 'intro'; state.run = 'endless';
-    $('inNum').textContent = 'Mela Marathon'; $('inName').textContent = 'Endless juice'; $('inStory').textContent = 'No clock. The fruit comes faster and faster. Five marigolds. How much can you earn for Nani?';
+    $('inNum').textContent = 'Mela Marathon'; $('inName').textContent = 'Endless juice'; $('inStory').textContent = 'One minute on the clock. Every glass you serve adds 4 seconds, combos add more. Two hearts: don\'t cut the bugs or the rotten fruit. How much can you earn for Nani?';
     $('inMis').innerHTML = `<div><u>★</u>Beat your best: ₹${+localStorage.getItem('bb-best') || 0}</div>`; $('inGo').textContent = 'Start'; camReady($('inGo'));
   }
   $('inBack').onclick = () => state.run === 'endless' ? openMenu() : openMap();
@@ -244,7 +244,7 @@ function screenMain() {
     common('night');
     game.begin('endless', null); game.fit(innerWidth, innerHeight);
     $('hName').textContent = 'Mela Marathon'; $('hMisT').textContent = `Best ₹${+localStorage.getItem('bb-best') || 0}`; hide('bossBar');
-    audio.music(true, 'night'); hint('Serve as many glasses as you can', 3);
+    audio.music(true, 'night'); hint('Every glass adds 4 seconds. Don\'t cut the bugs!', 3);
     syncPads();
   }
   $('tiltB').onclick = () => { tiltOn = !tiltOn; if (tiltOn) { tiltK.start(); tiltK.recenter() } $('tiltB').textContent = tiltOn ? 'Tilt on' : 'Tilt off'; $('tiltB').classList.toggle('off', !tiltOn); $('cenB').classList.toggle('hide', !tiltOn); if (!tiltOn) game.bladeEnd('tilt') };
@@ -261,6 +261,7 @@ function screenMain() {
   function big(t, sad = false) { const b = $('big'); b.textContent = t; b.classList.toggle('sad', sad); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on') }
   function toast(t, warn = false, s = 2.4) { const e = $('toast'); e.textContent = t; e.classList.toggle('warn', warn); e.classList.add('on'); toastT = s }
   function hint(t, s = 2.5) { const e = $('hint'); e.textContent = t; e.classList.add('on'); hintT = s }
+  function flashBad() { const f = $('redFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on') }
   function pop(at, html, cls = 'sm') { if (!at) return; const d = document.createElement('div'); d.className = 'pop ' + cls; d.innerHTML = html; d.style.left = clamp(at.x, 60, innerWidth - 60) + 'px'; d.style.top = clamp(at.y, 80, innerHeight - 60) + 'px'; $('pops').appendChild(d); setTimeout(() => d.remove(), 1150) }
   const COMBO = { 3: 'Wah!', 4: 'Shabaash!', 5: 'Kamaal!', 6: 'Dhamaal!' };
   function knifeBuzz(id, k) {
@@ -271,12 +272,14 @@ function screenMain() {
     if (game.mode === 'attract') { if (type === 'slice' && state.s === 'menu') audio.slice(0); return }
     if (type === 'slice') { audio.slice(Math.min(4, (d.n || 0))); knifeBuzz(d.id, 'slice'); if (d.key === 'golden') pop(d.at, 'Sona Aam! +50', 'combo'); else if (d.useful) pop(d.at, '+' + d.pts) }
     else if (type === 'crack') { audio.crack(); knifeBuzz(d.id, 'crack'); pop(d.at, 'Crack! Again!') }
-    else if (type === 'combo') { audio.combo(d.n); knifeBuzz(d.id, 'combo'); pop(d.at, `${COMBO[Math.min(6, d.n)]}<em>${d.n} fruit combo +${d.bonus}</em>`, 'combo') }
+    else if (type === 'combo') { audio.combo(d.n); knifeBuzz(d.id, 'combo'); pop(d.at, `${COMBO[Math.min(6, d.n)]}<em>${d.n} fruit combo +${d.bonus} · +${d.time}s</em>`, 'combo') }
     else if (type === 'fill') { audio.fill(); drawOrder(d.o.i) }
     else if (type === 'order') drawOrder(d.i)
-    else if (type === 'served') { audio.served(); drawOrder(d.o.i); toast(`${d.o.who} is happy! +₹${d.pay}`) }
-    else if (type === 'drop') { audio.drop(); pop(d.at ? { x: d.at.x, y: Math.min(d.at.y, innerHeight - 90) } : null, d.how === 'stolen' ? 'Stolen!' : 'Missed!', 'bad'); if (d.how === 'stolen') toast('A monkey ran off with the fruit!', true) }
-    else if (type === 'hive') { audio.hive(); knifeBuzz(d.id, 'hive'); big('Bees!', true); toast('Never cut a beehive! You lost a marigold', true, 3) }
+    else if (type === 'served') { audio.served(); drawOrder(d.o.i); toast(`${d.o.who} is happy! +₹${d.pay} · +${d.time} seconds`) }
+    else if (type === 'drop') { audio.drop(); pop(d.at ? { x: d.at.x, y: Math.min(d.at.y, innerHeight - 90) } : null, d.how === 'stolen' ? 'Stolen!' : 'Missed! Streak lost', 'bad'); if (d.how === 'stolen') toast('A monkey ran off with the fruit!', true) }
+    else if (type === 'bad') { audio.hive(); knifeBuzz(d.id, 'hive'); big('Yuck!', true); flashBad(); toast(d.lives > 0 ? `That ${d.name.toLowerCase()} is not for juice! One heart left` : `${d.name} in the juice!`, true, 3) }
+    else if (type === 'mult') { audio.combo(3); pop(d.at, `Streak x${d.m}!`, 'combo') }
+    else if (type === 'rain') { audio.fire(); big('Fruit rain!'); hint('Only good fruit for a few seconds. Slice everything!', 2.5) }
     else if (type === 'fire') { audio.fire(); big('Mirchi blade!') }
     else if (type === 'shoo') { audio.shoo(); pop(d.at, 'Shoo!', 'combo'); knifeBuzz(d.id, 'combo') }
     else if (type === 'snatcher') { if (!state.toldSnatch) { state.toldSnatch = true; hint('A monkey wants the fruit: swipe the monkey to shoo it!', 3) } }
@@ -298,7 +301,7 @@ function screenMain() {
     [...$('ovStars').children].forEach((s, k) => { s.classList.toggle('on', k < d.stars); s.style.animationDelay = (0.25 + k * 0.22) + 's' });
     $('ovGoals').innerHTML = `<div class="goal ${d.won ? 'ok' : ''}">${GOAL_TEXT(L)}</div><div class="goal ${d.won && d.mis ? 'ok' : ''}">${MISSION_TEXT(L.mission)}</div><div class="goal ${d.won && d.clean ? 'ok' : ''}">${CLEAN_TEXT}</div>`;
     const G = game.G;
-    $('ovStats').innerHTML = `<div><b>${G.served}</b><span>Served</span></div><div><b>${G.slices}</b><span>Sliced</span></div><div><b>${G.bestCombo}</b><span>Best combo</span></div><div><b>₹${G.coins}</b><span>Earned</span></div>`;
+    $('ovStats').innerHTML = `<div><b>${G.served}</b><span>Served</span></div><div><b>${G.slices}</b><span>Sliced</span></div><div><b>${G.bestCombo}</b><span>Best combo</span></div><div><b>${G.bestStreak}</b><span>Best streak</span></div><div><b>₹${G.coins}</b><span>Earned</span></div>`;
     $('ovStory').textContent = d.won ? L.after : 'Nani pats Tara\'s head. "Kal phir. Tomorrow we try again."';
     const part = $('ovPart');
     if (d.won && L.page) { part.classList.remove('hide'); part.textContent = L.page === 4 ? '📖 Nani\'s recipe book is back, every page!' : `📖 Page ${L.page} of Nani's recipe book found` }
@@ -314,12 +317,12 @@ function screenMain() {
   function showEndlessOver(d) {
     state.s = 'over'; hide('touchL'); pointer.reset(); handDots(false); audio.lose();
     const G = game.G, best = +localStorage.getItem('bb-best') || 0, nb = G.coins > best; if (nb) localStorage.setItem('bb-best', G.coins);
-    show('over'); $('ovNum').textContent = 'Mela Marathon'; $('ovT').textContent = nb ? 'New best!' : (d.why || 'Out of marigolds');
+    show('over'); $('ovNum').textContent = 'Mela Marathon'; $('ovT').textContent = nb ? 'New best!' : (d.why || 'Out of hearts');
     [...$('ovStars').children].forEach(s => s.classList.remove('on'));
     $('ovGoals').innerHTML = `<div class="goal ${nb ? 'ok' : ''}">Best ₹${Math.max(best, G.coins)}</div>`;
     let sc = '';
     if (MODE === 'screen' && S.peers.length) { const bl = [...game.blades.values()].filter(b => b.id.startsWith('n')); sc = bl.map(b => { const k = S.slot.get(b.id.slice(1)); return `<div><b style="color:${PCOL[k] || '#fff'}">₹${b.score}</b><span>Phone ${(k ?? 0) + 1}</span></div>` }).join('') }
-    $('ovStats').innerHTML = `<div><b>₹${G.coins}</b><span>Earned</span></div><div><b>${G.served}</b><span>Served</span></div><div><b>${G.slices}</b><span>Sliced</span></div><div><b>${fmt(G.clock)}</b><span>Time</span></div>` + sc;
+    $('ovStats').innerHTML = `<div><b>₹${G.coins}</b><span>Earned</span></div><div><b>${G.served}</b><span>Served</span></div><div><b>${G.slices}</b><span>Sliced</span></div><div><b>${G.bestStreak}</b><span>Best streak</span></div>` + sc;
     $('ovStory').textContent = 'The mela lights stay on late. Nani counts the coins twice and grins.'; hide('ovPart'); hide('ovNext');
   }
 
@@ -376,10 +379,11 @@ function screenMain() {
       hudT -= dt;
       if (hudT <= 0) {
         hudT = 0.1;
-        $('hLives').innerHTML = [0, 1, 2, 3, 4].map(k => `<u class="${G.lives >= (k + 1) * 2 ? '' : G.lives === k * 2 + 1 ? 'half' : 'off'}">🌼</u>`).join('');
-        $('hGoal').innerHTML = state.run === 'endless' ? `${G.served} served<small>${fmt(G.clock)}</small>` : `${G.served} / ${cur.goal}<small>${fmt(G.left)} left</small>`;
+        $('hLives').innerHTML = [0, 1].map(k => `<u class="${k < G.lives ? '' : 'off'}">❤️</u>`).join('') + (G.mult > 1 ? `<b class="mult">x${G.mult}</b>` : '');
+        $('hGoal').innerHTML = state.run === 'endless' ? `${G.served} served` : `${G.served} / ${cur.goal} glasses`;
+        $('hTime').textContent = fmt(G.left); $('hTime').classList.toggle('low', G.left < 10);
         $('hCoins').textContent = '₹' + G.coins;
-        if (cur) { const m = cur.mission, v = { combo: G.bestCombo, combos: G.combos, shoo: G.shoo, coconut: G.coconuts, fire: G.fireSlices, seeds: G.seeds, slices: G.slices, boss: G.bossHits }[m.t]; const done = m.t === 'nohive' ? G.hives === 0 : v >= m.n; $('hMisT').textContent = MISSION_TEXT(m) + (m.t === 'nohive' ? (G.hives ? ' ✗' : '') : ` · ${Math.min(v, m.n)}/${m.n}`); $('hMisT').className = done && m.t !== 'nohive' ? 'ok' : '' }
+        if (cur) { const m = cur.mission, v = { streak: G.bestStreak, combo: G.bestCombo, combos: G.combos, shoo: G.shoo, coconut: G.coconuts, fire: G.fireSlices, seeds: G.seeds, slices: G.slices, boss: G.bossHits }[m.t]; const done = m.t === 'nohive' ? G.hives === 0 : v >= m.n; $('hMisT').textContent = MISSION_TEXT(m) + (m.t === 'nohive' ? (G.hives ? ' ✗' : '') : ` · ${Math.min(v, m.n)}/${m.n}`); $('hMisT').className = done && m.t !== 'nohive' ? 'ok' : '' }
         $('fireBar').classList.toggle('on', G.fire > 0); $('fireI').style.width = (Math.max(0, G.fire) / 6 * 100) + '%';
         if (MODE === 'screen' && S.peers.length > 1) { show('scores'); $('scores').innerHTML = S.peers.map(p => { const k = S.slot.get(p.id) ?? 0, b = game.blades.get('n' + p.id); return `<div><i style="background:${PCOL[k]}"></i>₹${b ? b.score : 0}</div>` }).join('') }
       }

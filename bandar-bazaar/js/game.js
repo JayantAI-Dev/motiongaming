@@ -2,11 +2,11 @@
 // juice orders filling the jars on Nani's cart, Moti's monkeys (throwers, snatchers and the boss),
 // beehives, mirchi fire, pomegranate seeds, wind, stars.
 import * as THREE from 'three';
-import { Fruit, TYPES } from './fruit.js?v=1';
-import { makeJuice, makeTrail, makeFlashes, makeSeeds, makeBees, KNIVES } from './fx.js?v=1';
-import { makeMonkey } from './monkey.js?v=1';
-import { RECIPES, CUSTOMERS } from './levels.js?v=1';
-import { clamp, lerp } from './scene.js?v=1';
+import { Fruit, TYPES, BAD_KEYS } from './fruit.js?v=2';
+import { makeJuice, makeTrail, makeFlashes, makeSeeds, makeBees, KNIVES } from './fx.js?v=2';
+import { makeMonkey } from './monkey.js?v=2';
+import { RECIPES, CUSTOMERS } from './levels.js?v=2';
+import { clamp, lerp } from './scene.js?v=2';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const pick = a => a[(Math.random() * a.length) | 0];
@@ -63,7 +63,7 @@ export function createGame(eng, world, onEvent = () => {}) {
   function setKnife(k) { knife = k; blades.forEach(b => b.trail.style(b.k || k, G.fire > 0)) }
   function setBladeKnife(id, k) { const b = blade(id); b.k = k; b.trail.style(k, G.fire > 0) }
   function endStroke(b) {
-    if (b.stroke >= 3) { G.combos++; const bonus = b.stroke * 5; G.coins += bonus; b.score += bonus; onEvent('combo', { n: b.stroke, at: b.comboAt, bonus, id: b.id }) }
+    if (b.stroke >= 3) { G.combos++; const bonus = b.stroke * 5 * G.mult, tb = b.stroke - 2; G.coins += bonus; b.score += bonus; G.left += tb; if (b.stroke >= 4) G.slow = 0.6; onEvent('combo', { n: b.stroke, at: b.comboAt, bonus, id: b.id, time: tb }) }
     if (b.stroke > G.bestCombo) G.bestCombo = b.stroke;
     b.stroke = 0; b.hits.clear();
   }
@@ -95,8 +95,8 @@ export function createGame(eng, world, onEvent = () => {}) {
     onEvent('fill', { o });
     if (!o.done && o.got.every(Boolean) && o.pending <= 0) {
       o.done = true; o.servedT = 0; world.jars[o.i].straw.visible = true;
-      const pay = 20 + o.need.length * 10; G.coins += pay; G.served++;
-      onEvent('served', { o, pay });
+      const pay = (20 + o.need.length * 10) * G.mult; G.coins += pay; G.served++; G.left += 4;
+      onEvent('served', { o, pay, time: 4 });
     }
   }
 
@@ -131,9 +131,12 @@ export function createGame(eng, world, onEvent = () => {}) {
   // ---------- spawning ----------
   function chooseKey() {
     const L = G.L, r = Math.random();
-    if (L && L.hive && r < L.hive) return 'hive';
-    if (L && L.chilli && r < (L.hive || 0) + L.chilli) return 'chilli';
-    if (L && L.gold && r < (L.hive || 0) + (L.chilli || 0) + L.gold) return 'golden';
+    if (G.rain > 0) return pick(L ? L.fruits : ['mango', 'mosambi', 'banana', 'watermelon']);
+    const bad = G.mode === 'endless' ? Math.min(0.2, 0.08 + G.clock / 900) : G.mode === 'attract' ? 0.08 : (L && L.bad) || 0;
+    const tossBad = (L && L.bads ? L.bads : ['rotten', 'beetle']).filter(k => !TYPES[k].flyer);
+    if (bad && r < bad && tossBad.length) return pick(tossBad);
+    if (L && L.chilli && r < bad + L.chilli) return 'chilli';
+    if ((L ? L.gold : G.mode === 'endless' ? 0.03 : 0) && r < bad + ((L && L.chilli) || 0) + (L ? L.gold : 0.03)) return 'golden';
     const w = wanted();
     if (w.length && Math.random() < 0.6) return pick(w);
     return pick(L ? L.fruits : ['mango', 'mosambi', 'banana', 'watermelon', 'guava', 'pineapple', 'pomegranate']);
@@ -142,6 +145,14 @@ export function createGame(eng, world, onEvent = () => {}) {
     const f = new Fruit(key, play); f.g.position.copy(from); f.vel.copy(vel); f.g.scale.setScalar(ext.fs); f.r = f.B.r * ext.fs; fruits.push(f);
     if (key === 'hive') f.spin.multiplyScalar(0.4);
     return f;
+  }
+  // bugs fly across in wobbly lines (they don't fall)
+  function spawnFlyer(key) {
+    const s = Math.random() < 0.5 ? -1 : 1, y = (Math.random() * 1.1 - 0.35) * ext.H;
+    const f = launch(key, V(-s * (ext.W + 1.2), y, 0.3), V(s * ext.W * (0.32 + Math.random() * 0.22), 0, 0));
+    f.flyer = { y0: y, ph: Math.random() * 6, amp: 0.4 + Math.random() * 0.9, f: 1.4 + Math.random() * 1.6 };
+    f.g.scale.setScalar(ext.fs * 1.5); f.r = f.B.r * ext.fs * 1.5; f.spin.set(0, 0, 0); f.g.rotation.set(0.25, s * Math.PI / 2, 0);
+    if (f.halo) f.halo.visible = false;
   }
   function toss(n) {
     const g = grav(), H = ext.H, W = ext.W;
@@ -170,7 +181,7 @@ export function createGame(eng, world, onEvent = () => {}) {
       const n = 3 + ((Math.random() * 3) | 0), g = grav();
       for (let k = 0; k < n; k++) {
         const tx = (k / (n - 1) - 0.5) * ext.W * 1.2, tf = 1.1;
-        launch(k === 1 && Math.random() < 0.5 ? 'hive' : chooseKey(), from.clone().add(V((Math.random() - 0.5) * 0.6, 0, 0)), V((tx - from.x) / tf, 2 + Math.random() * 2, 0));
+        launch(k === 1 && Math.random() < 0.5 ? pick(['rotten', 'beetle']) : chooseKey(), from.clone().add(V((Math.random() - 0.5) * 0.6, 0, 0)), V((tx - from.x) / tf, 2 + Math.random() * 2, 0));
       }
       onEvent('basket', {});
     }, 260);
@@ -187,20 +198,25 @@ export function createGame(eng, world, onEvent = () => {}) {
       f.crack(); f.vel.addScaledVector(dirW, 1.5); f.vel.y += 1.2; f.spin.multiplyScalar(2); f.hitCD = 0.22;
       juice.sparks(p, 14, '#fff2d8', 4); onEvent('crack', { f, id: b.id, at: toScreen(p) }); return;
     }
-    const hs = f.cut(dirW, view); halves.push(...hs);
-    fruits.splice(fruits.indexOf(f), 1);
+    if (f.flyer) { fruits.splice(fruits.indexOf(f), 1); f.remove() }
+    else { const hs = f.cut(dirW, view); halves.push(...hs); fruits.splice(fruits.indexOf(f), 1) }
     const T = f.T, at = toScreen(p);
     juice.spray(p, dirW, f.key === 'watermelon' ? 70 : 42, T.juice, 4.5 * ext.fs);
     const kn = b.k || knife; flashes.add(p, dirW, f.r * 1.4, fire ? '#ff7a2a' : kn.spark);
     juice.sparks(p, 10, fire ? '#ff7a2a' : kn.spark, 7);
-    if (f.key === 'hive') {
-      bees.release(p, 26); G.lives -= 2; G.hives++; shake = 0.5; onEvent('hive', { at, id: b.id });
-      if (G.lives <= 0) finish(false, 'The bees chased Tara away!');
+    if (T.bad || f.key === 'hive') {
+      if (f.key === 'hive' || f.key === 'bee') bees.release(p, f.key === 'bee' ? 10 : 26);
+      juice.spray(p, dirW, 60, T.juice, 5 * ext.fs, 1.3);
+      G.lives--; G.hives++; G.lost++; G.streak = 0; shake = 0.6; G.slow = 0.7;
+      onEvent('bad', { key: f.key, name: T.name, at, id: b.id, lives: G.lives });
+      if (G.lives <= 0) finish(false, `Yuck! ${T.name === 'Fly' ? 'A fly' : T.name === 'Bee' ? 'A bee' : 'A ' + T.name.toLowerCase()} got in the juice`);
       return;
     }
     b.slices++; G.slices++; if (fire) G.fireSlices++;
     b.stroke++; b.comboAt = at;
-    const pts = T.pts; G.coins += pts; b.score += pts;
+    G.streak++; G.bestStreak = Math.max(G.bestStreak || 0, G.streak); G.mult = Math.min(4, 1 + Math.floor(G.streak / 6));
+    if (G.streak > 0 && G.streak % 6 === 0 && G.mult <= 4) onEvent('mult', { m: G.mult, at });
+    const pts = T.pts * G.mult; G.coins += pts; b.score += pts;
     if (f.key === 'chilli') { G.fire = 6; blades.forEach(x => x.trail.style(x.k || knife, true)); onEvent('fire', { at, id: b.id }) }
     if (f.key === 'coconut') G.coconuts++;
     if (f.key === 'golden') G.golden++;
@@ -248,8 +264,8 @@ export function createGame(eng, world, onEvent = () => {}) {
   }
   function begin(mode, L, opt = {}) {
     clear(); G.mode = mode; G.L = L; G.paused = false;
-    Object.assign(G, { served: 0, coins: 0, slices: 0, drops: 0, lives: 10, combos: 0, bestCombo: 0, shoo: 0, hives: 0, coconuts: 0, fireSlices: 0, seeds: 0, golden: 0, bossHits: 0,
-      fire: 0, clock: 0, left: L ? L.time : 0, spawnT: 1.2, snatchT: 6, over: false, orders: [], wind: 0, windT: 0 });
+    Object.assign(G, { served: 0, coins: 0, slices: 0, drops: 0, lives: 2, lost: 0, streak: 0, bestStreak: 0, mult: 1, slow: 0, rain: 0, rainT: 22, flyT: 4, combos: 0, bestCombo: 0, shoo: 0, hives: 0, coconuts: 0, fireSlices: 0, seeds: 0, golden: 0, bossHits: 0,
+      fire: 0, clock: 0, left: L ? L.time : mode === 'endless' ? 60 : 0, spawnT: 1.2, snatchT: 6, over: false, orders: [], wind: 0, windT: 0 });
     world.layout(ext.W, ext.H, L ? L.jars : mode === 'endless' ? 3 : 2);
     world.jars.forEach(j => j.reset());
     if (mode !== 'attract') { const n = L ? L.jars : 3; for (let i = 0; i < n; i++) newOrder(i) }
@@ -259,20 +275,19 @@ export function createGame(eng, world, onEvent = () => {}) {
   function finish(won, why) {
     if (G.over) return; G.over = true;
     const L = G.L;
-    let stars = 0, mis = false, clean = G.drops <= 1;
+    let stars = 0, mis = false, clean = G.lost === 0;
     if (L && won) {
       const m = L.mission;
-      mis = { combo: G.bestCombo >= m.n, combos: G.combos >= m.n, shoo: G.shoo >= m.n, nohive: G.hives === 0, coconut: G.coconuts >= m.n, fire: G.fireSlices >= m.n, seeds: G.seeds >= m.n, slices: G.slices >= m.n, boss: G.bossHits >= m.n }[m.t];
+      mis = { combo: G.bestCombo >= m.n, combos: G.combos >= m.n, shoo: G.shoo >= m.n, nohive: G.hives === 0, coconut: G.coconuts >= m.n, fire: G.fireSlices >= m.n, seeds: G.seeds >= m.n, slices: G.slices >= m.n, boss: G.bossHits >= m.n, streak: G.bestStreak >= m.n }[m.t];
       stars = 1 + (mis ? 1 : 0) + (clean ? 1 : 0);
     }
     setTimeout(() => onEvent('end', { won, why, stars, mis, clean }), won ? 900 : 600);
   }
   function dropped(f, how) {
-    if (f.T.hazard || f.T.power) return;
+    if (f.T.hazard || f.T.power || f.T.bad) return;
     if (G.mode === 'attract') return;
-    G.drops++; G.lives--; monkeys.forEach(m => m.laugh());
+    G.drops++; G.streak = 0; G.mult = 1; monkeys.forEach(m => m.laugh());
     onEvent('drop', { key: f.key, how, at: toScreen(f.pos) });
-    if (G.lives <= 0) finish(false, G.mode === 'endless' ? 'Out of marigolds' : 'The monkeys got too much fruit');
   }
 
   // autopilot knife for the menu (and ?auto testing): swipes through fruit near the top of their arc
@@ -285,7 +300,7 @@ export function createGame(eng, world, onEvent = () => {}) {
       return;
     }
     ai.wait -= dt; if (ai.wait > 0) return;
-    const c = fruits.filter(f => !f.T.hazard && f.vel.y < ext.H * 0.5 && f.pos.y > -ext.H * 0.4 && !f.held);
+    const c = fruits.filter(f => !f.T.hazard && !f.T.bad && f.vel.y < ext.H * 0.5 && f.pos.y > -ext.H * 0.4 && !f.held);
     if (!c.length) return;
     const f = c[0], s = toScreen(f.pos), a = Math.random() * Math.PI * 2, R = Math.max(70, f.r * ext.ppu * 2.2);
     ai.from = { x: s.x - Math.cos(a) * R, y: s.y - Math.sin(a) * R }; ai.to = { x: s.x + Math.cos(a) * R, y: s.y + Math.sin(a) * R }; ai.t = 0;
@@ -295,6 +310,8 @@ export function createGame(eng, world, onEvent = () => {}) {
   function update(dt) {
     dt = Math.min(dt, 1 / 20);
     if (G.paused) return;
+    const rdt = dt;
+    if (G.slow > 0) { G.slow -= dt; dt *= 0.35 }
     clockT += dt; G.clock += dt;
     const L = G.L, g = grav();
     // spawning
@@ -309,10 +326,18 @@ export function createGame(eng, world, onEvent = () => {}) {
         G.spawnT = (0.6 + Math.random() * 0.9) / rate;
       }
       const snP = G.mode === 'endless' ? 0.12 : L ? L.snatch || 0 : 0;
-      if (snP) { G.snatchT -= dt; if (G.snatchT <= 0) { G.snatchT = (3 + Math.random() * 4) / (snP * 5); const t = fruits.find(f => !f.T.hazard && !f.T.power && !f.held && !f.snatched && f.vel.y > 0 && Math.abs(f.pos.x) < ext.W * 0.7); if (t) { t.snatched = true; spawnSnatcher(t) } } }
-      if (G.mode === 'story' && L && !G.over) {
-        G.left -= dt;
-        if (G.left <= 0) { G.left = 0; finish(false, 'Time up! The customers walked off') }
+      if (snP) { G.snatchT -= dt; if (G.snatchT <= 0) { G.snatchT = (3 + Math.random() * 4) / (snP * 5); const t = fruits.find(f => !f.T.hazard && !f.T.bad && !f.T.power && !f.held && !f.snatched && f.vel.y > 0 && Math.abs(f.pos.x) < ext.W * 0.7); if (t) { t.snatched = true; spawnSnatcher(t) } } }
+      if ((G.mode === 'story' || G.mode === 'endless') && !G.over) {
+        G.left -= rdt;
+        if (G.left <= 0) { G.left = 0; G.mode === 'endless' ? finish(true, 'Time up!') : finish(false, 'Time up! The customers walked off') }
+        // fruit rain: a few seconds of good fruit only, every so often
+        G.rainT -= rdt;
+        if (G.rainT <= 0 && G.rain <= 0 && !(L && L.boss)) { G.rain = 4.5; G.rainT = 24 + Math.random() * 8; onEvent('rain', {}) }
+        if (G.rain > 0) { G.rain -= rdt; G.rainSpawn = (G.rainSpawn || 0) - dt; if (G.rainSpawn <= 0) { G.rainSpawn = 0.16; toss(1) } }
+        // bugs flying across
+        const fly = G.mode === 'endless' ? Math.min(0.5, 0.15 + G.clock / 300) : (L && L.fly) || 0;
+        const flyKinds = (L && L.bads ? L.bads : ['fly', 'bee']).filter(k => TYPES[k].flyer);
+        if (fly && flyKinds.length && G.rain <= 0) { G.flyT -= dt; if (G.flyT <= 0) { G.flyT = (2 + Math.random() * 3) / fly; spawnFlyer(pick(flyKinds)) } }
       }
     }
     if (G.fire > 0) { G.fire -= dt; if (G.fire <= 0) { blades.forEach(b => b.trail.style(b.k || knife, false)); onEvent('fireEnd', {}) } }
@@ -322,6 +347,13 @@ export function createGame(eng, world, onEvent = () => {}) {
     for (let i = fruits.length - 1; i >= 0; i--) {
       const f = fruits[i]; f.age += dt; if (f.hitCD > 0) f.hitCD -= dt;
       if (f.held) continue;
+      if (f.flyer) {
+        const F = f.flyer; f.g.position.x += f.vel.x * dt; f.g.position.y = F.y0 + Math.sin(f.age * F.f + F.ph) * F.amp + Math.sin(f.age * 7.3) * 0.08;
+        f.wings.forEach(w => { w.rotation.z = w.userData.wing * Math.sin(f.age * 60) * 0.6 });
+        f.g.rotation.z = Math.cos(f.age * F.f + F.ph) * 0.3;
+        if (Math.abs(f.pos.x) > ext.W + 2.5 && f.age > 1) { fruits.splice(i, 1); f.remove() }
+        continue;
+      }
       f.vel.y -= g * dt; f.vel.x += G.wind * dt;
       f.g.position.addScaledVector(f.vel, dt);
       f.g.rotation.x += f.spin.x * dt; f.g.rotation.y += f.spin.y * dt; f.g.rotation.z += f.spin.z * dt;

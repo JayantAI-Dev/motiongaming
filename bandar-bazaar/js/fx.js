@@ -1,7 +1,7 @@
 // Effects: juice droplets (some fly into the order jars), the knife trails, cut flashes,
 // pomegranate seeds you can catch, and the bee swarm.
 import * as THREE from 'three';
-import { softDot } from './scene.js?v=1';
+import { softDot } from './scene.js?v=2';
 
 const V = () => new THREE.Vector3();
 

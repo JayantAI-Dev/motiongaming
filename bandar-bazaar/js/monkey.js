@@ -2,7 +2,7 @@
 // himself, a big grey langur in a saffron safa and a pearl necklace. Each monkey has a tiny rig
 // (body, head, two arms, two legs, a tail) and a few moods: sit, throw, laugh, shoo, hang.
 import * as THREE from 'three';
-import { canvasTex, rng } from './scene.js?v=1';
+import { canvasTex, rng } from './scene.js?v=2';
 
 const furTex = (base, dark, light, seed) => canvasTex(256, 256, (g, w, h) => {
   const R = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
