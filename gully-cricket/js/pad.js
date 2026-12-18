@@ -1,12 +1,11 @@
 // The phone pad for a big screen (#join-CODE). Batting: the phone is the bat; it buzzes the moment the ball
 // meets the bat. It measures its own swing timing against the ball's arrival so the buzz is instant.
-// Bowling: drag the ring on a mini pitch, pick a ball, swing your arm over (or hold and let go).
+// Bowling: drag the ring on a mini pitch, then swing your arm over (or hold and let go). Speed picks the ball.
 import { join } from './net.js?v=1';
 import { askMotion, createSensor, buzz, hitBuzz } from './motion.js?v=1';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const TYPES = [['fast', 'Fast'], ['swing', 'Swing'], ['off', 'Off-spin'], ['leg', 'Leg-spin'], ['slow', 'Slower']];
 
 export function startPad(code) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
@@ -69,7 +68,7 @@ export function startPad(code) {
   window.__pad = { get ball() { return ball }, swing, get view() { return view }, get owd() { return owd } };
   function onSwing(power, tp) {
     if (view === 'bat' && tilt) swing(power, tp, aim, power);
-    else if (view === 'bowl' && tilt) bowl(0.35 + 0.65 * power);
+    else if (view === 'bowl' && tilt) bowl(clamp(0.12 + 0.88 * power, 0.12, 1));
     else if (view === 'wait') { }
   }
   $('pdAim3').querySelectorAll('button').forEach(b => b.onclick = () => { lofted = b.dataset.s === 'l'; $('pdAim3').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)) });
@@ -87,8 +86,8 @@ export function startPad(code) {
   sws.onpointerup = e => { swMove(e, true); sw = null };
 
   // ---------- bowling ----------
-  $('pdTypes').innerHTML = TYPES.map(([k, n]) => `<button class="chip" data-t="${k}">${n}</button>`).join('');
-  $('pdTypes').querySelectorAll('button').forEach(b => b.onclick = () => { bowlAim.type = b.dataset.t; sendAim(true); drawPitch() });
+  // the speed meter: hold longer (or swing harder) for a faster ball; slow = spin, middle = swing, full = fast
+  const setMeter = p => { $('pdMeterI').style.width = Math.round(clamp(p, 0, 1) * 100) + '%' };
   const pc = $('pdPitchC');
   // the mini pitch: seen from the bowler's end, batter at the top
   const Z0 = 0.8, Z1 = -10.5, XR = 1.3;
@@ -103,7 +102,6 @@ export function startPad(code) {
     const [sx, sy] = toPx(0, 1.0, w, h); g.fillStyle = '#c99a5b'; g.fillRect(sx - 0.31 / (2 * XR) * w, sy - 6, 0.62 / (2 * XR) * w, 12);
     const [bx, by] = toPx(bowlAim.x, bowlAim.z, w, h);
     g.strokeStyle = '#7ff0e0'; g.lineWidth = 5; g.beginPath(); g.arc(bx, by, 16, 0, 7); g.stroke(); g.fillStyle = '#7ff0e0'; g.beginPath(); g.arc(bx, by, 5, 0, 7); g.fill();
-    $('pdTypes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === bowlAim.type));
   }
   let lastSend = 0;
   function sendAim(force) { const n = performance.now(); if (net && (force || n - lastSend > 60)) { lastSend = n; net.emit('aim', bowlAim) } }
@@ -118,8 +116,15 @@ export function startPad(code) {
   };
   $('pdPitch').onpointerup = () => { pd = null; sendAim(true) };
   addEventListener('resize', drawPitch);
-  function bowl(power) { if (!net) return; net.emit('bowl', Object.assign({ power }, bowlAim)); $('pdBLast').textContent = 'Bowled!'; buzz(30) }
-  let holdT = 0;
-  $('pdBowl').onpointerdown = e => { e.preventDefault(); if (tilt) return; holdT = performance.now(); $('pdBowl').classList.add('hold') };
-  $('pdBowl').onpointerup = () => { $('pdBowl').classList.remove('hold'); if (!tilt && holdT) { bowl(clamp((performance.now() - holdT) / 700, 0.2, 1)); holdT = 0 } };
+  const speedName = p => p >= 0.7 ? 'Fast' : p >= 0.42 ? 'Medium swing' : 'Spin';
+  function bowl(power) { if (!net) return; setMeter(power); net.emit('bowl', Object.assign({ power }, bowlAim)); $('pdBLast').textContent = `Bowled! ${speedName(power)}, ${Math.round(70 + power * 75)} km/h`; buzz(30) }
+  let holdT = 0, lastM = 0;
+  const holdP = () => clamp((performance.now() - holdT) / 900, 0.12, 1);
+  function meterLoop() {
+    if (!holdT) return; const p = holdP(); setMeter(p);
+    const n = performance.now(); if (net && n - lastM > 80) { lastM = n; net.emit('meter', { p }) }
+    requestAnimationFrame(meterLoop);
+  }
+  $('pdBowl').onpointerdown = e => { e.preventDefault(); if (tilt) return; holdT = performance.now(); $('pdBowl').classList.add('hold'); meterLoop() };
+  $('pdBowl').onpointerup = $('pdBowl').onpointercancel = () => { $('pdBowl').classList.remove('hold'); if (!tilt && holdT) { const p = holdP(); holdT = 0; bowl(p) } };
 }

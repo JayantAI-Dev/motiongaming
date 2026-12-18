@@ -171,6 +171,35 @@ body.tb #hud .code{display:none!important}
  #intro .card{padding:14px 18px}#intro .face{width:64px;height:64px}#intro h2{font-size:24px}#intro .say{font-size:15px;margin:8px 0 2px}#intro .facts{margin:8px 0}
  #intro .ctl button span{display:none}
 }
+/* vs + tournament */
+#vs{background:rgba(6,12,22,.55)}
+#vs .card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,600px);padding:20px 22px;max-height:94vh;overflow:auto}
+#vs h2{font:800 32px 'Baloo 2';margin-bottom:6px}
+#vs .grp{margin:12px 0}
+#vs .lbl,#overCard .lbl{font:800 13px 'Baloo 2';letter-spacing:.12em;color:var(--mint);margin-bottom:6px}
+#vs .chips{display:flex;gap:8px;flex-wrap:wrap}
+#vs .chip{font-size:16px;padding:8px 14px}
+#vs .go{display:flex;justify-content:space-between;margin-top:16px}
+#vs .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+#vs .coin{width:120px;height:120px;margin:10px auto;border-radius:50%;display:grid;place-items:center;font:800 40px 'Baloo 2';color:#3a2a00;background:radial-gradient(circle at 35% 30%,#fff3b8,#ffd23f 45%,#c99a1f);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#vs .coin.flip{animation:flip .9s ease-out}
+@keyframes flip{0%{transform:rotateX(0) translateY(0)}50%{transform:rotateX(900deg) translateY(-60px)}100%{transform:rotateX(1800deg) translateY(0)}}
+#vs .tossTxt{text-align:center;font:700 20px 'Baloo 2';margin:6px 0}
+#vs .bracket{display:none;gap:8px;margin:12px 0}
+#vs .bracket div{flex:1;padding:10px;border-radius:14px;background:rgba(255,255,255,.07);text-align:center;font-size:13px}
+#vs .bracket div b{font:800 16px 'Baloo 2';display:block}
+#vs .bracket div.now{background:rgba(127,240,224,.15);border:2px solid var(--mint)}
+#vs .bracket div.won{opacity:.6}
+#overCard{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:9;padding:18px 26px;text-align:center;display:none;min-width:260px;cursor:pointer}
+#overCard h2{font:800 48px/1 'Baloo 2'}
+#overCard p{font:700 18px 'Baloo 2';color:var(--sun);margin:8px 0 4px}
+#overCard .balls{display:flex;gap:6px;justify-content:center;margin-top:8px}
+#overCard .balls i{font:700 13px 'Baloo 2';width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);font-style:normal}
+#overCard .balls i.b4{background:var(--teal)}#overCard .balls i.b6{background:var(--sun);color:#222}#overCard .balls i.w{background:var(--rose)}
+/* bowling speed meter */
+#hud .meter{position:relative;height:18px;border-radius:10px;margin:6px 0 4px;background:linear-gradient(90deg,rgba(185,167,255,.45) 0 42%,rgba(127,240,224,.45) 42% 70%,rgba(255,210,63,.55) 70%);overflow:hidden;display:none}
+#hud .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#b9a7ff,var(--mint),var(--sun));box-shadow:0 0 12px rgba(255,255,255,.6)}
+#hud .mlab{display:none;justify-content:space-between;font:700 11px 'Baloo 2';opacity:.85}
 /* big call */
 #call{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%);z-index:6;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
 #call h1{font:800 clamp(60px,13vw,170px)/.9 'Baloo 2';color:#fff;text-shadow:0 0 30px rgba(127,240,224,.9),0 0 80px rgba(127,240,224,.6),0 8px 0 #0a7f72;transform:rotate(-4deg)}
@@ -227,7 +256,9 @@ body.tb #hud .code{display:none!important}
 #pad .big2 button.big{background:var(--sun);color:#3a2a00}
 #pad .pitch{position:relative;flex:1;min-height:200px;border-radius:20px;background:linear-gradient(#a98a62,#8f7350);overflow:hidden;touch-action:none}
 #pad .pitch canvas{position:absolute;inset:0;width:100%;height:100%}
-#pad .types{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#pad .pmeter{position:relative;height:16px;border-radius:9px;overflow:hidden;background:linear-gradient(90deg,rgba(185,167,255,.45) 0 42%,rgba(127,240,224,.45) 42% 70%,rgba(255,210,63,.55) 70%)}
+#pad .pmeter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#b9a7ff,var(--mint),var(--sun))}
+#pad .pmlab{display:flex;justify-content:space-between;font-size:11px;font-weight:800;opacity:.75;margin-top:3px}
 #pad .bowlB{padding:18px 0;border-radius:18px;font:800 22px 'Baloo 2';background:var(--teal)}
 #pad .bowlB.hold{background:var(--sun);color:#3a2a00}
 #pad .row2{display:flex;gap:8px;justify-content:center}
@@ -245,7 +276,7 @@ body.tb #hud .code{display:none!important}
   <div class="mid">
     <h1>Gully<br>Cricket</h1>
     <p>Your phone is the bat. Swing it, feel the hit, and take Shanti Nagar from the colony gully to the Sea-face Cup.</p>
-    <div class="row"><button class="btn" id="bPlay">Play</button><button class="btn ghost" id="bQuick">Quick match</button></div>
+    <div class="row"><button class="btn" id="bPlay">Story</button><button class="btn ghost" id="bVs">Vs match</button><button class="btn ghost" id="bTour">Tournament</button></div>
   </div>
   <div class="foot"><button id="bJoinSheet">📱 Use this phone as the bat</button><button id="bHow">How to play</button><button id="bSound">Sound on</button></div>
 </div>
@@ -258,6 +289,27 @@ body.tb #hud .code{display:none!important}
   <button class="btn ghost back" id="mapBack">← Home</button>
 </div>
 
+<div id="vs" class="screen">
+  <div class="card panel">
+    <h2 id="vsTitle">Vs match</h2>
+    <div id="vsSetup">
+      <div class="grp" id="vsWhoG"><div class="lbl">PLAY AGAINST</div><div class="chips" id="vsWho"><button class="chip on" data-v="cpu">🤖 Computer</button><button class="chip" data-v="friend">👫 A friend</button></div><div class="small" id="vsWhoTip"></div></div>
+      <div class="grp"><div class="lbl">OVERS (2 WICKETS EACH)</div><div class="chips" id="vsOvers"><button class="chip" data-v="1">1 over</button><button class="chip on" data-v="2">2 overs</button><button class="chip" data-v="4">4 overs</button></div></div>
+      <div class="grp" id="vsOppG"><div class="lbl" id="vsOppL">OPPONENT</div><div class="chips" id="vsOpp"></div></div>
+      <div class="grp" id="vsPlaceG"><div class="lbl">GROUND</div><div class="chips" id="vsPlace"></div></div>
+      <div class="bracket" id="vsBracket"></div>
+      <div class="go"><button class="btn ghost" id="vsBack">Home</button><button class="btn" id="vsNext">Toss</button></div>
+    </div>
+    <div id="vsToss" style="display:none">
+      <div class="coin" id="coin">?</div>
+      <p id="tossTxt" class="tossTxt">Call it!</p>
+      <div class="row" id="tossCall"><button class="btn" data-c="H">Heads</button><button class="btn" data-c="T">Tails</button></div>
+      <div class="row" id="tossPick" style="display:none"><button class="btn" data-p="bat">🏏 Bat first</button><button class="btn" data-p="bowl">🎾 Bowl first</button></div>
+      <div class="row" id="tossGo" style="display:none"><button class="btn" id="tossOk">Let's play</button></div>
+    </div>
+  </div>
+</div>
+<div id="overCard" class="panel"><div class="lbl" id="ocLbl">OVER 1 DONE</div><h2 id="ocScore">12/1</h2><div class="balls" id="ocBalls"></div><p id="ocNeed"></p><div class="small" id="ocTap">Next over in 3… tap to start now</div></div>
 <div id="intro" class="screen">
   <div class="card panel">
     <div class="who"><div class="face" id="inFace"></div><div><div class="lbl" id="inLbl">MATCH 1 · COLONY GULLY</div><h2 id="inTitle">Nets with Meera</h2><div class="small" id="inSub"></div></div></div>
@@ -280,13 +332,13 @@ body.tb #hud .code{display:none!important}
   <div class="panel mission"><div class="lbl">MISSION</div><div class="txt" id="hMis"></div><div class="prog"><i id="hProg"></i></div></div>
   <div class="bands" id="hBands"></div>
   <div class="tag" id="hTag" style="display:none"></div>
-  <div class="panel timing" id="hTiming"><div class="hint" id="hHint"></div><div class="bar" id="hBar"><i class="mk ball" id="hBall"></i><i class="mk" id="hMk"></i></div><div class="lab" id="hLab"><span>EARLY</span><span style="color:var(--mint)">PERFECT</span><span>LATE</span></div><div class="types" id="hTypes"></div></div>
+  <div class="panel timing" id="hTiming"><div class="hint" id="hHint"></div><div class="bar" id="hBar"><i class="mk ball" id="hBall"></i><i class="mk" id="hMk"></i></div><div class="lab" id="hLab"><span>EARLY</span><span style="color:var(--mint)">PERFECT</span><span>LATE</span></div><div class="meter" id="hMeter"><i id="hMeterI"></i></div><div class="mlab" id="hMlab"><span>SPIN</span><span>MEDIUM</span><span>FAST</span></div></div>
   <div class="panel ctlp" id="hCtl"></div>
   <div class="panel code" id="hCode" style="display:none"></div>
 </div>
 <button class="pauseB" id="bPause">II</button>
 <button class="chip tiltB" id="bTilt">Tilt aim: ON</button>
-<div id="touch"><div class="seg" id="tShot"><button data-s="g" class="on">Ground shot</button><button data-s="l">Lofted</button></div><button id="tBowl">Hold,<br>let go</button></div>
+<div id="touch"><div class="seg" id="tShot"><button data-s="g" class="on">Ground shot</button><button data-s="l">Lofted</button></div><button id="tBowl">Hold<br>to bowl</button></div>
 <div id="swArrow"><i></i></div>
 <div id="call"><h1 id="callH"></h1><p id="callP"></p></div>
 <div id="toast" class="panel"></div>
@@ -325,13 +377,13 @@ body.tb #hud .code{display:none!important}
     <div class="aim3" id="pdAim3" style="display:none"><button data-s="g" class="on">Ground shot</button><button data-s="l">Lofted</button></div>
   </div>
   <div class="view" id="pvBowl">
-    <div class="last" id="pdBLast">Drag to move the ring, pick a ball</div>
+    <div class="last" id="pdBLast">Drag to move the ring. Longer hold = faster ball</div>
     <div class="pitch" id="pdPitch"><canvas id="pdPitchC"></canvas></div>
-    <div class="types" id="pdTypes"></div>
+    <div class="pmeter"><i id="pdMeterI"></i></div><div class="pmlab"><span>SPIN</span><span>MEDIUM</span><span>FAST</span></div>
     <button class="bowlB" id="pdBowl">Swing your arm over to bowl</button>
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>
