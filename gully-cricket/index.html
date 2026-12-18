@@ -180,6 +180,10 @@ body.tb #hud .code{display:none!important}
 #vs .chips{display:flex;gap:8px;flex-wrap:wrap}
 #vs .chip{font-size:16px;padding:8px 14px}
 #vs .go{display:flex;justify-content:space-between;margin-top:16px}
+#vs .olin{font:700 17px Inter,sans-serif;padding:10px 14px;border-radius:12px;border:2px solid rgba(127,240,224,.5);background:rgba(255,255,255,.06);color:#fff;width:100%;max-width:260px;display:block;margin:4px 0 8px}
+#vs .olin.code{font:800 26px 'Baloo 2';letter-spacing:.2em;text-transform:uppercase;width:150px;text-align:center;margin:0}
+#vs .olst{margin-top:10px;font-size:15px;line-height:1.45}#vs .olst .code{display:block;font:800 46px 'Baloo 2';letter-spacing:.2em;color:var(--mint)}
+#vs #vsNext:disabled{opacity:.4}
 #vs .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 #vs .coin{width:120px;height:120px;margin:10px auto;border-radius:50%;display:grid;place-items:center;font:800 40px 'Baloo 2';color:#3a2a00;background:radial-gradient(circle at 35% 30%,#fff3b8,#ffd23f 45%,#c99a1f);box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #vs .coin.flip{animation:flip .9s ease-out}
@@ -294,7 +298,13 @@ body.tb #hud .code{display:none!important}
   <div class="card panel">
     <h2 id="vsTitle">Vs match</h2>
     <div id="vsSetup">
-      <div class="grp" id="vsWhoG"><div class="lbl">PLAY AGAINST</div><div class="chips" id="vsWho"><button class="chip on" data-v="cpu">🤖 Computer</button><button class="chip" data-v="friend">👫 A friend</button></div><div class="small" id="vsWhoTip"></div></div>
+      <div class="grp" id="vsWhoG"><div class="lbl">PLAY AGAINST</div><div class="chips" id="vsWho"><button class="chip on" data-v="cpu">🤖 Computer</button><button class="chip" data-v="friend">👫 Friend, same screen</button><button class="chip" data-v="online">🌐 Friend, own phone</button></div><div class="small" id="vsWhoTip"></div></div>
+      <div class="grp" id="vsOnG" style="display:none">
+        <input id="olName" class="olin" maxlength="12" placeholder="Your name" autocomplete="off">
+        <div class="row" id="olBtns"><button class="btn" id="olHost">Create a match</button><button class="btn ghost" id="olJoinB">Join with a code</button></div>
+        <div class="row" id="olJoinRow" style="display:none"><input id="olCode" class="olin code" maxlength="4" placeholder="CODE" autocomplete="off"><button class="btn" id="olJoin">Join</button></div>
+        <div class="olst" id="olSt"></div>
+      </div>
       <div class="grp"><div class="lbl">OVERS (2 WICKETS EACH)</div><div class="chips" id="vsOvers"><button class="chip" data-v="1">1 over</button><button class="chip on" data-v="2">2 overs</button><button class="chip" data-v="4">4 overs</button></div></div>
       <div class="grp" id="vsOppG"><div class="lbl" id="vsOppL">OPPONENT</div><div class="chips" id="vsOpp"></div></div>
       <div class="grp" id="vsPlaceG"><div class="lbl">GROUND</div><div class="chips" id="vsPlace"></div></div>
@@ -386,6 +396,6 @@ body.tb #hud .code{display:none!important}
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>
