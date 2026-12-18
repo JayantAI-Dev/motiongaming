@@ -3,7 +3,7 @@
 // sunset, and the Teej mela at night. Also Nani's juice cart with the order jars, and the two
 // carved jharokha balconies where Moti's monkeys sit.
 import * as THREE from 'three';
-import { canvasTex, rng, softDot, Q } from './scene.js?v=1';
+import { canvasTex, rng, softDot, Q } from './scene.js?v=2';
 
 const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85 }, o));
 
@@ -15,7 +15,8 @@ function archPath(g, x, y, w, h) { const r = w / 2; g.beginPath(); g.moveTo(x, y
 // a Jaipur facade: pink plaster, white line-work, rows of arched jharokha windows, shop arcades
 function facadeTex(opt) {
   const { base = '#e28a72', trim = '#fff1e0', dark = '#3a1a14', rows = 4, cols = 12, shops = true, lit = 0, seed = 1, W = 1024, H = 640 } = opt;
-  return canvasTex(W, H, (g, w, h) => {
+  const glow = [];
+  const map = canvasTex(W, H, (g, w, h) => {
     const R = rng(seed);
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, base); gr.addColorStop(1, shade(base, -0.12)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     noise(g, w, h, 9000, ['#000', '#fff', shade(base, -0.3)], R, 0.06);
@@ -29,7 +30,7 @@ function facadeTex(opt) {
       g.fillStyle = base; archPath(g, x - 2, y - 2, ww + 4, hh + 4); g.fill();
       const lt = lit && R() < lit;
       const wg = g.createLinearGradient(0, y, 0, y + hh); wg.addColorStop(0, lt ? '#ffd27a' : dark); wg.addColorStop(1, lt ? '#ff9a3a' : shade(dark, 0.08));
-      g.fillStyle = wg; archPath(g, x, y, ww, hh); g.fill();
+      g.fillStyle = wg; archPath(g, x, y, ww, hh); g.fill(); if (lt) glow.push([x, y, ww, hh, 0.85]);
       g.save(); archPath(g, x, y, ww, hh); g.clip(); g.strokeStyle = lt ? 'rgba(120,50,10,.6)' : 'rgba(255,230,210,.18)'; g.lineWidth = 1.2;
       for (let k = -hh; k < ww + hh; k += 7) { g.beginPath(); g.moveTo(x + k, y); g.lineTo(x + k - hh, y + hh); g.stroke(); g.beginPath(); g.moveTo(x + k, y); g.lineTo(x + k + hh, y + hh); g.stroke() }
       g.restore();
@@ -43,13 +44,20 @@ function facadeTex(opt) {
         const sw = w / (cols / 1.5), x = c * sw + sw * 0.1, ww = sw * 0.8, y = y0 + shopH * 0.12, hh = shopH * 0.88;
         g.fillStyle = trim; archPath(g, x - 4, y - 4, ww + 8, hh + 4); g.fill();
         const sg = g.createLinearGradient(0, y, 0, y + hh); sg.addColorStop(0, '#ffcf7a'); sg.addColorStop(0.5, '#e8823a'); sg.addColorStop(1, '#6a2a14');
-        g.fillStyle = sg; archPath(g, x, y, ww, hh); g.fill();
+        g.fillStyle = sg; archPath(g, x, y, ww, hh); g.fill(); glow.push([x, y, ww, hh, 0.6]);
         // goods on shelves: bangles, cloth, pots
         for (let s = 0; s < 3; s++) { const yy = y + hh * (0.4 + s * 0.18); g.fillStyle = 'rgba(80,30,10,.6)'; g.fillRect(x + 4, yy, ww - 8, 3); for (let k = 0; k < 7; k++) { g.fillStyle = ['#ff3a6a', '#3ac0ff', '#ffd23a', '#7a3aff', '#3aff8a', '#ff7a1a'][(R() * 6) | 0]; g.fillRect(x + 8 + k * (ww - 16) / 7, yy - 10 - R() * 8, (ww - 16) / 9, 10 + R() * 8) } }
       }
     }
   });
+  // night: the lit windows and shops glow
+  map.userData.emis = canvasTex(W, H, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    glow.forEach(([x, y, ww, hh, k]) => { const gr = g.createLinearGradient(0, y, 0, y + hh); gr.addColorStop(0, `rgba(255,200,120,${k})`); gr.addColorStop(1, `rgba(255,120,40,${k * 0.8})`); g.fillStyle = gr; archPath(g, x, y, ww, hh); g.fill() });
+  });
+  return map;
 }
+function facadeMat(opt, k = 0.75) { const map = facadeTex(opt); return std({ map, color: '#5a4a6e', emissiveMap: map.userData.emis, emissive: '#ffffff', emissiveIntensity: k, roughness: 0.92 }) }
 function shade(hex, k) { const c = new THREE.Color(hex); const hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, hsl.s, Math.max(0, Math.min(1, hsl.l + k))); return '#' + c.getHexString() }
 function stoneTex(base, seed, lines = true) {
   return canvasTex(512, 512, (g, w, h) => {
@@ -106,32 +114,52 @@ function rays(parent, from, n, col, R) {
   return list;
 }
 
+// a clay diya with a little flame
+const diyaM = new THREE.MeshStandardMaterial({ color: '#8a4a24', roughness: 0.8 }), flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb040').multiplyScalar(3) });
+function diya() {
+  const g = new THREE.Group();
+  const cup = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), diyaM); cup.scale.y = 0.6; g.add(cup);
+  const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), flameM); fl.scale.set(1, 2.2, 1); fl.position.y = 0.12; g.add(fl);
+  return g;
+}
+// paper lanterns swinging on a line
+function lanterns(root, x0, x1, y, z, n, anim) {
+  const cols = ['#ff7a2a', '#ff3a6a', '#ffc23a', '#ff5a1a'];
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.MeshStandardMaterial({ color: cols[i % 4], emissive: cols[i % 4], emissiveIntensity: 2.0, roughness: 0.6 });
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), m); l.scale.y = 1.25;
+    const x = x0 + (x1 - x0) * (i / (n - 1)), yy = y - Math.sin(i / (n - 1) * Math.PI) * 1.2;
+    l.position.set(x, yy, z); root.add(l); anim.push(t => { l.position.y = yy + Math.sin(t * 1.4 + i) * 0.08; l.rotation.z = Math.sin(t * 1.1 + i) * 0.1 });
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // places
 // ---------------------------------------------------------------------------------------------
 const PLACE = {
   morning(root, R, anim) {
-    const pink = std({ map: stoneTex('#e48d74', 2), roughness: 0.9 }), dome = std({ color: '#f2a08a', roughness: 0.7 });
-    const far = new THREE.Mesh(new THREE.PlaneGeometry(70, 15), std({ map: facadeTex({ base: '#d9705a', rows: 3, cols: 20, seed: 3, W: 2048, H: 520 }), roughness: 0.92 }));
+    const pink = std({ map: stoneTex('#e48d74', 2), color: '#8a6a80', roughness: 0.9 }), dome = std({ color: '#8a5a6a', roughness: 0.7 });
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(70, 15), facadeMat({ base: '#d9705a', rows: 3, cols: 20, seed: 3, W: 2048, H: 520, lit: 0.45 }));
     far.position.set(0, 0, -26); root.add(far);
     for (let i = -5; i <= 5; i++) { const c = chhatri(pink, dome, 1.6); c.position.set(i * 6.2, 7.5, -26.5); root.add(c) }
     const par = new THREE.Mesh(new THREE.BoxGeometry(70, 0.8, 1.2), pink); par.position.set(0, 7.5, -26.2); root.add(par);
     // the street sides recede toward the far wall
     for (const s of [-1, 1]) {
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), std({ map: facadeTex({ base: s < 0 ? '#de7c62' : '#d26a52', rows: 3, cols: 9, seed: 5 + s, W: 1024, H: 520 }), roughness: 0.92 }));
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), facadeMat({ base: s < 0 ? '#de7c62' : '#d26a52', rows: 3, cols: 9, seed: 5 + s, W: 1024, H: 520, lit: 0.4 }));
       side.position.set(s * 15, 0, -12);
       for (let k = 0; k < 3; k++) { const c = chhatri(pink, dome, 1.4); c.position.set(s * (9 + k * 4.4), 7.5, -4 - k * 7.6); root.add(c) } side.rotation.y = -s * 1.05; root.add(side);
-      for (let k = 0; k < 4; k++) { const aw = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.6), std({ map: stripeTex(['#ff4a5a', '#2a9aff', '#ffc23a', '#2ad07a'][k], '#fff6e8'), side: THREE.DoubleSide, roughness: 0.8 })); const z = -3 - k * 5.5; aw.position.set(s * (8.4 + (-z - 3) * 0.55), -4.4, z); aw.rotation.set(0, -s * 1.05, 0); aw.rotateX(-0.6); root.add(aw) }
+      for (let k = 0; k < 4; k++) { const aw = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.6), std({ map: stripeTex(['#ff4a5a', '#2a9aff', '#ffc23a', '#2ad07a'][k], '#fff6e8'), color: '#6a5a7a', side: THREE.DoubleSide, roughness: 0.8 })); const z = -3 - k * 5.5; aw.position.set(s * (8.4 + (-z - 3) * 0.55), -4.4, z); aw.rotation.set(0, -s * 1.05, 0); aw.rotateX(-0.6); root.add(aw) }
     }
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), std({ map: stoneTex('#b98a6a', 9), roughness: 0.95 })); ground.material.map.repeat.set(10, 8); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -7.5, -20); root.add(ground);
     garland(new THREE.Vector3(-14, 6.5, -10), new THREE.Vector3(14, 6.5, -10), 2.2, root);
     garland(new THREE.Vector3(-18, 7, -18), new THREE.Vector3(18, 7, -18), 2.6, root);
     bunting(new THREE.Vector3(-16, 7.5, -14), new THREE.Vector3(16, 7.5, -14), 2, root);
-    anim.push(...rays(root, new THREE.Vector3(6, 16, -14), 7, '#ffe6c0', R).map(m => (t) => { m.material.opacity = 0.06 + 0.04 * Math.sin(t * 0.4 + m.position.x) }));
+    for (const [y, z, sag] of [[6.2, -6, 1.4], [6.8, -16, 2]]) bulbs(new THREE.Vector3(-16, y, z), new THREE.Vector3(16, y, z), sag, root, ['#ffd27a', '#ffb05a', '#fff0c0']);
+    lanterns(root, -10, 10, 5.4, -8, 6, anim);
   },
   noon(root, R, anim) {
-    const ochre = std({ map: stoneTex('#e0b46a', 4), roughness: 0.9 }), dome = std({ color: '#f0c880', roughness: 0.7 });
-    const far = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), std({ map: facadeTex({ base: '#e2b064', trim: '#fff6e0', dark: '#2a1a10', rows: 2, cols: 10, shops: false, seed: 7, W: 1600, H: 560 }), roughness: 0.9 }));
+    const ochre = std({ map: stoneTex('#e0b46a', 4), color: '#6a6080', roughness: 0.9 }), dome = std({ color: '#7a6a70', roughness: 0.7 });
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), facadeMat({ base: '#e2b064', trim: '#fff6e0', dark: '#2a1a10', rows: 2, cols: 10, shops: false, seed: 7, W: 1600, H: 560, lit: 0.55 }, 0.9));
     far.position.set(0, 1, -30); root.add(far);
     for (let i = -3; i <= 3; i++) { const c = chhatri(ochre, dome, 2 + (i === 0 ? 1.2 : 0)); c.position.set(i * 7.5, 11, -30.5); root.add(c) }
     // Aravalli hills behind
@@ -143,7 +171,7 @@ const PLACE = {
     // the sacred tank with steps
     const water = new THREE.Mesh(new THREE.PlaneGeometry(40, 26), new THREE.MeshPhysicalMaterial({ color: '#2a8a86', roughness: 0.06, metalness: 0.4, clearcoat: 1, transparent: true, opacity: 0.92 }));
     water.rotation.x = -Math.PI / 2; water.position.set(0, -7.2, -17); root.add(water);
-    anim.push(t => { water.material.color.setHSL(0.49, 0.55, 0.32 + Math.sin(t * 0.7) * 0.02) });
+    anim.push(t => { water.material.color.setHSL(0.52, 0.6, 0.1 + Math.sin(t * 0.7) * 0.01) });
     for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(6, 0.6, 26), ochre); st.position.set(s * (22 - k * 0.9), -7.2 + k * 0.6, -17); root.add(st) }
     for (let k = 0; k < 6; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(46, 0.6, 1.4), ochre); st.position.set(0, -7.2 + k * 0.6, -29.4 - k * 0.0 + (5 - k) * 0.6 - 3); root.add(st) }
     // bells and a saffron flag
@@ -153,13 +181,16 @@ const PLACE = {
     const fp = flag.geometry.attributes.position, fx0 = Float32Array.from(fp.array);
     anim.push(t => { for (let i = 0; i < fp.count; i++) { const x = fx0[i * 3]; fp.setZ(i, Math.sin(x * 2.4 - t * 6) * 0.18 * x) } fp.needsUpdate = true });
     garland(new THREE.Vector3(-16, 8, -16), new THREE.Vector3(16, 8, -16), 2, root);
+    for (let k = 0; k < 28; k++) { const f = diya(), s2 = k % 2 ? 1 : -1, j = (k / 2) | 0; f.position.set(s2 * (19.5 - (j % 7) * 0.9), -6.6 + (j % 7) * 0.6, -6 - j * 1.6); root.add(f); anim.push(t => { f.children[1].scale.y = 1 + Math.sin(t * 12 + k) * 0.18 }) }
+    for (let k = 0; k < 16; k++) { const f = diya(); f.position.set(-18 + k * 2.4, -3.3, -28.4); root.add(f) }
+    lanterns(root, -12, 12, 7, -12, 7, anim);
   },
   sunset(root, R, anim) {
-    const sand = std({ map: stoneTex('#c9875a', 6), roughness: 0.92 }), dome = std({ color: '#d89668' });
+    const sand = std({ map: stoneTex('#c9875a', 6), color: '#6a5070', roughness: 0.92 }), dome = std({ color: '#6a4a5a' });
     // city far below: thousands of little houses and window lights
     const city = new THREE.Group(); root.add(city);
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-    const N = Q === 2 ? 2600 : 1400, im = new THREE.InstancedMesh(box, std({ color: '#ffffff', roughness: 0.9 }), N), m4 = new THREE.Matrix4(), c = new THREE.Color();
+    const N = Q === 2 ? 2600 : 1400, im = new THREE.InstancedMesh(box, std({ color: '#4a3a5a', roughness: 0.9 }), N), m4 = new THREE.Matrix4(), c = new THREE.Color();
     const pinks = ['#e6967a', '#f2b090', '#d8806a', '#f6d0b0', '#c87058'];
     for (let i = 0; i < N; i++) { const x = (R() - 0.5) * 220, z = -30 - R() * 140, s = 1 + R() * 2.2; m4.makeScale(s, 0.6 + R() * 2.4, s); m4.setPosition(x, -22, z); im.setMatrixAt(i, m4); im.setColorAt(i, c.set(pinks[(R() * pinks.length) | 0])) }
     city.add(im);
@@ -168,20 +199,20 @@ const PLACE = {
     gp.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
     const lights = new THREE.Points(gp, new THREE.PointsMaterial({ color: new THREE.Color('#ffc070').multiplyScalar(3), size: 0.35, map: softDot(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     city.add(lights); anim.push(t => { lights.material.opacity = 0.7 + 0.3 * Math.sin(t * 1.3) });
-    const plain = new THREE.Mesh(new THREE.PlaneGeometry(400, 200), std({ color: '#7a5a50', roughness: 1 })); plain.rotation.x = -Math.PI / 2; plain.position.set(0, -22.1, -120); root.add(plain);
+    const plain = new THREE.Mesh(new THREE.PlaneGeometry(400, 200), std({ color: '#2a1e2e', roughness: 1 })); plain.rotation.x = -Math.PI / 2; plain.position.set(0, -22.1, -120); root.add(plain);
     // the lake with the water palace
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(16, 40), new THREE.MeshPhysicalMaterial({ color: '#c06a6a', roughness: 0.08, metalness: 0.6, clearcoat: 1 })); lake.rotation.x = -Math.PI / 2; lake.scale.y = 0.5; lake.position.set(-30, -21.9, -70); root.add(lake);
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(16, 40), new THREE.MeshPhysicalMaterial({ color: '#4a2a5a', roughness: 0.08, metalness: 0.6, clearcoat: 1 })); lake.rotation.x = -Math.PI / 2; lake.scale.y = 0.5; lake.position.set(-30, -21.9, -70); root.add(lake);
     const jal = new THREE.Mesh(new THREE.BoxGeometry(5, 2, 3), sand); jal.position.set(-30, -21, -70); root.add(jal);
     // hills and the zig-zag fort wall along them
     for (const s of [-1, 1]) {
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), std({ color: '#6a4a3a', roughness: 1 })); hill.scale.set(1.2, 0.5, 1); hill.position.set(s * 46, -22, -50); root.add(hill);
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), std({ color: '#2a1c28', roughness: 1 })); hill.scale.set(1.2, 0.5, 1); hill.position.set(s * 46, -22, -50); root.add(hill);
       for (let k = 0; k < 14; k++) { const t = k / 13, w = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.3, 0.6), sand); w.position.set(s * (20 + t * 40), -8.5 + Math.sin(t * Math.PI) * 4 - t * 4, -30 - t * 30); w.rotation.y = s * (0.6 + Math.sin(k) * 0.2); root.add(w) }
     }
     // our own parapet: battlements just behind the play area
     const wall = new THREE.Mesh(new THREE.BoxGeometry(60, 6, 2), sand); wall.position.set(0, -9.6, -7); root.add(wall);
     for (let i = -14; i <= 14; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 2), sand); m.position.set(i * 2.1, -6, -7); root.add(m) }
     for (const s of [-1, 1]) { const c2 = chhatri(sand, dome, 2.4); c2.position.set(s * 16, -6.6, -8); root.add(c2) }
-    anim.push(...rays(root, new THREE.Vector3(-14, 10, -40), 6, '#ffb070', R).map(m => (t) => { m.material.opacity = 0.05 + 0.03 * Math.sin(t * 0.3 + m.position.x) }));
+    for (let i = -14; i <= 14; i += 4) { const f = diya(); f.position.set(i * 2.1 / 2, -5.2, -6.2); root.add(f); anim.push(t => { f.children[1].scale.y = 1 + Math.sin(t * 13 + i) * 0.15 }) }
     // birds circling
     const birdG = new THREE.BufferGeometry(); birdG.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0.15, 0, 0, 0, 0.1, 0, 0, -0.1, 0.5, 0.15, 0, 0, 0, -0.1, 0, 0, 0.1], 3));
     const bm = new THREE.MeshBasicMaterial({ color: '#2a1a24', side: THREE.DoubleSide });
@@ -205,7 +236,7 @@ const PLACE = {
     // tents
     const tentCols = [['#ff3a6a', '#fff2e0'], ['#2a9aff', '#fff2e0'], ['#ffc23a', '#c0204a'], ['#3ad06a', '#fff2e0']];
     for (let i = 0; i < 6; i++) {
-      const [a, b] = tentCols[i % 4], m = std({ map: stripeTex(a, b, 12), roughness: 0.8, emissive: '#ffb060', emissiveIntensity: 0.05 });
+      const [a, b] = tentCols[i % 4], m = std({ map: stripeTex(a, b, 12), color: '#8a7a9a', roughness: 0.8, emissive: '#ffb060', emissiveIntensity: 0.05 });
       const t = new THREE.Group(); t.position.set(-22 + i * 6.5 + (i > 2 ? 12 : 0), -7.5, -18 - (i % 2) * 6); root.add(t);
       const body = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 3, 20, 1, true), m); body.position.y = 1.5; t.add(body);
       const roof = new THREE.Mesh(new THREE.ConeGeometry(2.8, 2.4, 20), m); roof.position.y = 4.2; t.add(roof);
@@ -320,7 +351,7 @@ export function buildWorld(scene, env) {
       placeRoot = new THREE.Group(); placeRoot.position.y = this.drop || 0; root.add(placeRoot); anim = []; place = key;
       PLACE[key](placeRoot, rng(key.length * 101), anim);
       const sandy = key === 'noon' ? '#e0b46a' : key === 'sunset' ? '#c9875a' : '#e48d74';
-      pink.color.set(key === 'night' ? '#b8a0c8' : '#ffffff'); pink.map.dispose(); pink.map = stoneTex(sandy, 12); pink.needsUpdate = true;
+      pink.color.set(key === 'night' ? '#8a7a9a' : '#9a8aa8'); pink.map.dispose(); pink.map = stoneTex(sandy, 12); pink.needsUpdate = true;
     },
     // place the cart, jars and balconies for this screen shape (W, H: half sizes of the play plane)
     layout(W, H, nJars) {

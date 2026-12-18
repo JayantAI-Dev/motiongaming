@@ -2,7 +2,7 @@
 // each clipped by its own plane. The flat cut face is drawn with a stencil cap whose shader paints
 // the inside of that fruit (watermelon seeds, orange segments, pomegranate arils, honeycomb...).
 import * as THREE from 'three';
-import { canvasTex, rng } from './scene.js?v=1';
+import { canvasTex, rng, softDot } from './scene.js?v=2';
 
 const C = c => new THREE.Color(c);
 
@@ -130,6 +130,18 @@ const SKIN = {
     const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#2f6a16'); gr.addColorStop(0.12, '#3aa21c'); gr.addColorStop(0.8, '#2f9418'); gr.addColorStop(1, '#d8261a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, h * 0.2, w, h * 0.06);
   },
+  rotten(g, w, h) {
+    const R = rng(41), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4a4a1a'); gr.addColorStop(0.5, '#6a5a22'); gr.addColorStop(1, '#3a2a12'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) { const x = R() * w, y = R() * h, r = 10 + R() * 34, b = g.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, 'rgba(30,20,8,.95)'); b.addColorStop(0.7, 'rgba(60,40,12,.6)'); b.addColorStop(1, 'rgba(60,40,12,0)'); g.fillStyle = b; g.fillRect(x - r, y - r, r * 2, r * 2) }
+    for (let i = 0; i < 14; i++) { const x = R() * w, y = R() * h; for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(230,240,220,${0.3 + R() * 0.5})`; g.fillRect(x + (R() - 0.5) * 22, y + (R() - 0.5) * 16, 1.5, 1.5) } }
+  },
+  beetle(g, w, h) {
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#1a2a12'); gr.addColorStop(0.5, '#3a4a1a'); gr.addColorStop(1, '#1a2a12'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#0a0a06'; g.fillRect(0, 0, w, h * 0.12); g.fillRect(w * 0.24, 0, 3, h); g.fillRect(w * 0.74, 0, 3, h);
+    g.fillStyle = 'rgba(120,200,90,.25)'; for (let i = 0; i < 6; i++) g.fillRect(0, h * (0.2 + i * 0.13), w, 2);
+  },
+  fly(g, w, h) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a3040'); gr.addColorStop(0.5, '#0c0e14'); gr.addColorStop(1, '#1a2230'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(80,120,160,.25)'; for (let i = 0; i < 9; i++) g.fillRect(0, i / 9 * h, w, 3) },
+  bee(g, w, h) { for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? '#141008' : '#ffc414'; g.fillRect(0, i / 7 * h, w, h / 7 + 1) } g.fillStyle = '#141008'; g.fillRect(0, 0, w, h * 0.16) },
   hive(g, w, h) {
     const R = rng(29), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a3a1c'); gr.addColorStop(0.3, '#b98a48'); gr.addColorStop(1, '#8a5f2c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     for (let k = 0; k < 14; k++) { g.fillStyle = k % 2 ? 'rgba(60,36,16,.35)' : 'rgba(240,200,130,.25)'; g.fillRect(0, k / 14 * h, w, h / 28) }
@@ -173,8 +185,30 @@ export const TYPES = {
     cap: { mode: 7, rindW: 0.18, rind: '#2a8a1e', rind2: '#d8f5b8', flesh: '#eaf8d2', flesh2: '#f8fff0', seed: '#fff6d0', seedK: 18, seedR: 0.2, seedLo: 0, seedHi: 0.5 }, extra: 'stemC' },
   hive: { name: 'Beehive', hi: 'Chhatta', hive: true, skin: 'hive', rough: 0.85, coat: 0, juice: '#f2a81a', pts: 0, hazard: true,
     cap: { mode: 3, rindW: 0.08, rind: '#6a4420', rind2: '#c88a2a', flesh: '#f5a612', flesh2: '#ffc640', seed: '#ffd77a' } },
+  // things that are not good for juice (cut one and you lose a heart)
+  rotten: { name: 'Rotten mango', hi: 'Sada aam', s: [0.6, 0.8, 0.55], warp: v => { v.x += 0.1 * (1 - v.y * v.y) - 0.05; v.y *= 0.92 + 0.08 * Math.sin(v.x * 9) }, skin: 'rotten', rough: 0.95, coat: 0, juice: '#6a7a1a', rim: '#ff2a1a', bad: true,
+    cap: { mode: 0, rindW: 0.06, rind: '#3a2a10', rind2: '#6a5a22', flesh: '#7a6a2a', flesh2: '#5a4a1a', seed: '#2a1a08', seedK: 6, seedR: 0.3, seedLo: 0, seedHi: 0.9 } },
+  beetle: { name: 'Beetle', hi: 'Keeda', s: [0.42, 0.24, 0.6], skin: 'beetle', rough: 0.2, coat: 1, metal: 0.4, juice: '#8aff3a', rim: '#ff2a1a', bad: true, extra: 'legs', rot: false,
+    cap: { mode: 0, rindW: 0.1, rind: '#1a2a12', rind2: '#5a8a2a', flesh: '#9aff4a', flesh2: '#c8ff7a', seed: '#3a5a1a', seedK: 8, seedR: 0.2, seedLo: 0, seedHi: 0.8 } },
+  fly: { name: 'Fly', hi: 'Makkhi', s: [0.26, 0.36, 0.22], rot: true, skin: 'fly', rough: 0.15, coat: 1, metal: 0.3, juice: '#9aff5a', rim: '#ff2a1a', bad: true, flyer: true, extra: 'fly', cap: { mode: 0, rindW: 0.1, rind: '#000', rind2: '#000', flesh: '#000', flesh2: '#000' } },
+  bee: { name: 'Bee', hi: 'Madhumakkhi', s: [0.3, 0.44, 0.27], rot: true, skin: 'bee', rough: 0.4, coat: 0.6, juice: '#ffd23a', rim: '#ff2a1a', bad: true, flyer: true, extra: 'bee', cap: { mode: 0, rindW: 0.1, rind: '#000', rind2: '#000', flesh: '#000', flesh2: '#000' } },
 };
+export const BAD_KEYS = ['rotten', 'beetle', 'fly', 'bee'];
 export const FRUIT_KEYS = ['mango', 'mosambi', 'watermelon', 'banana', 'guava', 'pineapple', 'pomegranate', 'coconut'];
+
+
+// night glow: a soft rim of light in the fruit's own juice colour (it blooms on the dark sky)
+export function addRim(mat, color, k = 1.6) {
+  const c = new THREE.Color(color).multiplyScalar(k);
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uRim = { value: c };
+    sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n float fr = 1.0 - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += uRim * (pow(fr, 2.2) * 0.9 + 0.12);');
+  };
+  mat.customProgramCacheKey = () => 'rim';
+  mat.userData.rim = color; mat.userData.rimK = k;
+  return mat;
+}
 
 let envMap = null;
 export function setFruitEnv(e) { envMap = e }
@@ -186,10 +220,12 @@ function build(key) {
   if (T.tube) geo = tubeGeo(T.tube[0], T.tube[1], T.tube[2], T.tube[3]);
   else if (T.hive) geo = hiveGeo();
   else geo = ellGeo(T.s, T.warp);
+  if (T.rot) geo.rotateX(Math.PI / 2);
   geo.computeBoundingSphere();
   const map = canvasTex(512, 256, SKIN[T.skin]);
   const mat = new THREE.MeshPhysicalMaterial({ map, bumpMap: bumpFor(T.skin), bumpScale: T.skin === 'pineapple' ? 2.2 : 0.6, roughness: T.rough, clearcoat: T.coat, clearcoatRoughness: 0.25, metalness: T.metal || 0, envMap, envMapIntensity: 0.9 });
   if (T.glow) { mat.emissive = C(T.glow); mat.emissiveIntensity = key === 'golden' ? 0.35 : 0.15 }
+  if (!T.noGlow) addRim(mat, T.rim || T.juice, T.bad ? 0.9 : 1.6);
   const extras = makeExtras(T.extra, geo);
   const capU = {
     uMode: { value: T.cap.mode }, uRindW: { value: T.cap.rindW }, uRind: { value: C(T.cap.rind) }, uRind2: { value: C(T.cap.rind2) },
@@ -220,6 +256,22 @@ function makeExtras(kind, geo) {
     const m = new THREE.MeshStandardMaterial({ color: '#7a1020', roughness: 0.6 });
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.12, 10), m); base.position.y = bb.max.y; out.push(base);
     for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 4), m); const a = i / 6 * Math.PI * 2; c.position.set(Math.cos(a) * 0.08, bb.max.y + 0.1, Math.sin(a) * 0.08); c.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); out.push(c) }
+  } else if (kind === 'fly' || kind === 'bee') {
+    const wm = new THREE.MeshPhysicalMaterial({ color: kind === 'fly' ? '#bcd0ff' : '#f0f6ff', roughness: 0.1, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, iridescence: 1, emissive: '#6a8aff', emissiveIntensity: 0.25 });
+    for (const sd of [-1, 1]) {
+      const wg = new THREE.CircleGeometry(0.3, 16); wg.scale(1, 0.45, 1); wg.translate(0.3, 0, 0); wg.rotateX(-Math.PI / 2);
+      const w = new THREE.Mesh(wg, wm); w.position.set(sd * 0.08, bb.max.y * 0.8, 0.02); w.scale.x = sd; w.userData.wing = sd; out.push(w);
+    }
+    const eyeM = new THREE.MeshPhysicalMaterial({ color: kind === 'fly' ? '#c0201a' : '#1a1208', roughness: 0.2, clearcoat: 1, emissive: kind === 'fly' ? '#5a0a0a' : '#000' });
+    for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(kind === 'fly' ? 0.12 : 0.09, 12, 10), eyeM); e.position.set(sd * 0.12, 0.06, bb.max.z - 0.06); out.push(e) }
+    const legM = new THREE.MeshStandardMaterial({ color: '#0a0a0a', roughness: 0.5 });
+    for (let i = 0; i < 6; i++) { const sd = i % 2 ? 1 : -1, l = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.01, 0.34, 4), legM); l.position.set(sd * 0.14, bb.min.y * 0.7, -0.15 + ((i / 2) | 0) * 0.15); l.rotation.z = sd * 0.7; out.push(l) }
+    if (kind === 'bee') { const st = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 6), legM); st.rotation.x = -Math.PI / 2; st.position.z = bb.min.z - 0.05; out.push(st) }
+  } else if (kind === 'legs') {
+    const legM = new THREE.MeshStandardMaterial({ color: '#0e120a', roughness: 0.4 });
+    for (let i = 0; i < 6; i++) { const sd = i % 2 ? 1 : -1, l = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, 0.5, 5), legM); l.position.set(sd * 0.45, -0.1, -0.3 + ((i / 2) | 0) * 0.3); l.rotation.set(0, 0, sd * 1.1); out.push(l) }
+    for (const sd of [-1, 1]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.5, 4), legM); a.position.set(sd * 0.12, 0.08, bb.max.z + 0.2); a.rotation.set(1.2, 0, sd * 0.4); out.push(a) }
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), new THREE.MeshPhysicalMaterial({ color: '#0e140a', roughness: 0.2, clearcoat: 1 })); head.position.z = bb.max.z; out.push(head);
   } else if (kind === 'stemC') {
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.22, 6), new THREE.MeshStandardMaterial({ color: '#2a6a16', roughness: 0.6 }));
     s.position.set(bb.min.x - 0.02, bb.max.y - 0.12, 0); s.rotation.z = 0.9; out.push(s);
@@ -306,7 +358,9 @@ export class Fruit {
     this.g = new THREE.Group();
     this.body = new THREE.Mesh(B.geo, B.mat); this.g.add(this.body);
     this.extras = B.extras.map(e => { const m = e.clone(); this.g.add(m); return m });
+    this.wings = this.extras.filter(e => e.userData.wing);
     this.r = B.r; this.hp = B.T.hard || 1;
+    if (!B.T.noGlow) { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: new THREE.Color(B.T.rim || B.T.juice).multiplyScalar(B.T.bad ? 0.5 : 0.9), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); h.scale.setScalar(B.r * 3.4); h.renderOrder = -1; this.g.add(h); this.halo = h }
     this.vel = new THREE.Vector3(); this.spin = new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2);
     this.g.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
     parent.add(this.g);
@@ -316,7 +370,7 @@ export class Fruit {
   crack() {
     this.hp--; if (this.B.cracked) { if (!this.crackMat) { this.crackMat = this.B.mat.clone(); this.crackMat.map = this.B.cracked } this.body.material = this.crackMat }
   }
-  remove() { this.alive = false; this.parent.remove(this.g) }
+  remove() { this.alive = false; this.parent.remove(this.g); if (this.halo) this.halo.material.dispose() }
   // dirWorld: slice direction (world, unit). viewDir: from camera to the fruit. Returns two halves.
   cut(dirWorld, viewDir) {
     const nW = new THREE.Vector3().crossVectors(dirWorld, viewDir).normalize();
@@ -345,7 +399,7 @@ class Half {
     this.local = new THREE.Plane(nL.clone().multiplyScalar(sign), 0);
     this.plane = new THREE.Plane();
     const pl = [this.plane];
-    const skinMat = (f.body.material).clone(); skinMat.clippingPlanes = pl;
+    const skinMat = (f.body.material).clone(); skinMat.clippingPlanes = pl; if (f.body.material.userData.rim) addRim(skinMat, f.body.material.userData.rim, f.body.material.userData.rimK);
     const back = stencilBase.clone(); back.side = THREE.BackSide; back.clippingPlanes = pl;
     back.stencilFail = back.stencilZFail = back.stencilZPass = THREE.IncrementWrapStencilOp;
     const front = stencilBase.clone(); front.side = THREE.FrontSide; front.clippingPlanes = pl;

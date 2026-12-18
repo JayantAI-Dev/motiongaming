@@ -18,7 +18,7 @@
 if(/(^|\.)github\.io$/.test(location.hostname)){var _g=document.createElement('script');_g.async=1;_g.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(_g);gtag('js',new Date());gtag('config','G-XNEN70D47B')}</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
 <style>
-:root{--ink:#fff8ef;--dim:#e2d2cc;--accent:#ffb43a;--pink:#ff6b8a;--bg:#2a1430;--gold:#ffd86a;--bad:#ff8a8a;--green:#7ae0a0}
+:root{--ink:#fff8ef;--dim:#e2d2cc;--accent:#ffb43a;--pink:#ff6b8a;--bg:#0c0a24;--gold:#ffd86a;--bad:#ff8a8a;--green:#7ae0a0}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 .hide{display:none!important}
@@ -126,7 +126,14 @@ body.touch .onlyDesk{display:none}
 #hLives{display:flex;gap:3px;font-size:18px;line-height:1}
 #hLives u{text-decoration:none;filter:drop-shadow(0 0 6px rgba(255,170,40,.7))}
 #hLives u.off{filter:grayscale(1) opacity(.3)}
-#hLives u.half{filter:grayscale(.6) opacity(.65);transform:scale(.8)}
+#hLives u.off{filter:grayscale(1) opacity(.25)}
+#hLives .mult{margin-left:8px;font-size:16px;color:var(--gold);text-shadow:0 0 10px rgba(255,200,80,.8)}
+#hTime{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 58px);transform:translateX(-50%);font-size:clamp(28px,4vw,44px);font-weight:900;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 18px rgba(120,180,255,.7),0 2px 8px #000}
+#hTime.low{color:#ff7a7a;text-shadow:0 0 18px rgba(255,80,80,.9),0 2px 8px #000;animation:tick 1s infinite}
+@keyframes tick{50%{transform:translateX(-50%) scale(1.12)}}
+#redFlash{position:fixed;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 160px 40px rgba(255,30,30,.85);opacity:0}
+#redFlash.on{animation:rf .7s ease-out}
+@keyframes rf{0%{opacity:1}100%{opacity:0}}
 #hGoal{font-size:20px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
 #hGoal small{font-size:12.5px;color:var(--dim);font-weight:600;margin-left:6px}
 #hMis{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;max-width:46vw}
@@ -137,10 +144,10 @@ body.touch .onlyDesk{display:none}
 .rb{pointer-events:auto;background:rgba(30,12,30,.5);border:1px solid rgba(255,255,255,.24);border-radius:999px;min-width:40px;height:40px;display:grid;place-items:center;font-size:14px;padding:0 12px}
 .rb.off{opacity:.55}
 #hCoins{font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
-#fireBar{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);width:min(300px,60vw);height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;opacity:0;transition:opacity .2s}
+#fireBar{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 112px);transform:translateX(-50%);width:min(300px,60vw);height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;opacity:0;transition:opacity .2s}
 #fireBar.on{opacity:1}
 #fireBar i{display:block;height:100%;background:linear-gradient(90deg,#ffe07a,#ff5a1a);border-radius:5px}
-#bossBar{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 70px);transform:translateX(-50%);width:min(420px,70vw);text-align:center}
+#bossBar{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 118px);transform:translateX(-50%);width:min(420px,70vw);text-align:center}
 #bossBar b{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#ffd0a0;text-shadow:0 1px 6px #000}
 #bossBar div{height:12px;border-radius:8px;background:rgba(0,0,0,.35);overflow:hidden;margin-top:4px;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
 #bossBar i{display:block;height:100%;background:linear-gradient(90deg,#ff7a1a,#ffd23a);transition:width .3s}
@@ -211,7 +218,7 @@ body.touch .onlyDesk{display:none}
 
 <div id="menu" class="hide">
   <div><h1><small>Juice wars in the pink city</small>Bandar Bazaar</h1>
-    <div class="sub">The monkeys throw the fruit. Tara slices it into the glasses.</div></div>
+    <div class="sub">A night market, glowing fruit and a cheeky monkey gang. Slice the fruit into the glasses, never the bugs.</div></div>
   <div class="box">
     <div class="btnRow"><button class="big" id="playB">Story</button><button class="big alt" id="endB">Mela Marathon</button></div>
     <div id="progTag"></div>
@@ -284,10 +291,12 @@ body.touch .onlyDesk{display:none}
   <ul>
     <li>Swipe through flying fruit to cut it. The juice flies into a glass on the cart if a customer wants that fruit. Fill every glass to serve it.</li>
     <li>Cut 3 or more in one swipe for a combo.</li>
-    <li>A fruit that falls past the cart, or that a monkey grabs, costs half a marigold. Lose all 5 marigolds and the day is over.</li>
+    <li>Every day has a countdown. Each glass you serve adds 4 seconds; combos add more.</li>
+    <li>You have <b>two hearts</b>. Cutting something that is not good for juice costs a heart: <b>rotten mangoes, beetles, flies and bees</b> (bugs fly across the screen, keep your knife away).</li>
+    <li>Slice fruit after fruit without a miss to build a streak: x2, x3, x4 points. A missed fruit ends the streak.</li>
+    <li>Now and then comes a <b>fruit rain</b>: a few seconds of only good fruit.</li>
     <li><b>Coconut:</b> hit once to crack, again to split. <b>Golden mango:</b> counts for any glass. <b>Green mirchi:</b> your knife burns hot for 6 seconds, wide and fiery. <b>Anaar:</b> bursts into seeds you can swipe for bonus.</li>
-    <li><b>Beehive:</b> never cut it! The bees chase your knife and you lose a marigold.</li>
-    <li>A monkey swinging down on a vine wants your fruit. Swipe at the monkey to shoo it away (it only gets a fright).</li>
+        <li>A monkey swinging down on a vine wants your fruit. Swipe at the monkey to shoo it away (it only gets a fright).</li>
   </ul>
   <h3>Hands</h3>
   <ul>
@@ -297,7 +306,7 @@ body.touch .onlyDesk{display:none}
     <li><b>Big screen + phones:</b> open it on a laptop or TV, join on each phone with the code, and swing the phone like a sword. It buzzes when you cut. Tilt off on the phone turns it into a swipe pad.</li>
   </ul>
   <h3>Stars</h3>
-  <ul><li>Each day: serve the glasses in time, do the mission, and let the monkeys catch at most 1 fruit. Stars unlock new knives.</li></ul>
+  <ul><li>Each day: serve the glasses in time, do the mission, and don't lose a heart. Stars unlock new knives.</li></ul>
   <div class="row"><button class="big" id="sheetX">Got it</button></div>
 </div></div>
 
@@ -317,6 +326,7 @@ body.touch .onlyDesk{display:none}
 
 <div id="hud" class="hide">
   <div class="tl"><div class="pill"><div id="hLives"></div><div id="hGoal"></div></div></div>
+  <div id="hTime">1:00</div>
   <div id="hMis" class="pill"><b id="hName"></b><span id="hMisT"></span></div>
   <div class="tr"><div class="pill" id="hCoins">₹0</div><button class="rb" id="hMute">♪</button><button class="rb" id="hPause">II</button></div>
   <div id="fireBar"><i id="fireI"></i></div>
@@ -328,6 +338,7 @@ body.touch .onlyDesk{display:none}
 </div>
 <div id="touchL" class="hide"><button class="rb" id="tiltB">Tilt on</button><button class="rb hide" id="cenB">Centre</button></div>
 <div id="camPip"></div>
+<div id="redFlash"></div>
 <div id="handDots"><i></i><i></i></div>
 
 <div id="ctl" class="hide">
@@ -335,6 +346,6 @@ body.touch .onlyDesk{display:none}
   <div id="ctlPad"><div id="ctlMsg"></div><div id="ctlKnife"></div><div id="ctlTxt">Point the phone at the big screen and swing it like a sword.</div><button class="big hide" id="ctlMotion">Tap to turn on swing</button><div id="ctlDot"></div></div>
 </div>
 
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>
