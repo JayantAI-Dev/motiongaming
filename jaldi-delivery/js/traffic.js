@@ -1,9 +1,9 @@
 // Life on the streets: cars, autos, buses and other riders driving on the left, people on the
 // footpaths, cows that stand wherever they like, the GPS route, and Rocky (the rival rider).
 import * as THREE from 'three';
-import { nodes, edges, P, HW, LANE, X, N, nearestEdge, path as gpath, EDGE } from './world.js?v=1';
-import { TRAFFIC_KINDS, trafficMesh, personGeo, cowGeo, vcMat, makeRide, rideById } from './vehicles.js?v=1';
-import { clamp, Q, rng, canvasTex } from './scene.js?v=1';
+import { nodes, edges, P, HW, LANE, X, N, nearestEdge, path as gpath, EDGE } from './world.js?v=2';
+import { TRAFFIC_KINDS, trafficMesh, personGeo, cowGeo, vcMat, makeRide, rideById } from './vehicles.js?v=2';
+import { clamp, Q, rng, canvasTex } from './scene.js?v=2';
 
 const R = rng(99);
 const dirOf = (a, b) => { const A = nodes[a], B = nodes[b], L = Math.hypot(B.x - A.x, B.z - A.z); return [(B.x - A.x) / L, (B.z - A.z) / L] };

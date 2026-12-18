@@ -2,15 +2,15 @@
 // bikes or a tempo. Story jobs with stars, a free ride with endless orders, a garage, phone tilt,
 // webcam handlebars, keys, or a big screen with the phone as the handlebar.
 import * as THREE from 'three';
-import { makeRenderer, qs, isTouch, Q, clamp, lerp, canvasTex, softDot } from './scene.js?v=1';
-import { buildWorld, collide, places, lots, addressOf, nodes, edges, nearestEdge, HW, LANE, EDGE, P, X, N, LAKE, districtAt, DISTRICT_NAME, onSand, BEACH_X } from './world.js?v=1';
-import { RIDES, rideById, makeRide, drive, lightMat, tailMat } from './vehicles.js?v=1';
-import { makeTraffic, bump, route, routeLen, makeRibbon, makeRival } from './traffic.js?v=1';
-import { LEVELS, CHAPTERS, ITEMS, PEOPLE } from './levels.js?v=1';
-import { makeTilt, needPerm } from './tilt.js?v=1';
-import { createCamera } from './camera.js?v=1';
-import { audio } from './audio.js?v=1';
-import * as net from './net.js?v=1';
+import { makeRenderer, qs, isTouch, Q, clamp, lerp, canvasTex, softDot } from './scene.js?v=2';
+import { buildWorld, collide, places, lots, addressOf, nodes, edges, nearestEdge, HW, LANE, EDGE, P, X, N, LAKE, districtAt, DISTRICT_NAME, onSand, BEACH_X } from './world.js?v=2';
+import { RIDES, rideById, makeRide, drive, lightMat, tailMat } from './vehicles.js?v=2';
+import { makeTraffic, bump, route, routeLen, makeRibbon, makeRival } from './traffic.js?v=2';
+import { LEVELS, CHAPTERS, ITEMS, PEOPLE } from './levels.js?v=2';
+import { makeTilt, needPerm } from './tilt.js?v=2';
+import { createCamera } from './camera.js?v=2';
+import { audio } from './audio.js?v=2';
+import * as net from './net.js?v=2';
 
 const $ = id => document.getElementById(id);
 const show = (el, v = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !v);
@@ -72,7 +72,9 @@ function applyTime(h, rain) {
   // rain: grey everything down
   const r = rain;
   const grey = c => c.lerp(new THREE.Color(k.night > 0.5 ? '#1a1e2a' : '#8a929c'), r * 0.6);
-  W.skyU.uZen.value.copy(grey(k.zen)); W.skyU.uHor.value.copy(grey(k.hor)); W.skyU.uGlow.value.copy(k.glow).multiplyScalar(1 - r * 0.8);
+  W.skyU.uZen.value.copy(grey(k.zen)); W.skyU.uHor.value.copy(grey(k.hor));
+  // if a graphics card ever skips the sky dome, show the horizon colour, never black
+  if (!scene.background) scene.background = new THREE.Color(); scene.background.copy(W.skyU.uHor.value); W.skyU.uGlow.value.copy(k.glow).multiplyScalar(1 - r * 0.8);
   // sun goes round: up at noon, down at 6 pm, the moon side at night
   const ang = (h - 6) / 12 * Math.PI, sd = new THREE.Vector3(Math.cos(ang) * 0.8, Math.sin(ang), 0.45).normalize();
   const light = sd.y > 0.02 ? sd : new THREE.Vector3(-sd.x, Math.max(0.35, -sd.y), -0.4).normalize();
@@ -309,6 +311,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let camInit = false, menuAng = 0;
 function update(dt) {
   simT += dt;
+  W.sky.position.copy(camera.position);
   W.U.uTime.value = simT;
   ribbon.tick(simT); tickMarkers(simT);
   hornT -= dt;
