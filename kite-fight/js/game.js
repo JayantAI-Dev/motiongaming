@@ -187,6 +187,15 @@ export function createGame(eng, city, roofTop) {
     k.pull = p.y < 14 ? 1 : clamp(dist / 14, 0.15, 1) * (dy > -6 ? 1 : 0.25);
   }
 
+  // highest point of the kite's flying plane that stays on screen
+  function viewCeil(k) {
+    const vf = camera.fov * Math.PI / 180, battle = mode === 'battle';
+    const ey = battle ? 5 : EYE.y, ez = battle ? 16 : EYE.z;
+    const maxPitch = vf / 2 - (battle ? 10 : 9) * Math.PI / 180;
+    // top of the view at full tilt, less ~18% of the view for the HUD bars and the kite's own size
+    const top = maxPitch + vf / 2 - vf * 0.18;
+    return ey + Math.tan(top) * (ez - k.z) - k.mesh.scale.x * 1.2;
+  }
   // ---- physics for one kite ----
   const tmp = new V3();
   function fly(k, dt) {
@@ -218,7 +227,11 @@ export function createGame(eng, city, roofTop) {
     // keep inside the view
     const lim = (48 + Math.max(0, k.pos.y - 30) * 0.4) * clamp(camera.aspect / 1.6, 0.55, 1);
     if (Math.abs(k.pos.x) > lim) { k.vel.x -= Math.sign(k.pos.x) * (Math.abs(k.pos.x) - lim) * 3 * dt }
-    const ceil = mode === 'battle' ? 56 : 66; if (k.pos.y > ceil) k.vel.y -= (k.pos.y - ceil) * 4 * dt;
+    // never above the top of the view: the camera stops tipping up (to keep the roofs in sight),
+    // so the sky the camera can show sets the ceiling, with room left for the HUD at the top
+    const ceil = viewCeil(k);
+    if (k.pos.y > ceil - 4) k.vel.y -= (k.pos.y - ceil + 4) * 6 * dt;
+    if (k.pos.y > ceil) { k.pos.y = ceil; if (k.vel.y > 0) k.vel.y = 0 }
     // heat in the manja while pulling hard in a pech
     if (k.human) {
       if (k.burn > 0) { k.burn -= dt; if (k.burn <= 0) k.heat = 0.4 }
