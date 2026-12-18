@@ -2,7 +2,7 @@
 // along the east edge and the railway along the south edge. Builds the meshes, the road graph used by
 // traffic and the GPS, the named places used by orders, and the solid areas the rider bumps into.
 import * as THREE from 'three';
-import { canvasTex, rng, clamp, Q, shadowBlob } from './scene.js?v=1';
+import { canvasTex, rng, clamp, Q, shadowBlob } from './scene.js?v=2';
 
 export const N = 10, P = 70, HW = 7.5, CW = 5, LANE = 2.6;
 export const X = i => (i - N / 2) * P;
@@ -532,7 +532,7 @@ export function buildWorld(scene) {
   const skyU = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uNight: U.uNight, uGlow: { value: new THREE.Color() } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1100, 32, 16), new THREE.ShaderMaterial({
     uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.9995; }',
     fragmentShader: `uniform vec3 uZen, uHor, uSun, uGlow; uniform float uNight; varying vec3 vD;
       float hh(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.0);
@@ -543,10 +543,10 @@ export function buildWorld(scene) {
         c += vec3(0.9, 0.95, 1.0) * pow(mo, 2200.0) * 3.0 * uNight;
         vec3 q = floor(d * 260.0); float st = step(0.9965, hh(q)) * smoothstep(0.05, 0.3, d.y);
         c += vec3(st) * uNight * 0.9;
-        c = mix(c, uHor * 0.9, smoothstep(0.0, -0.15, d.y));
+        c = mix(c, uHor * 0.9, 1.0 - smoothstep(-0.15, 0.0, d.y));
         gl_FragColor = vec4(c, 1.0); }`,
   }));
-  sky.renderOrder = -1; G.add(sky);
+  sky.renderOrder = -1; sky.frustumCulled = false; G.add(sky);
 
   return { group: G, U, skyU, sky, lampHeadMat, poolMat, signs, train, cups, fairy, meshes };
 }
