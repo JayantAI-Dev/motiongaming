@@ -3,9 +3,9 @@
 // #join or #join-CODE turns this page into the phone pad (bat or ball) for a big screen.
 import * as THREE from 'three';
 import { loadKids, Kid, CAST } from './kids.js?v=1';
-import { Match, TYPES, TYPE_KEYS } from './match.js?v=5';
+import { Match, TYPES, TYPE_KEYS } from './match.js?v=6';
 import { TEAMS, PLACES, LEVELS, loadStars, saveStars, unlocked, missionDone, missionProgress } from './levels.js?v=1';
-import { askMotion, createSensor, buzz, hitBuzz } from './motion.js?v=1';
+import { askMotion, createSensor, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=2';
 import { createAudio } from './audio.js?v=1';
 import { host, join, newCode } from './net.js?v=1';
 
@@ -18,7 +18,7 @@ const audio = createAudio();
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch (e) { } };
 
 // ---------------- phone pad (#join) ----------------
-if (location.hash.startsWith('#join')) { import('./pad.js?v=3').then(m => m.startPad(location.hash.slice(6).toUpperCase())); }
+if (location.hash.startsWith('#join')) { import('./pad.js?v=4').then(m => m.startPad(location.hash.slice(6).toUpperCase())); }
 else startGame();
 
 function startGame() {
@@ -138,11 +138,11 @@ function startGame() {
     LI = i; L = lv || (i < 0 ? quickLevel() : LEVELS[i]);
     const who = L.pre[0];
     $('inFace').style.backgroundImage = face(who);
-    $('inLbl').textContent = (L.kind === 'vs' ? (tour ? 'TOURNAMENT · ' + L.title.toUpperCase() : 'VS MATCH') : i < 0 ? 'QUICK MATCH' : L.final ? 'THE FINAL' : 'MATCH ' + (i + 1)) + ' · ' + PLACES[L.place].name.toUpperCase();
+    $('inLbl').textContent = (L.kind === 'vs' ? (tour ? 'TOURNAMENT · ' + L.title.toUpperCase() : L.vs.online ? 'ONLINE MATCH' : 'VS MATCH') : i < 0 ? 'QUICK MATCH' : L.final ? 'THE FINAL' : 'MATCH ' + (i + 1)) + ' · ' + PLACES[L.place].name.toUpperCase();
     $('inTitle').textContent = L.title; $('inSub').textContent = PLACES[L.place].sub + ' · vs ' + TEAMS[L.opp].name;
     $('inName').textContent = who[0].toUpperCase() + who.slice(1); $('inSay').textContent = L.pre[1];
     const job = L.kind === 'vs' ? `${L.balls / 6} over${L.balls > 6 ? 's' : ''} each, 2 wickets` : L.kind === 'bat' ? `Score ${L.target} off ${L.balls} balls` : L.kind === 'bowl' ? `Stop them scoring ${L.target} in ${L.balls} balls` : `Bowl ${L.balls} balls, then chase`;
-    if (L.kind === 'vs') $('inFacts').innerHTML = `<div><b>${L.vs.friend ? '👫 Vs a friend' : '🤖 Vs computer'}</b>${job}</div><div><b>${L.vs.first === 'bat' ? '🏏' : '🎾'} ${L.vs.friend ? (L.vs.first === 'bat' ? P1 + ' bats first' : P2 + ' bats first') : 'You ' + L.vs.first + ' first'}</b>after the toss</div>`;
+    if (L.kind === 'vs') $('inFacts').innerHTML = `<div><b>${L.vs.online ? '🌐 Vs ' + esc(L.vs.oppName) : L.vs.friend ? '👫 Vs a friend' : '🤖 Vs computer'}</b>${job}</div><div><b>${L.vs.first === 'bat' ? '🏏' : '🎾'} ${L.vs.friend ? (L.vs.first === 'bat' ? P1 + ' bats first' : P2 + ' bats first') : 'You ' + L.vs.first + ' first'}</b>after the toss</div>`;
     else $('inFacts').innerHTML = `<div><b>${L.kind === 'bat' ? '🏏 You bat' : L.kind === 'bowl' ? '🎾 You bowl' : '🎾 + 🏏 Both'}</b>${job}</div><div><b>⭐ Mission</b>${L.m.text}</div><div><b>${L.kind === 'bat' ? L.wkts + ' wickets' : L.wkts + ' wickets'}</b>${L.kind === 'bowl' ? 'take them all to win early' : 'lose them all and it ends'}</div>`;
     if (M) M.dispose();
     M = new Match(renderer, L, onEv); M.resize(W, H); M.arrange(); M.setCam(true);
@@ -155,7 +155,7 @@ function startGame() {
     const R = $('room');
     if (c === 'phone' && !mobile) { R.style.display = 'block'; openRoom() }
     else if (c === 'phone') { R.style.display = 'block'; R.innerHTML = 'You will swing <b>this phone</b>. Hold it like the bat handle, firmly. Want a big screen? Open this page on a laptop or TV and pick Phone there.' }
-    else if (c === 'cam') { R.style.display = 'block'; R.innerHTML = 'Stand back so the camera sees you from the waist up. <b>Batting:</b> swing both hands across like a bat. <b>Bowling:</b> raise a hand to place the ring, swing your arm over to bowl. Nothing leaves this device.'; import('./webcam.js?v=1').then(m => m.preloadCamera()) }
+    else if (c === 'cam') { R.style.display = 'block'; R.innerHTML = 'Stand back so the camera sees you from the waist up. <b>Batting:</b> hold both hands together like gripping a bat and swing them across as the ball arrives. Small moves are ignored. <b>Bowling:</b> raise a hand to place the ring, swing your arm over to bowl. Nothing leaves this device.'; import('./webcam.js?v=2').then(m => m.preloadCamera()) }
     else { R.style.display = 'none' }
   }
   $('inBack').onclick = () => L && L.kind === 'vs' ? openVs(!!tour) : openMap();
@@ -202,19 +202,30 @@ function startGame() {
   async function startMatch() {
     if (!(M && M.L === L && M.state === 'idle')) { if (M) M.dispose(); M = new Match(renderer, L, onEv); M.resize(W, H) }
     if (Q.has('auto')) M.auto = true;
+    if (isOnline() && ol) { M.online = { send: (t, d) => ol && ol.net.emit(t, d) } }
     M.lag = remote() ? 0.25 : CTL === 'cam' ? 0.12 : 0.04;
     M.win = CTL === 'cam' ? 0.26 : CTL === 'phone' ? 0.2 : 0.24;
     show('hud'); hudStatic(); hudCtl(); hudScore(); updCode();
+    if (M.online && ol) { const q = ol.q; ol.q = []; q.forEach(([t, d]) => olMsg(t, d)) }
     if (CTL === 'phone' && mobile) {
       await askMotion();
       if (!sensor) sensor = createSensor({ onSwing: (p, tp) => onLocalSwing(p, tp), onLean: x => { batAim = x } });
       sensor.calibrate();
+      setTimeout(motionCheck, 2500);
     }
     if (CTL === 'cam') startCam();
     M.start();
   }
+  // solo phone: if no motion data arrives, offer the tap the iPhone needs (or explain where it is blocked)
+  function motionCheck() {
+    if (!M || mode !== 'hud' || CTL !== 'phone' || !mobile || !tilt || (sensor && sensor.moving)) return;
+    let b = $('motionFix');
+    if (!b) { b = document.createElement('button'); b.id = 'motionFix'; b.className = 'btn'; b.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:60;font-size:18px;padding:14px 22px;box-shadow:0 6px 24px rgba(0,0,0,.5)'; document.body.appendChild(b) }
+    b.textContent = '📳 Tap to turn on phone swing'; b.style.display = '';
+    b.onclick = () => askMotion().then(ok => { b.textContent = ok ? 'Swing is on ✓' : 'Motion is blocked: Settings › Safari › Motion & Orientation'; setTimeout(() => { if (sensor && sensor.moving) b.style.display = 'none'; else motionCheck() }, 2000) });
+  }
   function startCam() {
-    import('./webcam.js?v=1').then(async m => {
+    import('./webcam.js?v=2').then(async m => {
       if (!cam) cam = m.makeWebcam({ onSwing: o => onCamSwing(o) });
       if (!cam.preview.parentNode) $('hud').appendChild(cam.preview);
       try { await cam.start(s => toast('📷 ' + s, 1200)); toast('📷 Camera on. Swing when the ball arrives!') }
@@ -236,7 +247,12 @@ function startGame() {
   function onCamSwing(o) {
     if (!M || mode !== 'hud') return;
     if (myBowl()) { if (o.over) bowlNow(o.power) }
-    else if (M.hb) swingNow({ power: o.power, aim: o.aim, loft: o.loft, dt: (() => { const d = dtAt(o.at); return d == null ? null : d - 0.06 })() });
+    else if (M.hb) {
+      // only a real shot counts: both hands together on the bat, while the ball is coming, close to its arrival
+      if (!o.hands) return;
+      const d = dtAt(o.at); if (d == null || d < -0.55 || d > 0.35) return;
+      swingNow({ power: o.power, aim: o.aim, loft: o.loft, dt: d - 0.06 });
+    }
   }
   function onPadSwing(d) {
     if (!M || mode !== 'hud' || !myBat()) return;
@@ -292,11 +308,15 @@ function startGame() {
       if (d.out) audio[d.bat ? 'out' : 'cheer'](true); else if (big) audio[d.bat ? 'cheer' : 'out'](d.six);
       if (d.out && !d.bat) audio.cheer(true);
       padSend('res', { id: ballId, text: d.text });
+      if (M.online && ol && M.plan) {
+        if (ol.role === 'host') ol.net.emit('sync', { k: M.plan.k, inn: M.inn, inRuns: M.inRuns, inWkts: M.inWkts, inBalls: M.inBalls, over: M.over });
+        else if (ol.sync && ol.sync.k === M.plan.k) M.applySync(ol.sync);
+      }
       hudScore();
       if (LI >= 0 && missionDone(L, M.st) && !M.misToast) { M.misToast = true; toast('⭐ Mission done: ' + L.m.text, 2600) }
     }
     else if (t === 'switch') {
-      const firstName = M.innings[0] === 'bat' ? (M.friend ? P1 : 'You') : (M.friend ? P2 : TEAMS[L.opp].name);
+      const firstName = M.innings[0] === 'bat' ? (M.friend ? P1 : 'You') : (M.friend ? P2 : themName());
       overCard(`INNINGS BREAK`, `${d.first}/${d.wkts}`, null, `${firstName} made ${d.first}. Target: ${d.target}`, () => M.beginInnings(), 4);
     }
     else if (t === 'overDone') {
@@ -335,6 +355,18 @@ function startGame() {
     $('vsWhoTip').textContent = vsCfg.who === 'friend' ? 'Take turns on this screen: one of you bowls, the other bats, then swap.' : '';
     $('vsOppL').textContent = vsCfg.who === 'friend' ? "PLAYER 2'S TEAM" : 'OPPONENT';
     for (const id of ['vsWhoG', 'vsOppG', 'vsPlaceG']) $(id).style.display = tour ? 'none' : '';
+    const on = !tour && vsCfg.who === 'online', guest = on && ol && ol.role === 'guest';
+    $('vsOnG').style.display = on ? '' : 'none';
+    if (on) {
+      $('vsWhoTip').textContent = 'Each of you plays on your own phone or laptop, anywhere. One creates the match, the other joins with the code.';
+      $('vsOppG').style.display = 'none';
+      $('olBtns').style.display = ol ? 'none' : 'flex'; $('olName').style.display = ol ? 'none' : '';
+      $('vsOvers').parentNode.style.display = $('vsPlaceG').style.display = guest ? 'none' : '';
+      $('vsWhoG').style.display = ol && ol.peer ? 'none' : '';
+    } else { $('vsOvers').parentNode.style.display = ''; }
+    $('vsNext').style.display = guest ? 'none' : ''; $('vsNext').disabled = on && !(ol && ol.peer);
+    if (guest && ol.peer) olStatus(`✅ Playing <b>${esc(ol.oppName)}</b>. They pick the overs and ground:<br><b>${vsCfg.overs} over${vsCfg.overs > 1 ? 's' : ''} at ${PLACES[vsCfg.place].name}</b>. Waiting for them to toss…`);
+    if (ol && ol.role === 'host') { if (ol.peer) { olStatus(`✅ <b>${esc(ol.oppName)}</b> joined! Pick overs and ground, then Toss.`); olSendCfg() } }
     const B = $('vsBracket'); B.style.display = tour ? 'flex' : 'none';
     if (tour) B.innerHTML = ROUNDS.map((r, i) => `<div class="${i === tour.round ? 'now' : i < tour.round ? 'won' : ''}"><b>${r}</b>${i < tour.round ? '✓ ' : ''}vs ${TEAMS[tour.opps[i]].name}<br><span class="small">${PLACES[tour.places[i]].name}</span></div>`).join('');
   }
@@ -347,11 +379,98 @@ function startGame() {
     vsUI(); if (LI !== -2) attract(); show('vs');
   }
   $('bVs').onclick = () => openVs(false);
+
+  // ---------------- online vs: each player on their own device ----------------
+  let ol = null; // { net, role: 'host' | 'guest', code, peer, oppName, q: [], sync }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const myName = () => ($('olName').value.trim() || 'Player').slice(0, 12);
+  const isOnline = () => !!(L && L.vs && L.vs.online);
+  const themName = () => isOnline() ? L.vs.oppName : TEAMS[L.opp].name;
+  $('olName').value = store('gc-name') || '';
+  $('olName').oninput = () => store('gc-name', $('olName').value.trim());
+  function olStatus(t) { $('olSt').innerHTML = t }
+  function olSendCfg() { if (ol && ol.role === 'host' && ol.peer) ol.net.emit('cfg', { overs: vsCfg.overs, place: vsCfg.place, opp: vsCfg.opp }) }
+  function olLeave() { if (!ol) return; try { ol.net.emit('bye', {}) } catch (e) { } try { ol.net.leave() } catch (e) { } ol = null }
+  function olLost() {
+    if (!ol || !ol.peer) return; const n = ol.oppName; ol.peer = false;
+    toast(`📴 ${n} left the match`, 3500);
+    if (mode === 'vs') { olLeave(); vsUI(); olStatus(`${esc(n)} left. Create or join a new match.`) }
+    else if (mode === 'hud' && isOnline()) setTimeout(() => { if (mode === 'hud' && isOnline()) { olLeave(); attract(); show('home') } }, 3500);
+    else olLeave();
+  }
+  // the match engine is ready for the other player's balls and swings once the match screen is up
+  const olReady = () => M && M.online && mode === 'hud';
+  function olMsg(t, d) {
+    if (!olReady()) { ol.q.push([t, d]); return }
+    if (t === 'ob') M.remoteBowl(d); else if (t === 'os') M.remoteSwing(d);
+    else if (t === 'sync') { ol.sync = d; if (M.plan && M.plan.k === d.k && M.state === 'result') { M.applySync(d); hudScore() } }
+  }
+  function olWire(net) {
+    net.on('hello', d => {
+      ol.oppName = String(d.name || 'Friend').slice(0, 12); const first = !ol.peer; ol.peer = true;
+      if (ol.role === 'host' && first) net.emit('hello', { name: myName() });
+      audio.click(); toast(`🌐 ${ol.oppName} is here`, 2200); if (mode === 'vs') vsUI();
+    });
+    net.on('cfg', d => { if (ol.role !== 'guest') return; vsCfg.overs = d.overs; vsCfg.place = d.place; vsCfg.opp = d.opp; if (mode === 'vs') vsUI() });
+    net.on('toss', d => { if (ol.role === 'guest') { if (mode !== 'vs') openVs(false); olToss(d.side, d.winner === 'guest') } });
+    net.on('pick', d => { if (ol.role === 'host') olGo(d.first === 'bat' ? 'bowl' : 'bat') });
+    net.on('go', d => { if (ol.role === 'guest') { vsCfg.overs = d.overs; vsCfg.place = d.place; vsCfg.opp = d.opp; olStart(d.first) } });
+    for (const t of ['ob', 'os', 'sync']) net.on(t, d => olMsg(t, d));
+    net.on('bye', () => olLost());
+  }
+  $('olHost').onclick = async () => {
+    audio.init(); olLeave(); store('gc-name', myName());
+    const code = newCode(); ol = { role: 'host', code, peer: false, q: [] }; vsUI();
+    olStatus('Opening the match…');
+    try {
+      ol.net = await host(code); olWire(ol.net);
+      ol.net.onPeers(p => { if (!p.length && ol && ol.peer) olLost() });
+      olStatus(`Ask your friend to open Gully Cricket, tap <b>Vs match → Friend, own phone → Join with a code</b> and type<b class="code">${code}</b>Waiting for them…`);
+    } catch (e) { ol = null; vsUI(); olStatus('Could not open a match (' + esc(e.code || e.message || e) + '). Check the internet and try again.') }
+  };
+  $('olJoinB').onclick = () => { $('olJoinRow').style.display = 'flex'; $('olCode').focus() };
+  $('olJoin').onclick = async () => {
+    const code = $('olCode').value.trim().toUpperCase(); if (code.length !== 4) { olStatus('The code has 4 letters.'); return }
+    audio.init(); olLeave(); store('gc-name', myName());
+    ol = { role: 'guest', code, peer: false, q: [] }; olStatus('Joining…'); $('olJoinRow').style.display = 'none'; vsUI();
+    try {
+      ol.net = await join(code); olWire(ol.net); ol.net.onLost = () => olLost();
+      ol.net.emit('hello', { name: myName() });
+    } catch (e) { ol = null; vsUI(); $('olJoinRow').style.display = 'flex'; olStatus('Could not join (' + esc(e.code || e.message || e) + '). Check the code and try again.') }
+  };
+  // online toss: the match creator flips, whoever wins picks
+  function olToss(side, iWon) {
+    $('vsSetup').style.display = 'none'; $('vsToss').style.display = ''; $('tossCall').style.display = 'none'; $('tossGo').style.display = 'none'; $('tossPick').style.display = 'none';
+    const c = $('coin'); c.classList.remove('flip'); void c.offsetWidth; c.classList.add('flip'); c.textContent = ''; $('tossTxt').textContent = 'Tossing…';
+    setTimeout(() => {
+      c.textContent = side; const hs = side === 'H' ? 'Heads' : 'Tails';
+      if (iWon) { $('tossTxt').textContent = `${hs}! You win the toss. Bat or bowl?`; $('tossPick').style.display = 'flex'; tossPickBy = 'online' }
+      else $('tossTxt').textContent = `${hs}. ${ol.oppName} wins the toss and is choosing…`;
+      audio.click();
+    }, 900);
+  }
+  function olGo(hostFirst) {
+    ol.net.emit('go', { first: hostFirst === 'bat' ? 'bowl' : 'bat', overs: vsCfg.overs, place: vsCfg.place, opp: vsCfg.opp });
+    olStart(hostFirst);
+  }
+  function olStart(first) {
+    ol.q = []; ol.sync = null;
+    const overs = vsCfg.overs, n = ol.oppName;
+    const lv = { place: vsCfg.place, title: `You vs ${n}`, opp: vsCfg.opp, kind: 'vs', balls: overs * 6, target: 0, wkts: 2, pace: 0.8,
+      vs: { friend: false, online: true, first, oppName: n, role: ol.role }, m: { k: 'none', n: 0, text: `${overs} over${overs > 1 ? 's' : ''} · 2 wickets` },
+      pre: ['meera', `${n} is on their own phone. ${first === 'bat' ? 'You bat first.' : 'You bowl first.'} Press Play when you're ready.`], post: ['meera', 'Good game!'] };
+    openIntro(-3, lv);
+  }
   $('bTour').onclick = () => openVs(true);
-  $('vsBack').onclick = () => show('home');
+  $('vsBack').onclick = () => { olLeave(); show('home') };
   // the toss
   let tossFirst = 'bat';
   $('vsNext').onclick = () => {
+    if (!tour && vsCfg.who === 'online') {
+      if (!ol || !ol.peer || ol.role !== 'host') return;
+      const side = Math.random() < 0.5 ? 'H' : 'T', winner = Math.random() < 0.5 ? 'host' : 'guest';
+      ol.net.emit('toss', { side, winner }); olToss(side, winner === 'host'); return;
+    }
     audio.click(); $('vsSetup').style.display = 'none'; $('vsToss').style.display = '';
     $('coin').textContent = '?'; $('tossTxt').textContent = vsCfg.who === 'friend' && !tour ? `${P1}, call it!` : 'Call it!';
     $('tossCall').style.display = 'flex'; $('tossPick').style.display = 'none'; $('tossGo').style.display = 'none';
@@ -369,7 +488,8 @@ function startGame() {
     }, 900);
   });
   let tossPickBy = 'P1';
-  $('tossPick').querySelectorAll('button').forEach(b => b.onclick = () => { const pick = b.dataset.p; tossFirst = tossPickBy === 'P1' ? pick : (pick === 'bat' ? 'bowl' : 'bat'); vsGo() });
+  $('tossPick').querySelectorAll('button').forEach(b => b.onclick = () => { const pick = b.dataset.p;
+    if (tossPickBy === 'online') { $('tossPick').style.display = 'none'; if (ol.role === 'host') olGo(pick); else ol.net.emit('pick', { first: pick }); return } tossFirst = tossPickBy === 'P1' ? pick : (pick === 'bat' ? 'bowl' : 'bat'); vsGo() });
   $('tossOk').onclick = () => vsGo();
   function vsGo() {
     const friend = vsCfg.who === 'friend' && !tour;
@@ -382,7 +502,7 @@ function startGame() {
   }
   function endVs(d) {
     if (mode !== 'hud') return;
-    const st = M.st, friend = M.friend, us = friend ? P1 : 'You', them = friend ? P2 : TEAMS[L.opp].name;
+    const st = M.st, friend = M.friend, us = friend ? P1 : 'You', them = friend ? P2 : themName();
     const chaseUs = M.innings[1] === 'bat';
     let title, sub;
     if (d.tie) { title = "It's a tie!"; sub = `Both made ${st.runs}` }
@@ -394,7 +514,7 @@ function startGame() {
     audio.win(d.win || friend);
     $('rTitle').textContent = title; $('rSub').textContent = sub;
     $('rStars').innerHTML = ''; $('rWhy').innerHTML = '';
-    $('rStats').innerHTML = `<div><b>${st.runs}/${st.wkts}</b>${friend ? P1 : 'Shanti Nagar'}</div><div><b>${st.oppRuns}/${st.oppWkts}</b>${friend ? P2 : TEAMS[L.opp].short}</div><div><b>${st.fours + st.sixes}</b>boundaries</div>`;
+    $('rStats').innerHTML = `<div><b>${st.runs}/${st.wkts}</b>${friend ? P1 : isOnline() ? 'You' : 'Shanti Nagar'}</div><div><b>${st.oppRuns}/${st.oppWkts}</b>${friend ? P2 : isOnline() ? esc(themName()) : TEAMS[L.opp].short}</div><div><b>${st.fours + st.sixes}</b>boundaries</div>`;
     let who = 'meera', line = d.win ? 'What a match!' : 'Next one is ours.';
     $('rNext').style.display = 'none'; $('rRetry').textContent = 'Rematch'; $('rMap').textContent = 'Home';
     if (tour) {
@@ -413,11 +533,11 @@ function startGame() {
   function hudStatic() {
     const bat = myBat() || (!M.hw && M.hb); const them = TEAMS[L.opp];
     $('hTop').textContent = (L.kind === 'vs' ? L.title : LI < 0 ? 'Quick match' : L.final ? 'Final · Sea-face Cup' : `Match ${LI + 1} · ${L.title}`);
-    $('hTopSub').textContent = `${PLACES[L.place].name} · ${M.friend ? (M.batting ? P1 : P2) + ' bats' : bat ? 'you bat' : 'you bowl'}`;
+    $('hTopSub').textContent = `${PLACES[L.place].name} · ${isOnline() ? (M.batting ? 'you bat' : themName() + ' bats') : M.friend ? (M.batting ? P1 : P2) + ' bats' : bat ? 'you bat' : 'you bowl'}`;
     $('hMis').textContent = L.kind === 'vs' ? (M.friend ? (M.batting ? `${P1} bats · ${P2} bowls` : `${P2} bats · ${P1} bowls`) : L.m.text) : L.m.text;
     document.querySelector('#hud .mission .lbl').textContent = L.kind === 'vs' ? (tour ? 'TOURNAMENT · ' + L.title.toUpperCase() : 'VS MATCH') : 'MISSION';
     const usBat = M.friend ? M.batting : bat;
-    $('hTeam').textContent = M.friend ? `${usBat ? P1 : P2} · ${(usBat ? TEAMS.shanti : them).short}`.toUpperCase() : (usBat ? TEAMS.shanti.name : them.name).toUpperCase();
+    $('hTeam').textContent = isOnline() ? (usBat ? 'YOU' : themName().toUpperCase()) : M.friend ? `${usBat ? P1 : P2} · ${(usBat ? TEAMS.shanti : them).short}`.toUpperCase() : (usBat ? TEAMS.shanti.name : them.name).toUpperCase();
     $('hTeam').style.color = usBat ? 'var(--mint)' : '#ff9db0';
     $('hBar').style.display = $('hLab').style.display = bat ? '' : 'none';
     { const z = M.win / METER * 50; $('hBar').style.background = `linear-gradient(90deg,rgba(255,210,63,.55) 0 ${50 - z}%,var(--mint) ${50 - z}% ${50 + z}%,rgba(255,93,122,.55) ${50 + z}%)` }
@@ -449,7 +569,8 @@ function startGame() {
     const bat = M.batting, st = M.st;
     const runs = M.inRuns || 0, w = M.inWkts || 0, b = M.inBalls || 0, tot = L.balls;
     const fr = M.friend, me = fr || bat;
-    $('hRuns').innerHTML = `${runs}/${w}<small>${fr ? (bat ? P1 : P2) + ' batting' : bat ? 'v ' + TEAMS[L.opp].short : TEAMS[L.opp].short + ' batting'}</small>`;
+    const tn = isOnline() ? esc(themName()) : TEAMS[L.opp].short;
+    $('hRuns').innerHTML = `${runs}/${w}<small>${fr ? (bat ? P1 : P2) + ' batting' : bat ? 'v ' + tn : tn + ' batting'}</small>`;
     const tgt = M.target;
     $('hMeta').textContent = `Ball ${Math.min(b + 1, tot)} of ${tot}` + (tgt ? (me ? ` · Target ${tgt}` : ` · You defend ${tgt - 1}`) : (L.kind === 'vs' ? ' · setting a target' : ' · keep it low'));
     const ov = M.over.slice(-6);
@@ -573,7 +694,7 @@ function startGame() {
   $('bPause').onclick = togglePause;
   $('pResume').onclick = togglePause;
   $('pRestart').onclick = () => { paused = false; sheet('sPause', false); startMatch() };
-  $('pQuit').onclick = () => { paused = false; sheet('sPause', false); if (cam) cam.stop(); LI >= 0 ? openMap() : (attract(), show('home')) };
+  $('pQuit').onclick = () => { paused = false; if (isOnline()) olLeave(); sheet('sPause', false); if (cam) cam.stop(); LI >= 0 ? openMap() : (attract(), show('home')) };
 
   function endMatch(win) {
     if (mode !== 'hud') return;
@@ -597,7 +718,7 @@ function startGame() {
     $('rNext').textContent = 'Next match'; $('rRetry').textContent = 'Play again'; $('rMap').textContent = 'Map';
     show('result');
   }
-  $('rMap').onclick = () => { if (cam) cam.stop(); LI >= 0 ? openMap() : (attract(), show('home')) };
+  $('rMap').onclick = () => { if (cam) cam.stop(); if (isOnline()) olLeave(); LI >= 0 ? openMap() : (attract(), show('home')) };
   $('rRetry').onclick = () => { L.kind === 'vs' ? (tour && tour.done ? openVs(true) : openVs(!!tour)) : LI < 0 ? openIntro(-1) : startMatch() };
   $('rNext').onclick = () => L.kind === 'vs' ? openVs(true) : openIntro(LI + 1);
 
@@ -615,7 +736,7 @@ function startGame() {
 
   // ---------------- loop ----------------
   let last = performance.now(), fpsN = 0, fpsT = 0, lowQ = false;
-  let stopped = Q.has('stop');
+  let stopped = Q.has('stop'), simAcc = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     if (stopped) return;
@@ -624,7 +745,8 @@ function startGame() {
     if (!paused) {
       autoPlay(); keyAim(dt); camPoint();
       if (holdStart) { if (!myBowl()) holdStart = 0; else { const p = holdPower(); setMeter(p); M.previewPower(p); $('hHint').textContent = `${TYPES[M.typeFor(p)].name} · let go to bowl` } }
-      M.update(dt);
+      if (M.online) { simAcc = Math.min(simAcc + dt, 0.1); while (simAcc >= 1 / 60) { M.update(1 / 60); simAcc -= 1 / 60 } }
+      else M.update(dt);
     }
     // menu camera: a slow drift
     if (mode !== 'hud' && LI === -2) { const t = now / 1000; M.cam.position.x += Math.sin(t * 0.2) * 0.6; M.cam.lookAt(M.camLook) }

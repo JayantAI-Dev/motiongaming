@@ -51,7 +51,7 @@ function makeArms(onSwing) {
     // x is mirrored so moving your hand to your right moves things right on the screen
     const W = k => vis(k) ? { x: -(p[k].x * ar - mid) / shW, y: (shY - p[k].y) / shW } : null;
     const cur = { R: W(16), L: W(15), t };
-    s.hands = !!(cur.R && cur.L && Math.hypot(cur.R.x - cur.L.x, cur.R.y - cur.L.y) < 0.75);
+    s.hands = !!(cur.R && cur.L && Math.hypot(cur.R.x - cur.L.x, cur.R.y - cur.L.y) < 0.75); if (s.hands) s.handsT = t;
     // a hand raised high and held still points: it moves the bowling ring
     const up = [cur.R, cur.L].filter(Boolean).sort((a, b) => b.y - a.y)[0];
     if (up && up.y > 0.25 && !s.inSw) s.point = { x: px.f(clamp(up.x / 1.6, -1, 1), t), y: py.f(clamp((up.y - 0.25) / 1.4, 0, 1), t), t };
@@ -66,14 +66,14 @@ function makeArms(onSwing) {
     }
     s.prev = cur;
     if (t >= s.cool) {
-      if (!s.inSw) { if (sp > 5.5) { s.inSw = true; s.peak = sp; s.t0 = t; s.vx = vx; s.vy = vy } }
+      if (!s.inSw) { if (sp > 7) { s.inSw = true; s.peak = sp; s.t0 = t; s.vx = vx; s.vy = vy; s.handsSw = s.hands || s.handsT > t - 300 } }
       else {
         if (sp > s.peak) { s.peak = sp; s.vx = vx; s.vy = vy }
         if (sp < s.peak * 0.6 || t - s.t0 > 170) {
           s.inSw = false; s.cool = t + 420;
-          const pw = clamp((s.peak - 5.5) / 12, 0, 1);
+          const pw = clamp((s.peak - 7) / 11, 0, 1);
           // sideways part of the swing = where the shot goes; upward finish = lofted
-          onSwing({ power: pw, aim: clamp(s.vx / (s.peak + 1e-6) * 1.4, -1, 1), loft: clamp(0.4 + s.vy / (s.peak + 1e-6), 0, 1), over: t - s.over < 700, at: t });
+          onSwing({ hands: s.handsSw, power: pw, aim: clamp(s.vx / (s.peak + 1e-6) * 1.4, -1, 1), loft: clamp(0.4 + s.vy / (s.peak + 1e-6), 0, 1), over: t - s.over < 700, at: t });
         }
       }
     }

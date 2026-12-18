@@ -14,4 +14,5 @@ Street cricket where your phone is the bat. Live: https://jayantai-dev.github.io
 ## Vs and tournament
 - **Vs match**: play the computer or a friend (take turns on one screen), 1, 2 or 4 overs, 2 wickets each, with a coin toss.
 - **Tournament**: quarter-final, semi-final and final against stronger teams on different grounds (saved in `gc-tour`).
+- **Friend, own phone**: online match, each player on their own device. One creates a match (4-letter code), the other joins. Both devices replay every ball from the same seed (fixed 60 Hz steps), the creator's score is final.
 - After every over a card shows the score, that over's balls and what is needed, then the next over starts.

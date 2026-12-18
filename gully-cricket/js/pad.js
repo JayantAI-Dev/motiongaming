@@ -2,7 +2,7 @@
 // meets the bat. It measures its own swing timing against the ball's arrival so the buzz is instant.
 // Bowling: drag the ring on a mini pitch, then swing your arm over (or hold and let go). Speed picks the ball.
 import { join } from './net.js?v=1';
-import { askMotion, createSensor, buzz, hitBuzz } from './motion.js?v=1';
+import { askMotion, createSensor, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=2';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -34,6 +34,8 @@ export function startPad(code) {
     if (c.length !== 4) { $('pdErr').textContent = 'The code has 4 letters.'; return }
     // motion permission needs this tap on iPhone
     askMotion().then(() => { if (!sensor) sensor = createSensor({ onSwing, onLean: x => { aim = x; $('pdDialK').style.left = (50 + x * 42) + '%' } }) });
+    // opened from a link, the iPhone never got the tap it needs for motion: ask for one
+    setTimeout(motionCheck, 2500);
     $('pdErr').textContent = 'Connecting…'; $('pdSt').textContent = 'Connecting to ' + c + '…';
     try { net = await join(c) } catch (e) { $('pdErr').textContent = 'Could not connect: ' + (e.code || e.message || e) + '. Check the code on the big screen.'; $('pdSt').textContent = 'Not connected'; return }
     history.replaceState(null, '', '#join-' + c);
@@ -66,7 +68,15 @@ export function startPad(code) {
     net.emit('sw', { id: ball ? ball.id : null, power, aim: a, loft, dt });
   }
   window.__pad = { get ball() { return ball }, swing, get view() { return view }, get owd() { return owd } };
+  function motionCheck() {
+    if (sensor && sensor.moving) return;
+    let b = $('pdMotion');
+    if (!b) { b = document.createElement('button'); b.id = 'pdMotion'; b.className = 'btn'; b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;font-size:18px;padding:14px 22px;box-shadow:0 6px 24px rgba(0,0,0,.5)'; document.body.appendChild(b) }
+    b.textContent = '📳 Tap to turn on swing'; b.style.display = '';
+    b.onclick = () => { askMotion().then(ok => { if (!sensor) sensor = createSensor({ onSwing, onLean: x => { aim = x; $('pdDialK').style.left = (50 + x * 42) + '%' } }); b.textContent = ok ? 'Swing is on ✓' : 'Motion is blocked: Settings › Safari › Motion & Orientation'; setTimeout(() => { if (sensor && sensor.moving) b.style.display = 'none'; else motionCheck() }, 2000) }) };
+  }
   function onSwing(power, tp) {
+    if (tilt && (view === 'bat' || view === 'wait')) { $('pdLast').textContent = `✓ Swing felt (${Math.round(power * 100)}%)` }
     if (view === 'bat' && tilt) swing(power, tp, aim, power);
     else if (view === 'bowl' && tilt) bowl(clamp(0.12 + 0.88 * power, 0.12, 1));
     else if (view === 'wait') { }

@@ -1,5 +1,7 @@
 // The phone as a bat (or a ball): swing detection from the gyroscope, lean (left/right tilt) for aiming,
 // and the hit buzz: navigator.vibrate on Android, and the iOS 18 switch-tap haptic as a fallback.
+// iPhones only give motion data after a tap asks for it (a page load or timer does not count)
+export const motionNeedsTap = () => typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
 export async function askMotion() {
   let ok = true;
   try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) ok = (await DeviceOrientationEvent.requestPermission()) === 'granted' } catch (e) { }
@@ -19,9 +21,9 @@ export function createSensor({ onSwing, onLean, threshold = 300 } = {}) {
     lean = Math.max(-1, Math.min(1, (gNow - g0) / 32));
     onLean && onLean(lean);
   }
-  let inSw = false, peak = 0, t0 = 0, tp = 0, cool = 0;
+  let mlive = 0, inSw = false, peak = 0, t0 = 0, tp = 0, cool = 0;
   function onMot(e) {
-    const r = e.rotationRate; const now = performance.now();
+    const r = e.rotationRate; const now = performance.now(); if (r || e.acceleration) mlive = now;
     let mag = 0;
     if (r && (r.alpha != null || r.beta != null)) { gyro = true; mag = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0) }
     else if (!gyro) { const a = e.acceleration; if (a && a.x != null) mag = Math.hypot(a.x, a.y, a.z) * 22 }
@@ -37,6 +39,7 @@ export function createSensor({ onSwing, onLean, threshold = 300 } = {}) {
   window.addEventListener('devicemotion', onMot);
   return {
     get have() { return have && performance.now() - live < 1500 },
+    get moving() { return performance.now() - mlive < 1500 },
     get lean() { return lean },
     calibrate() { g0 = gNow; lean = 0 },
     stop() { window.removeEventListener('deviceorientation', onOri); window.removeEventListener('devicemotion', onMot) },
