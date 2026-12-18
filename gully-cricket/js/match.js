@@ -34,7 +34,7 @@ const PLACE = {
   roof: {
     roll: 3.0, bounce: 0.6,
     field: [[3.5, -7], [-3.8, -11], [4.2, -20], [-4.6, -21], [-4.4, -2]],
-    crowd: [[-6.5, 3.5, 'cheer'], [6.4, -4, 'sit', 1.0]],
+    crowd: [[-6.5, 3.5, 'cheer'], [-6.2, 4.2, 'watch']],
     tanks: [[-5, -22], [5.2, -21], [-5.5, 2]],
     cam: { bat: [[1.5, 3.0, 6.0], [-0.3, 0.1, -8], 40], bowl: [[-1.0, 5.4, -24.4], [0.1, 0.2, -4.5], 32] },
   },
@@ -99,12 +99,17 @@ export class Match {
     this.st = { runs: 0, wkts: 0, balls: 0, fours: 0, sixes: 0, tanks: 0, roofOuts: 0, outs: 0, ballsFaced: 0, dots: 0, wktsTaken: 0, timingSum: 0, timingN: 0, oppRuns: 0, oppWkts: 0, oppBalls: 0, perfect: 0 };
     this.over = [];
     // innings plan
-    this.innings = L.kind === 'both' ? ['bowl', 'bat'] : [L.kind];
+    this.friend = !!(L.vs && L.vs.friend);
+    this.innings = L.kind === 'both' ? ['bowl', 'bat'] : L.kind === 'vs' ? (L.vs.first === 'bat' ? ['bat', 'bowl'] : ['bowl', 'bat']) : [L.kind];
     this.inn = 0; this.target = L.target; this.state = 'idle';
     this.aim = { x: 0.15, z: -5.5, type: 'fast' };
     this.batAim = 0; this.win = WIN; this.lag = 0.03;
   }
   get batting() { return this.innings[this.inn] === 'bat' }
+  // a person bats (hb) / bowls (hw) this innings; with a friend both are people
+  get hb() { return this.batting || this.friend }
+  get hw() { return !this.batting || this.friend }
+  get camKind() { return this.hb && !(this.friend && (this.state === 'aim' || this.state === 'idle')) ? 'bat' : 'bowl' }
   setupPeople() {
     const L = this.L, P = this.P;
     // batting side and bowling side change with the innings: we make both sets and show the right one
@@ -159,14 +164,15 @@ export class Match {
   beginInnings() {
     this.arrange();
     this.inBalls = 0; this.inRuns = 0; this.inWkts = 0; this.over = [];
-    if (this.batting && this.L.kind === 'both') this.target = this.st.oppRuns + 1;
+    if (this.L.kind === 'vs') this.target = this.inn === 0 ? 0 : (this.innings[0] === 'bat' ? this.st.runs : this.st.oppRuns) + 1;
+    else if (this.batting && this.L.kind === 'both') this.target = this.st.oppRuns + 1;
     this.ev('innings', { bat: this.batting, target: this.target, balls: this.L.balls, wkts: this.L.wkts });
     this.nextBall(1.6);
   }
   nextBall(wait = 1.2) {
     this.resetPositions();
     this.state = 'wait'; this.wait = wait; this.ballN = this.inBalls;
-    if (!this.batting) { this.state = 'aim'; this.bands.visible = true; this.ring.visible = true; this.dot.visible = true; this.updateAim(); this.ev('aim', {}) }
+    if (this.hw) { this.state = 'aim'; this.bands.visible = true; this.ring.visible = true; this.dot.visible = true; this.updateAim(); this.ev('aim', {}) }
     this.setCam(true);
   }
   // ---------- your bowling ----------
@@ -174,7 +180,7 @@ export class Match {
   nudgeAim(dx, dz) { this.setAim(this.aim.x + dx, this.aim.z + dz) }
   setType(t) { if (TYPES[t]) { this.aim.type = t; this.updateAim() } }
   updateAim() {
-    if (this.batting) return;
+    if (!this.hw) return;
     this.ring.position.set(this.aim.x, 0.02, this.aim.z); this.dot.position.set(this.aim.x, 0.021, this.aim.z);
     // dashed path preview
     const d = this.planDelivery(this.aim.type, this.aim.x, this.aim.z, 0.7, V(0.45, 2.05, RELEASE_Z));
@@ -191,9 +197,13 @@ export class Match {
   lengthName(z) { return z > -2.4 ? 'yorker' : z > -4.6 ? 'full' : z > -7.2 ? 'good length' : 'short' }
   lineName(x) { return x < -0.25 ? 'leg side' : x < 0.3 ? 'on the stumps' : x < 0.65 ? 'off stump' : 'wide outside off' }
   // you bowl: power 0..1 (arm speed)
+  // arm speed decides the ball: fast, medium swing, or spin that turns in towards the stumps
+  typeFor(power) { return power >= 0.7 ? 'fast' : power >= 0.42 ? 'swing' : (this.aim.x > 0.15 ? 'off' : 'leg') }
+  previewPower(power) { const t = this.typeFor(power); if (t !== this.aim.type) { this.aim.type = t; this.updateAim() } }
   bowl(power = 0.7) {
     if (this.state !== 'aim') return false;
-    this.pendingPower = clamp(power, 0, 1);
+    this.pendingPower = clamp(power, 0, 1); this.aim.type = this.typeFor(this.pendingPower);
+    if (this.friend) { this.state = 'runup'; this.setCam(true) }
     this.ring.visible = true; this.aimPath.visible = false; this.bands.visible = true;
     this.state = 'runup'; this.runT = 0; this.runDur = 0.9;
     this.delivery = null;
@@ -201,7 +211,7 @@ export class Match {
   }
   // ---------- deliveries ----------
   planDelivery(type, bx, bz, power, rel) {
-    const T = TYPES[type]; const v = T.v * (0.78 + 0.32 * power) * (this.batting ? (0.62 + 0.3 * (this.L.pace || 0.7)) : 1);
+    const T = TYPES[type]; const v = T.v * (0.78 + 0.32 * power) * (!this.hw ? (0.62 + 0.3 * (this.L.pace || 0.7)) : this.friend ? 0.85 : 1);
     const p0 = rel.clone();
     const dh = Math.hypot(bx - p0.x, bz - p0.z); const tb = dh / v;
     const sw = T.swing * (type === 'swing' ? (bx > 0.2 ? -1 : 1) : 0) + this.wind * 0.6;
@@ -236,10 +246,10 @@ export class Match {
     this.delivery = d;
     this.ball.visible = true; this.ball.position.copy(d.p0); this.bv = d.v0.clone();
     this.state = 'flight'; this.flightT = 0; this.swung = false; this.hitDone = false; this.crateDown = false; this.pendingHit = null; this.trailPts = [];
-    d.wide = !pr.at || Math.abs(pr.at.p.x) > 1.15 || pr.at.p.y > 1.75;
-    this.ev('release', { eta: pr.at ? pr.at.t : 0.9, kmh: d.kmh, type, bat: this.batting });
-    if (this.batting) { this.ring.position.set(bx, 0.02, bz); this.ring.visible = true }
-    else this.aiPlan(d);
+    d.wide = !pr.at || pr.at.p.x < -0.72 || pr.at.p.x > 1.15 || pr.at.p.y > 1.75;
+    this.ev('release', { eta: pr.at ? pr.at.t : 0.9, kmh: d.kmh, type, bat: this.hb });
+    if (this.hb) { this.ring.position.set(bx, 0.02, bz); this.ring.visible = true }
+    else if (!this.hb) this.aiPlan(d); else this.aiSwing = null;
     return d;
   }
   // computer bowling at you
@@ -257,7 +267,7 @@ export class Match {
   // ---------- batting ----------
   // you swing: power 0..1, aim -1 (leg) .. 1 (off), dtGiven = timing measured by the phone (s), loft 0..1
   swing({ power = 0.7, aim = 0, dt = null, loft = null } = {}) {
-    if (!this.batting || this.swung || (this.state !== 'flight' && this.state !== 'wait' && this.state !== 'runup')) return null;
+    if (!this.hb || this.swung || (this.state !== 'flight' && this.state !== 'wait' && this.state !== 'runup')) return null;
     if (this.state !== 'flight' || !this.delivery) { this.striker.play('bat', { mode: 'swing', u: 0, aim, loft: power }); this.swingAnim = { t: 0, aim, loft: power }; return { early: true } }
     this.swung = true;
     const d = this.delivery, pr = d.pr;
@@ -266,7 +276,7 @@ export class Match {
     this.pendingHit = { dt: t, power, aim, loft: loft ?? power };
     return { dt: t, contact: this.contactOK(t) };
   }
-  contactOK(dt) { const pr = this.delivery && this.delivery.pr; return !!(pr && pr.at && !this.delivery.wide && Math.abs(dt) <= this.win && pr.at.p.x > -0.95 && pr.at.p.x < 1.25) }
+  contactOK(dt) { const pr = this.delivery && this.delivery.pr; return !!(pr && pr.at && Math.abs(dt) <= this.win && pr.at.p.x > -0.95 && pr.at.p.x < 1.25) }
   // the computer bats against your ball
   aiPlan(d) {
     const pr = d.pr; const skill = this.them.skill ?? 0.45;
@@ -302,13 +312,13 @@ export class Match {
     let speed = 9 + 23 * h.power * (0.35 + 0.65 * q) + 0.2 * d.speed;
     let elev = (h.loft > 0.62 ? 0.32 + 0.35 * (h.loft - 0.62) / 0.38 : 0.05 + h.loft * 0.2) + (1 - q) * rnd(-0.05, 0.35);
     let edge = false;
-    if (q < 0.2 && Math.random() < (this.batting ? 0.3 : 0.5)) { edge = true; phi = rnd(2.3, 3.1) * (Math.random() < 0.5 ? -1 : 1); speed *= 0.45; elev = rnd(0.1, 0.6) }
+    if (q < 0.2 && Math.random() < (this.hb ? 0.3 : 0.5)) { edge = true; phi = rnd(2.3, 3.1) * (Math.random() < 0.5 ? -1 : 1); speed *= 0.45; elev = rnd(0.1, 0.6) }
     const dir = V(Math.sin(phi), 0, -Math.cos(phi));
     this.bv = dir.multiplyScalar(speed * Math.cos(elev)); this.bv.y = speed * Math.sin(elev);
     this.delivery.bounced = false; this.delivery.sw = this.wind * 0.5; this.delivery.turn = 0;
     this.state = 'play'; this.playT = 0; this.hitInfo = { q, pct, edge, speed, bounces: 0, tank: false, airborne: true };
     if (this.batting) { this.st.timingSum += pct; this.st.timingN++; if (pct >= 90) this.st.perfect++ }
-    this.ev('hit', { pct, power: h.power, edge, six: false, bat: this.batting, kmh: Math.round(speed * 3.6) });
+    this.ev('hit', { pct, power: h.power, edge, six: false, bat: this.hb, kmh: Math.round(speed * 3.6) });
     this.planField();
   }
   // ---------- fielding ----------
@@ -354,7 +364,7 @@ export class Match {
       this.wait -= dt;
       this.striker.set('bat', { mode: 'ready', w: clamp(1 - this.wait, 0, 1) * 0 });
       if (this.wait <= 0) {
-        if (this.batting) { this.aiNext = this.aiBowl(); this.state = 'runup'; this.runT = 0; this.runDur = 1.25 + rnd(0, 0.3) }
+        if (!this.hw) { this.aiNext = this.aiBowl(); this.state = 'runup'; this.runT = 0; this.runDur = 1.25 + rnd(0, 0.3) }
       }
     } else if (this.state === 'aim') {
       this.bowler.set('idle'); this.bowler.root.position.set(0.35, 0, -21.5);
@@ -366,7 +376,7 @@ export class Match {
         const u = clamp((this.runT - this.runDur) / 0.55, 0, 1); b.set('bowl', { running: false, u }); b.root.position.z = RELEASE_Z - 0.6 + u * 0.7;
         if (u >= 0.62 && !this.delivery) {
           const hand = b.handWorld('R');
-          if (this.batting) { const a = this.aiNext; this.release(a.type, a.bx, a.bz, a.power, hand) }
+          if (!this.hw) { const a = this.aiNext; this.release(a.type, a.bx, a.bz, a.power, hand) }
           else {
             const pw = this.pendingPower, sc = 0.1 + (1 - pw) * 0.12;
             this.release(this.aim.type, this.aim.x + gauss() * sc, this.aim.z + gauss() * sc * 1.6, pw, hand);
@@ -411,7 +421,7 @@ export class Match {
       const pz = this.ball.position.z;
       this.stepFlight(this.ball.position, this.bv, d, h, () => this.ev('pitch', {}));
       // computer swings
-      if (!this.batting && this.aiSwing && !this.swung && this.flightT >= this.aiSwing.at) {
+      if (!this.hb && this.aiSwing && !this.swung && this.flightT >= this.aiSwing.at) {
         this.swung = true; this.swingAnim = { t: 0, aim: this.aiSwing.aim, loft: this.aiSwing.loft }; this.pendingHit = this.aiSwing;
       }
       // the moment of truth at the bat. A phone's swing message can arrive a little after the ball passed,
@@ -427,7 +437,7 @@ export class Match {
       if (this.flightT > deadline && (this.hitDone || !d.pr.at)) {
         if (d.wide) { this.ballResult({ runs: 1, wide: true, text: 'WIDE', sub: '+1 run' }); return }
         if (this.crateDown) { this.ballResult({ out: 'bowled', text: 'BOWLED!', sub: 'The crate is down' }); return }
-        if (this.ball.position.z > 1.2) { this.ballResult({ runs: 0, text: this.batting ? (this.swung ? 'Missed!' : 'Left alone') : 'Dot ball', sub: '' }); return }
+        if (this.ball.position.z > 1.2) { this.ballResult({ runs: 0, text: this.hb ? (this.swung ? 'Missed!' : 'Left alone') : 'Dot ball', sub: '' }); return }
       }
       if (this.flightT > 4) { this.ballResult({ runs: 0, text: 'Dot ball', sub: '' }); return }
     }
@@ -467,7 +477,7 @@ export class Match {
       }
       // behind the batter (edges): keeper
       if (p.z > 2.2 && p.y < 2.0) {
-        if (H.edge && H.bounces === 0 && Math.random() < (this.batting ? 0.35 : 0.55)) { this.keeper.play('catch', { at: V(0, 1, 0.4) }); this.ballResult({ out: 'caught', text: 'CAUGHT BEHIND!', sub: 'A thin edge to the keeper' }); return }
+        if (H.edge && H.bounces === 0 && Math.random() < (this.hb ? 0.35 : 0.55)) { this.keeper.play('catch', { at: V(0, 1, 0.4) }); this.ballResult({ out: 'caught', text: 'CAUGHT BEHIND!', sub: 'A thin edge to the keeper' }); return }
         this.keeper.play('catch', { at: V(0, 0.7, 0.4) }); this.ballResult({ runs: 0, text: 'Edged', sub: 'The keeper stops it' }); return;
       }
     }
@@ -477,13 +487,13 @@ export class Match {
       const fp = f.root.position; const dx = p.x - fp.x, dz = p.z - fp.z, d = Math.hypot(dx, dz);
       if (d < 1.0 && p.y < 2.4) {
         if (H.bounces === 0 && p.y > 0.25) {
-          const pc = clamp(0.98 - Math.hypot(v.x, v.y, v.z) / 30, 0.15, 0.85) * (this.batting ? 0.7 : 1);
+          const pc = clamp(0.98 - Math.hypot(v.x, v.y, v.z) / 30, 0.15, 0.85) * (this.hb ? 0.7 : 1);
           if (Math.random() < pc) { this.caught(f, 'caught'); return }
           this.ev('drop', {}); this.chaser = null; v.multiplyScalar(0.4); H.dropped = true; return;
         }
         if (H.bounces === 1 && p.y > 0.25 && p.y < 1.8 && !H.oneTip) {
           H.oneTip = true;
-          if (Math.random() < (this.batting ? 0.25 : 0.4)) { this.caught(f, 'onetip'); return }
+          if (Math.random() < (this.hb ? 0.25 : 0.4)) { this.caught(f, 'onetip'); return }
         }
         if (p.y < 0.6) { this.field(f); return }
       }
@@ -612,19 +622,24 @@ export class Match {
     const tgt = this.target;
     let done = this.inBalls >= L.balls || this.inWkts >= L.wkts;
     if (tgt && this.inRuns >= tgt) done = true;
-    if (!done) { this.nextBall(); return }
-    if (this.inn + 1 < this.innings.length) { this.inn++; this.ev('switch', { oppRuns: this.st.oppRuns, target: this.st.oppRuns + 1 }); this.state = 'switch'; return }
+    if (!done) {
+      if (this.inBalls % 6 === 0 && this.inBalls > 0 && this.L.balls > 6) { this.state = 'overbreak'; this.ev('overDone', { over: this.inBalls / 6, overs: this.L.balls / 6, runs: this.inRuns, wkts: this.inWkts, target: tgt, left: L.balls - this.inBalls, bat: this.batting, thisOver: this.over.slice(-6) }); return }
+      this.nextBall(); return
+    }
+    if (this.inn + 1 < this.innings.length) { this.inn++; const first = this.innings[0] === 'bat' ? this.st.runs : this.st.oppRuns; this.ev('switch', { oppRuns: this.st.oppRuns, first, target: first + 1, nextBat: this.batting, wkts: this.inWkts }); this.state = 'switch'; return }
     // match result
     let win;
     if (L.kind === 'bat') win = this.inRuns >= tgt;
     else if (L.kind === 'bowl') win = this.inRuns < tgt;
+    else if (L.kind === 'vs') win = this.st.runs > this.st.oppRuns;
     else win = this.st.runs >= this.target;
     this.state = 'over';
-    this.ev('end', { win, st: this.st });
+    this.ev('end', { win, tie: L.kind === 'vs' && this.st.runs === this.st.oppRuns, st: this.st });
   }
+  resumeOver() { if (this.state === 'overbreak') this.nextBall(0.8) }
   // ---------- camera ----------
   setCam(snap) {
-    const c = this.P.cam[this.batting ? 'bat' : 'bowl'];
+    const c = this.P.cam[this.camKind];
     this.camGoal = { pos: V(...c[0]), look: V(...c[1]), fov: c[2] };
     if (snap) { this.camPos.copy(this.camGoal.pos); this.camLook.copy(this.camGoal.look); this.cam.fov = c[2] * (this.cam.aspect < 1 ? 1.6 : 1); this.cam.updateProjectionMatrix(); this.cam.position.copy(this.camPos); this.cam.lookAt(this.camLook); this.cam.updateMatrixWorld() }
   }
@@ -635,8 +650,8 @@ export class Match {
       const b = this.ball.position;
       look = V(b.x * 0.8, Math.max(0.8, b.y * 0.8), Math.min(b.z, -2));
       const far = Math.min(1, Math.hypot(b.x, b.z) / 30);
-      pos = this.batting ? V(goal.pos.x + b.x * 0.15, goal.pos.y + 3 * far, goal.pos.z + 3 * far) : V(b.x * 0.2, 6 + 4 * far, -26 - 2 * far);
-      if (!this.batting) look = V(b.x, Math.max(0.5, b.y * 0.6), b.z);
+      pos = this.camKind === 'bat' ? V(goal.pos.x + b.x * 0.15, goal.pos.y + 3 * far, goal.pos.z + 3 * far) : V(b.x * 0.2, 6 + 4 * far, -26 - 2 * far);
+      if (this.camKind !== 'bat') look = V(b.x, Math.max(0.5, b.y * 0.6), b.z);
     }
     const k = 1 - Math.exp(-dt * 3);
     this.camPos.lerp(pos, k); this.camLook.lerp(look, 1 - Math.exp(-dt * 5));

@@ -3,7 +3,7 @@
 // #join or #join-CODE turns this page into the phone pad (bat or ball) for a big screen.
 import * as THREE from 'three';
 import { loadKids, Kid, CAST } from './kids.js?v=1';
-import { Match, TYPES, TYPE_KEYS } from './match.js?v=4';
+import { Match, TYPES, TYPE_KEYS } from './match.js?v=5';
 import { TEAMS, PLACES, LEVELS, loadStars, saveStars, unlocked, missionDone, missionProgress } from './levels.js?v=1';
 import { askMotion, createSensor, buzz, hitBuzz } from './motion.js?v=1';
 import { createAudio } from './audio.js?v=1';
@@ -18,7 +18,7 @@ const audio = createAudio();
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch (e) { } };
 
 // ---------------- phone pad (#join) ----------------
-if (location.hash.startsWith('#join')) { import('./pad.js?v=2').then(m => m.startPad(location.hash.slice(6).toUpperCase())); }
+if (location.hash.startsWith('#join')) { import('./pad.js?v=3').then(m => m.startPad(location.hash.slice(6).toUpperCase())); }
 else startGame();
 
 function startGame() {
@@ -33,6 +33,8 @@ function startGame() {
   addEventListener('resize', resize);
 
   let M = null, L = null, LI = -1, mode = 'menu', paused = false;
+  const myBowl = () => !!(M && M.hw && M.state === 'aim');
+  const myBat = () => !!(M && M.hb && M.state !== 'aim');
   let CTL = store('gc-ctl') || (mobile ? 'phone' : 'keys');
   let tilt = store('gc-tilt') !== '0';
   const faces = {};
@@ -76,7 +78,6 @@ function startGame() {
 
   // ---------------- home ----------------
   $('bPlay').onclick = () => { audio.init(); openMap() };
-  $('bQuick').onclick = () => { audio.init(); openIntro(-1) };
   $('bHow').onclick = () => sheet('sHow', true);
   $('bJoinSheet').onclick = () => { sheet('sJoin', true); $('joinCode').focus() };
   $('joinGo').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) { location.hash = '#join-' + c; location.reload() } };
@@ -131,15 +132,16 @@ function startGame() {
       m: kind === 'bat' ? { k: 'fours', n: 2, text: 'Hit 2 fours' } : { k: 'dots', n: 4, text: 'Bowl 4 dot balls' },
       pre: ['meera', kind === 'bat' ? 'Quick game before dinner. You bat!' : 'Quick game before dinner. You bowl!'], post: ['meera', 'Good game!'] };
   }
-  function openIntro(i) {
-    LI = i; L = i < 0 ? quickLevel() : LEVELS[i];
+  function openIntro(i, lv) {
+    LI = i; L = lv || (i < 0 ? quickLevel() : LEVELS[i]);
     const who = L.pre[0];
     $('inFace').style.backgroundImage = face(who);
-    $('inLbl').textContent = (i < 0 ? 'QUICK MATCH' : L.final ? 'THE FINAL' : 'MATCH ' + (i + 1)) + ' · ' + PLACES[L.place].name.toUpperCase();
+    $('inLbl').textContent = (L.kind === 'vs' ? (tour ? 'TOURNAMENT · ' + L.title.toUpperCase() : 'VS MATCH') : i < 0 ? 'QUICK MATCH' : L.final ? 'THE FINAL' : 'MATCH ' + (i + 1)) + ' · ' + PLACES[L.place].name.toUpperCase();
     $('inTitle').textContent = L.title; $('inSub').textContent = PLACES[L.place].sub + ' · vs ' + TEAMS[L.opp].name;
     $('inName').textContent = who[0].toUpperCase() + who.slice(1); $('inSay').textContent = L.pre[1];
-    const job = L.kind === 'bat' ? `Score ${L.target} off ${L.balls} balls` : L.kind === 'bowl' ? `Stop them scoring ${L.target} in ${L.balls} balls` : `Bowl ${L.balls} balls, then chase`;
-    $('inFacts').innerHTML = `<div><b>${L.kind === 'bat' ? '🏏 You bat' : L.kind === 'bowl' ? '🎾 You bowl' : '🎾 + 🏏 Both'}</b>${job}</div><div><b>⭐ Mission</b>${L.m.text}</div><div><b>${L.kind === 'bat' ? L.wkts + ' wickets' : L.wkts + ' wickets'}</b>${L.kind === 'bowl' ? 'take them all to win early' : 'lose them all and it ends'}</div>`;
+    const job = L.kind === 'vs' ? `${L.balls / 6} over${L.balls > 6 ? 's' : ''} each, 2 wickets` : L.kind === 'bat' ? `Score ${L.target} off ${L.balls} balls` : L.kind === 'bowl' ? `Stop them scoring ${L.target} in ${L.balls} balls` : `Bowl ${L.balls} balls, then chase`;
+    if (L.kind === 'vs') $('inFacts').innerHTML = `<div><b>${L.vs.friend ? '👫 Vs a friend' : '🤖 Vs computer'}</b>${job}</div><div><b>${L.vs.first === 'bat' ? '🏏' : '🎾'} ${L.vs.friend ? (L.vs.first === 'bat' ? P1 + ' bats first' : P2 + ' bats first') : 'You ' + L.vs.first + ' first'}</b>after the toss</div>`;
+    else $('inFacts').innerHTML = `<div><b>${L.kind === 'bat' ? '🏏 You bat' : L.kind === 'bowl' ? '🎾 You bowl' : '🎾 + 🏏 Both'}</b>${job}</div><div><b>⭐ Mission</b>${L.m.text}</div><div><b>${L.kind === 'bat' ? L.wkts + ' wickets' : L.wkts + ' wickets'}</b>${L.kind === 'bowl' ? 'take them all to win early' : 'lose them all and it ends'}</div>`;
     if (M) M.dispose();
     M = new Match(renderer, L, onEv); M.resize(W, H); M.arrange(); M.setCam(true);
     setCtl(CTL); show('intro');
@@ -154,7 +156,7 @@ function startGame() {
     else if (c === 'cam') { R.style.display = 'block'; R.innerHTML = 'Stand back so the camera sees you from the waist up. <b>Batting:</b> swing both hands across like a bat. <b>Bowling:</b> raise a hand to place the ring, swing your arm over to bowl. Nothing leaves this device.'; import('./webcam.js?v=1').then(m => m.preloadCamera()) }
     else { R.style.display = 'none' }
   }
-  $('inBack').onclick = () => openMap();
+  $('inBack').onclick = () => L && L.kind === 'vs' ? openVs(!!tour) : openMap();
   $('inGo').onclick = () => { audio.init(); startMatch() };
 
   // ---------------- big screen room for the phone ----------------
@@ -172,8 +174,9 @@ function startGame() {
       roomHTML('Waiting for your phone…');
       room.onPeers(p => { const n = p.length; if (n > phones) { audio.click(); toast('📱 Phone connected') } phones = n; if (mode === 'intro') roomHTML(n ? '✅ Phone connected' : 'Waiting for your phone…'); updCode(); padSend('mode', padMode()) });
       room.on('sw', d => onPadSwing(d));
-      room.on('bowl', d => { if (M && !M.batting && M.state === 'aim') { if (d.x != null) M.setAim(d.x, d.z); if (d.type) M.setType(d.type); M.bowl(d.power ?? 0.7) } else if (mode !== 'hud') nav() });
-      room.on('aim', d => { if (M && !M.batting) { M.setAim(d.x, d.z); if (d.type) M.setType(d.type) } });
+      room.on('bowl', d => { if (myBowl()) { if (d.x != null) M.setAim(d.x, d.z); bowlNow(d.power ?? 0.7) } else if (mode !== 'hud') nav() });
+      room.on('aim', d => { if (myBowl()) M.setAim(d.x, d.z) });
+      room.on('meter', d => { if (myBowl()) { setMeter(d.p); M.previewPower(d.p) } });
       room.on('ok', () => nav());
       room.on('tilt', d => { padTilt = !!d.on; hudCtl() });
       room.on('png', d => room.emit('pong', d));
@@ -183,7 +186,7 @@ function startGame() {
   function padSend(t, d) { if (room) room.emit(t, d) }
   function padMode() {
     if (mode !== 'hud' || !M) return { v: 'wait', msg: mode === 'result' ? 'Match over! Tap OK for the next one.' : mode === 'intro' ? 'Tap OK to start the match.' : 'Look at the big screen.' };
-    return { v: M.batting ? 'bat' : 'bowl', title: L.title, aim: M.aim };
+    return { v: myBowl() || (!M.hb) ? 'bowl' : 'bat', title: L.title, aim: M.aim };
   }
   function updCode() { $('hCode').style.display = remote() ? 'block' : 'none'; $('hCode').textContent = `Room ${roomCode} · ${phones ? '📱 connected' : 'no phone yet'}` }
   // a press of OK on the phone: the main button of whatever is on screen
@@ -221,27 +224,27 @@ function startGame() {
   function dtAt(tp) { const pr = M.delivery && M.delivery.pr; if (!pr || !pr.at || M.state !== 'flight') return null; return M.flightT - pr.at.t - (performance.now() - tp) / 1000 }
   function swingNow(o) {
     if (!M || paused || mode !== 'hud') return;
-    if (M.batting) { const r = M.swing(o); if (r && !r.early && r.dt != null) showTiming(r.dt) }
+    if (myBat()) { const r = M.swing(o); if (r && !r.early && r.dt != null) showTiming(r.dt) }
   }
   function onLocalSwing(power, tp) {
     if (!M || mode !== 'hud') return;
-    if (M.batting) swingNow({ power, aim: batAim, loft: power, dt: dtAt(tp) });
-    else if (M.state === 'aim') M.bowl(0.35 + 0.65 * power);
+    if (myBowl()) bowlNow(power);
+    else if (M.hb) swingNow({ power, aim: batAim, loft: power, dt: dtAt(tp) });
   }
   function onCamSwing(o) {
     if (!M || mode !== 'hud') return;
-    if (M.batting) swingNow({ power: o.power, aim: o.aim, loft: o.loft, dt: (() => { const d = dtAt(o.at); return d == null ? null : d - 0.06 })() });
-    else if (M.state === 'aim' && o.over) M.bowl(0.35 + 0.65 * o.power);
+    if (myBowl()) { if (o.over) bowlNow(o.power) }
+    else if (M.hb) swingNow({ power: o.power, aim: o.aim, loft: o.loft, dt: (() => { const d = dtAt(o.at); return d == null ? null : d - 0.06 })() });
   }
   function onPadSwing(d) {
-    if (!M || mode !== 'hud' || !M.batting) return;
+    if (!M || mode !== 'hud' || !myBat()) return;
     if (d.id != null && d.id !== ballId) return;
     // the phone measured its own timing against the ball's arrival; trust it
     swingNow({ power: d.power ?? 0.6, aim: d.aim ?? 0, loft: d.loft ?? d.power ?? 0.6, dt: d.dt ?? dtAt(performance.now() - owdPad * 1000) });
   }
   // camera bowling: a raised hand moves the ring
   function camPoint() {
-    if (!cam || CTL !== 'cam' || !M || M.batting || M.state !== 'aim') return;
+    if (!cam || CTL !== 'cam' || !myBowl()) return;
     const p = cam.point; if (!p) return;
     M.setAim(-p.x * 1.0, -9.2 + p.y * 8.4);
   }
@@ -249,12 +252,19 @@ function startGame() {
   // ---------------- match events ----------------
   let ballId = 0;
   function onEv(t, d) {
-    if (t === 'innings') { hudStatic(); hudCtl(); hudScore(); padSend('mode', padMode()); toast(d.bat ? (d.target ? `Your turn to bat! Need ${d.target} to win` : 'You bat!') : 'You bowl! Place the ring, pick a ball, bowl', 2600) }
-    else if (t === 'aim') { padSend('mode', padMode()); hudCtl() }
-    else if (t === 'aimInfo') { $('hHint').textContent = `${TYPES[d.type].name} · ${d.len} · ${d.line}`; markTypes() }
+    if (t === 'innings') {
+      hudStatic(); hudCtl(); hudScore(); padSend('mode', padMode());
+      const need = d.target ? ` Need ${d.target} to win` : '';
+      if (M.friend) toast((d.bat ? `${P1} bats, ${P2} bowls.` : `${P2} bats, ${P1} bowls.`) + need, 3000);
+      else toast(d.bat ? (d.target ? `Your turn to bat!${need}` : 'You bat!') : (d.target ? `You bowl. They need ${d.target}.` : 'You bowl! Drag the ring, then bowl'), 2600);
+    }
+    else if (t === 'aim') { hudStatic(); hudCtl(); hudScore(); padSend('mode', padMode()) }
+    else if (t === 'aimInfo') { if (!holding()) $('hHint').textContent = `${d.len} · ${d.line} · ${touchButtons() ? 'hold the button' : CTL === 'keys' ? 'hold Space' : CTL === 'cam' ? 'swing your arm over' : 'swing your arm'}: faster = quicker ball` }
     else if (t === 'release') {
       ballId++;
       const pr = M.delivery.pr, hittable = !!(pr.at && !M.delivery.wide && pr.at.p.x > -0.95 && pr.at.p.x < 1.25);
+      if (!d.bat || M.friend) { const T = TYPES[d.type]; setMeter(M.pendingPower ?? 0.6); $('hHint').textContent = `${T.name} · ${d.kmh} km/h`; callOut(`${d.kmh} km/h`, T.name, false, true) }
+      if (M.friend) { hudStatic(); hudCtl(); padSend('mode', padMode()) }
       if (d.bat) { padSend('ball', { id: ballId, eta: d.eta, hit: hittable, win: M.win }); $('hHint').textContent = `${TYPES[d.type].name} · ${d.kmh} km/h` ; $('hMk').style.opacity = 0; $('hBall').style.opacity = 0 }
       audio.whistle();
     }
@@ -283,31 +293,148 @@ function startGame() {
       hudScore();
       if (LI >= 0 && missionDone(L, M.st) && !M.misToast) { M.misToast = true; toast('⭐ Mission done: ' + L.m.text, 2600) }
     }
-    else if (t === 'switch') { toast(`They made ${d.oppRuns}. You need ${d.target} to win the cup!`, 3000); setTimeout(() => { if (M && M.state === 'switch') M.beginInnings() }, 2600) }
-    else if (t === 'end') setTimeout(() => endMatch(d.win), 1400);
+    else if (t === 'switch') {
+      const firstName = M.innings[0] === 'bat' ? (M.friend ? P1 : 'You') : (M.friend ? P2 : TEAMS[L.opp].name);
+      overCard(`INNINGS BREAK`, `${d.first}/${d.wkts}`, null, `${firstName} made ${d.first}. Target: ${d.target}`, () => M.beginInnings(), 4);
+    }
+    else if (t === 'overDone') {
+      const need = d.target ? (d.bat || M.friend ? `Need ${d.target - d.runs} off ${d.left} balls` : `They need ${d.target - d.runs} off ${d.left}`) : `${d.left} balls left in the innings`;
+      overCard(`OVER ${d.over} OF ${d.overs} DONE`, `${d.runs}/${d.wkts}`, d.thisOver, need, () => M.resumeOver(), 3);
+    }
+    else if (t === 'end') setTimeout(() => L.kind === 'vs' ? endVs(d) : endMatch(d.win), 1400);
+  }
+
+  // ---------------- over / innings break card ----------------
+  let ocTimer = null, ocGo = null;
+  function overCard(lbl, score, balls, need, go, secs) {
+    $('ocLbl').textContent = lbl; $('ocScore').textContent = score; $('ocNeed').textContent = need;
+    $('ocBalls').innerHTML = (balls || []).map(x => `<i class="${x === '4' ? 'b4' : x === '6' ? 'b6' : x === 'W' ? 'w' : ''}">${x === '0' ? '•' : x}</i>`).join('');
+    $('overCard').style.display = 'block'; $('call').style.opacity = 0; audio.whistle(); padSend('mode', { v: 'wait', msg: lbl + ' · ' + need });
+    let n = secs; ocGo = go; clearInterval(ocTimer);
+    const tick = () => { $('ocTap').textContent = `Next in ${n}… tap to start now`; if (n-- <= 0) closeOver() };
+    tick(); ocTimer = setInterval(tick, 1000);
+  }
+  function closeOver() { clearInterval(ocTimer); $('overCard').style.display = 'none'; const g = ocGo; ocGo = null; if (g && M && mode === 'hud') { g(); padSend('mode', padMode()) } }
+  $('overCard').onclick = closeOver;
+
+  // ---------------- vs match + tournament ----------------
+  const P1 = 'Player 1', P2 = 'Player 2';
+  const VS_OPPS = ['bldgb', 'kites', 'station', 'sea', 'lions'];
+  const ROUNDS = ['Quarter-final', 'Semi-final', 'Final'];
+  let vsCfg = { who: 'cpu', overs: 2, opp: 'station', place: 'maidan' }, tour = null;
+  try { Object.assign(vsCfg, JSON.parse(store('gc-vs') || '{}')) } catch (e) { }
+  const chipSet = (id, v) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
+  $('vsOpp').innerHTML = VS_OPPS.map(k => `<button class="chip" data-v="${k}">${TEAMS[k].name}</button>`).join('');
+  $('vsPlace').innerHTML = Object.keys(PLACES).map(k => `<button class="chip" data-v="${k}">${PLACES[k].name}</button>`).join('');
+  for (const [id, key] of [['vsWho', 'who'], ['vsOvers', 'overs'], ['vsOpp', 'opp'], ['vsPlace', 'place']])
+    $(id).querySelectorAll('button').forEach(b => b.onclick = () => { audio.click(); vsCfg[key] = key === 'overs' ? +b.dataset.v : b.dataset.v; if (tour && key === 'overs') tour.overs = vsCfg.overs; store('gc-vs', JSON.stringify(vsCfg)); vsUI() });
+  function vsUI() {
+    chipSet('vsWho', vsCfg.who); chipSet('vsOvers', tour ? tour.overs : vsCfg.overs); chipSet('vsOpp', vsCfg.opp); chipSet('vsPlace', vsCfg.place);
+    $('vsWhoTip').textContent = vsCfg.who === 'friend' ? 'Take turns on this screen: one of you bowls, the other bats, then swap.' : '';
+    $('vsOppL').textContent = vsCfg.who === 'friend' ? "PLAYER 2'S TEAM" : 'OPPONENT';
+    for (const id of ['vsWhoG', 'vsOppG', 'vsPlaceG']) $(id).style.display = tour ? 'none' : '';
+    const B = $('vsBracket'); B.style.display = tour ? 'flex' : 'none';
+    if (tour) B.innerHTML = ROUNDS.map((r, i) => `<div class="${i === tour.round ? 'now' : i < tour.round ? 'won' : ''}"><b>${r}</b>${i < tour.round ? '✓ ' : ''}vs ${TEAMS[tour.opps[i]].name}<br><span class="small">${PLACES[tour.places[i]].name}</span></div>`).join('');
+  }
+  function openVs(isTour) {
+    audio.init();
+    if (isTour) { try { tour = JSON.parse(store('gc-tour') || 'null') } catch (e) { tour = null } if (!tour || tour.done) { const o = VS_OPPS.slice().sort(() => Math.random() - 0.5); tour = { overs: vsCfg.overs, round: 0, opps: [o[0], o[1], 'lions'].map((x, i) => i < 2 && x === 'lions' ? o[3] : x), places: ['gully', 'maidan', 'beach'] }; store('gc-tour', JSON.stringify(tour)) } }
+    else tour = null;
+    $('vsTitle').textContent = tour ? '🏆 Tournament' : 'Vs match';
+    $('vsSetup').style.display = ''; $('vsToss').style.display = 'none';
+    vsUI(); if (LI !== -2) attract(); show('vs');
+  }
+  $('bVs').onclick = () => openVs(false);
+  $('bTour').onclick = () => openVs(true);
+  $('vsBack').onclick = () => show('home');
+  // the toss
+  let tossFirst = 'bat';
+  $('vsNext').onclick = () => {
+    audio.click(); $('vsSetup').style.display = 'none'; $('vsToss').style.display = '';
+    $('coin').textContent = '?'; $('tossTxt').textContent = vsCfg.who === 'friend' && !tour ? `${P1}, call it!` : 'Call it!';
+    $('tossCall').style.display = 'flex'; $('tossPick').style.display = 'none'; $('tossGo').style.display = 'none';
+  };
+  $('tossCall').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const side = Math.random() < 0.5 ? 'H' : 'T', won = side === b.dataset.c, c = $('coin');
+    c.classList.remove('flip'); void c.offsetWidth; c.classList.add('flip'); c.textContent = ''; $('tossCall').style.display = 'none';
+    setTimeout(() => {
+      c.textContent = side === 'H' ? 'H' : 'T';
+      const friend = vsCfg.who === 'friend' && !tour, opp = TEAMS[tour ? tour.opps[tour.round] : vsCfg.opp].name;
+      if (won) { $('tossTxt').textContent = `${side === 'H' ? 'Heads' : 'Tails'}! ${friend ? P1 + ' wins' : 'You win'} the toss. Bat or bowl?`; $('tossPick').style.display = 'flex'; tossPickBy = 'P1' }
+      else if (friend) { $('tossTxt').textContent = `${side === 'H' ? 'Heads' : 'Tails'}. ${P2} wins the toss. ${P2}, bat or bowl?`; $('tossPick').style.display = 'flex'; tossPickBy = 'P2' }
+      else { tossFirst = Math.random() < 0.5 ? 'bat' : 'bowl'; $('tossTxt').textContent = `${side === 'H' ? 'Heads' : 'Tails'}. ${opp} win the toss and ${tossFirst === 'bat' ? 'bowl' : 'bat'} first. You ${tossFirst} first.`; $('tossGo').style.display = 'flex' }
+      audio.click();
+    }, 900);
+  });
+  let tossPickBy = 'P1';
+  $('tossPick').querySelectorAll('button').forEach(b => b.onclick = () => { const pick = b.dataset.p; tossFirst = tossPickBy === 'P1' ? pick : (pick === 'bat' ? 'bowl' : 'bat'); vsGo() });
+  $('tossOk').onclick = () => vsGo();
+  function vsGo() {
+    const friend = vsCfg.who === 'friend' && !tour;
+    const opp = tour ? tour.opps[tour.round] : vsCfg.opp, place = tour ? tour.places[tour.round] : vsCfg.place, overs = tour ? tour.overs : vsCfg.overs;
+    const rname = tour ? ROUNDS[tour.round] : '';
+    const lv = { place, title: tour ? rname : friend ? `${P1} vs ${P2}` : 'Vs match', opp, kind: 'vs', balls: overs * 6, target: 0, wkts: 2,
+      pace: tour ? [0.7, 0.8, 0.95][tour.round] : 0.8, vs: { friend, first: tossFirst }, m: { k: 'none', n: 0, text: `${overs} over${overs > 1 ? 's' : ''} · 2 wickets` },
+      pre: ['meera', tour ? (tour.round === 2 ? `The final! ${TEAMS[opp].name} stand between us and the trophy.` : `${rname} against ${TEAMS[opp].name}. Win and we go through.`) : friend ? `${P1} is Shanti Nagar, ${P2} is ${TEAMS[opp].name}. ${tossFirst === 'bat' ? P1 : P2} bats first.` : `${overs} over${overs > 1 ? 's' : ''} each, 2 wickets. You ${tossFirst} first.`], post: ['meera', 'Good game!'] };
+    openIntro(-3, lv);
+  }
+  function endVs(d) {
+    if (mode !== 'hud') return;
+    const st = M.st, friend = M.friend, us = friend ? P1 : 'You', them = friend ? P2 : TEAMS[L.opp].name;
+    const chaseUs = M.innings[1] === 'bat';
+    let title, sub;
+    if (d.tie) { title = "It's a tie!"; sub = `Both made ${st.runs}` }
+    else {
+      const winner = d.win ? us : them, chased = d.win === chaseUs;
+      const by = chased ? `${L.wkts - (d.win ? st.wkts : st.oppWkts)} wicket${L.wkts - (d.win ? st.wkts : st.oppWkts) === 1 ? '' : 's'}` : `${Math.abs(st.runs - st.oppRuns)} run${Math.abs(st.runs - st.oppRuns) === 1 ? '' : 's'}`;
+      title = friend ? `${winner} wins!` : d.win ? 'You won!' : `${them} won`; sub = `${winner} won by ${by}`;
+    }
+    audio.win(d.win || friend);
+    $('rTitle').textContent = title; $('rSub').textContent = sub;
+    $('rStars').innerHTML = ''; $('rWhy').innerHTML = '';
+    $('rStats').innerHTML = `<div><b>${st.runs}/${st.wkts}</b>${friend ? P1 : 'Shanti Nagar'}</div><div><b>${st.oppRuns}/${st.oppWkts}</b>${friend ? P2 : TEAMS[L.opp].short}</div><div><b>${st.fours + st.sixes}</b>boundaries</div>`;
+    let who = 'meera', line = d.win ? 'What a match!' : 'Next one is ours.';
+    $('rNext').style.display = 'none'; $('rRetry').textContent = 'Rematch'; $('rMap').textContent = 'Home';
+    if (tour) {
+      if (d.win) {
+        tour.round++;
+        if (tour.round >= 3) { tour.done = true; title = '🏆 Champions!'; $('rTitle').textContent = title; line = 'Shanti Nagar win the tournament! Golu, lift the trophy!'; who = 'dadi' }
+        else { line = `Into the ${ROUNDS[tour.round]}! Next up: ${TEAMS[tour.opps[tour.round]].name}.`; $('rNext').style.display = ''; $('rNext').textContent = ROUNDS[tour.round] + ' →' }
+      } else { line = `Out in the ${ROUNDS[tour.round]}. Play it again?`; $('rRetry').textContent = 'Try again' }
+      store('gc-tour', JSON.stringify(tour));
+    }
+    $('rFace').style.backgroundImage = face(who); $('rName').textContent = who[0].toUpperCase() + who.slice(1); $('rSay').textContent = line;
+    show('result');
   }
 
   // ---------------- HUD ----------------
   function hudStatic() {
-    const bat = M.batting; const them = TEAMS[L.opp];
-    $('hTop').textContent = (LI < 0 ? 'Quick match' : L.final ? 'Final · Sea-face Cup' : `Match ${LI + 1} · ${L.title}`);
-    $('hTopSub').textContent = `${PLACES[L.place].name} · ${bat ? 'you bat' : 'you bowl'}`;
-    $('hMis').textContent = L.m.text;
-    $('hTeam').textContent = bat ? TEAMS.shanti.name.toUpperCase() : them.name.toUpperCase();
-    $('hTeam').style.color = bat ? 'var(--mint)' : '#ff9db0';
+    const bat = myBat() || (!M.hw && M.hb); const them = TEAMS[L.opp];
+    $('hTop').textContent = (L.kind === 'vs' ? L.title : LI < 0 ? 'Quick match' : L.final ? 'Final · Sea-face Cup' : `Match ${LI + 1} · ${L.title}`);
+    $('hTopSub').textContent = `${PLACES[L.place].name} · ${M.friend ? (M.batting ? P1 : P2) + ' bats' : bat ? 'you bat' : 'you bowl'}`;
+    $('hMis').textContent = L.kind === 'vs' ? (M.friend ? (M.batting ? `${P1} bats · ${P2} bowls` : `${P2} bats · ${P1} bowls`) : L.m.text) : L.m.text;
+    document.querySelector('#hud .mission .lbl').textContent = L.kind === 'vs' ? (tour ? 'TOURNAMENT · ' + L.title.toUpperCase() : 'VS MATCH') : 'MISSION';
+    const usBat = M.friend ? M.batting : bat;
+    $('hTeam').textContent = M.friend ? `${usBat ? P1 : P2} · ${(usBat ? TEAMS.shanti : them).short}`.toUpperCase() : (usBat ? TEAMS.shanti.name : them.name).toUpperCase();
+    $('hTeam').style.color = usBat ? 'var(--mint)' : '#ff9db0';
     $('hBar').style.display = $('hLab').style.display = bat ? '' : 'none';
     { const z = M.win / METER * 50; $('hBar').style.background = `linear-gradient(90deg,rgba(255,210,63,.55) 0 ${50 - z}%,var(--mint) ${50 - z}% ${50 + z}%,rgba(255,93,122,.55) ${50 + z}%)` }
-    $('hTypes').style.display = bat ? 'none' : '';
-    $('hTypes').innerHTML = TYPE_KEYS.map((k, i) => `<button class="chip" data-t="${k}">${i + 1} ${TYPES[k].name}</button>`).join('');
-    $('hTypes').querySelectorAll('button').forEach(b => b.onclick = () => { M.setType(b.dataset.t); audio.click() });
+    $('hMeter').style.display = bat ? 'none' : 'block'; $('hMlab').style.display = bat ? 'none' : 'flex'; setMeter(0);
     $('hHint').textContent = bat ? (touchButtons() ? 'Swipe as the ball hits the green' : 'Swing as the ball hits the green') : '';
     $('hBands').innerHTML = bat ? '' : [['YORKER', -1.65, '#16b3a1'], ['FULL', -3.5, '#7ff0e0'], ['GOOD', -5.9, '#ffd23f'], ['SHORT', -8.6, '#ff5d7a']].map(([t, z, c]) => `<div data-z="${z}" style="color:${c}">‹ ${t}</div>`).join('');
     touchSet();
   }
-  function markTypes() { $('hTypes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === M.aim.type)) }
+  function setMeter(p) { $('hMeterI').style.width = Math.round(clamp(p, 0, 1) * 100) + '%' }
+  // the bowling meter: hold (touch button or Space) and let go; the longer the hold, the faster the ball
+  let holdStart = 0;
+  const holding = () => holdStart > 0;
+  const holdPower = () => clamp((performance.now() - holdStart) / 900, 0.12, 1);
+  function holdBegin() { if (myBowl() && !holdStart) holdStart = performance.now() }
+  function holdEnd() { if (!holdStart) return; const p = holdPower(); holdStart = 0; if (myBowl()) bowlNow(p) }
+  function bowlNow(p) { setMeter(p); M.bowl(p) }
   function hudCtl() {
     if (!M) return;
-    const bat = M.batting; let h = '';
+    const bat = myBat() || (!M.hw && M.hb); let h = '';
     if (CTL === 'phone') {
       if (remote()) h = bat ? `<b>📱 Your phone = bat ${padTilt ? '· Tilt aim ON' : '· Tilt OFF'}</b>${padTilt ? 'Swing the phone when the ball arrives. Lean it left or right as you swing to aim.' : 'Pick Leg / Straight / Off on the phone, then swing or tap.'}` : `<b>📱 Your phone = ball</b>Drag the ring on your phone, pick a ball, then swing your arm over (or hold and let go).`;
       else h = bat ? `<b>📱 This phone = bat</b>${tilt ? 'Hold it like the handle and swing. Lean to aim.' : 'Swipe toward where you want to hit.'}` : `<b>📱 Bowling</b>Drag to move the ring, pick a ball, swing the phone over (or use the button).`;
@@ -319,14 +446,16 @@ function startGame() {
   function hudScore() {
     const bat = M.batting, st = M.st;
     const runs = M.inRuns || 0, w = M.inWkts || 0, b = M.inBalls || 0, tot = L.balls;
-    $('hRuns').innerHTML = `${runs}/${w}<small>${bat ? 'v ' + TEAMS[L.opp].short : 'batting'}</small>`;
+    const fr = M.friend, me = fr || bat;
+    $('hRuns').innerHTML = `${runs}/${w}<small>${fr ? (bat ? P1 : P2) + ' batting' : bat ? 'v ' + TEAMS[L.opp].short : TEAMS[L.opp].short + ' batting'}</small>`;
     const tgt = M.target;
-    $('hMeta').textContent = `Ball ${Math.min(b + 1, tot)} of ${tot}` + (tgt ? (bat ? ` · Target ${tgt}` : ` · You defend ${tgt - 1}`) : ' · keep it low');
+    $('hMeta').textContent = `Ball ${Math.min(b + 1, tot)} of ${tot}` + (tgt ? (me ? ` · Target ${tgt}` : ` · You defend ${tgt - 1}`) : (L.kind === 'vs' ? ' · setting a target' : ' · keep it low'));
     const ov = M.over.slice(-6);
     $('hBalls').innerHTML = ov.map(x => `<i class="${x === '4' ? 'b4' : x === '6' ? 'b6' : x === 'W' ? 'w' : ''}">${x === '0' ? '•' : x}</i>`).join('') + '<i class="next"></i>'.repeat(Math.max(0, Math.min(6 - ov.length, tot - b)));
     const left = tot - b, need = tgt ? tgt - runs : 0;
-    $('hNeed').textContent = !tgt ? `${L.wkts - w} wickets left` : bat ? (need > 0 ? `Need ${need} off ${left} ball${left === 1 ? '' : 's'}` : 'Target reached!') : (need > 0 ? `They need ${need} off ${left}` : 'They got there');
+    $('hNeed').textContent = !tgt ? `${L.wkts - w} wicket${L.wkts - w === 1 ? '' : 's'} left` : me ? (need > 0 ? `Need ${need} off ${left} ball${left === 1 ? '' : 's'}` : 'Target reached!') : (need > 0 ? `They need ${need} off ${left}` : 'They got there');
     $('hNeed').style.color = bat ? 'var(--sun)' : 'var(--mint)';
+    $('hProg').parentNode.style.visibility = L.kind === 'vs' ? 'hidden' : '';
     if (LI >= -1) $('hProg').style.width = Math.round(missionProgress(L, st) * 100) + '%';
   }
   const METER = 0.5; // the bar shows half a second either side of perfect
@@ -348,18 +477,18 @@ function startGame() {
     if (!M || mode !== 'hud') return;
     // timing meter: a ball runs along the bar as the real ball comes in; swing when it is in the green
     const hb = $('hBall'), pr = M.delivery && M.delivery.pr;
-    if (M.batting && M.state === 'flight' && pr && pr.at) { const x = 50 + (M.flightT - pr.at.t) / METER * 50; hb.style.opacity = x < 0 ? 0.35 : 1; hb.style.left = clamp(x, 0, 100) + '%' }
+    if (M.hb && M.state === 'flight' && pr && pr.at) { const x = 50 + (M.flightT - pr.at.t) / METER * 50; hb.style.opacity = x < 0 ? 0.35 : 1; hb.style.left = clamp(x, 0, 100) + '%' }
     else hb.style.opacity = 0;
     const proj = (p) => { _v.copy(p).project(M.cam); return { x: (_v.x + 1) / 2 * W, y: (1 - _v.y) / 2 * H, ok: _v.z < 1 } };
     const tag = $('hTag');
-    const who = M.batting ? M.bowler : M.striker;
+    const who = !M.hw ? M.bowler : M.striker;
     if (who && (M.state === 'wait' || M.state === 'runup' || M.state === 'aim')) {
       const p = proj(_v.copy(who.root.position).add(new THREE.Vector3(0, 1.85, 0)));
       const nm = who.o === CAST.bunty ? 'Bunty' : who.o === CAST.meera ? 'Meera' : who.o === CAST.pappu ? 'Pappu' : TEAMS[L.opp].short.split(' ')[0];
       tag.style.display = p.ok ? 'block' : 'none'; tag.style.left = p.x + 'px'; tag.style.top = p.y + 'px';
-      tag.textContent = M.batting ? `${nm} · ${M.aiNext ? TYPES[M.aiNext.type].name.toLowerCase() : 'bowling'}` : `${nm} · batting`;
+      tag.textContent = !M.hw ? `${nm} · ${M.aiNext ? TYPES[M.aiNext.type].name.toLowerCase() : 'bowling'}` : `${nm} · batting`;
     } else tag.style.display = 'none';
-    if (!M.batting) $('hBands').querySelectorAll('div').forEach(el => { const p = proj(new THREE.Vector3(-0.95, 0, +el.dataset.z)); el.style.left = (p.x + 4) + 'px'; el.style.top = p.y + 'px'; el.style.display = M.state === 'aim' ? 'block' : 'none' });
+    if (M.hw) $('hBands').querySelectorAll('div').forEach(el => { const p = proj(new THREE.Vector3(-0.95, 0, +el.dataset.z)); el.style.left = (p.x + 4) + 'px'; el.style.top = p.y + 'px'; el.style.display = M.state === 'aim' ? 'block' : 'none' });
   }
 
   // ---------------- touch + keys ----------------
@@ -367,12 +496,11 @@ function startGame() {
   // bowling: drag anywhere to move the ring (it moves with your finger, a tap does nothing); hold the button and let go.
   let lofted = false;
   $('tShot').querySelectorAll('button').forEach(b => b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); lofted = b.dataset.s === 'l'; $('tShot').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); audio.click() });
-  let holdT = 0;
-  $('tBowl').onpointerdown = e => { e.preventDefault(); if (M && !M.batting && M.state === 'aim') { holdT = performance.now(); $('tBowl').classList.add('hold') } };
-  const bowlUp = () => { $('tBowl').classList.remove('hold'); if (holdT && M && !M.batting) { M.bowl(clamp((performance.now() - holdT) / 700, 0.2, 1)); holdT = 0 } };
+  $('tBowl').onpointerdown = e => { e.preventDefault(); if (myBowl()) { holdBegin(); $('tBowl').classList.add('hold') } };
+  const bowlUp = () => { $('tBowl').classList.remove('hold'); holdEnd() };
   $('tBowl').onpointerup = bowlUp; $('tBowl').onpointercancel = bowlUp;
   function touchSet() {
-    const bat = M && M.batting, on = mode === 'hud' && !!touchButtons();
+    const bat = M && !myBowl() && M.hb, on = mode === 'hud' && !!touchButtons();
     $('tShot').style.display = bat ? '' : 'none'; $('tBowl').style.display = bat ? 'none' : '';
     $('touch').style.display = on ? 'block' : 'none';
     document.body.classList.toggle('tb', on); document.body.classList.toggle('bowl', on && !bat);
@@ -402,7 +530,7 @@ function startGame() {
   }
   canvas.addEventListener('pointerdown', e => {
     if (!M || mode !== 'hud' || paused) return;
-    if (M.batting) { if (touchButtons() || CTL === 'keys') { drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), bat: true }; try { canvas.setPointerCapture(e.pointerId) } catch (er) { } } return }
+    if (!myBowl() && M.hb) { if (touchButtons() || CTL === 'keys') { drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), bat: true }; try { canvas.setPointerCapture(e.pointerId) } catch (er) { } } return }
     if (M.state !== 'aim') return;
     const p = groundAt(e.clientX, e.clientY);
     drag = { p0: p, a0: { x: M.aim.x, z: M.aim.z }, x0: e.clientX, y0: e.clientY }; try { canvas.setPointerCapture(e.pointerId) } catch (er) { }
@@ -410,7 +538,7 @@ function startGame() {
   canvas.addEventListener('pointermove', e => {
     if (!drag || !M) return;
     if (drag.bat) { drag.x = e.clientX; drag.y = e.clientY; showArrow(drag); swipeSwing(drag, false); return }
-    if (M.batting || M.state !== 'aim') return;
+    if (!myBowl()) return;
     const p = groundAt(e.clientX, e.clientY);
     if (p && drag.p0) M.setAim(drag.a0.x + (p.x - drag.p0.x) * 0.45, drag.a0.z + (p.z - drag.p0.z) * 0.8);
     else M.setAim(drag.a0.x - (e.clientX - drag.x0) / 120, drag.a0.z - (e.clientY - drag.y0) / 30);
@@ -418,24 +546,22 @@ function startGame() {
   const endDrag = e => { if (!drag) return; if (drag.bat) { drag.x = e.clientX; drag.y = e.clientY; swipeSwing(drag, true); setTimeout(() => showArrow(null), 250) } drag = null };
   canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
   const keys = {};
-  let spaceT = 0;
   addEventListener('keydown', e => {
     if (e.repeat) return; keys[e.code] = true;
     if (e.code === 'Escape' && mode === 'hud') { togglePause(); return }
     if (mode !== 'hud' || !M || paused) { if (e.code === 'Enter' || e.code === 'Space') { if (mode !== 'hud' && !document.querySelector('.sheet.on')) { e.preventDefault(); nav() } } return }
-    if (M.batting) {
+    if (!myBowl()) {
       if (e.code === 'Space') { e.preventDefault(); const big = e.shiftKey; const a = keys.ArrowLeft ? -1 : keys.ArrowRight ? 1 : 0; swingNow({ power: big ? 1 : 0.6, aim: a, loft: big ? 1 : 0.25, dt: dtAt(performance.now()) }) }
     } else {
-      if (e.code === 'Space') { e.preventDefault(); spaceT = performance.now() }
-      const n = +e.key; if (n >= 1 && n <= 5) M.setType(TYPE_KEYS[n - 1]);
+      if (e.code === 'Space') { e.preventDefault(); holdBegin() }
     }
   });
   addEventListener('keyup', e => {
     keys[e.code] = false;
-    if (e.code === 'Space' && spaceT && M && !M.batting) { M.bowl(clamp((performance.now() - spaceT) / 700, 0.2, 1)); spaceT = 0 }
+    if (e.code === 'Space') holdEnd();
   });
   function keyAim(dt) {
-    if (!M || M.batting || M.state !== 'aim' || mode !== 'hud') return;
+    if (!myBowl() || mode !== 'hud') return;
     const dx = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0), dz = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
     if (dx || dz) M.nudgeAim(dx * 1.2 * dt, dz * 5 * dt);
   }
@@ -466,22 +592,22 @@ function startGame() {
     $('rStats').innerHTML = (L.kind !== 'bowl' ? `<div><b>${st.runs}</b>runs</div><div><b>${st.fours}</b>fours</div><div><b>${st.sixes}</b>sixes</div><div><b>${st.timingN ? Math.round(st.timingSum / st.timingN) + '%' : '-'}</b>timing</div>` : '') + (L.kind !== 'bat' ? `<div><b>${st.wktsTaken}</b>wickets</div><div><b>${st.dots}</b>dot balls</div>` : '');
     const next = LI >= 0 && LI < 11 && unlocked(LI + 1);
     $('rNext').style.display = next ? '' : 'none';
-    $('rNext').textContent = 'Next match';
+    $('rNext').textContent = 'Next match'; $('rRetry').textContent = 'Play again'; $('rMap').textContent = 'Map';
     show('result');
   }
   $('rMap').onclick = () => { if (cam) cam.stop(); LI >= 0 ? openMap() : (attract(), show('home')) };
-  $('rRetry').onclick = () => { LI < 0 ? openIntro(-1) : startMatch() };
-  $('rNext').onclick = () => openIntro(LI + 1);
+  $('rRetry').onclick = () => { L.kind === 'vs' ? (tour && tour.done ? openVs(true) : openVs(!!tour)) : LI < 0 ? openIntro(-1) : startMatch() };
+  $('rNext').onclick = () => L.kind === 'vs' ? openVs(true) : openIntro(LI + 1);
 
   // ---------------- auto player (menus, tests) ----------------
   function autoPlay() {
     if (!M || !M.auto) return;
-    if (M.batting && M.state === 'flight' && !M.swung && M.delivery && M.delivery.pr.at) {
+    if (M.hb && M.state === 'flight' && !M.swung && M.delivery && M.delivery.pr.at) {
       if (M._autoAt == null) M._autoAt = M.delivery.pr.at.t + (Math.random() - 0.5) * 0.18 * (M.autoSkill ?? 1);
       if (M.flightT >= M._autoAt) { M.swing({ power: Math.random(), aim: Math.random() * 2 - 1, loft: Math.random() }); M._autoAt = null }
     }
     if (M.state !== 'flight') M._autoAt = null;
-    if (!M.batting && M.state === 'aim') { M._autoW = (M._autoW || 0) + 1 / 60; if (M._autoW > 1) { M._autoW = 0; M.setAim(Math.random() * 0.8 - 0.2, -2 - Math.random() * 6); M.setType(TYPE_KEYS[Math.floor(Math.random() * 5)]); M.bowl(0.5 + Math.random() * 0.5) } }
+    if (M.hw && M.state === 'aim') { M._autoW = (M._autoW || 0) + 1 / 60; if (M._autoW > 1) { M._autoW = 0; M.setAim(Math.random() * 0.8 - 0.2, -2 - Math.random() * 6); M.bowl(Math.random()) } }
     if (M.state === 'over' && LI === -2) attract();
   }
 
@@ -495,6 +621,7 @@ function startGame() {
     if (!M) return;
     if (!paused) {
       autoPlay(); keyAim(dt); camPoint();
+      if (holdStart) { if (!myBowl()) holdStart = 0; else { const p = holdPower(); setMeter(p); M.previewPower(p); $('hHint').textContent = `${TYPES[M.typeFor(p)].name} · let go to bowl` } }
       M.update(dt);
     }
     // menu camera: a slow drift
