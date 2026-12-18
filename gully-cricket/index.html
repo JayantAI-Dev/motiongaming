@@ -256,6 +256,7 @@ body.tb #hud .code{display:none!important}
 #pad .big2 button.big{background:var(--sun);color:#3a2a00}
 #pad .pitch{position:relative;flex:1;min-height:200px;border-radius:20px;background:linear-gradient(#a98a62,#8f7350);overflow:hidden;touch-action:none}
 #pad .pitch canvas{position:absolute;inset:0;width:100%;height:100%}
+#sScreen .code{display:block;font:800 56px 'Baloo 2',sans-serif;letter-spacing:.2em;color:var(--mint);margin:6px 0 0}#sScreen .st{display:block;opacity:.8}
 #pad .pmeter{position:relative;height:16px;border-radius:9px;overflow:hidden;background:linear-gradient(90deg,rgba(185,167,255,.45) 0 42%,rgba(127,240,224,.45) 42% 70%,rgba(255,210,63,.55) 70%)}
 #pad .pmeter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#b9a7ff,var(--mint),var(--sun))}
 #pad .pmlab{display:flex;justify-content:space-between;font-size:11px;font-weight:800;opacity:.75;margin-top:3px}
@@ -364,6 +365,7 @@ body.tb #hud .code{display:none!important}
 <p><b>Gully rules.</b> Hit a window: out. Caught after one bounce with one hand: out. On the terrace, over the wall is out.</p>
 <p><b>Big screen.</b> Open this page on a laptop or TV, pick Phone, then open the link it shows on your phone and type the room code.</p>
 <div style="text-align:right"><button class="btn" data-close>Got it</button></div></div></div>
+<div class="sheet" id="sScreen"><div class="card panel" style="text-align:center"><h3>Phone as the bat, this as the screen</h3><p>Your phone is the bat (and the bowling arm). This laptop or TV shows the match.</p><div class="room" id="roomHome" style="display:block"></div><div style="margin-top:14px;display:flex;gap:10px;justify-content:center"><button class="btn" data-close>Done</button></div></div></div>
 <div class="sheet" id="sJoin"><div class="card panel" style="text-align:center"><h3>Use this phone as the bat</h3><p>Open Gully Cricket on the big screen, pick <b>Phone</b>, and type the room code shown there.</p><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off"><div style="margin-top:14px;display:flex;gap:10px;justify-content:center"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="joinGo">Join</button></div></div></div>
 
 <div id="pad">
@@ -384,6 +386,6 @@ body.tb #hud .code{display:none!important}
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=8"></script>
+<script type="module" src="js/main.js?v=9"></script>
 </body>
 </html>

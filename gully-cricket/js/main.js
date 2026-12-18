@@ -79,7 +79,9 @@ function startGame() {
   // ---------------- home ----------------
   $('bPlay').onclick = () => { audio.init(); openMap() };
   $('bHow').onclick = () => sheet('sHow', true);
-  $('bJoinSheet').onclick = () => { sheet('sJoin', true); $('joinCode').focus() };
+  // on a laptop/TV the home button opens the room for a phone; on a phone it joins one
+  if (!mobile) $('bJoinSheet').innerHTML = '📺 Play here, phone as the bat';
+  $('bJoinSheet').onclick = () => { if (!mobile) { audio.init(); setCtl('phone'); sheet('sScreen', true); return } sheet('sJoin', true); $('joinCode').focus() };
   $('joinGo').onclick = () => { const c = $('joinCode').value.trim().toUpperCase(); if (c.length === 4) { location.hash = '#join-' + c; location.reload() } };
   $('bSound').onclick = () => { audio.set(!audio.on); $('bSound').textContent = audio.on ? 'Sound on' : 'Sound off' };
   $('bSound').textContent = audio.on ? 'Sound on' : 'Sound off';
@@ -164,7 +166,7 @@ function startGame() {
   const remote = () => CTL === 'phone' && !mobile;
   function roomHTML(st) {
     const url = location.origin + location.pathname;
-    $('room').innerHTML = `<div>On your phone open <b>${url.replace(/^https?:\/\//, '')}</b>, tap <b>“Use this phone as the bat”</b> and type</div><b class="code">${roomCode || '····'}</b> <span class="st">${st}</span>`;
+    $('room').innerHTML = $('roomHome').innerHTML = `<div>On your phone open <b>${url.replace(/^https?:\/\//, '')}</b>, tap <b>“Use this phone as the bat”</b> and type</div><b class="code">${roomCode || '····'}</b> <span class="st">${st}</span>`;
   }
   async function openRoom() {
     if (room) { roomHTML(phones ? '✅ Phone connected' : 'Waiting for your phone…'); return }
@@ -172,7 +174,7 @@ function startGame() {
     try {
       room = await host(roomCode);
       roomHTML('Waiting for your phone…');
-      room.onPeers(p => { const n = p.length; if (n > phones) { audio.click(); toast('📱 Phone connected') } phones = n; if (mode === 'intro') roomHTML(n ? '✅ Phone connected' : 'Waiting for your phone…'); updCode(); padSend('mode', padMode()) });
+      room.onPeers(p => { const n = p.length; if (n > phones) { audio.click(); toast('📱 Phone connected') } phones = n; if (mode === 'intro' || mode === 'home') roomHTML(n ? '✅ Phone connected' : 'Waiting for your phone…'); updCode(); padSend('mode', padMode()) });
       room.on('sw', d => onPadSwing(d));
       room.on('bowl', d => { if (myBowl()) { if (d.x != null) M.setAim(d.x, d.z); bowlNow(d.power ?? 0.7) } else if (mode !== 'hud') nav() });
       room.on('aim', d => { if (myBowl()) M.setAim(d.x, d.z) });
@@ -191,7 +193,7 @@ function startGame() {
   function updCode() { $('hCode').style.display = remote() ? 'block' : 'none'; $('hCode').textContent = `Room ${roomCode} · ${phones ? '📱 connected' : 'no phone yet'}` }
   // a press of OK on the phone: the main button of whatever is on screen
   function nav() {
-    if (mode === 'home') openMap(); else if (mode === 'map') { const st = loadStars(); let c = LEVELS.findIndex((_, i) => unlocked(i) && !st[i]); openIntro(c < 0 ? 11 : c) }
+    if (mode === 'home') { sheet('sScreen', false); openMap() } else if (mode === 'map') { const st = loadStars(); let c = LEVELS.findIndex((_, i) => unlocked(i) && !st[i]); openIntro(c < 0 ? 11 : c) }
     else if (mode === 'intro') startMatch(); else if (mode === 'result') ($('rNext').style.display !== 'none' ? $('rNext') : $('rRetry')).click();
   }
 
