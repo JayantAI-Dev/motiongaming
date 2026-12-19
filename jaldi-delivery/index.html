@@ -126,6 +126,13 @@ body.touch .onlyDesk{display:none}
 #timerSub{font-size:12px;color:#fff2e0;text-shadow:0 1px 6px #000}
 #nav{margin-top:6px;background:rgba(20,16,34,.62);border-radius:999px;padding:6px 14px;font-size:13.5px;white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
 #nav b{color:var(--accent2)}
+#nav .late,.ord em.late{color:#ff8a8a;font-style:normal;font-weight:700}#nav .ok{color:#7dffb4}.ord em{font-style:normal}.ord em.soon{color:#ffd86a}
+.tagRow{display:flex;gap:6px;justify-content:center;margin-top:6px}
+#sigTag,#ups{background:rgba(20,16,34,.62);border-radius:999px;padding:4px 11px;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+#sigTag .l{display:inline-block;width:11px;height:11px;border-radius:50%;box-shadow:0 0 8px currentColor}
+#sigTag .l.r{background:#ff3b30;color:#ff3b30}#sigTag .l.y{background:#ffb020;color:#ffb020}#sigTag .l.g{background:#20e070;color:#20e070}
+#routeBtn{pointer-events:auto;margin-top:6px;background:rgba(255,138,61,.85);border:0;border-radius:999px;padding:6px 14px;font-weight:700;font-size:13.5px;color:#fff}
+#routeBtn small{font-weight:500;opacity:.9;margin-left:4px}
 #rivalTag{margin-top:6px;background:rgba(124,58,237,.6);border-radius:999px;padding:5px 12px;font-size:13px;display:inline-block}
 #mini{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:170px;height:170px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 4px 12px rgba(0,0,0,.5));transition:width .25s,height .25s}
 #mini.big{width:min(76vmin,560px);height:min(76vmin,560px);border-radius:16px}
@@ -245,7 +252,7 @@ body.touch #toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px)}
 
 <div id="hud" class="hide">
   <div id="obj"></div>
-  <div id="timerBox"><div id="timer">0:00</div><div id="timerSub"></div><div id="nav" class="hide"></div><div id="rivalTag" class="hide"></div></div>
+  <div id="timerBox"><div id="timer">0:00</div><div id="timerSub"></div><div id="nav" class="hide"></div><div id="rivalTag" class="hide"></div><div class="tagRow"><span id="sigTag" class="hide"></span><span id="ups" class="hide"></span></div><button id="routeBtn" class="hide"></button></div>
   <canvas id="mini" width="400" height="400"></canvas>
   <div id="where"></div>
   <div id="speedo"><div id="spd">0</div><small>km/h · <span id="rideName"></span></small></div>
@@ -294,8 +301,9 @@ body.touch #toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px)}
   <h2>How to play</h2>
   <h3>The job</h3><p>Ride into an <b style="color:#ffa24a">orange beam</b> to pick up a parcel, then follow the green arrows on the road to the <b style="color:#5dffa8">green beam</b> to deliver it. Slow down as you arrive. Each ride carries only so many parcels.</p>
   <h3>Take care</h3><p>Bumping walls, cars, cows or people damages what you carry (cakes and laddoos most of all). Hot food cools and kulfi melts while you ride. Better condition, bigger tip.</p>
+  <h3>Ride smart</h3><p>Red roads on the map are traffic jams. The GPS takes you round them; tap <b>⇄</b> (or G) to see the other way and how much time it saves. Big crossings have traffic lights: the chip under the clock shows the colour ahead and the seconds left. Jump a red and you pay a ₹20 challan. Grab coins and power-ups on the road: ⚡ turbo chai, 🫧 bubble wrap, 🧊 thermo bag, 🚦 green wave.</p>
   <h3>Phone</h3><p>Hold it sideways like a handlebar and tilt to steer. Hold GO to ride, BRAKE to stop or reverse. Turn Tilt off to steer with the pad.</p>
-  <h3>Laptop</h3><p>↑ go, ↓ brake/back, ← → steer, H horn, R back on the road, M big map. Or pick Camera: hold both fists up like a handlebar, tip it like a wheel to turn, drop your hands to brake.</p>
+  <h3>Laptop</h3><p>↑ go, ↓ brake/back, ← → steer, H horn, R back on the road, M big map, G other route. Or pick Camera: hold both fists up like a handlebar, tip it like a wheel to turn, drop your hands to brake.</p>
   <h3>Big screen</h3><p>On a laptop or TV choose "Big screen, phone as handlebar", then open the link on your phone.</p>
   <div class="row"><button class="big" id="helpClose">Got it</button></div>
 </div></div>
@@ -319,6 +327,6 @@ body.touch #toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px)}
   <button class="pbtn" id="pHorn">📯</button>
 </div>
 
-<script type="module" src="js/main.js?v=2"></script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

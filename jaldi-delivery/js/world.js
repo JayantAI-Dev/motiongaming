@@ -2,7 +2,7 @@
 // along the east edge and the railway along the south edge. Builds the meshes, the road graph used by
 // traffic and the GPS, the named places used by orders, and the solid areas the rider bumps into.
 import * as THREE from 'three';
-import { canvasTex, rng, clamp, Q, shadowBlob } from './scene.js?v=2';
+import { canvasTex, rng, clamp, Q, shadowBlob } from './scene.js?v=3';
 
 export const N = 10, P = 70, HW = 7.5, CW = 5, LANE = 2.6;
 export const X = i => (i - N / 2) * P;
@@ -51,18 +51,20 @@ for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
 }
 export const live = n => nodes[n].nb.length > 0;
 // shortest path (Dijkstra; the grid is tiny)
-export function path(from, to) {
+// cost(u, v) gives the cost of the road from u to v (default: its length)
+export function path(from, to, cost = null) {
   const d = new Float64Array(nodes.length).fill(1e9), prev = new Int32Array(nodes.length).fill(-1), done = new Uint8Array(nodes.length);
   d[from] = 0;
   for (;;) {
     let u = -1, best = 1e9; for (let k = 0; k < nodes.length; k++) if (!done[k] && d[k] < best) { best = d[k]; u = k }
     if (u < 0 || u === to) break; done[u] = 1;
-    for (const v of nodes[u].nb) { const w = d[u] + P; if (w < d[v]) { d[v] = w; prev[v] = u } }
+    for (const v of nodes[u].nb) { const w = d[u] + (cost ? cost(u, v) : P); if (w < d[v]) { d[v] = w; prev[v] = u } }
   }
   if (d[to] >= 1e9) return null;
   const out = [to]; while (out[0] !== from) out.unshift(prev[out[0]]);
   return { nodes: out, len: d[to] };
 }
+export const edgeKey = (a, b) => a < b ? a * 1000 + b : b * 1000 + a;
 // the road a point is on: nearest edge + how far along it
 export function nearestEdge(x, z) {
   let best = null, bd = 1e9;

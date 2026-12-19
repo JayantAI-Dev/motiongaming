@@ -1,7 +1,7 @@
 // The rides (a cycle, scooties, bikes and a three-wheeler tempo), the rider on them, their handling,
 // and the traffic models (cars, autos, buses, other riders), each merged into a couple of meshes.
 import * as THREE from 'three';
-import { canvasTex, clamp, Q, shadowBlob } from './scene.js?v=2';
+import { canvasTex, clamp, Q, shadowBlob } from './scene.js?v=3';
 
 export const RIDES = [
   { id: 'saathi', name: 'Saathi', kind: 'cycle', blurb: 'Your old cycle. Slow, steady, rings a bell.', max: 9.5, acc: 3.4, brake: 9, cap: 2, cost: 0, col: '#2e7d32' },
