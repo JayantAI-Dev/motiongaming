@@ -1,7 +1,8 @@
-// Sound made of tones only: a bouncy night-market loop (dholak, a plucked melody, a drone),
+// Sound made in code: a calm night groove (warm pad, soft bass, brushed drums, a santoor-like
+// melody that never repeats exactly, all in a little reverb),
 // a quick swish for the knife, a juicy plop for each cut, a bell for a full glass, a buzz for
 // bugs, a fiery whoosh for the mirchi blade, a frosty chime and the zapper's crackle.
-let ctx = null, master = null, musicG = null, sfxG = null, on = localStorage.getItem('mj-mute') !== '1', playing = false;
+let ctx = null, master = null, musicG = null, sfxG = null, revG = null, echoG = null, noise = null, on = localStorage.getItem('mj-mute') !== '1', playing = false;
 const R = 196; // G3
 const SC = [1, 9 / 8, 6 / 5, 4 / 3, 3 / 2, 8 / 5, 9 / 5, 2]; // a folk minor-ish scale
 
@@ -10,10 +11,18 @@ function ensure() {
   try { ctx = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return false }
   master = ctx.createGain(); master.gain.value = on ? 0.85 : 0; master.connect(ctx.destination);
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.connect(master);
-  musicG = ctx.createGain(); musicG.gain.value = 0.2; musicG.connect(comp);
+  musicG = ctx.createGain(); musicG.gain.value = 0.24; musicG.connect(comp);
   sfxG = ctx.createGain(); sfxG.gain.value = 0.55; sfxG.connect(comp);
   const dl = ctx.createDelay(1); dl.delayTime.value = 0.21; const fb = ctx.createGain(); fb.gain.value = 0.22; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
   musicG.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(comp);
+  // music bus: gentle lowpass + a soft room reverb
+  musicG.disconnect(); dl.disconnect(); fb.gain.value = 0.18; dl.delayTime.value = 60 / 88 * 0.75;
+  const mlp = ctx.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 5200; musicG.connect(mlp); mlp.connect(comp);
+  const rev = ctx.createConvolver(), len = ctx.sampleRate * 2.4, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) }
+  rev.buffer = ir; revG = ctx.createGain(); revG.gain.value = 0.35; revG.connect(rev); rev.connect(comp);
+  echoG = ctx.createGain(); echoG.gain.value = 0.22; echoG.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(revG); lp.connect(comp);
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   return true;
 }
 function tone(f, t, dur, vol, type = 'sine', dest = sfxG, attack = 0.005, f2 = 0) {
@@ -30,21 +39,69 @@ function pluck(f, t, vol, dur = 0.35) {
 }
 const note = i => R * SC[((i % 7) + 7) % 7] * Math.pow(2, Math.floor(i / 7));
 
-const MEL = [7, 9, 8, 7, 5, -1, 4, 5, 7, -1, 7, 8, 9, 8, 7, -1, 4, 5, 4, 2, 4, -1, 5, 4, 2, 1, 0, -1, 0, 2, 4, -1];
-let step = 0, nextT = 0, timer = null, mood = 'day';
+// ---------- the music ----------
+const BPM = 88, S16 = 60 / BPM / 4;
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+// D major, four bars: Dmaj9, Bm7, Gmaj7, A(sus)
+const CHORDS = [
+  { root: 38, pad: [57, 61, 64, 66], tones: [62, 66, 69, 73, 74, 76] },
+  { root: 35, pad: [54, 57, 62, 64], tones: [62, 66, 69, 71, 74, 78] },
+  { root: 31, pad: [55, 59, 62, 66], tones: [62, 66, 67, 71, 74, 79] },
+  { root: 33, pad: [57, 61, 62, 64], tones: [64, 69, 71, 73, 76, 81] },
+];
+const PENTA = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83];
+function voice(f, t, dur, vol, type, dest, attack, cutoff, rev = 0.5) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cutoff;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.setTargetAtTime(0, t + Math.max(attack, dur * 0.6), dur * 0.3);
+  o.connect(lp); lp.connect(g); g.connect(dest); if (rev) { const r = ctx.createGain(); r.gain.value = rev; g.connect(r); r.connect(revG) }
+  o.start(t); o.stop(t + dur * 1.8 + 0.1); return o;
+}
+function pad(m, t, dur) { [-6, 6].forEach(c => { const o = voice(hz(m), t, dur, 0.022, 'triangle', musicG, 0.9, 1300, 0.9); o.detune.value = c }) }
+function bell(m, t, vol) {
+  // santoor-like: a bright sine, a quiet octave, a fast decay, a little echo
+  [[1, 1], [2, 0.25], [3.01, 0.08]].forEach(([k, a]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz(m) * k;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * a, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1 / k);
+    o.connect(g); g.connect(musicG); const r = ctx.createGain(); r.gain.value = 0.6; g.connect(r); r.connect(revG); g.connect(echoG); o.start(t); o.stop(t + 1.2);
+  });
+}
+function hit(t, vol, type, f, q, dur) {
+  const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noise;
+  bp.type = type; bp.frequency.value = f; bp.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  n.connect(bp); bp.connect(g); g.connect(musicG); const r = ctx.createGain(); r.gain.value = 0.25; g.connect(r); r.connect(revG); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.02);
+}
+function kick(t, vol) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32); o.connect(g); g.connect(musicG); o.start(t); o.stop(t + 0.35) }
+// a melody phrase for one bar: chord tones on strong beats, pentatonic steps between, rests
+let lastNote = 69;
+function phrase(ch, answer) {
+  const out = new Array(16).fill(0), dens = answer ? 0.32 : 0.45;
+  for (let i = 0; i < 16; i += 2) {
+    if (i && Math.random() > dens + (i % 8 === 0 ? 0.3 : 0)) continue;
+    let m;
+    if (i % 8 === 0) m = ch.tones.reduce((a, b) => Math.abs(b - lastNote) < Math.abs(a - lastNote) ? b : a);
+    else { const j = PENTA.indexOf(PENTA.reduce((a, b) => Math.abs(b - lastNote) < Math.abs(a - lastNote) ? b : a)); m = PENTA[Math.max(0, Math.min(PENTA.length - 1, j + [-2, -1, -1, 1, 1, 2][(Math.random() * 6) | 0]))] }
+    out[i] = m; lastNote = m;
+    if (Math.random() < 0.18 && i < 14) { out[i + 1] = PENTA[Math.min(PENTA.length - 1, PENTA.indexOf(m) + 1)] || 0 }
+  }
+  if (answer) out[14] = 0;
+  return out;
+}
+let step = 0, nextT = 0, timer = null, mood = 'day', bar = [];
 function schedule() {
   if (!ctx || !playing) return;
-  const s8 = 60 / 118 / 2;
-  while (nextT < ctx.currentTime + 0.4) {
-    const t = nextT, k = step % 32;
-    // dholak: dha . ge na | ti na ge .
-    if (k % 8 === 0 || k % 8 === 3) tone(78, t, 0.3, 0.45, 'sine', musicG, 0.003, 46);
-    if (k % 8 === 6) tone(90, t, 0.22, 0.3, 'sine', musicG, 0.003, 56);
-    if (k % 2 === 1) tone(k % 4 === 1 ? 620 : 540, t, 0.04, 0.05, 'triangle', musicG);
-    if (k % 16 === 0) tone(note(0) / 2, t, s8 * 15, 0.06, 'triangle', musicG, 0.2);
-    if (k % 16 === 0) tone(note(4) / 2, t, s8 * 15, 0.035, 'triangle', musicG, 0.2);
-    const m = MEL[k]; if (m >= 0 && mood !== 'quiet') pluck(note(m) * (mood === 'night' ? 1 : 2), t, 0.08, 0.32);
-    nextT += s8; step++;
+  while (nextT < ctx.currentTime + 0.3) {
+    const t = nextT, k = step % 16, b = Math.floor(step / 16), ch = CHORDS[b % 4], quiet = mood === 'quiet';
+    const sw = k % 2 ? S16 * 0.18 : 0; // a little swing
+    if (k === 0) { bar = phrase(ch, b % 2 === 1); ch.pad.forEach(m => pad(m, t, S16 * 16)); voice(hz(ch.root), t, S16 * 7, quiet ? 0.1 : 0.16, 'sine', musicG, 0.02, 400, 0) }
+    if (k === 10 && !quiet) voice(hz(ch.root + (b % 2 ? 7 : 12)), t + sw, S16 * 4, 0.1, 'sine', musicG, 0.02, 500, 0);
+    if (!quiet) {
+      if (k === 0 || k === 8 || (k === 11 && b % 2)) kick(t + (k === 11 ? sw : 0), 0.32);
+      if (k === 4 || k === 12) hit(t, 0.12, 'bandpass', 1800, 0.8, 0.12);
+      if (k % 2 === 0 || Math.random() < 0.25) hit(t + sw, k % 4 === 2 ? 0.035 : 0.02, 'highpass', 7500, 0.7, 0.05);
+    }
+    if (bar[k] && (!quiet || b % 2 === 0)) bell(bar[k], t + sw, quiet ? 0.05 : 0.075);
+    nextT += S16; step++;
   }
 }
 
