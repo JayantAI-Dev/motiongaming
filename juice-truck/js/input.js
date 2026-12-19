@@ -1,6 +1,6 @@
 // Knives from every kind of hand: mouse and fingers, the phone's tilt (phone alone), the phone
 // waved like a sword at a big screen (gyro), and buzzes.
-import { makeTilt, needPerm } from './tilt.js?v=2';
+import { makeTilt, needPerm } from './tilt.js?v=3';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // iOS Safari has no vibrate(); on iOS 18+ toggling a switch checkbox gives a haptic tick.

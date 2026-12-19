@@ -1,8 +1,8 @@
 // Room link between the big screen and a phone, over PeerJS (same approach as Lantern Run and Monsoon Glide).
 // The screen hosts peer id PFX+code; phones connect to it. Messages: {t:'p',p:{...}} presence, {t:'e',topic,data} events.
-import { relayConnect } from './relay.js?v=2';
-const PFX = 'bandarbazaar-v1-';
-const TOPIC = code => 'bandarbazaar/v1/' + code.toLowerCase() + '/';
+import { relayConnect } from './relay.js?v=3';
+const PFX = 'juicetruck-v1-';
+const TOPIC = code => 'juicetruck/v1/' + code.toLowerCase() + '/';
 let peerLoad = null;
 // ?peer=host:port points at a local PeerJS server (for testing); otherwise the free cloud server is used
 const peerOpts = (() => {

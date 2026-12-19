@@ -1,7 +1,7 @@
-// Sound made of tones only: a bouncy Rajasthani-style loop (dholak, a plucked melody, a drone),
-// a quick swish for the knife, a juicy plop for each cut, the cart bell for a served glass,
-// monkey chatter, a bee buzz, and a fiery whoosh for the mirchi blade.
-let ctx = null, master = null, musicG = null, sfxG = null, on = localStorage.getItem('bb-mute') !== '1', playing = false;
+// Sound made of tones only: a bouncy night-market loop (dholak, a plucked melody, a drone),
+// a quick swish for the knife, a juicy plop for each cut, a bell for a full glass, a buzz for
+// bugs, a fiery whoosh for the mirchi blade, a frosty chime and the zapper's crackle.
+let ctx = null, master = null, musicG = null, sfxG = null, on = localStorage.getItem('mj-mute') !== '1', playing = false;
 const R = 196; // G3
 const SC = [1, 9 / 8, 6 / 5, 4 / 3, 3 / 2, 8 / 5, 9 / 5, 2]; // a folk minor-ish scale
 
@@ -52,7 +52,7 @@ let lastSwish = 0;
 export const audio = {
   get on() { return on },
   unlock() { if (!ensure()) return; if (ctx.state === 'suspended') ctx.resume() },
-  toggle() { on = !on; localStorage.setItem('bb-mute', on ? '0' : '1'); if (master) master.gain.value = on ? 0.85 : 0; return on },
+  toggle() { on = !on; localStorage.setItem('mj-mute', on ? '0' : '1'); if (master) master.gain.value = on ? 0.85 : 0; return on },
   music(play, m = 'day') {
     if (!ensure()) return; mood = m;
     if (play && !playing) { playing = true; nextT = ctx.currentTime + 0.1; timer = setInterval(schedule, 100) }
@@ -73,5 +73,7 @@ export const audio = {
   warn() { if (!ensure()) return; const t = ctx.currentTime; tone(440, t, 0.15, 0.15, 'triangle'); tone(440, t + 0.2, 0.15, 0.15, 'triangle') },
   win() { if (!ensure()) return; const t = ctx.currentTime; [0, 2, 4, 7, 9, 11, 14].forEach((s, i) => tone(note(s + 7), t + i * 0.09, 0.8, 0.16, 'triangle')) },
   lose() { if (!ensure()) return; const t = ctx.currentTime; [4, 2, 1, 0].forEach((s, i) => tone(note(s + 7), t + i * 0.14, 0.45, 0.18, 'triangle')) },
+  frost() { if (!ensure()) return; const t = ctx.currentTime; [14, 16, 18, 21].forEach((s, i) => tone(note(s), t + i * 0.05, 0.6, 0.1, 'sine')) },
+  zap() { if (!ensure()) return; const t = ctx.currentTime; for (let i = 0; i < 5; i++) tone(2400 + Math.random() * 1600, t + i * 0.025, 0.04, 0.07, 'square', sfxG, 0.001, 300); tone(90, t, 0.2, 0.25, 'sawtooth', sfxG, 0.002, 40) },
   click() { if (!ensure()) return; tone(700, ctx.currentTime, 0.05, 0.08, 'triangle') },
 };

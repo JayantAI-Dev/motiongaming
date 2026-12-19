@@ -58,10 +58,10 @@ export function loadTracker(onStatus = () => {}) {
     try { fs.wasmBinaryPath = URL.createObjectURL(new Blob([wasm.bytes], { type: 'application/wasm' })) } catch (e) {}
     const opts = d => ({ baseOptions: { modelAssetBuffer: model.bytes, delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     let lmk = null;
-    if (!/[?&]cpu=1/.test(location.search) && localStorage.getItem('bb-cam-cpu') !== '1') {
+    if (!/[?&]cpu=1/.test(location.search) && localStorage.getItem('mj-cam-cpu') !== '1') {
       // some computers hang on the graphics-card path: give it a few seconds, then use the processor
       try { lmk = await timeout(PoseLandmarker.createFromOptions(fs, opts('GPU')), 12000, 'GPU tracker') }
-      catch (e) { log('GPU path failed:', e && e.message); localStorage.setItem('bb-cam-cpu', '1') }
+      catch (e) { log('GPU path failed:', e && e.message); localStorage.setItem('mj-cam-cpu', '1') }
     }
     if (!lmk) { say('Starting body tracking (slower mode)…'); lmk = await timeout(PoseLandmarker.createFromOptions(fs, opts('CPU')), 45000, 'CPU tracker') }
     log('ready in', Math.round(performance.now() - t0), 'ms');

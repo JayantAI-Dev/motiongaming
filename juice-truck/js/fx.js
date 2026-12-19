@@ -1,7 +1,7 @@
-// Effects: juice droplets (some fly into the order jars), the knife trails, cut flashes,
-// pomegranate seeds you can catch, and the bee swarm.
+// Effects: juice droplets (some fly into the glass), the knife trails, cut flashes,
+// pomegranate seeds you can catch, the bee swarm and the zapper's lightning.
 import * as THREE from 'three';
-import { softDot } from './scene.js?v=2';
+import { softDot } from './scene.js?v=3';
 
 const V = () => new THREE.Vector3();
 
@@ -81,11 +81,11 @@ export function makeJuice(scene, N = 2400) {
 // knife styles (unlocked by stars). cols: the trail goes from the first colour at the tip to the last
 // ---------------------------------------------------------------------------------------------
 export const KNIVES = [
-  { key: 'chamki', name: 'Chamki', line: 'Nani\'s old brass knife. Still the sharpest in Jaipur.', need: 0, cols: ['#fff6d8', '#ffd36a', '#ff9a2a'], spark: '#ffd36a' },
-  { key: 'mor', name: 'Mor Pankh', line: 'Peacock blue and green, like the feathers at the City Palace.', need: 6, cols: ['#e8fff8', '#3ee0c8', '#2a5cff'], spark: '#5af0d0' },
-  { key: 'diya', name: 'Diya', line: 'A little lamp flame that never goes out.', need: 12, cols: ['#fffbe8', '#ffb43a', '#ff3a1a'], spark: '#ff9a2a' },
-  { key: 'lehariya', name: 'Lehariya', line: 'Rainbow waves, like Nani\'s Teej dupatta.', need: 18, cols: ['#ffffff', '#ff4fa0', '#ffc83a', '#3ad06a', '#3a8aff'], spark: '#ff7ac8' },
-  { key: 'chandni', name: 'Chandni', line: 'Moonlight silver from the top of Nahargarh.', need: 24, cols: ['#ffffff', '#cfe0ff', '#8a9aff'], spark: '#dfe8ff' },
+  { key: 'chamki', name: 'Chamki', line: 'Nanu\'s old brass knife. Still the sharpest on the truck.', need: 0, cols: ['#fff6d8', '#ffd36a', '#ff9a2a'], spark: '#ffd36a' },
+  { key: 'mor', name: 'Mor Pankh', line: 'Peacock blue and green, like the sea at Marine Drive.', need: 6, cols: ['#e8fff8', '#3ee0c8', '#2a5cff'], spark: '#5af0d0' },
+  { key: 'diya', name: 'Diya', line: 'A diya flame from the ghats of Kashi. It never goes out.', need: 12, cols: ['#fffbe8', '#ffb43a', '#ff3a1a'], spark: '#ff9a2a' },
+  { key: 'lehariya', name: 'Lehariya', line: 'Rainbow waves, like the kites over Jaipur.', need: 18, cols: ['#ffffff', '#ff4fa0', '#ffc83a', '#3ad06a', '#3a8aff'], spark: '#ff7ac8' },
+  { key: 'chandni', name: 'Chandni', line: 'Moonlight silver from the top of Howrah bridge.', need: 24, cols: ['#ffffff', '#cfe0ff', '#8a9aff'], spark: '#dfe8ff' },
   { key: 'holi', name: 'Holi', line: 'Every colour at once. Messy and happy.', need: 30, cols: ['#ffffff', '#ff3aa0', '#7a3aff', '#18d0ff', '#4aff6a', '#ffe03a'], spark: '#ff6ad0', rainbow: true },
 ];
 
@@ -208,5 +208,27 @@ export function makeBees(scene, N = 40) {
       ib.instanceMatrix.needsUpdate = iw.instanceMatrix.needsUpdate = true;
     },
     clear() { B.length = 0; ib.count = 0; iw.count = 0 },
+  };
+}
+
+// the zapper's lightning: jagged blue lines from the racket to every bug, flickering for a moment
+export function makeBolts(scene) {
+  const list = [];
+  return {
+    add(a, b, color = '#8ae8ff') {
+      const n = 10, pos = new Float32Array((n + 1) * 3);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(color).multiplyScalar(3), transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }));
+      m.renderOrder = 59500; m.frustumCulled = false; scene.add(m); list.push({ m, g, pos, a: a.clone(), b: b.clone(), n, t: 0 });
+    },
+    update(dt) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const L = list[i]; L.t += dt;
+        if (L.t > 0.4) { scene.remove(L.m); L.g.dispose(); L.m.material.dispose(); list.splice(i, 1); continue }
+        const d = L.a.distanceTo(L.b) * 0.08;
+        for (let k = 0; k <= L.n; k++) { const u = k / L.n, j = k && k < L.n ? 1 : 0; L.pos.set([L.a.x + (L.b.x - L.a.x) * u + (Math.random() - 0.5) * d * j, L.a.y + (L.b.y - L.a.y) * u + (Math.random() - 0.5) * d * j, 1], k * 3) }
+        L.g.attributes.position.needsUpdate = true; L.m.material.opacity = 1 - L.t / 0.4;
+      }
+    },
   };
 }

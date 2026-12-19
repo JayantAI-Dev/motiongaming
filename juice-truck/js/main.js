@@ -1,17 +1,17 @@
-// Bandar Bazaar: menus, the road map, the HUD with the order cards, the big screen + phones,
+// Midnight Juice Truck: menus, the road map, the HUD with the juice glass, the big screen + phones,
 // and the phone as a knife.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { makeRenderer, makeSky, SKIES, qs, isTouch, Q, clamp } from './scene.js?v=2';
-import { buildWorld } from './world.js?v=2';
-import { createGame } from './game.js?v=2';
-import { setFruitEnv, fruitIcon, TYPES } from './fruit.js?v=2';
-import { KNIVES } from './fx.js?v=2';
-import { LEVELS, PLACES, MISSION_TEXT, GOAL_TEXT, CLEAN_TEXT, loadStars, saveStars, totalStars, unlockedTo, pages } from './levels.js?v=2';
-import { audio } from './audio.js?v=2';
-import { makePointer, makeAirPointer, makeTiltKnife, buzz, buzzPattern } from './input.js?v=2';
-import { createCamera } from './camera.js?v=2';
-import { host, join, newCode } from './net.js?v=2';
+import { makeRenderer, makeSky, SKIES, qs, isTouch, Q, clamp } from './scene.js?v=3';
+import { buildWorld } from './world.js?v=3';
+import { createGame } from './game.js?v=3';
+import { setFruitEnv, fruitIcon, TYPES } from './fruit.js?v=3';
+import { KNIVES } from './fx.js?v=3';
+import { LEVELS, PLACES, MISSION_TEXT, GOAL_TEXT, CLEAN_TEXT, loadStars, saveStars, totalStars, unlockedTo, stickers } from './levels.js?v=3';
+import { audio } from './audio.js?v=3';
+import { makePointer, makeAirPointer, makeTiltKnife, buzz, buzzPattern } from './input.js?v=3';
+import { createCamera } from './camera.js?v=3';
+import { host, join, newCode } from './net.js?v=3';
 
 const $ = id => document.getElementById(id);
 const show = id => $(id).classList.remove('hide'), hide = id => $(id).classList.add('hide');
@@ -29,10 +29,10 @@ function padMain() {
   $('loading').classList.add('done'); show('ctl');
   const code = (location.hash.split('-')[1] || '').toUpperCase(); $('ctlCode').textContent = code;
   const air = makeAirPointer();
-  let swingOn = localStorage.getItem('bb-pad-swing') !== '0', net = null, padPos = null, down = false;
+  let swingOn = localStorage.getItem('mj-pad-swing') !== '0', net = null, padPos = null, down = false;
   const pad = $('ctlPad'), dot = $('ctlDot');
   const setSwing = v => {
-    swingOn = v; localStorage.setItem('bb-pad-swing', v ? '1' : '0'); $('ctlTilt').textContent = v ? 'Swing on' : 'Swing off';
+    swingOn = v; localStorage.setItem('mj-pad-swing', v ? '1' : '0'); $('ctlTilt').textContent = v ? 'Swing on' : 'Swing off';
     $('ctlTxt').textContent = v ? 'Point the phone at the big screen and swing it like a sword. Centre if the knife drifts.' : 'Swipe on this pad to cut on the big screen.';
     $('ctlKnife').classList.toggle('hide', !v);
   };
@@ -81,29 +81,29 @@ function screenMain() {
   const fill = new THREE.DirectionalLight('#fff4e8', 1.1); fill.position.set(-3, 2, 12); scene.add(fill); // keeps the fruit bright from the front
   sun.castShadow = Q > 0; sun.shadow.mapSize.set(Q === 2 ? 2048 : 1024, Q === 2 ? 2048 : 1024);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 200 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4;
-  scene.fog = new THREE.FogExp2('#fff', 0.01);
-  const world = buildWorld(scene, env);
+  scene.fog = new THREE.FogExp2('#fff', 0.0);
+  const world = buildWorld(scene);
   let placeKey = null;
   function setPlace(k) {
     const S = SKIES[k]; if (placeKey !== k) { world.set(k); placeKey = k }
     sky.set(k); scene.fog.color.set(S.fog); scene.fog.density = S.fogD;
     hemi.color.set(S.hemiSky); hemi.groundColor.set(S.hemiGround); hemi.intensity = S.hemiI;
-    sun.color.set(S.sunLight); sun.intensity = S.sunI; fill.intensity = k === 'night' ? 0.45 : 0.55; fill.color.set(k === 'night' ? '#ffc890' : '#fff4e8');
+    sun.color.set(S.sunLight); sun.intensity = S.sunI; fill.intensity = 0.75; fill.color.set('#ffe6c8');
     const d = new THREE.Vector3(...S.sunDir).normalize(); d.y = Math.max(d.y, 0.3); d.z = Math.abs(d.z) * 0.6; d.normalize();
     sun.position.copy(d).multiplyScalar(60); sun.target.position.set(0, 0, -10);
     renderer.toneMappingExposure = S.exposure;
     if (eng.bloom) { eng.bloom.strength = S.bloom; eng.bloom.threshold = S.thr }
     if (eng.grade) eng.grade.uniforms.uWarm.value = S.warm;
   }
-  setPlace('morning');
+  setPlace('mumbai');
   const game = createGame(eng, world, onEvent);
   const pointer = makePointer($('view'), game), tiltK = makeTiltKnife(), cam = createCamera();
-  let ctlMode = localStorage.getItem('bb-ctl') || 'touch';
+  let ctlMode = localStorage.getItem('mj-ctl') || 'touch';
   if (!isTouch && ctlMode === 'tilt') ctlMode = 'touch';
   let tiltOn = ctlMode === 'tilt';
   const state = { s: 'menu', level: 0, run: 'story' };
   const S = { net: null, peers: [], code: '', slot: new Map() };
-  const myKnife = () => { const k = KNIVES.find(x => x.key === localStorage.getItem('bb-knife')); return k && totalStars() >= k.need ? k : KNIVES[0] };
+  const myKnife = () => { const k = KNIVES.find(x => x.key === localStorage.getItem('mj-knife')); return k && totalStars() >= k.need ? k : KNIVES[0] };
   game.setKnife(myKnife());
   if (qs.has('auto')) game.G.auto = true;
 
@@ -112,14 +112,14 @@ function screenMain() {
 
   // ---------- menu ----------
   function syncChips() { document.querySelectorAll('.chip[data-ctl]').forEach(c => c.classList.toggle('sel', c.dataset.ctl === ctlMode)) }
-  document.querySelectorAll('.chip[data-ctl]').forEach(c => c.onclick = () => { ctlMode = c.dataset.ctl; localStorage.setItem('bb-ctl', ctlMode); tiltOn = ctlMode === 'tilt'; syncChips(); audio.unlock(); audio.click(); if (ctlMode === 'tilt') tiltK.start() });
+  document.querySelectorAll('.chip[data-ctl]').forEach(c => c.onclick = () => { ctlMode = c.dataset.ctl; localStorage.setItem('mj-ctl', ctlMode); tiltOn = ctlMode === 'tilt'; syncChips(); audio.unlock(); audio.click(); if (ctlMode === 'tilt') tiltK.start() });
   syncChips();
   const hideAll = () => ['menu', 'map', 'intro', 'pause', 'over', 'knives', 'sheet', 'hud', 'touchL', 'lobby'].forEach(hide);
   function attract() { if (game.mode !== 'attract') { game.begin('attract', null) } audio.music(true, 'quiet') }
   function openMenu() {
-    hideAll(); state.s = 'menu'; show('menu'); setPlace('morning'); attract(); cam.stop(); $('camPip').classList.remove('show'); handDots(false);
-    const t = totalStars(), best = +localStorage.getItem('bb-best') || 0;
-    $('progTag').innerHTML = (t ? `<b>${t}</b> of 36 stars` : 'Johari Bazaar, Jaipur') + (best ? ` · Marathon best <b>₹${best}</b>` : '');
+    hideAll(); state.s = 'menu'; show('menu'); setPlace(['mumbai', 'kashi', 'jaipur', 'kolkata'][Math.min(3, (unlockedTo() / 3) | 0)]); attract(); cam.stop(); $('camPip').classList.remove('show'); handDots(false);
+    const t = totalStars(), best = +localStorage.getItem('mj-best') || 0;
+    $('progTag').innerHTML = (t ? `<b>${t}</b> of 36 stars` : '12 nights · 4 cities') + (best ? ` · Night Shift best <b>₹${best}</b>` : '');
     $('muteB').textContent = audio.on ? 'Sound on' : 'Sound off';
   }
   $('playB').onclick = () => { audio.unlock(); audio.click(); if (ctlMode === 'tilt') tiltK.start(); openMap() };
@@ -140,7 +140,7 @@ function screenMain() {
     KNIVES.forEach(k => {
       const open = t >= k.need, b = document.createElement('button'); b.className = 'kopt' + (k === sel ? ' sel' : '') + (open ? '' : ' lock');
       b.innerHTML = `<i style="background:linear-gradient(90deg,${k.cols.join(',')})"></i>${k.name}<small>${open ? (k === sel ? 'In your hand' : 'Tap to use') : '🔒 ' + k.need + ' stars'}</small>`;
-      b.onclick = () => { audio.click(); $('kName').textContent = k.name; $('kLine').textContent = k.line; if (open) { localStorage.setItem('bb-knife', k.key); game.setKnife(k); openKnives(kFrom) } };
+      b.onclick = () => { audio.click(); $('kName').textContent = k.name; $('kLine').textContent = k.line; if (open) { localStorage.setItem('mj-knife', k.key); game.setKnife(k); openKnives(kFrom) } };
       $('kGrid').appendChild(b);
     });
     $('kName').textContent = sel.name; $('kLine').textContent = sel.line;
@@ -149,12 +149,12 @@ function screenMain() {
   $('kDone').onclick = () => kFrom === 'map' ? openMap() : MODE === 'screen' ? openLobby() : openMenu();
 
   // ---------- road map ----------
-  const LICON = ['mango', 'banana', 'guava', 'pineapple', 'coconut', 'chilli', 'watermelon', 'pomegranate', 'mosambi', 'golden', 'watermelon', 'golden'];
+  const LICON = ['mango', 'racket', 'watermelon', 'pomegranate', 'coconut', 'jamun', 'pineapple', 'chilli', 'golden', 'mosambi', 'racket', 'mosquito'];
   function openMap() {
     hideAll(); state.s = 'map'; show('map'); attract();
-    const stars = loadStars(), top = unlockedTo(), pg = pages();
+    const stars = loadStars(), top = unlockedTo(), pg = stickers();
     $('mapSub').innerHTML = ` <em>${totalStars()}</em> of 36 stars`;
-    $('parts').innerHTML = `Nani's recipe book: ${[1, 2, 3, 4].map(k => `<span class="${k <= pg ? 'on' : ''}">Page ${k}</span>`).join('')}`;
+    $('parts').innerHTML = `Truck stickers: ${PLACES.map(P => `<span class="${pg.includes(P.short) ? 'on' : ''}">${P.short}</span>`).join('')}`;
     const list = $('mapList'), H = 116, PH = 46;
     let y = 30, last = null; const pts = [], heads = [];
     LEVELS.forEach((L, i) => { if (L.place !== last) { heads.push({ y, name: PLACES[L.place].name }); y += PH; last = L.place } pts.push({ x: 50 + Math.sin(i * 1.3) * 24, y: y + 30 }); y += H });
@@ -191,39 +191,33 @@ function screenMain() {
     hideAll(); state.s = 'intro'; state.level = i; state.run = 'story'; show('intro');
     const L = LEVELS[i], P = PLACES[L.place];
     setPlace(P.sky); if (game.mode !== 'attract') game.begin('attract', null);
-    $('inNum').textContent = `Day ${i + 1} of 12 · ${P.name}`;
+    $('inNum').textContent = `Night ${i + 1} of 12 · ${P.name}`;
     $('inName').textContent = L.name; $('inStory').textContent = L.story;
-    $('inMis').innerHTML = `<div><u>★</u>${GOAL_TEXT(L)} (starts at ${fmt(L.time)}, each glass adds 4 s)</div><div><u>★</u>${MISSION_TEXT(L.mission)}</div><div><u>★</u>${CLEAN_TEXT}</div>`;
+    $('inMis').innerHTML = `<div><u>★</u>${GOAL_TEXT(L)} (${fmt(L.time)} on the clock, each glass adds 3 s)</div><div><u>★</u>${MISSION_TEXT(L.mission)}</div><div><u>★</u>${CLEAN_TEXT}</div>`;
     $('inCam').innerHTML = ''; $('readyStat').textContent = readyText();
-    $('inGo').textContent = 'Open the cart'; $('inGo').disabled = false;
+    $('inGo').textContent = 'Open the truck'; $('inGo').disabled = false;
     if (ctlMode === 'cam' && MODE !== 'screen') camReady($('inGo'));
   }
   // Marathon from the menu: camera users get the same ready card first
   function readyThen(f) {
     if (ctlMode !== 'cam' || MODE === 'screen') return f();
     hideAll(); show('intro'); state.s = 'intro'; state.run = 'endless';
-    $('inNum').textContent = 'Mela Marathon'; $('inName').textContent = 'Endless juice'; $('inStory').textContent = 'One minute on the clock. Every glass you serve adds 4 seconds, combos add more. Two hearts: don\'t cut the bugs or the rotten fruit. How much can you earn for Nani?';
-    $('inMis').innerHTML = `<div><u>★</u>Beat your best: ₹${+localStorage.getItem('bb-best') || 0}</div>`; $('inGo').textContent = 'Start'; camReady($('inGo'));
+    $('inNum').textContent = 'Night Shift'; $('inName').textContent = 'Endless juice'; $('inStory').textContent = 'One minute on the clock. Every glass adds 3 seconds, combos add more. Two hearts: never cut a bug or rotten fruit. How much can Kiki earn before sunrise?';
+    $('inMis').innerHTML = `<div><u>★</u>Beat your best: ₹${+localStorage.getItem('mj-best') || 0}</div>`; $('inGo').textContent = 'Start'; camReady($('inGo'));
   }
   $('inBack').onclick = () => state.run === 'endless' ? openMenu() : openMap();
   $('inGo').onclick = () => { audio.unlock(); audio.click(); if (ctlMode === 'tilt') tiltK.start(); state.run === 'endless' ? startEndless() : startLevel(state.level) };
 
   // ---------- playing ----------
   let cur = null, hintT = 0, toastT = 0;
-  const orderEls = [];
-  function buildOrders() {
-    $('orders').innerHTML = ''; orderEls.length = 0;
-    for (let i = 0; i < 3; i++) { const d = document.createElement('div'); d.className = 'ord hide'; $('orders').appendChild(d); orderEls.push(d) }
+  function drawGlass(fill, layers) {
+    const el = $('gLiq'); el.innerHTML = layers.map(l => `<i style="height:${(l.k * 100).toFixed(1)}%;background:${l.c}"></i>`).join('');
   }
-  buildOrders();
-  function drawOrder(i) {
-    const o = game.G.orders[i], d = orderEls[i]; if (!o) { d.classList.add('hide'); return }
-    d.classList.remove('hide'); d.classList.toggle('done', o.done);
-    d.innerHTML = `<small>${o.who}</small><b>${o.done ? 'Served!' : o.name}</b><div class="fr">${o.need.map((k, j) => `<img class="${o.got[j] ? 'got' : ''}" src="${icons[k]}" alt="${TYPES[k].name}">`).join('')}</div>`;
-  }
+  function placeGlass() { const r = $('glass').getBoundingClientRect(); game.setGlass(r.left + r.width / 2, r.top + r.height * 0.3) }
+  addEventListener('resize', () => setTimeout(placeGlass, 50));
   function common(placeSky) {
     hideAll(); show('hud'); setPlace(placeSky);
-    $('pops').innerHTML = ''; hide('scores');
+    $('pops').innerHTML = ''; hide('scores'); drawGlass(0, []); setTimeout(placeGlass, 30); ['fire', 'frost', 'gold', 'zap'].forEach(k => document.body.classList.remove('p-' + k));
     if (isTouch && MODE !== 'screen') { show('touchL'); $('tiltB').textContent = tiltOn ? 'Tilt on' : 'Tilt off'; $('tiltB').classList.toggle('off', !tiltOn); $('cenB').classList.toggle('hide', !tiltOn) }
     if (ctlMode === 'cam' && MODE !== 'screen' && cam.st.on) { $('camPip').innerHTML = ''; $('camPip').appendChild(cam.preview); $('camPip').classList.add('show'); handDots(true) }
     $('hMute').classList.toggle('off', !audio.on);
@@ -233,18 +227,18 @@ function screenMain() {
     const L = LEVELS[i], P = PLACES[L.place]; cur = L; state.level = i; state.s = 'play'; state.run = 'story';
     common(P.sky);
     game.begin('story', L); game.fit(innerWidth, innerHeight);
-    $('hName').textContent = `Day ${i + 1} · ${L.name}`; $('hMisT').textContent = MISSION_TEXT(L.mission); $('hMisT').className = '';
+    $('hName').textContent = `Night ${i + 1} · ${L.name}`; $('hMisT').textContent = MISSION_TEXT(L.mission); $('hMisT').className = '';
     $('bossBar').classList.toggle('hide', !L.boss); $('bossI').style.width = '100%';
-    audio.music(true, P.sky === 'night' ? 'night' : 'day');
-    hint(ctlMode === 'tilt' && tiltOn ? 'Tip the phone to move the knife, flick to cut' : ctlMode === 'cam' ? 'Swipe your hands through the fruit' : MODE === 'screen' ? 'Swing your phone like a sword' : 'Swipe through the fruit. Juice goes into the glasses!', 4);
+    audio.music(true, 'night');
+    hint(ctlMode === 'tilt' && tiltOn ? 'Tip the phone to move the knife, flick to cut' : ctlMode === 'cam' ? 'Swipe your hands through the fruit' : MODE === 'screen' ? 'Swing your phone like a sword' : 'Swipe through the fruit. Never cut the bugs!', 3.5);
     syncPads();
   }
   function startEndless() {
     cur = null; state.s = 'play'; state.run = 'endless';
-    common('night');
+    common(['mumbai', 'kashi', 'jaipur', 'kolkata'][(Math.random() * 4) | 0]);
     game.begin('endless', null); game.fit(innerWidth, innerHeight);
-    $('hName').textContent = 'Mela Marathon'; $('hMisT').textContent = `Best ₹${+localStorage.getItem('bb-best') || 0}`; hide('bossBar');
-    audio.music(true, 'night'); hint('Every glass adds 4 seconds. Don\'t cut the bugs!', 3);
+    $('hName').textContent = 'Night Shift'; $('hMisT').textContent = `Best ₹${+localStorage.getItem('mj-best') || 0}`; hide('bossBar');
+    audio.music(true, 'night'); hint('Every glass adds 3 seconds. Never cut the bugs!', 3);
     syncPads();
   }
   $('tiltB').onclick = () => { tiltOn = !tiltOn; if (tiltOn) { tiltK.start(); tiltK.recenter() } $('tiltB').textContent = tiltOn ? 'Tilt on' : 'Tilt off'; $('tiltB').classList.toggle('off', !tiltOn); $('cenB').classList.toggle('hide', !tiltOn); if (!tiltOn) game.bladeEnd('tilt') };
@@ -268,43 +262,50 @@ function screenMain() {
     if (id && id.startsWith('n')) { if (S.net) S.net.emit('buzz', { k }, id.slice(1)) }
     else if (MODE !== 'screen' && isTouch && (id === 'tilt' || (id && id.startsWith('p')))) { if (k === 'combo') buzzPattern([40, 30, 80]); else if (k === 'hive') buzz(200); else buzz(18) }
   }
+  const POW = { fire: 'Mirchi blade!', frost: 'Jamun freeze!', gold: 'Golden juice x2!', zap: 'Zapper!' };
+  function powOn(k) { document.body.classList.add('p-' + k); big(POW[k]) }
   function onEvent(type, d) {
+    if (type === 'fill') { drawGlass(d.fill, d.layers); if (d.spoiled) { const g = $('glass'); g.classList.remove('spoil'); void g.offsetWidth; g.classList.add('spoil') } else if (d.fill > 0) audio.fill(); return }
     if (game.mode === 'attract') { if (type === 'slice' && state.s === 'menu') audio.slice(0); return }
-    if (type === 'slice') { audio.slice(Math.min(4, (d.n || 0))); knifeBuzz(d.id, 'slice'); if (d.key === 'golden') pop(d.at, 'Sona Aam! +50', 'combo'); else if (d.useful) pop(d.at, '+' + d.pts) }
+    if (type === 'slice') { audio.slice(Math.min(4, (d.n || 0))); knifeBuzz(d.id, 'slice'); if (d.perfect) { audio.combo(2); pop(d.at, `Perfect! +${d.pts}`, 'perfect') } else pop(d.at, '+' + d.pts) }
     else if (type === 'crack') { audio.crack(); knifeBuzz(d.id, 'crack'); pop(d.at, 'Crack! Again!') }
     else if (type === 'combo') { audio.combo(d.n); knifeBuzz(d.id, 'combo'); pop(d.at, `${COMBO[Math.min(6, d.n)]}<em>${d.n} fruit combo +${d.bonus} · +${d.time}s</em>`, 'combo') }
-    else if (type === 'fill') { audio.fill(); drawOrder(d.o.i) }
-    else if (type === 'order') drawOrder(d.i)
-    else if (type === 'served') { audio.served(); drawOrder(d.o.i); toast(`${d.o.who} is happy! +₹${d.pay} · +${d.time} seconds`) }
-    else if (type === 'drop') { audio.drop(); pop(d.at ? { x: d.at.x, y: Math.min(d.at.y, innerHeight - 90) } : null, d.how === 'stolen' ? 'Stolen!' : 'Missed! Streak lost', 'bad'); if (d.how === 'stolen') toast('A monkey ran off with the fruit!', true) }
-    else if (type === 'bad') { audio.hive(); knifeBuzz(d.id, 'hive'); big('Yuck!', true); flashBad(); toast(d.lives > 0 ? `That ${d.name.toLowerCase()} is not for juice! One heart left` : `${d.name} in the juice!`, true, 3) }
+    else if (type === 'served') { audio.served(); const g = $('glass'); g.classList.remove('done'); void g.offsetWidth; g.classList.add('done'); pop(gPos(), `Glass ${d.n}! +₹${d.pay} · +${d.time}s`, 'served') }
+    else if (type === 'drop') { audio.drop(); pop({ x: d.at.x, y: Math.min(d.at.y, innerHeight - 110) }, 'Missed! Streak lost', 'bad') }
+    else if (type === 'bad') { audio.hive(); knifeBuzz(d.id, 'hive'); big('Yuck!', true); flashBad(); toast(d.lives > 0 ? `A ${d.name.toLowerCase()} in the juice! Glass spoiled. One heart left` : `${d.name} in the juice!`, true, 3) }
     else if (type === 'mult') { audio.combo(3); pop(d.at, `Streak x${d.m}!`, 'combo') }
     else if (type === 'rain') { audio.fire(); big('Fruit rain!'); hint('Only good fruit for a few seconds. Slice everything!', 2.5) }
-    else if (type === 'fire') { audio.fire(); big('Mirchi blade!') }
-    else if (type === 'shoo') { audio.shoo(); pop(d.at, 'Shoo!', 'combo'); knifeBuzz(d.id, 'combo') }
-    else if (type === 'snatcher') { if (!state.toldSnatch) { state.toldSnatch = true; hint('A monkey wants the fruit: swipe the monkey to shoo it!', 3) } }
-    else if (type === 'grab') audio.drop();
+    else if (type === 'bigThrow') { if (!state.toldBig) { state.toldBig = true; hint('Nanu\'s big throw!', 1.5) } }
+    else if (type === 'fire') { audio.fire(); powOn('fire') }
+    else if (type === 'frost') { audio.frost(); powOn('frost') }
+    else if (type === 'gold') { audio.served(); powOn('gold') }
+    else if (type === 'zapOn') { audio.zap(); powOn('zap'); if (!state.toldZap) { state.toldZap = true; hint('Your knife zaps bugs for 5 seconds. Go get them!', 2.5) } }
+    else if (type === 'zap') { audio.zap(); pop(d.at, `Zap! +${d.pts}`, 'zap') }
+    else if (type === 'powEnd') document.body.classList.remove('p-' + d.k);
     else if (type === 'seed') audio.seed();
-    else if (type === 'bossLow') { if (!state.toldBoss) { state.toldBoss = true; hint('Moti swings low: swipe him now!', 2.5) } }
-    else if (type === 'bossHit') { audio.bossHit(); pop(d.at, d.hp > 0 ? 'Shoo, Moti!' : 'Jaa, Moti, jaa!', 'combo'); knifeBuzz(d.id, 'combo'); $('bossI').style.width = (d.hp / d.max * 100) + '%' }
-    else if (type === 'bossDown') { big('Moti runs!'); toast(game.G.served >= cur.goal ? 'Nani\'s book is back!' : `Now serve ${cur.goal - game.G.served} more glasses`) }
+    else if (type === 'bossIn') { big('Don Bhinbhin!', true); hint('Wait for him to dive low. Slice his glowing belly!', 3) }
+    else if (type === 'bossDive') audio.warn();
+    else if (type === 'tink') pop(d.at, 'Too high! Wait for the dive', 'bad');
+    else if (type === 'bossHit') { audio.bossHit(); pop(d.at, d.hp > 0 ? 'Thwack!' : 'Bye bye, Don!', 'combo'); knifeBuzz(d.id, 'combo'); $('bossI').style.width = (d.hp / d.max * 100) + '%' }
+    else if (type === 'bossDown') { big('The Don flies off!'); if (game.G.served < cur.goal) toast(`Now fill ${cur.goal - game.G.served} more glass${cur.goal - game.G.served > 1 ? 'es' : ''}`) }
     else if (type === 'end') state.run === 'endless' ? showEndlessOver(d) : showOver(d);
   }
+  function gPos() { const r = $('glass').getBoundingClientRect(); return { x: r.left + r.width / 2 + 70, y: r.top - 10 } }
 
   function showOver(d) {
     state.s = 'over'; hide('touchL'); pointer.reset(); handDots(false);
     const i = state.level, L = LEVELS[i];
     if (d.won) { saveStars(i, d.stars); audio.win() } else audio.lose();
     show('over');
-    $('ovNum').textContent = `Day ${i + 1} · ${L.name}`;
-    $('ovT').textContent = d.won ? (d.stars === 3 ? 'Perfect day!' : 'Cart closed. Well done!') : (d.why || 'Try again');
+    $('ovNum').textContent = `Night ${i + 1} · ${L.name}`;
+    $('ovT').textContent = d.won ? (d.stars === 3 ? 'Perfect night!' : 'Truck closed. Well done!') : (d.why || 'Try again');
     [...$('ovStars').children].forEach((s, k) => { s.classList.toggle('on', k < d.stars); s.style.animationDelay = (0.25 + k * 0.22) + 's' });
     $('ovGoals').innerHTML = `<div class="goal ${d.won ? 'ok' : ''}">${GOAL_TEXT(L)}</div><div class="goal ${d.won && d.mis ? 'ok' : ''}">${MISSION_TEXT(L.mission)}</div><div class="goal ${d.won && d.clean ? 'ok' : ''}">${CLEAN_TEXT}</div>`;
     const G = game.G;
-    $('ovStats').innerHTML = `<div><b>${G.served}</b><span>Served</span></div><div><b>${G.slices}</b><span>Sliced</span></div><div><b>${G.bestCombo}</b><span>Best combo</span></div><div><b>${G.bestStreak}</b><span>Best streak</span></div><div><b>₹${G.coins}</b><span>Earned</span></div>`;
-    $('ovStory').textContent = d.won ? L.after : 'Nani pats Tara\'s head. "Kal phir. Tomorrow we try again."';
+    $('ovStats').innerHTML = `<div><b>${G.served}</b><span>Served</span></div><div><b>${G.slices}</b><span>Sliced</span></div><div><b>${G.bestCombo}</b><span>Best combo</span></div><div><b>${G.perfects}</b><span>Perfect</span></div><div><b>₹${G.coins}</b><span>Earned</span></div>`;
+    $('ovStory').textContent = d.won ? L.after : 'Nanu ruffles Kiki\'s hair. "Kal phir. Tomorrow night we try again."';
     const part = $('ovPart');
-    if (d.won && L.page) { part.classList.remove('hide'); part.textContent = L.page === 4 ? '📖 Nani\'s recipe book is back, every page!' : `📖 Page ${L.page} of Nani's recipe book found` }
+    if (d.won && L.sticker) { part.classList.remove('hide'); part.textContent = `New sticker for the truck: ${L.sticker}` }
     else part.classList.add('hide');
     const unlocked = KNIVES.find(k => k.need > totalStars() - d.stars && k.need <= totalStars());
     if (d.won && unlocked) { part.classList.remove('hide'); part.textContent += (part.textContent ? ' · ' : '') + `New knife: ${unlocked.name}` }
@@ -316,19 +317,19 @@ function screenMain() {
   $('ovMap').onclick = () => state.run === 'endless' ? (MODE === 'screen' ? openLobby() : openMenu()) : openMap();
   function showEndlessOver(d) {
     state.s = 'over'; hide('touchL'); pointer.reset(); handDots(false); audio.lose();
-    const G = game.G, best = +localStorage.getItem('bb-best') || 0, nb = G.coins > best; if (nb) localStorage.setItem('bb-best', G.coins);
-    show('over'); $('ovNum').textContent = 'Mela Marathon'; $('ovT').textContent = nb ? 'New best!' : (d.why || 'Out of hearts');
+    const G = game.G, best = +localStorage.getItem('mj-best') || 0, nb = G.coins > best; if (nb) localStorage.setItem('mj-best', G.coins);
+    show('over'); $('ovNum').textContent = 'Night Shift'; $('ovT').textContent = nb ? 'New best!' : (d.why || 'Out of hearts');
     [...$('ovStars').children].forEach(s => s.classList.remove('on'));
     $('ovGoals').innerHTML = `<div class="goal ${nb ? 'ok' : ''}">Best ₹${Math.max(best, G.coins)}</div>`;
     let sc = '';
     if (MODE === 'screen' && S.peers.length) { const bl = [...game.blades.values()].filter(b => b.id.startsWith('n')); sc = bl.map(b => { const k = S.slot.get(b.id.slice(1)); return `<div><b style="color:${PCOL[k] || '#fff'}">₹${b.score}</b><span>Phone ${(k ?? 0) + 1}</span></div>` }).join('') }
     $('ovStats').innerHTML = `<div><b>₹${G.coins}</b><span>Earned</span></div><div><b>${G.served}</b><span>Served</span></div><div><b>${G.slices}</b><span>Sliced</span></div><div><b>${G.bestStreak}</b><span>Best streak</span></div>` + sc;
-    $('ovStory').textContent = 'The mela lights stay on late. Nani counts the coins twice and grins.'; hide('ovPart'); hide('ovNext');
+    $('ovStory').textContent = 'The sun comes up. Nanu counts the coins twice and grins.'; hide('ovPart'); hide('ovNext');
   }
 
   // ---------- big screen + phones ----------
   function openLobby() {
-    hideAll(); state.s = 'lobby'; show('lobby'); setPlace('morning'); attract();
+    hideAll(); state.s = 'lobby'; show('lobby'); setPlace('mumbai'); attract();
     const url = location.href.split('#')[0].split('?')[0];
     $('joinUrl').textContent = url.replace(/^https?:\/\//, '') + ' → Join a screen';
     if (S.net) { renderPeers(); return }
@@ -380,17 +381,15 @@ function screenMain() {
       if (hudT <= 0) {
         hudT = 0.1;
         $('hLives').innerHTML = [0, 1].map(k => `<u class="${k < G.lives ? '' : 'off'}">❤️</u>`).join('') + (G.mult > 1 ? `<b class="mult">x${G.mult}</b>` : '');
-        $('hGoal').innerHTML = state.run === 'endless' ? `${G.served} served` : `${G.served} / ${cur.goal} glasses`;
+        $('hGoal').innerHTML = state.run === 'endless' ? `${G.served} glasses` : `${G.served} / ${cur.goal} glasses`;
         $('hTime').textContent = fmt(G.left); $('hTime').classList.toggle('low', G.left < 10);
         $('hCoins').textContent = '₹' + G.coins;
-        if (cur) { const m = cur.mission, v = { streak: G.bestStreak, combo: G.bestCombo, combos: G.combos, shoo: G.shoo, coconut: G.coconuts, fire: G.fireSlices, seeds: G.seeds, slices: G.slices, boss: G.bossHits }[m.t]; const done = m.t === 'nohive' ? G.hives === 0 : v >= m.n; $('hMisT').textContent = MISSION_TEXT(m) + (m.t === 'nohive' ? (G.hives ? ' ✗' : '') : ` · ${Math.min(v, m.n)}/${m.n}`); $('hMisT').className = done && m.t !== 'nohive' ? 'ok' : '' }
-        $('fireBar').classList.toggle('on', G.fire > 0); $('fireI').style.width = (Math.max(0, G.fire) / 6 * 100) + '%';
+        if (cur) { const m = cur.mission, v = { streak: G.bestStreak, combo: G.bestCombo, combos: G.combos, perfect: G.perfects, zap: G.zaps, coconut: G.coconuts, fire: G.fireSlices, seeds: G.seeds, slices: G.slices, boss: G.bossHits }[m.t]; $('hMisT').textContent = MISSION_TEXT(m) + ` · ${Math.min(v, m.n)}/${m.n}`; $('hMisT').className = v >= m.n ? 'ok' : '' }
+        const pw = G.fire > 0 ? G.fire / 6 : G.zap > 0 ? G.zap / 5 : G.frost > 0 ? G.frost / 5 : G.gold > 0 ? G.gold / 8 : 0;
+        $('fireBar').classList.toggle('on', pw > 0); $('fireI').style.width = (pw * 100) + '%';
         if (MODE === 'screen' && S.peers.length > 1) { show('scores'); $('scores').innerHTML = S.peers.map(p => { const k = S.slot.get(p.id) ?? 0, b = game.blades.get('n' + p.id); return `<div><i style="background:${PCOL[k]}"></i>₹${b ? b.score : 0}</div>` }).join('') }
       }
-      // order cards over the jars
-      (G.orders || []).forEach((o, i) => { const d = orderEls[i]; if (!o) return; const p = game.jarScreen(i); d.style.left = p.x + 'px'; d.style.top = (p.y - 6) + 'px'; d.style.opacity = o.servedT > 0.8 ? 0 : 1 });
-      for (let i = (G.orders || []).length; i < 3; i++) orderEls[i].classList.add('hide');
-    } else orderEls.forEach(d => d.classList.add('hide'));
+    }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on') }
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) $('hint').classList.remove('on') }
   }
