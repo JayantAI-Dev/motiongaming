@@ -29,7 +29,7 @@ export function screenTilt(e) { const d = downFromOri(e); return d && tiltFromDo
 // Steering from the phone's sensors. Uses the gyro-fused orientation when the phone has one,
 // and falls back to the plain accelerometer (every phone has one) when it does not.
 export function makeTilt() {
-  const st = { on: false, roll: 0, pitch: 0, cal: null, last: 0, src: null, invert: localStorage.getItem('bb-invert') === '1', oriT: 0, motT: 0, sign: isIOS ? 1 : -1, signVotes: 0 };
+  const st = { on: false, roll: 0, pitch: 0, cal: null, last: 0, src: null, invert: localStorage.getItem('mj-invert') === '1', oriT: 0, motT: 0, sign: isIOS ? 1 : -1, signVotes: 0 };
   let lastOri = null;
   const feed = d => {
     const t = tiltFromDown(d);
@@ -87,7 +87,7 @@ export function makeTilt() {
       if (st.invert) pitch = -pitch;
       return { bank, pitch };
     },
-    setInvert(v) { st.invert = v; localStorage.setItem('bb-invert', v ? '1' : '0') },
+    setInvert(v) { st.invert = v; localStorage.setItem('mj-invert', v ? '1' : '0') },
   };
 }
 

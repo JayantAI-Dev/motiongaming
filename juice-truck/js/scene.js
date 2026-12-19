@@ -1,5 +1,5 @@
-// Renderer, bloom and colour grade, the sky dome (gradient, sun or moon, drifting clouds, stars)
-// and the four times of day.
+// Renderer, bloom and colour grade, the night sky dome (gradient, moon, drifting clouds, stars)
+// and the four cities.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -31,18 +31,18 @@ export function softDot() {
 // The times of day. sun: direction toward the sun (the player looks toward -z, so the sun sits in
 // front and the paper kites glow with it behind them).
 export const SKIES = {
-  // Johari Bazaar night market: deep indigo, a big moon
-  morning: { top: '#040820', mid: '#0e1a46', hor: '#3a2a62', sun: '#e8eeff', sunDir: [0.5, 0.42, -1], sunSize: 2400, sunLight: '#9fb0ff', sunI: 0.9, hemiSky: '#3a4a9a', hemiGround: '#3a2030', hemiI: 0.5, fog: '#1a1838', fogD: 0.022, cloud: '#3a4278', cloudShade: '#0c1028', clouds: 0.3, exposure: 0.95, stars: 1, moon: true, bloom: 0.75, thr: 0.62, warm: 0.1 },
-  // Galta Ji: blue night, diyas on the steps
-  noon: { top: '#020a1e', mid: '#0a2240', hor: '#1e3a5a', sun: '#e8f2ff', sunDir: [-0.4, 0.5, -1], sunSize: 2600, sunLight: '#8fb8ff', sunI: 0.8, hemiSky: '#2a5a8a', hemiGround: '#2a2018', hemiI: 0.5, fog: '#0e2034', fogD: 0.02, cloud: '#2a4a6a', cloudShade: '#081420', clouds: 0.25, exposure: 0.95, stars: 1, moon: true, bloom: 0.75, thr: 0.62, warm: 0.05 },
-  // Nahargarh: last violet light, the city sparkling below
-  sunset: { top: '#070420', mid: '#1c0e40', hor: '#4a1a50', sun: '#ffe6d0', sunDir: [-0.3, 0.38, -1], sunSize: 2400, moon: true, sunLight: '#c08aff', sunI: 0.8, hemiSky: '#5a3a9a', hemiGround: '#3a1a24', hemiI: 0.4, fog: '#1e0e34', fogD: 0.006, cloud: '#5a2a6a', cloudShade: '#1a0a2a', clouds: 0.4, exposure: 0.95, stars: 0.8, bloom: 0.75, thr: 0.62, warm: 0.15 },
-  // the Teej mela
-  night: { top: '#060a22', mid: '#151c48', hor: '#3a2a5e', sun: '#e6ecff', sunDir: [0.45, 0.45, -1], sunSize: 2600, sunLight: '#a7b6ff', sunI: 0.8, hemiSky: '#4a4f9a', hemiGround: '#4a2a22', hemiI: 0.45, fog: '#1c1a40', fogD: 0.016, cloud: '#56608e', cloudShade: '#141a38', clouds: 0.3, exposure: 0.95, stars: 1, moon: true, bloom: 0.75, thr: 0.62, warm: 0.1 },
+  // Mumbai, Marine Drive: deep sea blue, a big moon over the water
+  mumbai: { top: '#030616', mid: '#0a1438', hor: '#24305e', sun: '#eef2ff', sunDir: [-0.45, 0.4, -1], sunSize: 3000, moon: true, sunLight: '#9fb0ff', sunI: 0.7, hemiSky: '#5a6ab0', hemiGround: '#20182a', hemiI: 0.55, fog: '#0a1030', fogD: 0.0, cloud: '#2a3466', cloudShade: '#080c20', clouds: 0.25, exposure: 0.95, stars: 1, bloom: 0.5, thr: 0.72, warm: 0.05 },
+  // Varanasi on Dev Deepawali: warm violet, the ghats full of diyas
+  kashi: { top: '#05041a', mid: '#1a0e3a', hor: '#4a2448', sun: '#fff0dc', sunDir: [0.4, 0.45, -1], sunSize: 3000, moon: true, sunLight: '#c0a0ff', sunI: 0.6, hemiSky: '#6a5ab0', hemiGround: '#2a1a1a', hemiI: 0.55, fog: '#1a0c2a', fogD: 0.0, cloud: '#3a2650', cloudShade: '#100818', clouds: 0.3, exposure: 0.95, stars: 0.9, bloom: 0.5, thr: 0.72, warm: 0.12 },
+  // Jaipur rooftops on Sankranti night: teal-blue, sky lanterns rising
+  jaipur: { top: '#020a18', mid: '#082438', hor: '#1e4a5a', sun: '#f0f8ff', sunDir: [0.3, 0.5, -1], sunSize: 3000, moon: true, sunLight: '#9fd0ff', sunI: 0.6, hemiSky: '#4a8ab0', hemiGround: '#20201a', hemiI: 0.55, fog: '#08202c', fogD: 0.0, cloud: '#1e4054', cloudShade: '#061420', clouds: 0.2, exposure: 0.95, stars: 1, bloom: 0.5, thr: 0.72, warm: 0.06 },
+  // Kolkata during Durga Puja: magenta-plum night over the river
+  kolkata: { top: '#0a0318', mid: '#260a34', hor: '#5a1a46', sun: '#ffe8f0', sunDir: [-0.35, 0.42, -1], sunSize: 3000, moon: true, sunLight: '#e0a0ff', sunI: 0.6, hemiSky: '#8a5ab0', hemiGround: '#2a1420', hemiI: 0.55, fog: '#1a0820', fogD: 0.0, cloud: '#4a1e4a', cloudShade: '#14061a', clouds: 0.3, exposure: 0.95, stars: 0.8, bloom: 0.5, thr: 0.72, warm: 0.1 },
 };
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.55 }, uSat: { value: 1.3 }, uCon: { value: 1.12 }, uWarm: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.45 }, uSat: { value: 1.12 }, uCon: { value: 1.06 }, uWarm: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uSat, uCon, uWarm; varying vec2 vUv;
 void main(){
@@ -117,7 +117,7 @@ void main(){
   float s = max(dot(d, normalize(uDir)), 0.0);
   // sun disc, glow and wide haze
   float disc = smoothstep(1.0 - 1.3/uSize, 1.0 - 0.9/uSize, s);
-  c += uSun * (disc * (uMoon > 0.5 ? 1.6 : 7.0) + (pow(s, 14.0) * 0.32 + pow(s, 3.0) * 0.14) * (1.0 - uMoon * 0.75));
+  c += uSun * (disc * (uMoon > 0.5 ? 1.6 : 7.0) + (pow(s, 14.0) * 0.32 + pow(s, 3.0) * 0.14) * (1.0 - uMoon * 0.85));
   // moon craters
   if (uMoon > 0.5 && disc > 0.0) { c -= vec3(0.25, 0.22, 0.18) * fbm(d.xy * 400.0) * disc; }
   // stars
