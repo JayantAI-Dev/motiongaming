@@ -1,9 +1,9 @@
 // Life on the streets: cars, autos, buses and other riders driving on the left, people on the
 // footpaths, cows that stand wherever they like, the GPS route, and Rocky (the rival rider).
 import * as THREE from 'three';
-import { nodes, edges, P, HW, LANE, X, N, nearestEdge, path as gpath, EDGE } from './world.js?v=2';
-import { TRAFFIC_KINDS, trafficMesh, personGeo, cowGeo, vcMat, makeRide, rideById } from './vehicles.js?v=2';
-import { clamp, Q, rng, canvasTex } from './scene.js?v=2';
+import { nodes, edges, P, HW, LANE, X, N, nearestEdge, path as gpath, EDGE, edgeKey } from './world.js?v=3';
+import { TRAFFIC_KINDS, trafficMesh, personGeo, cowGeo, vcMat, makeRide, rideById } from './vehicles.js?v=3';
+import { clamp, Q, rng, canvasTex } from './scene.js?v=3';
 
 const R = rng(99);
 const dirOf = (a, b) => { const A = nodes[a], B = nodes[b], L = Math.hypot(B.x - A.x, B.z - A.z); return [(B.x - A.x) / L, (B.z - A.z) / L] };
@@ -13,8 +13,94 @@ function laneEnds(a, b, off = LANE) {
   const A = nodes[a], B = nodes[b], d = dirOf(a, b), l = leftOf(d);
   return { s: [A.x + d[0] * HW + l[0] * off, A.z + d[1] * HW + l[1] * off], e: [B.x - d[0] * HW + l[0] * off, B.z - d[1] * HW + l[1] * off], d, l };
 }
-const pickNext = (a, b) => { const nb = nodes[b].nb.filter(n => n !== a); return nb.length ? nb[Math.floor(Math.random() * nb.length)] : a };
+let avoid = () => false;
+const pickNext = (a, b) => { let nb = nodes[b].nb.filter(n => n !== a); const ok = nb.filter(n => !avoid(b, n)); if (ok.length) nb = ok; return nb.length ? nb[Math.floor(Math.random() * nb.length)] : a };
 const bez = (p0, p1, p2, t) => { const u = 1 - t; return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]] };
+
+// ---------- traffic signals at every other big crossing
+export const SIG = { list: [], at: new Map(), t: 0, wave: null };
+for (const n of nodes) if (n.nb.length === 4 && (n.i + n.j) % 2 === 0) { const s = { n: n.id, off: Math.random() * 18 }; SIG.list.push(s); SIG.at.set(n.id, s) }
+const CYC = 18; // east-west green 0-7, amber 7-9; north-south green 9-16, amber 16-18
+const phase = (s, t) => (((t + s.off) % CYC) + CYC) % CYC;
+// h: travelling east-west. Returns 'g', 'y' or 'r'
+export function light(id, h, t = SIG.t) {
+  const s = SIG.at.get(id); if (!s) return 'g';
+  if (SIG.wave && SIG.wave.has(id)) return SIG.wave.get(id) === h ? 'g' : 'r';
+  const k = phase(s, t);
+  if (h) return k < 7 ? 'g' : k < 9 ? 'y' : 'r';
+  return k < 9 ? 'r' : k < 16 ? 'g' : 'y';
+}
+// seconds until this light changes colour
+export function lightLeft(id, h, t = SIG.t) {
+  const s = SIG.at.get(id); if (!s) return 0; const k = phase(s, t);
+  const ends = h ? [7, 9, 18] : [9, 16, 18];
+  for (const e of ends) if (k < e) return e - k; return 0;
+}
+export function makeSignals(scene) {
+  const appr = [];
+  for (const s of SIG.list) { const n = nodes[s.n]; for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) appr.push({ s, n, d, h: d[0] !== 0 }) }
+  const dummy = new THREE.Object3D();
+  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.11, 3.9, 6).translate(0, 1.95, 0), new THREE.MeshStandardMaterial({ color: '#3a3d42', roughness: 0.5, metalness: 0.4 }), appr.length);
+  const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 1.25, 0.3), new THREE.MeshStandardMaterial({ color: '#16171a', roughness: 0.6 }), appr.length);
+  const lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), appr.length * 3);
+  pole.castShadow = head.castShadow = Q > 0;
+  appr.forEach((a, i) => {
+    // on the near-left corner, facing the traffic that comes along d
+    const l = leftOf(a.d), x = a.n.x - a.d[0] * (HW - 0.4) + l[0] * (HW - 0.7), z = a.n.z - a.d[1] * (HW - 0.4) + l[1] * (HW - 0.7), ry = Math.atan2(-a.d[0], -a.d[1]);
+    dummy.position.set(x, 0, z); dummy.rotation.set(0, ry, 0); dummy.updateMatrix(); pole.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 3.75, z); dummy.updateMatrix(); head.setMatrixAt(i, dummy.matrix);
+    for (let k = 0; k < 3; k++) { dummy.position.set(x - a.d[0] * 0.17, 4.15 - k * 0.4, z - a.d[1] * 0.17); dummy.updateMatrix(); lamp.setMatrixAt(i * 3 + k, dummy.matrix); lamp.setColorAt(i * 3 + k, new THREE.Color('#222')) }
+  });
+  scene.add(pole, head, lamp);
+  const ON = [new THREE.Color('#ff2a1a').multiplyScalar(2.2), new THREE.Color('#ffb020').multiplyScalar(2), new THREE.Color('#20ff70').multiplyScalar(1.8)], OFF = new THREE.Color('#1e1e1e');
+  return {
+    update() {
+      appr.forEach((a, i) => { const li = light(a.s.n, a.h); const on = li === 'r' ? 0 : li === 'y' ? 1 : 2; for (let k = 0; k < 3; k++) lamp.setColorAt(i * 3 + k, k === on ? ON[k] : OFF) });
+      lamp.instanceColor.needsUpdate = true;
+    },
+  };
+}
+
+// ---------- traffic jams: roads packed solid with crawling traffic, both ways
+export function makeJams(scene) {
+  const KS = ['car', 'auto', 'car', 'scooter', 'truck'], MAX = 90;
+  const meshes = {};
+  for (const k of new Set(KS)) { const m = new THREE.InstancedMesh(TRAFFIC_KINDS[k].make('#ffffff'), vcMat, MAX); m.count = 0; m.castShadow = Q > 0; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); meshes[k] = m }
+  const CC = ['#f4f4f2', '#c0c4c8', '#e05050', '#4a5fc8', '#555c66', '#3aa090', '#f2c040', '#a07858'];
+  const st = { keys: new Set(), list: [], cars: [] };
+  const dummy = new THREE.Object3D();
+  const api = {
+    st,
+    has: (a, b) => st.keys.has(edgeKey(a, b)),
+    set(list) {
+      st.keys = new Set(list.map(e => edgeKey(e.a, e.b))); st.list = list; st.cars = [];
+      const cnt = {}; for (const k in meshes) cnt[k] = 0;
+      for (const e of list) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) {
+        const lane = Math.random() * 6;
+        for (let t = 1.5; t < P - 2 * HW - 2; t += 5.6 + Math.random() * 1.2) {
+          let kind = KS[Math.floor(Math.random() * KS.length)]; if (kind === 'truck' && Math.random() < 0.6) kind = 'car';
+          if (cnt[kind] >= MAX) continue;
+          const c = { a, b, t, kind, i: cnt[kind]++, lane, K: TRAFFIC_KINDS[kind] };
+          meshes[kind].setColorAt(c.i, new THREE.Color(kind === 'auto' ? '#ffffff' : CC[Math.floor(Math.random() * CC.length)]));
+          st.cars.push(c);
+        }
+      }
+      for (const k in meshes) { meshes[k].count = cnt[k]; if (meshes[k].instanceColor) meshes[k].instanceColor.needsUpdate = true }
+      api.update(0, 0);
+    },
+    update(dt, t) {
+      for (const c of st.cars) {
+        // stop and go, the whole lane together
+        const v = Math.max(0, Math.sin(t * 0.7 + c.lane)) * 1.4;
+        c.t += v * dt; if (c.t > P - 2 * HW - 1.5) c.t -= P - 2 * HW - 3;
+        const L = laneEnds(c.a, c.b); c.x = L.s[0] + L.d[0] * c.t; c.z = L.s[1] + L.d[1] * c.t; c.yaw = Math.atan2(L.d[0], L.d[1]); c.v = v;
+        dummy.position.set(c.x, 0, c.z); dummy.rotation.set(0, c.yaw, 0); dummy.updateMatrix(); meshes[c.kind].setMatrixAt(c.i, dummy.matrix);
+      }
+      for (const k in meshes) meshes[k].instanceMatrix.needsUpdate = true;
+    },
+  };
+  return api;
+}
 
 export function makeTraffic(scene) {
   const G = new THREE.Group(); scene.add(G);
@@ -27,7 +113,7 @@ export function makeTraffic(scene) {
       c.a = fw ? e.a : e.b; c.b = fw ? e.b : e.a; c.phase = 'road'; c.t = Math.random() * (P - 2 * HW);
       const L = laneEnds(c.a, c.b), x = L.s[0] + L.d[0] * c.t, z = L.s[1] + L.d[1] * c.t;
       if (near) { const d = Math.hypot(x - near.x, z - near.z); if (d < 110 || d > 230) continue }
-      if (cars.some(o => o !== c && o.a === c.a && o.b === c.b && Math.abs(o.t - c.t) < 14)) continue;
+      if (avoid(c.a, c.b) || cars.some(o => o !== c && o.a === c.a && o.b === c.b && Math.abs(o.t - c.t) < 14)) continue;
       c.x = x; c.z = z; c.yaw = Math.atan2(L.d[0], L.d[1]); break;
     }
   };
@@ -67,7 +153,7 @@ export function makeTraffic(scene) {
   function update(dt, pl, extra = []) {
     // cars
     for (const c of cars) {
-      if (Math.hypot(c.x - pl.x, c.z - pl.z) > 260) { placeCar(c, pl); c.v = c.vmax * 0.5 }
+      if (Math.hypot(c.x - pl.x, c.z - pl.z) > 260 || (c.phase === 'road' && avoid(c.a, c.b))) { placeCar(c, pl); c.v = c.vmax * 0.5 }
       // gap to whatever is ahead
       const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
       let gap = 40;
@@ -80,6 +166,8 @@ export function makeTraffic(scene) {
       if (c.phase === 'road') {
         const left = (P - 2 * HW) - c.t;
         if (left < 7 && cars.some(o => o !== c && o.phase === 'turn' && o.node === c.b && !(o.a === c.a))) gap = Math.min(gap, left - 1.5);
+        // red light (or amber with room to stop): wait at the line
+        if (left < 12 && SIG.at.has(c.b)) { const d = dirOf(c.a, c.b), li = light(c.b, Math.abs(d[0]) > 0.5); if (li === 'r' || (li === 'y' && left > 4)) gap = Math.min(gap, left - 1.2) }
       }
       const want = clamp((gap - 2.5) * 0.9, 0, c.vmax) * (c.phase === 'turn' && c.turning ? 0.65 : 1);
       c.v += clamp(want - c.v, -9 * dt, 2.6 * dt);
@@ -139,7 +227,7 @@ export function makeTraffic(scene) {
     for (const p of people) out.push({ x: p.x, z: p.z, yaw: p.yaw, len: 0.5, wid: 0.5, kind: 'person', ref: p, v: 0 });
     return out;
   }
-  return { cars, people, cows, update, bumpers, group: G, setHeadlights() {} };
+  return { cars, people, cows, update, bumpers, group: G, setAvoid(f) { avoid = f } };
 }
 
 // circle (the rider) against a box obstacle; pushes the circle out and returns the hit
@@ -159,27 +247,30 @@ export function bump(p, r, o) {
   return { nx, nz };
 }
 
-// ---------- GPS: a route along the roads from the rider to a point
-export function route(fx, fz, tx, tz) {
+// ---------- GPS: a route along the roads from the rider to a point. cost(u, v) in seconds (default:
+// plain distance at 12 m/s). The result is a list of points; .nodes holds the crossings it goes through
+export function route(fx, fz, tx, tz, cost = null) {
   const se = nearestEdge(fx, fz), te = nearestEdge(tx, tz);
-  const pts = [[fx, fz]];
+  const pts = [[fx, fz]]; pts.nodes = [];
   if (se.e === te.e) { pts.push([te.px, te.pz], [tx, tz]); return pts }
   const sn = [se.e.a, se.e.b], tn = [te.e.a, te.e.b];
+  const c = cost || (() => P / 12), part = (e, x, z, n) => Math.hypot(nodes[n].x - x, nodes[n].z - z) / P * c(e.a === n ? e.b : e.a, n);
   let best = null;
   for (const a of sn) {
-    const da = Math.hypot(nodes[a].x - se.px, nodes[a].z - se.pz);
+    const da = part(se.e, se.px, se.pz, a);
     for (const b of tn) {
-      const pth = gpath(a, b); if (!pth) continue;
-      const cost = da + pth.len + Math.hypot(nodes[b].x - te.px, nodes[b].z - te.pz);
-      if (!best || cost < best.cost) best = { cost, nodes: pth.nodes };
+      const pth = gpath(a, b, cost); if (!pth) continue;
+      const tot = da + (cost ? pth.len : pth.len / 12) + part(te.e, te.px, te.pz, b);
+      if (!best || tot < best.cost) best = { cost: tot, nodes: pth.nodes };
     }
   }
   if (!best) { pts.push([tx, tz]); return pts }
   pts.push([se.px, se.pz]);
   for (const n of best.nodes) pts.push([nodes[n].x, nodes[n].z]);
   pts.push([te.px, te.pz], [tx, tz]);
+  pts.nodes = best.nodes; pts.cost = best.cost;
   // drop points that double back on the start edge
-  if (pts.length > 3) { const [a, b, c] = pts; if ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0 && Math.hypot(b[0] - a[0], b[1] - a[1]) < 30) pts.splice(1, 1) }
+  if (pts.length > 3) { const [a, b, c2] = pts; if ((b[0] - a[0]) * (c2[0] - b[0]) + (b[1] - a[1]) * (c2[1] - b[1]) < 0 && Math.hypot(b[0] - a[0], b[1] - a[1]) < 30) pts.splice(1, 1) }
   return pts;
 }
 export const routeLen = pts => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L };
@@ -227,9 +318,9 @@ export function makeRival(scene) {
   const ride = makeRide(rideById('toofan'), '#7c3aed');
   ride.root.visible = false; scene.add(ride.root);
   const st = { on: false, pts: null, i: 0, x: 0, z: 0, yaw: 0, v: 0, vmax: 15, done: false, lean: 0 };
-  return {
-    ride, st,
-    start(x, z, yaw, tx, tz, vmax) { Object.assign(st, { on: true, x, z, yaw, v: 0, vmax, done: false, i: 1, pts: route(x, z, tx, tz) }); ride.root.visible = true },
+  const api = {
+    ride, st, cost: null,
+    start(x, z, yaw, tx, tz, vmax) { Object.assign(st, { on: true, x, z, yaw, v: 0, vmax, done: false, i: 1, pts: route(x, z, tx, tz, api.cost) }); ride.root.visible = true },
     stop() { st.on = false; ride.root.visible = false },
     update(dt, pl) {
       if (!st.on) return;
@@ -253,4 +344,5 @@ export function makeRival(scene) {
       for (const w of ride.wheels) w.rotation.x += st.v * dt / 0.33;
     },
   };
+  return api;
 }

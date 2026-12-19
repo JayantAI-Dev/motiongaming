@@ -83,5 +83,8 @@ export const audio = {
   beep(go) { if (!ctx) return; const t = ctx.currentTime; tone(go ? 988 : 660, t, go ? 0.5 : 0.2, 0.1) },
   win() { if (!ctx) return; const t = ctx.currentTime;[523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, t + i * 0.11, 0.6, 0.08, 'triangle') }) },
   fail() { if (!ctx) return; const t = ctx.currentTime;[392, 330, 262].forEach((f, i) => tone(f, t + i * 0.16, 0.5, 0.08, 'triangle')) },
+  coin() { if (!ctx) return; const t = ctx.currentTime; tone(1760, t, 0.09, 0.05, 'square'); tone(2637, t + 0.05, 0.16, 0.05, 'square') },
+  power() { if (!ctx) return; const t = ctx.currentTime;[523, 784, 1047, 1568].forEach((f, i) => tone(f, t + i * 0.05, 0.3, 0.07, 'triangle')) },
+  whistle() { if (!ctx) return; const t = ctx.currentTime; for (let k = 0; k < 2; k++) { const o = tone(2900, t + k * 0.28, 0.24, 0.07, 'sine'); o.frequency.setValueAtTime(2900, t + k * 0.28); o.frequency.linearRampToValueAtTime(3300, t + k * 0.28 + 0.2) } },
   click() { if (!ctx) return; tone(1200, ctx.currentTime, 0.06, 0.04) },
 };

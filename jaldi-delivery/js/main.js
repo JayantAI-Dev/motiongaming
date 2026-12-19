@@ -2,15 +2,15 @@
 // bikes or a tempo. Story jobs with stars, a free ride with endless orders, a garage, phone tilt,
 // webcam handlebars, keys, or a big screen with the phone as the handlebar.
 import * as THREE from 'three';
-import { makeRenderer, qs, isTouch, Q, clamp, lerp, canvasTex, softDot } from './scene.js?v=2';
-import { buildWorld, collide, places, lots, addressOf, nodes, edges, nearestEdge, HW, LANE, EDGE, P, X, N, LAKE, districtAt, DISTRICT_NAME, onSand, BEACH_X } from './world.js?v=2';
-import { RIDES, rideById, makeRide, drive, lightMat, tailMat } from './vehicles.js?v=2';
-import { makeTraffic, bump, route, routeLen, makeRibbon, makeRival } from './traffic.js?v=2';
-import { LEVELS, CHAPTERS, ITEMS, PEOPLE } from './levels.js?v=2';
-import { makeTilt, needPerm } from './tilt.js?v=2';
-import { createCamera } from './camera.js?v=2';
-import { audio } from './audio.js?v=2';
-import * as net from './net.js?v=2';
+import { makeRenderer, qs, isTouch, Q, clamp, lerp, canvasTex, softDot } from './scene.js?v=3';
+import { buildWorld, collide, places, lots, addressOf, nodes, edges, nearestEdge, HW, LANE, EDGE, P, X, N, LAKE, districtAt, DISTRICT_NAME, onSand, BEACH_X, path as gpath, edgeKey } from './world.js?v=3';
+import { RIDES, rideById, makeRide, drive, lightMat, tailMat } from './vehicles.js?v=3';
+import { makeTraffic, bump, route, routeLen, makeRibbon, makeRival, SIG, light, lightLeft, makeSignals, makeJams } from './traffic.js?v=3';
+import { LEVELS, CHAPTERS, ITEMS, PEOPLE } from './levels.js?v=3';
+import { makeTilt, needPerm } from './tilt.js?v=3';
+import { createCamera } from './camera.js?v=3';
+import { audio } from './audio.js?v=3';
+import * as net from './net.js?v=3';
 
 const $ = id => document.getElementById(id);
 const show = (el, v = true) => (typeof el === 'string' ? $(el) : el).classList.toggle('hide', !v);
@@ -38,9 +38,98 @@ const { renderer, scene, camera } = R3;
 const W = buildWorld(scene);
 const traffic = makeTraffic(scene);
 const ribbon = makeRibbon(scene);
+const signals = makeSignals(scene);
+const jams = makeJams(scene);
+traffic.setAvoid((a, b) => jams.has(a, b));
+
+// GPS travel time for a road, in seconds: jams crawl, red lights cost a wait on average
+const RIDE_V = () => Math.max(7, pl.def ? pl.def.max * 0.72 : 10);
+const roadCost = (u, v) => P / RIDE_V() + (jams.has(u, v) ? 38 : 0) + (SIG.at.has(v) ? 5 : 0);
+function eta(pts) {
+  if (!pts) return 0; let t = routeLen(pts) / RIDE_V();
+  const ns = pts.nodes || []; for (let i = 0; i < ns.length; i++) { if (SIG.at.has(ns[i])) t += 5; if (i && jams.has(ns[i - 1], ns[i])) t += 38 }
+  return t;
+}
+// jams: a couple on the obvious way to the first drop (so there is a choice to make), a few elsewhere
+function pickJams(seed) {
+  const list = [], keys = new Set(), add = (a, b) => { const k = edgeKey(a, b); if (!keys.has(k)) { keys.add(k); list.push({ a, b }) } };
+  const o = G.orders.find(x => x.state !== 'done');
+  if (o && !G.free) {
+    const f = places[o.state === 'carry' ? o.to : o.from], st = nearestEdge(pl.x, pl.z), en = nearestEdge(f.x, f.z);
+    const pth = gpath(st.e.a, en.e.a);
+    if (pth && pth.nodes.length > 3) { const k = Math.floor(pth.nodes.length / 2); add(pth.nodes[k - 1], pth.nodes[k]) }
+  }
+  const n = G.free && (Math.abs(G.hour % 24 - 9) < 1.5 || Math.abs(G.hour % 24 - 18.5) < 1.5) ? 7 : 4;
+  for (let k = 0; list.length < n && k < 200; k++) {
+    const e = edges[Math.floor(Math.random() * edges.length)], A = nodes[e.a], B = nodes[e.b];
+    if (Math.hypot((A.x + B.x) / 2 - pl.x, (A.z + B.z) / 2 - pl.z) < 60) continue;
+    add(e.a, e.b);
+  }
+  jams.set(list);
+}
+
+// ---------- coins and power-ups lying on the road
+const PU = {
+  chai: { icon: '⚡', name: 'Turbo chai', text: 'Faster for 8 s' },
+  wrap: { icon: '🫧', name: 'Bubble wrap', text: 'Next 3 bumps do no damage' },
+  thermo: { icon: '🧊', name: 'Thermo bag', text: 'Food back to fresh' },
+  wave: { icon: '🚦', name: 'Green wave', text: 'Signals go green for you for 20 s' },
+};
+const coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 16).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#c88400', emissiveIntensity: 0.5, metalness: 0.85, roughness: 0.25 }), 260);
+coinMesh.castShadow = Q > 0; coinMesh.frustumCulled = false; scene.add(coinMesh);
+const coins = [];
+{
+  const used = new Set();
+  for (let r = 0; r < 40; r++) {
+    const e = edges[Math.floor(Math.random() * edges.length)], k = edgeKey(e.a, e.b); if (used.has(k)) continue; used.add(k);
+    const A = nodes[e.a], B = nodes[e.b], dx = (B.x - A.x) / P, dz = (B.z - A.z) / P, side = Math.random() < 0.5 ? -1 : 1, off = side * (Math.random() < 0.3 ? 6 : LANE);
+    for (let i = 0; i < 6 && coins.length < 260; i++) { const t = 18 + i * 3.4; coins.push({ x: A.x + dx * t - dz * off * -1, z: A.z + dz * t + dx * off * -1, got: -1, i: coins.length }) }
+  }
+  coinMesh.count = coins.length;
+}
+const puGroup = new THREE.Group(); scene.add(puGroup);
+const pus = [];
+{
+  const kinds = Object.keys(PU);
+  for (let k = 0; k < 18; k++) {
+    const e = edges[Math.floor(Math.random() * edges.length)], A = nodes[e.a], B = nodes[e.b], t = 0.35 + Math.random() * 0.3, side = Math.random() < 0.5 ? -1 : 1;
+    const dx = (B.x - A.x) / P, dz = (B.z - A.z) / P;
+    const kind = kinds[k % kinds.length], g = new THREE.Group();
+    g.position.set(A.x + (B.x - A.x) * t + dz * side * LANE, 0, A.z + (B.z - A.z) * t - dx * side * LANE);
+    const bub = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), new THREE.MeshStandardMaterial({ color: '#bff6ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, emissive: '#4fd8ff', emissiveIntensity: 0.25, depthWrite: false })); bub.position.y = 1.2; g.add(bub);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex2(PU[kind].icon), depthWrite: false })); sp.scale.set(0.95, 0.95, 1); sp.position.y = 1.2; g.add(sp);
+    puGroup.add(g); pus.push({ kind, g, x: g.position.x, z: g.position.z, got: -1 });
+  }
+}
+function emojiTex2(e) { return canvasTex(128, 128, (g) => { g.font = '96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 64, 72) }) }
+const coinDummy = new THREE.Object3D();
+function updatePickups(dt, live) {
+  const spin = simT * 3;
+  for (const c of coins) {
+    const on = c.got < 0 || simT - c.got > 90; if (c.got >= 0 && on) c.got = -1;
+    if (on && live && Math.abs(c.x - pl.x) < 1.6 && Math.abs(c.z - pl.z) < 1.6) { c.got = simT; S.coins += 2; G.coinsRun = (G.coinsRun || 0) + 2; G.coinPick = (G.coinPick || 0) + 1; audio.coin(); G.saveT = 2 }
+    coinDummy.position.set(c.x, on && c.got < 0 ? 0.75 + Math.sin(spin + c.i) * 0.1 : -50, c.z); coinDummy.rotation.set(0, spin + c.i * 0.3, 0); coinDummy.updateMatrix(); coinMesh.setMatrixAt(c.i, coinDummy.matrix);
+  }
+  coinMesh.instanceMatrix.needsUpdate = true;
+  for (const p of pus) {
+    const on = p.got < 0 || simT - p.got > 60; if (p.got >= 0 && on) p.got = -1;
+    p.g.visible = p.got < 0; p.g.children[1].position.y = 1.2 + Math.sin(simT * 2.4 + p.x) * 0.15;
+    if (p.got < 0 && live && Math.hypot(p.x - pl.x, p.z - pl.z) < 1.9) { p.got = simT; power(p.kind) }
+  }
+  if (G.saveT > 0) { G.saveT -= dt; if (G.saveT <= 0) saveAll() }
+}
+function power(kind) {
+  const P2 = PU[kind]; audio.power();
+  if (kind === 'chai') G.boostT = 8;
+  if (kind === 'wrap') G.wrap = 3;
+  if (kind === 'thermo') { for (const o of carried()) o.heat = 100; G.thermoT = 25 }
+  if (kind === 'wave') G.waveT = 20;
+  toast(`${P2.icon} ${P2.name}! ${P2.text}`, 'gold');
+}
 const rival = makeRival(scene);
 const tilt = makeTilt();
 const cam = createCamera();
+rival.cost = (u, v) => roadCost(u, v);
 
 // ---------- lights
 const hemi = new THREE.HemisphereLight('#cfe4ff', '#6b5a48', 0.9); scene.add(hemi);
@@ -171,6 +260,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyR') respawn();
     if (e.code === 'Escape' || e.code === 'KeyP') pause(true);
     if (e.code === 'KeyM') $('mini').classList.toggle('big');
+    if (e.code === 'KeyG') switchRoute();
   }
   if (G.mode === 'dlg' && (e.code === 'Space' || e.code === 'Enter')) nextLine();
 });
@@ -226,11 +316,12 @@ function autopilot(inp) {
   if (G.apBack > 0) { G.apBack -= 1 / 30; inp.g = 0; inp.b = 1; inp.s = -inp.s }
 }
 let hornT = 0;
+function switchRoute() { if (!G.routes) { toast('This is already the best way'); return } G.altRoute = !G.altRoute; G.routeT = 0; audio.click(); toast(G.altRoute ? 'Shortest way (through the traffic)' : 'Fastest way (around the traffic)') }
 function honk() { if (G.mode !== 'play' || hornT > 0) return; hornT = 0.5; audio.horn(pl.def.kind); for (const p of traffic.people) if (Math.hypot(p.x - pl.x, p.z - pl.z) < 12) p.dodge = 1 }
 
 // ---------- game state
 const G = { mode: 'menu', level: null, orders: [], t: 0, ctl: isTouch ? 'touch' : (localStorage.getItem('jd-ctl') || 'keys'), auto: qs.has('auto'), free: false, routePts: null, routeT: 0, toastT: 0, rocky: 0, hour: 12, coinsRun: 0 };
-window.__jd = { G, pl, S, W, traffic, rival, places, step: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) update(dt); render() }, sim: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) update(dt) }, startLevel: id => startLevel(LEVELS.find(l => l.id === id)), startFree: () => startFree(), applyTime, env, finish: () => finishLevel() };
+window.__jd = { G, pl, S, W, traffic, rival, places, step: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) update(dt); render() }, sim: (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) update(dt) }, startLevel: id => startLevel(LEVELS.find(l => l.id === id)), startFree: () => startFree(), applyTime, env, finish: () => finishLevel(), jamsList: () => jams.st.list.map(e => ({ A: nodes[e.a], B: nodes[e.b] })) };
 
 function capOf() { return pl.def.cap }
 function carried() { return G.orders.filter(o => o.state === 'carry') }
@@ -274,7 +365,9 @@ function newOffer() {
   if (!places[toKey]) places[toKey] = { key: toKey, name: addressOf(lot), kind: 'home', x: lot.fx, z: lot.fz, nx: lot.nx, nz: lot.nz, lot, d: lot.d };
   const item = FREE_ITEMS[Math.floor(Math.random() * FREE_ITEMS.length)];
   const dist = routeLen(route(places[from].x, places[from].z, lot.fx, lot.fz));
-  return { from, to: toKey, item, state: 'wait', cond: 100, heat: 100, dist, base: Math.round(20 + dist / 9 + (ITEMS[item].fragile > 1.4 ? 15 : 0)) };
+  // the customer gives you a time: enough for a smart route, not for a jam
+  const allow = Math.round((dist / 11 + 22) / 5) * 5;
+  return { from, to: toKey, item, state: 'wait', cond: 100, heat: 100, dist, allow, born: G.t, base: Math.round(20 + dist / 9 + (ITEMS[item].fragile > 1.4 ? 15 : 0)) };
 }
 function startFree() {
   G.level = null; G.free = true; G.mode = 'play'; G.t = 0; G.coinsRun = 0; G.doneRun = 0;
@@ -293,7 +386,8 @@ function startPlayUI() {
   if (isTouch) { $('tiltBtn').textContent = 'Tilt: ' + (tiltOn ? 'on' : 'off'); $('tiltBtn').classList.toggle('sel', tiltOn); show('steerPad', !tiltOn) }
   show('camBox', G.ctl === 'cam'); if (G.ctl === 'cam' && !$('camBox').contains(cam.preview)) $('camBox').appendChild(cam.preview);
   show('rivalTag', false);
-  G.routeT = 0; G.navTarget = null;
+  G.routeT = 0; G.navTarget = null; G.boostT = 0; G.wrap = 0; G.thermoT = 0; G.waveT = 0; G.redJumps = 0; G.altRoute = false; G.coinPick = 0; SIG.wave = null;
+  pickJams(); G.jamT = 100;
   audio.unlock();
   renderObjectives();
 }
@@ -323,7 +417,7 @@ function update(dt) {
   for (const c of W.cups) { c.m.rotation.y += dt * 2; c.m.position.y = 1.1 + Math.sin(simT * 2 + c.i) * 0.15; c.m.visible = !S.cups.includes(c.i) }
 
   if (G.mode === 'play') playStep(dt);
-  else if (G.mode === 'count') { traffic.update(dt, pl); poseRide(dt, { s: 0, g: 0, b: 0 }); chaseCam(dt); markers(markerList()); drawMini() }
+  else if (G.mode === 'count') { SIG.t = simT; signals.update(); jams.update(dt, simT); updatePickups(dt, false); traffic.update(dt, pl); poseRide(dt, { s: 0, g: 0, b: 0 }); chaseCam(dt); markers(markerList()); drawMini() }
   else if (G.mode === 'menu' || G.mode === 'garage') {
     // parked outside Didi's shop, the camera slowly circles
     traffic.update(dt, pl);
@@ -359,13 +453,15 @@ function playStep(dt) {
   const heavy = carried().length >= 3 && pl.def.kind !== 'tempo';
   const sand = onSand(pl.x);
   const before = { x: pl.x, z: pl.z };
-  drive(pl, pl.def, inp, dt, { sand, wet: env.wet > 0.5, heavy });
+  const def = G.boostT > 0 ? Object.assign({}, pl.def, { max: pl.def.max * 1.28, acc: pl.def.acc * 1.5 }) : pl.def;
+  G.boostT = Math.max(0, (G.boostT || 0) - dt); G.thermoT = Math.max(0, (G.thermoT || 0) - dt); G.waveT = Math.max(0, (G.waveT || 0) - dt);
+  drive(pl, def, inp, dt, { sand, wet: env.wet > 0.5, heavy });
   // walls, kerbs of blocks, trees
   const hit = collide(pl, 0.55);
   let impact = 0;
   if (hit) { const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), into = -(fx * hit.nx + fz * hit.nz); if (into > 0.2) { impact = Math.abs(pl.v) * into; pl.v *= 1 - 0.85 * into } }
   // traffic, cows, people
-  for (const o of traffic.bumpers()) {
+  for (const o of traffic.bumpers().concat(jams.st.cars.map(c => ({ x: c.x, z: c.z, yaw: c.yaw, len: c.K.len, wid: c.K.wid, kind: c.kind, ref: c, v: 0 })))) {
     if (Math.abs(o.x - pl.x) > 8 || Math.abs(o.z - pl.z) > 8) continue;
     const h = bump(pl, o.kind === 'person' ? 0.45 : 0.55, o); if (!h) continue;
     const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), into = -(fx * h.nx + fz * h.nz) * Math.sign(pl.v || 1);
@@ -380,14 +476,15 @@ function playStep(dt) {
   if (rival.st.on) { const rs = rival.st, d = Math.hypot(rs.x - pl.x, rs.z - pl.z); if (d < 1.2 && d > 0.01) { const nx = (pl.x - rs.x) / d, nz = (pl.z - rs.z) / d; pl.x = rs.x + nx * 1.2; pl.z = rs.z + nz * 1.2 } }
   if (impact > 2) {
     audio.bump(impact); G.crashes++;
-    const dmg = (impact - 2) * 3.2;
+    let dmg = (impact - 2) * 3.2;
+    if (G.wrap > 0 && carried().length) { G.wrap--; dmg = 0; toast(`🫧 Bubble wrap saved your parcels (${G.wrap} left)`, 'gold') }
     for (const o of carried()) { o.cond = Math.max(0, o.cond - dmg * ITEMS[o.item].fragile); }
     if (carried().length && dmg * 1.2 > 6) toast(`Bump! Parcels −${Math.round(dmg * Math.max(...carried().map(o => ITEMS[o.item].fragile)))}%`, 'bad');
     shake = Math.min(1, impact / 10);
     if (navigator.vibrate && isTouch) navigator.vibrate(Math.min(80, impact * 8));
   }
   // food cools (or melts) while you carry it
-  for (const o of G.orders) { if (o.state !== 'carry') continue; const h = ITEMS[o.item].heat; if (h) o.heat = Math.max(0, o.heat - h * dt * (env.rain > 0.5 ? 1.15 : 1)) }
+  for (const o of G.orders) { if (o.state !== 'carry') continue; const h = ITEMS[o.item].heat; if (h && !(G.thermoT > 0)) o.heat = Math.max(0, o.heat - h * dt * (env.rain > 0.5 ? 1.15 : 1)) }
 
   // pickups and drops
   const sp = Math.abs(pl.v);
@@ -395,12 +492,13 @@ function playStep(dt) {
     if (o.state === 'wait') {
       const p = places[o.from]; if (Math.hypot(p.x - pl.x, p.z - pl.z) < 4.6 && sp < 7.5) {
         if (carried().length >= capOf()) { if (!o.fullT || simT - o.fullT > 3) { o.fullT = simT; toast(`${pl.def.name} is full (${capOf()} max). Deliver first!`, 'bad') } }
-        else { o.state = 'carry'; o.tPick = G.t; audio.pick(); toast(`Picked up: ${ITEMS[o.item].icon} ${ITEMS[o.item].name} for ${places[o.to].name}`); G.routeT = 0; if (G.free) addOffer() }
+        else { o.state = 'carry'; o.tPick = G.t; if (o.allow) o.due = G.t + Math.max(o.allow, Math.round(o.dist / (RIDE_V() * 0.9) + 20)); audio.pick(); toast(`Picked up: ${ITEMS[o.item].icon} ${ITEMS[o.item].name} for ${places[o.to].name}`); G.routeT = 0; if (G.free) addOffer() }
       }
     } else if (o.state === 'carry') {
       const p = places[o.to]; if (Math.hypot(p.x - pl.x, p.z - pl.z) < 4.6 && sp < 8) deliver(o);
     }
   }
+  if (G.free) for (const o of G.orders.slice()) if (o.state === 'wait' && G.t - o.born > 120 && Math.hypot(places[o.from].x - pl.x, places[o.from].z - pl.z) > 40) { G.orders = G.orders.filter(x => x !== o); addOffer(); G.routeT = 0 }
   // the rival
   rival.update(dt, pl);
   if (G.level && G.level.rival) {
@@ -415,6 +513,21 @@ function playStep(dt) {
   // deadline
   if (G.level && G.level.deadline && G.t > G.level.deadline && !G.failed) { G.failed = true; failLevel() }
 
+  // signals: a green wave turns the lights ahead green on your road
+  SIG.t = simT;
+  if (G.waveT > 0) { const h = Math.abs(Math.sin(pl.yaw)) > Math.abs(Math.cos(pl.yaw)); SIG.wave = new Map(); for (const sg of SIG.list) { const n = nodes[sg.n]; if (Math.hypot(n.x - pl.x, n.z - pl.z) < 90) SIG.wave.set(sg.n, h) } } else SIG.wave = null;
+  // jumping a red light: a challan
+  {
+    let inBox = -1; for (const sg of SIG.list) { const n = nodes[sg.n]; if (Math.abs(n.x - pl.x) < HW - 0.5 && Math.abs(n.z - pl.z) < HW - 0.5) { inBox = sg.n; break } }
+    if (inBox >= 0 && G.lastBox !== inBox && Math.abs(pl.v) > 2.5) {
+      const h = Math.abs(Math.sin(pl.yaw)) > Math.abs(Math.cos(pl.yaw));
+      if (light(inBox, h) === 'r') { const fine = 20; S.coins = Math.max(0, S.coins - fine); G.coinsRun = (G.coinsRun || 0) - fine; G.redJumps++; saveAll(); audio.whistle(); toast(`🚨 Red light jumped! Challan ₹${fine}`, 'bad') }
+    }
+    G.lastBox = inBox;
+  }
+  signals.update(); jams.update(dt, simT); updatePickups(dt, true);
+  // free ride: the jams move around (more at rush hour)
+  if (G.free) { G.jamT -= dt; if (G.jamT < 0) { G.jamT = 100; pickJams(); G.routeT = 0; toast('📻 Traffic update: new jams on the map', '') } }
   traffic.update(dt, pl, rival.st.on ? [rival.st] : []);
   for (const c of traffic.cars) if (c.honkNow) { c.honkNow = false; const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < 40) audio.honk(d / 40) }
 
@@ -424,7 +537,16 @@ function playStep(dt) {
     G.routeT = 0.35;
     const tgt = navTarget();
     G.navTarget = tgt;
-    if (tgt) { G.routePts = route(pl.x, pl.z, tgt.x, tgt.z); ribbon.set(G.routePts, tgt.kind === 'pick' ? '#ffb15e' : '#5dffa8'); ribbon.mesh.visible = true } else { G.routePts = null; ribbon.mesh.visible = false }
+    if (tgt) {
+      // the fastest way with today's traffic, and the plain shortest one
+      const fast = route(pl.x, pl.z, tgt.x, tgt.z, roadCost), short = route(pl.x, pl.z, tgt.x, tgt.z);
+      const same = (fast.nodes || []).join() === (short.nodes || []).join();
+      G.routes = same ? null : { fast, short, fastEta: eta(fast), shortEta: eta(short) };
+      if (G.routes && Math.abs(G.routes.shortEta - G.routes.fastEta) < 8) { G.routes = null; G.altRoute = false }
+      if (same) G.altRoute = false;
+      G.routePts = G.altRoute && G.routes ? short : fast;
+      ribbon.set(G.routePts, tgt.kind === 'pick' ? '#ffb15e' : '#5dffa8'); ribbon.mesh.visible = true;
+    } else { G.routePts = null; G.routes = null; ribbon.mesh.visible = false }
     markers(markerList());
   }
   poseRide(dt, inp);
@@ -467,11 +589,13 @@ function deliver(o) {
   const dist = o.dist || routeLen(route(places[o.from].x, places[o.from].z, places[o.to].x, places[o.to].z));
   o.base = o.base || Math.round(15 + dist / 10);
   o.tip = Math.round(o.base * 0.6 * Math.max(0, q - 0.4) / 0.6);
+  o.late = o.due && G.t > o.due ? Math.round(G.t - o.due) : 0;
+  if (o.late) { o.tip = 0; o.base = Math.round(o.base * 0.6); o.rating = Math.max(1, o.rating - 1.5) }
   o.pay = o.base + o.tip;
   S.coins += o.pay; G.coinsRun = (G.coinsRun || 0) + o.pay; saveAll();
   audio.drop(Math.round(o.rating) - 2);
   const msg = o.rating >= 4.5 ? 'Shabash!' : o.rating >= 3.5 ? 'Thank you!' : o.rating >= 2.5 ? 'Hmm, okay.' : 'It is all broken!';
-  toast(`Delivered ${I.icon} to ${places[o.to].name} · ${'★'.repeat(Math.round(o.rating))} ${msg}  +₹${o.pay}`, 'good');
+  toast(o.late ? `Late by ${fmt(o.late)}! ${I.icon} ${places[o.to].name} · ${'★'.repeat(Math.round(o.rating))} no tip  +₹${o.pay}` : `Delivered ${I.icon} to ${places[o.to].name} · ${'★'.repeat(Math.round(o.rating))} ${msg}  +₹${o.pay}`, o.late ? 'bad' : 'good');
   G.routeT = 0;
   if (G.free) { G.doneRun++; G.orders = G.orders.filter(x => x !== o); if (G.orders.filter(x => x.state === 'wait').length < 3) addOffer() }
   else if (G.orders.every(x => x.state === 'done')) G.finishIn = 1.0;
@@ -548,6 +672,10 @@ function drawMini() {
   const cx = big ? 0 : pl.x, cz = big ? 0 : pl.z;
   mg.drawImage(mapC, -450 - cx, -450 - cz);
   const T = (x, z) => [x - cx, z - cz];
+  mg.strokeStyle = '#ff3b30'; mg.lineWidth = (big ? 9 : 7) / sc * (big ? 1 : 0.8); mg.lineCap = 'round';
+  for (const e of jams.st.list) { const A = nodes[e.a], B = nodes[e.b], [ax, az] = T(A.x, A.z), [bx, bz] = T(B.x, B.z), k = HW / P; mg.beginPath(); mg.moveTo(ax + (bx - ax) * k, az + (bz - az) * k); mg.lineTo(bx - (bx - ax) * k, bz - (bz - az) * k); mg.stroke() }
+  for (const sg of SIG.list) { const n = nodes[sg.n], [x, z] = T(n.x, n.z); mg.fillStyle = '#ffd23f'; mg.fillRect(x - 2.5 / sc, z - 2.5 / sc, 5 / sc, 5 / sc) }
+  for (const p of pus) if (p.got < 0) { const [x, z] = T(p.x, p.z); mg.fillStyle = '#4fd8ff'; mg.beginPath(); mg.arc(x, z, (big ? 6 : 4) / sc, 0, 7); mg.fill() }
   if (G.routePts) { mg.strokeStyle = G.navTarget && G.navTarget.kind === 'pick' ? '#ffb15e' : '#5dffa8'; mg.lineWidth = (big ? 6 : 4) / sc * (big ? 1 : 1); mg.lineJoin = 'round'; mg.beginPath(); G.routePts.forEach((p, i) => { const [x, z] = T(p[0], p[1]); i ? mg.lineTo(x, z) : mg.moveTo(x, z) }); mg.stroke() }
   for (const m of markerList()) { const [x, z] = T(m.x, m.z); mg.fillStyle = m.kind === 'pick' ? '#ffa24a' : '#4cff9a'; mg.beginPath(); mg.arc(x, z, (big ? 9 : 6) / sc, 0, 7); mg.fill(); mg.strokeStyle = '#0008'; mg.lineWidth = 2 / sc; mg.stroke() }
   if (rival.st.on) { const [x, z] = T(rival.st.x, rival.st.z); mg.fillStyle = '#b388ff'; mg.beginPath(); mg.arc(x, z, (big ? 8 : 5) / sc, 0, 7); mg.fill() }
@@ -576,7 +704,24 @@ function hud(dt) {
     $('timerSub').textContent = L.deadline ? 'left' : L.goal.type === 'time' ? `goal ${fmt(L.goal.t)}` : '';
   }
   const t = G.navTarget;
-  if (t) { const d = routeLen(G.routePts || []); $('nav').innerHTML = `<b>${t.kind === 'pick' ? 'Pick up' : 'Deliver'}</b> ${esc(t.name)} · ${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km'}`; show('nav', true) } else show('nav', false);
+  if (t) {
+    const d = routeLen(G.routePts || []), e = eta(G.routePts), due = t.o && t.o.due ? t.o.due - G.t : null;
+    const etaTxt = `ETA ${fmt(e)}` + (due != null ? ` · <span class="${e > due ? 'late' : 'ok'}">${due < 0 ? 'late' : fmt(due) + ' left'}</span>` : '');
+    $('nav').innerHTML = `<b>${t.kind === 'pick' ? 'Pick up' : 'Deliver'}</b> ${esc(t.name)} · ${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km'} · ${etaTxt}`; show('nav', true);
+  } else show('nav', false);
+  // two ways to go: say what each one costs, let the rider pick
+  if (G.routes) {
+    const r = G.routes, other = G.altRoute ? 'fast' : 'short', oe = other === 'fast' ? r.fastEta : r.shortEta, ce = G.altRoute ? r.shortEta : r.fastEta;
+    $('routeBtn').innerHTML = `⇄ ${other === 'fast' ? 'Avoid traffic' : 'Shortest way'} <small>${fmt(oe)} (${oe < ce ? '−' : '+'}${Math.round(Math.abs(oe - ce))} s)</small>`; show('routeBtn', true);
+  } else show('routeBtn', false);
+  // the signal ahead and how long it stays that way
+  {
+    let best = null, bd = 50; const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw);
+    for (const sg of SIG.list) { const n = nodes[sg.n], dx = n.x - pl.x, dz = n.z - pl.z, ah = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx); if (ah > HW && ah < bd && lat < 8) { bd = ah; best = sg.n } }
+    if (best != null) { const h = Math.abs(fx) > Math.abs(fz), li = light(best, h); $('sigTag').innerHTML = `<i class="l ${li}"></i>${G.waveT > 0 ? 'Green wave' : Math.ceil(lightLeft(best, h)) + ' s'} · ${Math.round(bd)} m`; show('sigTag', true) } else show('sigTag', false);
+  }
+  const ups = []; if (G.boostT > 0) ups.push(`⚡ ${Math.ceil(G.boostT)}s`); if (G.wrap > 0) ups.push(`🫧 ×${G.wrap}`); if (G.thermoT > 0) ups.push(`🧊 ${Math.ceil(G.thermoT)}s`); if (G.waveT > 0) ups.push(`🚦 ${Math.ceil(G.waveT)}s`);
+  $('ups').textContent = ups.join('  '); show('ups', ups.length > 0);
   $('where').textContent = DISTRICT_NAME[districtAt(pl.x, pl.z)] || '';
   if (G.level && G.level.rival) { show('rivalTag', true); $('rivalTag').textContent = G.level.rival.beat ? `Rocky ${G.rocky}/${G.orders.length} · You ${G.orders.filter(o => o.state === 'done').length}/${G.orders.length}` : (rival.st.done ? 'Rocky arrived' : `Rocky: ${Math.round(routeLen(rival.st.pts.slice(rival.st.i)) + Math.hypot(rival.st.pts[Math.min(rival.st.i, rival.st.pts.length - 1)][0] - rival.st.x, rival.st.pts[Math.min(rival.st.i, rival.st.pts.length - 1)][1] - rival.st.z))} m to go`) }
   renderObjectives(true);
@@ -588,7 +733,7 @@ function renderObjectives(light) {
     h += `<div class="objT">Free ride · ${pl.def.name} carries ${capOf()}</div>`;
     const c = carried(); if (c.length) h += c.map(o => orderRow(o)).join('');
     const w = G.orders.filter(o => o.state === 'wait').slice(0, 3);
-    h += w.map(o => `<div class="ord off"><i>${ITEMS[o.item].icon}</i><span>${esc(places[o.from].name)} → ${esc(places[o.to].name)}<small>₹${o.base}+tip · ${Math.round(o.dist / 10) * 10} m</small></span></div>`).join('');
+    h += w.map(o => `<div class="ord off"><i>${ITEMS[o.item].icon}</i><span>${esc(places[o.from].name)} → ${esc(places[o.to].name)}<small>₹${o.base}+tip · ${Math.round(o.dist / 10) * 10} m · ${fmt(o.allow)} to deliver</small></span></div>`).join('');
     h += `<div class="objG">☕ ${S.cups.length}/${W.cups.length} golden cups · ₹${S.coins}</div>`;
   } else if (G.level) {
     h += `<div class="objT">${esc(G.level.title)}</div><div class="objG">★ ${esc(G.level.goal.text)}</div>`;
@@ -599,7 +744,8 @@ function renderObjectives(light) {
 function orderRow(o) {
   const I = ITEMS[o.item], st = o.state === 'done' ? '✓' : o.state === 'carry' ? '' : '';
   const bar = (v, cls) => `<b class="bar ${cls}"><u style="width:${Math.round(v)}%"></u></b>`;
-  const sub = o.state === 'wait' ? `at ${esc(places[o.from].name)}` : o.state === 'carry' ? `to ${esc(places[o.to].name)}` : `done ${'★'.repeat(Math.round(o.rating || 0))}`;
+  const left = o.due ? o.due - G.t : null;
+  const sub = o.state === 'wait' ? `at ${esc(places[o.from].name)}` : o.state === 'carry' ? `to ${esc(places[o.to].name)}${left != null ? ` · <em class="${left < 0 ? 'late' : left < 20 ? 'soon' : ''}">${left < 0 ? 'late ' + fmt(-left) : fmt(left) + ' left'}</em>` : ''}` : `done ${'★'.repeat(Math.round(o.rating || 0))}`;
   return `<div class="ord ${o.state}"><i>${I.icon}</i><span>${esc(I.name)} ${st}<small>${sub}</small>${o.state === 'carry' ? bar(o.cond, o.cond < 60 ? 'low' : '') + (I.heat ? bar(o.heat, I.cold ? 'cold' : 'hot') : '') : ''}</span></div>`;
 }
 
@@ -629,7 +775,7 @@ function finishLevel() {
   $('resTitle').textContent = stars === 3 ? 'Perfect delivery!' : 'Delivered!';
   $('resStars').innerHTML = [0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}" style="animation-delay:${0.2 + i * 0.25}s">★</i>`).join('');
   $('resGoals').innerHTML = `<div class="goal ok">Every order delivered</div><div class="goal ${goal ? 'ok' : ''}">${esc(L.goal.text)}</div><div class="goal ${third ? 'ok' : ''}">${L.goal.type === 'care' ? 'At most one bump' : 'Every parcel 85% safe'}</div>`;
-  $('resStats').innerHTML = `<div><b>${fmt(G.t)}</b><span>time</span></div><div><b>${Math.round(minCond)}%</b><span>parcel safe</span></div><div><b>₹${G.coinsRun + bonus}</b><span>earned</span></div>`;
+  $('resStats').innerHTML = `<div><b>${fmt(G.t)}</b><span>time</span></div><div><b>${Math.round(minCond)}%</b><span>parcel safe</span></div><div><b>₹${G.coinsRun + bonus}</b><span>earned</span></div><div><b>${G.coinPick || 0}</b><span>coins</span></div>` + (G.redJumps ? `<div><b>${G.redJumps}</b><span>challans</span></div>` : '');
   $('resQuote').innerHTML = dlgHTML(quote) + (L.outro.length > 1 ? L.outro.slice(1).map(dlgHTML).join('') : '');
   $('resNote').innerHTML = rewardNote; show('resNote', !!rewardNote);
   const next = LEVELS.find(l => l.id === L.id + 1);
@@ -687,7 +833,7 @@ function renderCtl() {
   const box = $('ctlChips'); if (isTouch) { box.innerHTML = ''; return }
   box.innerHTML = ['keys', 'cam'].map(c => `<button class="chip ${G.ctl === c ? 'sel' : ''}" data-c="${c}">${c === 'keys' ? '⌨️ Keys' : '📷 Camera handlebars'}</button>`).join('');
   box.querySelectorAll('button').forEach(b => b.onclick = () => { audio.click(); G.ctl = b.dataset.c; localStorage.setItem('jd-ctl', G.ctl); renderCtl(); if (G.ctl === 'cam') warmCam() });
-  $('ctlHelp').textContent = G.ctl === 'cam' ? 'Hold both fists up like a handlebar. Tip it like a wheel to turn. Drop your hands to brake.' : '↑ go · ↓ brake/back · ← → steer · H horn · R back on road · M big map';
+  $('ctlHelp').textContent = G.ctl === 'cam' ? 'Hold both fists up like a handlebar. Tip it like a wheel to turn. Drop your hands to brake.' : '↑ go · ↓ brake/back · ← → steer · H horn · R back on road · M big map · G other route';
   show('camPrevBrief', G.ctl === 'cam');
 }
 async function warmCam() {
@@ -754,6 +900,7 @@ function pause(v) {
   else if (!v && G.mode === 'pause') { G.mode = 'play'; show('pauseCard', false) }
 }
 $('pauseBtn').onclick = () => { audio.click(); pause(true) };
+$('routeBtn').addEventListener('click', () => switchRoute());
 $('pResume').onclick = () => { audio.click(); pause(false) };
 $('pRestart').onclick = () => { audio.click(); show('pauseCard', false); if (G.free) begin(startFree); else openBrief(G.level) };
 $('pRecenter').onclick = () => { tilt.recenter(); respawn(); pause(false) };
