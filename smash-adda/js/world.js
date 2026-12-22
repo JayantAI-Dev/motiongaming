@@ -26,7 +26,7 @@ async function loadHDR(url) {
 function tidy(h) {
   const a = new Float32Array(h.length); for (let i = 0; i < a.length; i++) a[i] = THREE.DataUtils.fromHalfFloat(h[i]);
   const pass = (src, f, r, dx, dy) => { const o = new Float32Array(src.length); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { let m = src[y * GW + x], n = 1; for (let k = -r; k <= r; k++) { const X = x + k * dx, Y = y + k * dy; if (!k || X < 0 || Y < 0 || X >= GW || Y >= GH) continue; const v = src[Y * GW + X]; if (f === 0) { m += v; n++ } else if (f > 0 ? v > m : v < m) m = v } o[y * GW + x] = m / n } return o };
-  const both = (s, f, r) => pass(pass(s, f, r, 1, 0), f, r, 0, 1); let d = both(both(a, -1, 1), 1, 1); d = both(both(d, 1, 3), -1, 3); return both(both(d, 0, 1), 0, 1);
+  const both = (s, f, r) => pass(pass(s, f, r, 1, 0), f, r, 0, 1); let d = both(both(a, -1, 1), 1, 1); d = both(both(d, 1, 3), -1, 3); return both(both(both(d, 0, 2), 0, 2), 0, 2);
 }
 function backdropGeo(half) {
   const depth = tidy(half);
@@ -78,7 +78,7 @@ export class World {
     for (const sx of [-1, 1]) { for (const sz of [-1, 1]) { bx(.05, TH - .07, .05, sx * .55, (TH - .07) / 2, sz * .95, this.legM); const w = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .03, 16).rotateZ(Math.PI / 2), this.legM); w.position.set(sx * .55, .035, sz * .95); G.add(w) } bx(.035, .035, 1.9, sx * .55, .36, 0, this.legM) }
     for (const sz of [-1, 1]) bx(1.1, .035, .035, 0, .36, sz * .95, this.legM);
     // net: a fine mesh drawn as a texture, a white tape, posts with clamps
-    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.clearRect(0, 0, 64, 64); g.strokeStyle = 'rgba(232,238,242,.95)'; g.lineWidth = 7; g.strokeRect(0, 0, 64, 64); const nt = new THREE.CanvasTexture(c); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(150, 11); nt.anisotropy = 8; nt.generateMipmaps = true;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.clearRect(0, 0, 64, 64); g.strokeStyle = 'rgba(232,238,242,.95)'; g.lineWidth = 7; g.strokeRect(0, 0, 64, 64); const nt = new THREE.CanvasTexture(c); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(150, 11); nt.anisotropy = 2; nt.generateMipmaps = true;
     this.netG = new THREE.PlaneGeometry(TW + .30, NET - .012, 40, 6); this.netM = new THREE.MeshStandardMaterial({ map: nt, transparent: true, roughness: .9, side: THREE.DoubleSide, depthWrite: false, opacity: .85, color: '#cfd6da' }); this.net = new THREE.Mesh(this.netG, this.netM); this.net.position.set(0, TH + (NET - .012) / 2, 0); this.net.renderOrder = 2; G.add(this.net); this.net0 = this.netG.attributes.position.array.slice();
     this.tape = bx(TW + .30, .013, .006, 0, TH + NET - .0065, 0, new THREE.MeshStandardMaterial({ color: '#f4f5f2', roughness: .8 })); this.tape.renderOrder = 3;
     for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.009, .009, NET + .05, 12), this.legM); p.position.set(sx * (TW / 2 + .15), TH + NET / 2 - .02, 0); G.add(p); bx(.17, .02, .05, sx * (TW / 2 + .07), TH - .035, 0, this.legM) }
