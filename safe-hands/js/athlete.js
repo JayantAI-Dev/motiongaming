@@ -17,10 +17,10 @@ const key = (k, t) => { if (t <= k[0][0]) return k[0].slice(); for (let i = 1; i
 // ---- gloves
 let gloveG = null; const gTex = {}; const tl = new THREE.TextureLoader();
 export async function loadGloves() { if (!gloveG) { const g = await loader.loadAsync(base + 'models/glove.glb?v=1'); g.scene.traverse(o => { if (o.isMesh) gloveG = o }) } return gloveG }
-function gloveMap(k, l) { const n = k + (l ? '-l' : ''); if (!gTex[n]) { const t = gTex[n] = tl.load(base + 'models/glove-' + n + '.webp?v=1'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4 } return gTex[n] }
+function gloveMap(k, l) { const n = k + (l ? '-l' : ''); if (!gTex[n]) { let ok; const t = gTex[n] = tl.load(base + 'models/glove-' + n + '.webp?v=1', () => ok(), undefined, () => ok()); t.userData = { ready: new Promise(r => { ok = r }) }; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4 } return gTex[n] }
 export function makeGlove(kind, left) { const m = new THREE.Mesh(gloveG.geometry, new THREE.MeshStandardMaterial({ map: gloveMap(kind, left), roughness: .72, side: left ? THREE.BackSide : THREE.FrontSide })); if (left) { m.material.side = THREE.FrontSide; m.scale.x = -1 } m.castShadow = true; m.frustumCulled = false; m.userData.left = left; return m }
 export function skinGlove(m, kind) { m.material.map = gloveMap(kind, m.userData.left); m.material.needsUpdate = true }
-export const glovesReady = () => !!gloveG;
+export const glovesReady = k => Promise.all([gloveMap(k, false).userData.ready, gloveMap(k, true).userData.ready]);
 
 const emptyPose = () => ({ hip: V(), hq: Q(), sp: [0, 0, 0], hL: V(), hR: V(), eL: V(), eR: V(), fL: V(), fR: V(), pL: 0, pR: 0, yL: 0, yR: 0, kn: V(0, 0, 1), knL: null, look: V(0, 1.4, 10), smile: 0, cheer: 0, frown: 0, qL: null, qR: null });
 const VK = ['hip', 'hL', 'hR', 'eL', 'eR', 'fL', 'fR', 'kn', 'look'], NK = ['pL', 'pR', 'yL', 'yR', 'smile', 'cheer', 'frown'];

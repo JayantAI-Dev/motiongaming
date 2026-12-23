@@ -9,7 +9,7 @@ export function phoneTilt(e, ang = 0) {
 export const screenAngle = () => (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
 export const tiltY = (d, gh) => d > 0 ? REST_Y + Math.min(1, d) * (gh - .05 - REST_Y) : REST_Y + Math.max(-1, d) * (REST_Y - .14);
 export function createInput(el, G) {
-  let tilt = false, t0 = null, tx = 0, ty = 0, mx = 0, my = 0, ov = null, down = null, fired = false; const keys = {}; const gh = () => G.m ? G.m.pl.gh : 2.2;
+  let tilt = false, t0 = null, tx = 0, ty = 0, mx = 0, my = .45, ov = null, down = null, fired = false; const keys = {}; const gh = () => G.m ? G.m.pl.gh : 2.2;
   const live = () => G.state === 'play' && !G.paused && G.scr == null;
   el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: now(), p: [[e.clientX, e.clientY, now()]] }; fired = false; if (G.onDown) G.onDown(e); try { el.setPointerCapture(e.pointerId) } catch (x) { } });
   el.addEventListener('pointermove', e => {

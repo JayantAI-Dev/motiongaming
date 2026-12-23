@@ -376,19 +376,18 @@ EY = dict(k=((0, 1.5, .55), 0, -5), f=((0, 1.75, -D - 2.8), 180, -3))
 def camera(v):
     p, yaw, pit = EY[v]; c = cam(); c.location = V(*p); c.rotation_euler = Euler((math.radians(90 + pit), 0, math.radians(yaw))); c.data.sensor_fit = 'HORIZONTAL'; c.data.angle = math.radians(HFOV); return c
 def grid(name, v, out):
-    """inverse distance and a 'this is a person in the crowd' flag, on a 321 x 201 grid"""
-    s = bpy.context.scene; W, Hh = 321, 201; M = s.camera.matrix_world; o = M.translation; t = math.tan(math.radians(HFOV / 2)); Dp = np.zeros((Hh, W), np.float32); C = np.zeros((Hh, W), np.uint8)
+    """inverse distance and a 'this is a person in the crowd' flag, on a 321 x 201 grid: one tiny render where every surface glows with those two numbers"""
+    s = bpy.context.scene; W, Hh = 321, 201; vl = bpy.context.view_layer; cy = s.cycles; hid = []; old = (cy.samples, cy.use_denoising, cy.pixel_filter_type, cy.filter_width, s.world, cy.sample_clamp_indirect, cy.sample_clamp_direct)
     for x in s.collection.objects:
-        if x.type == 'MESH' and (not x.visible_camera or 'mist' in x): x.hide_viewport = True
-    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); inv = M.inverted(); rt = M.to_3x3()
-    for j in range(Hh):
-        for i in range(W):
-            d = (rt @ Vector(((i / (W - 1) * 2 - 1) * t, -(j / (Hh - 1) * 2 - 1) * t / ASPECT, -1))).normalized(); hit, loc, nn, ii, ob, mm = s.ray_cast(dg, o, d, distance=4000)
-            if hit: Dp[j, i] = 1 / max(.3, -(inv @ loc).z); C[j, i] = 255 if ob.name.startswith('crowd') else 0
-            else: Dp[j, i] = 1 / 4000
-    Dp.astype('<f2').tofile(f'{out}/{name}-{v}.depth'); C.tofile(f'{out}/{name}-{v}.crowd')
-    for x in s.collection.objects:
-        if x.type == 'MESH' and (not x.visible_camera or 'mist' in x): x.hide_viewport = False
+        if x.type == 'MESH' and 'mist' in x and not x.hide_render: x.hide_render = True; hid.append(x)
+        x.pass_index = 1 if x.name.startswith('crowd') else 0
+    m = bpy.data.materials.new('grid'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; cd = N('ShaderNodeCameraData'); dv = N('ShaderNodeMath'); dv.operation = 'DIVIDE'; dv.inputs[0].default_value = 1; oi = N('ShaderNodeObjectInfo'); co = N('ShaderNodeCombineColor'); em = N('ShaderNodeEmission'); ou = N('ShaderNodeOutputMaterial'); L_ = nt.links.new
+    L_(cd.outputs['View Z Depth'], dv.inputs[1]); L_(dv.outputs[0], co.inputs[0]); L_(oi.outputs['Object Index'], co.inputs[1]); L_(co.outputs[0], em.inputs[0]); L_(em.outputs[0], ou.inputs[0])
+    s.world = bpy.data.worlds.new('dark'); s.world.use_nodes = True; s.world.node_tree.nodes['Background'].inputs[1].default_value = 0; ex = s.view_settings.exposure; s.view_settings.exposure = 0; fe = cy.film_exposure; cy.film_exposure = 1
+    vl.material_override = m; cy.samples = 1; cy.use_denoising = False; cy.pixel_filter_type = 'BOX'; cy.filter_width = .01; cy.sample_clamp_indirect = cy.sample_clamp_direct = 0; f = f'{tmp}/{name}_{v}_grid.exr'; render(f, W, Hh); a = pixels(f)[::-1]
+    np.clip(a[..., 0], 1 / 4000, 1 / .3).astype('<f2').tofile(f'{out}/{name}-{v}.depth'); ((a[..., 1] > .5) * 255).astype(np.uint8).tofile(f'{out}/{name}-{v}.crowd')
+    for x in hid: x.hide_render = False
+    vl.material_override = None; cy.samples, cy.use_denoising, cy.pixel_filter_type, cy.filter_width, s.world, cy.sample_clamp_indirect, cy.sample_clamp_direct = old; s.view_settings.exposure = ex; cy.film_exposure = fe
 reset(); o = dict(lane=lane, beach=beach, town=town, cup=cup)[A.place](); tmp = '/tmp/rsh'; os.makedirs(tmp, exist_ok=True); os.makedirs(A.out, exist_ok=True)
 print('built %.0fs' % (time.time() - L.T0), len(bpy.data.objects), flush=True)
 w = 1100 if A.quick else A.w; setup(12 if A.quick else A.spp, o.get('ex', 0), clamp=o.get('clamp', 6)); views = ['k', 'f', 'env'] if A.view == 'all' else A.view.split(',')

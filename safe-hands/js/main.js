@@ -1,6 +1,6 @@
 // Safe Hands: screens, story map, shootouts, friends and phones.
 import { View, isTouch } from './view.js?v=1';
-import { Athlete, loadModel, loadGloves, REST_Y } from './athlete.js?v=1';
+import { Athlete, loadModel, loadGloves, glovesReady, REST_Y } from './athlete.js?v=1';
 import { Match } from './game.js?v=1';
 import { createInput, tiltY } from './input.js?v=1';
 import { audio } from './audio.js?v=1';
@@ -30,7 +30,7 @@ const pool = {}, HT = { savio: .97, tomba: .98, lia: 1 };
 async function person(name, job) { const k = job + ':' + name; if (!pool[k]) { const g = await loadModel(name); pool[k] = pool[k] || new Athlete(g, { scale: HT[name] || 1, gloves: job === 'keep' ? (name === 'lia' ? glove.id : 'tide') : null }) } return pool[k] }
 async function stage(place, foe, me = 'lia') {
   const key = [place, foe, me].join(); if (G.key === key) return; loading(true, G.place === place ? 'Calling ' + WHO[foe] : PLACES[place].name); await new Promise(r => setTimeout(r, 30)); const duel = me !== 'lia' || G.wantDuel;
-  const wn = PLACES[place].watch.filter(n => n !== foe && n !== me).slice(0, 2), jobs = [world.load(place), person(foe, 'kick'), person(me, 'keep'), ...wn.map(n => person(n, 'watch'))]; if (duel) jobs.push(person(foe, 'keep'), person(me, 'kick')); const r = await Promise.all(jobs);
+  const gl = glovesReady(glove.id); const wn = PLACES[place].watch.filter(n => n !== foe && n !== me).slice(0, 2), jobs = [world.load(place), person(foe, 'kick'), person(me, 'keep'), ...wn.map(n => person(n, 'watch'))]; if (duel) jobs.push(person(foe, 'keep'), person(me, 'kick')); const r = await Promise.all(jobs); await gl;
   if (G.on) for (const a of G.on) view.scene.remove(a.root); G.cast = { foeKick: r[1], meKeep: r[2] }; G.folk = r.slice(3, 3 + wn.length); if (duel) { G.cast.foeKeep = r[3 + wn.length]; G.cast.meKick = r[4 + wn.length] } G.on = r.slice(1); for (const a of G.on) { a.root.visible = false; a.mood = 'idle'; view.scene.add(a.root) }
   const hw = PLACES[place].gw / 2; G.folk.forEach((f, i) => { f.home = [i ? hw + 1.35 : -hw - 1.3, i ? .9 : .5]; f.place(...f.home, Math.PI + (i ? .35 : -.35)); f.set('idle'); f.bw = 0 }); view.keeperMine = me === 'lia'; G.key = key; G.place = place; G.foe = foe; G.me = me; view.setGloves(glove.id); roles(); for (const v of 'kf') { world.show(v); for (const a of G.on) a.root.visible = true; view.r.compile(view.scene, view.cam) } for (const a of G.on) a.root.visible = false; view.v = ''; view.placed = -1; loading(false);
 }
