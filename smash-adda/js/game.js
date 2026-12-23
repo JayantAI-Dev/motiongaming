@@ -5,7 +5,7 @@ import { damp } from './person.js?v=1';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), sg = v => v < 0 ? -1 : 1;
 const tv = new THREE.Vector3();
 export const HITZ = 1.60;
-const UP = .025, MAXUP = .35;      // faster per serve, and the most it can add
+const START = .25, UP = .03, MAXUP = .60;      // extra speed on the serve, added by every hit in the rally, and the most it reaches
 
 // what a flick does. s = speed of the paddle across the view (m/s), vx right, vy up. y = height of the ball
 export function readShot(vx, vy, y, ez = 0, P = {}) {
@@ -32,11 +32,10 @@ export class Match {
     this.mx = 0; this.rx = 0; this.rz = -2.0; this.rival.x = 0; this.rival.z = -2.0; this.next();
   }
   get myServe() { const n = this.me + this.them, d = this.me >= this.to - 1 && this.them >= this.to - 1; return (d ? n % 2 : (n >> 1) % 2) === 0 ? this.first : !this.first }
-  // the ball gets a little quicker with every serve (both screens count the same points, so online stays in step)
-  get heat() { return Math.min(MAXUP, (this.me + this.them) * UP) }
+  // each rally starts quick and gets quicker with every hit (both screens count the same hits, so online stays in step)
+  get heat() { return Math.min(MAXUP, START + Math.max(0, this.rally - 1) * UP) }
   next() {
-    this.ts = this.ts0 * (1 + this.heat);
-    this.rally = 0; this.offX = 0; this.ballOn = true; this.plan = null; this.rplan = null; this.trail.length = 0; this.last = 0; this.nb = 0; this.serve = true; this.spinCol = 'none'; this.bij = false; this.hold = 0; this.slow = 1; this.sw = null; this.opSmash = false; this.high = false; this.ok = true;
+    this.rally = 0; this.ts = this.ts0 * (1 + this.heat); this.lateT = 0; this.offX = 0; this.ballOn = true; this.plan = null; this.rplan = null; this.trail.length = 0; this.last = 0; this.nb = 0; this.serve = true; this.spinCol = 'none'; this.bij = false; this.hold = 0; this.slow = 1; this.sw = null; this.opSmash = false; this.high = false; this.ok = true;
     this.state = this.myServe ? 'serve' : 'rserve'; this.st = 0; this.kindMe = null; this.rx = 0; this.rz = -2.0; this.on.serve && this.on.serve(this.myServe); if (this.late) { const d = this.late; this.late = null; if (!this.myServe) this.remoteHit(d) }
   }
   get missionVal() { const m = this.mission, s = this.stats; return !m ? 0 : m.k === 'rally' ? Math.max(s.best, this.rally) : s[m.k] }
@@ -79,23 +78,28 @@ export class Match {
   }
   // ---- a racket sends the ball off. who: 1 = player, -1 = rival
   launch(q, who, o) {
-    copyBall(q, this.b); this.state = 'rally'; this.ownB = false; this.quiet = 0; this.last = who; this.nb = 0; this.serve = o.kind === 'serve'; this.sh = o; this.rally++; if (this.rally > this.stats.best) { this.stats.best = this.rally; this.check() } this.spinCol = o.bij ? 'bij' : o.kind === 'smash' ? 'smash' : (o.back || 0) > .35 ? 'back' : Math.abs(o.side || 0) > .4 ? 'side' : (o.top || 0) > .35 ? 'top' : 'none';
+    copyBall(q, this.b); this.state = 'rally'; this.ownB = false; this.quiet = 0; this.last = who; this.nb = 0; this.serve = o.kind === 'serve'; this.sh = o; this.rally++; this.ts = this.ts0 * (1 + this.heat); if (this.rally > this.stats.best) { this.stats.best = this.rally; this.check() } this.spinCol = o.bij ? 'bij' : o.kind === 'smash' ? 'smash' : (o.back || 0) > .35 ? 'back' : Math.abs(o.side || 0) > .4 ? 'side' : (o.top || 0) > .35 ? 'top' : 'none';
     this.plan = this.rplan = null; if (who > 0) { this.stats.hits++; this.kindMe = o; this.rivalThinks(o) } else { this.plan = plan(this.b, 1, 0, HITZ); this.sw = null; if (this.serve) this.plan = this.planServe(1); this.opSmash = o.kind === 'smash'; this.high = !!(this.plan && this.plan.y > TH + .34); this.on.incoming && this.on.incoming(this.plan ? this.plan.t / this.ts : 0, this.plan) }
     this.on.hit && this.on.hit(who, o, this.b); if (who > 0 && this.remote) this.remote.sendHit(this.sendable(this.b, o));
   }
   planServe(side) { const q = copyBall(this.b); let t = 0; for (let i = 0; i < 400; i++) { const e = step(q, 1 / 240); t += 1 / 240; if (e === 'table') { const p = plan(q, side, 0, side > 0 ? HITZ : 1.6); if (p) p.t += t; return p } if (e === 'net' || e === 'floor') return null } return null }
 
+  // ---- touch: the player runs to the ball alone, a swipe or a tap anywhere is the shot. vx, vy = direction, p = power 0..1
+  swipe(vx, vy, p) {
+    const l = Math.hypot(vx, vy) || 1, w = { p, side: vx / l, up: vy / l, dt: 0 }; if (this.state === 'serve') { this.sw = w; return 'serve' } if (this.state !== 'rally' || !this.plan) return '';
+    const early = this.lateT > 0 ? 0 : this.plan.t / this.ts; if (early > .42 + this.ease) return 'early'; w.dt = (this.lateT > 0 ? this.lateT : early) * .3; this.sw = w; return 'ok';
+  }
   // ---- the player meets the ball
   contact() {
     const I = this.input, b = this.b, pl = this.plan; this.offX = pl.x - (this.auto || I.mode === 'swing' ? this.ax ?? .3 : I.x); let vx = I.vx, vy = I.vy, perfT = 1;
     if (I.mode === 'swing') { const w = this.sw; if (!w) { if (this.opSmash && Math.random() > .5 + this.ease) return this.whiff('Swing!'); vx = 0; vy = .5 } else { const k = 1.2 + w.p * 6; vx = w.side * k; vy = w.up * k; perfT = 1 - Math.abs(w.dt) / .17 } this.sw = null }
     if (this.auto) { vx = this.av[0]; vy = this.av[1] }
-    const dx = this.auto ? .03 : I.mode === 'swing' ? 0 : I.x - pl.x, P = this.P, o = readShot(vx, vy, b.y, this.ease * .5, P), inc = this.sh || {}; o.dx = dx;
+    const dx = this.auto ? .03 : I.mode === 'swing' ? 0 : I.x - pl.x, P = this.P, o = readShot(vx, vy, b.y, this.ease * .5 + (I.assist ? .22 : 0), P), inc = this.sh || {}; o.dx = dx;
     const perfect = o.s >= .9 && o.over <= 0 && (I.mode === 'swing' ? perfT > .62 : Math.abs(dx) < .10 * (1 + (P.sweet || 0)) + this.ease * .03) && o.kind !== 'block'; o.perfect = perfect;
     let fail = ''; const q = copyBall(b); let clear = .03;
     if (this.josh >= 1 && o.p > .42 && vy > 0) { o.bij = true; o.kind = 'smash'; o.T = .185; o.over = 0; o.top = .5; o.tz = -1.05; this.josh = 0; this.bij = true; this.on.josh && this.on.josh(0, true) }
     // their spin fights you: backspin needs an upward brush
-    if (inc.back > .4 && !o.bij) { const lift = o.kind === 'top' ? .35 + o.top : o.kind === 'chop' || o.kind === 'drop' ? .8 : o.kind === 'smash' ? .6 : o.kind === 'side' ? .5 : 0; if (inc.back - lift > .12 + this.ease * .6) fail = 'net' }
+    if (inc.back > .4 && !o.bij) { const lift = o.kind === 'top' ? .35 + o.top : o.kind === 'chop' || o.kind === 'drop' ? .8 : o.kind === 'smash' ? .6 : o.kind === 'side' ? .5 : I.assist ? .4 : 0; if (inc.back - lift > .12 + this.ease * .6) fail = 'net' }
     if (inc.top > .6 && o.kind === 'block') { o.T = .74; clear = .22 }
     if (Math.abs(inc.side || 0) > .4 && o.kind === 'block') o.tx = cl(o.tx + sg(inc.side) * .25, -.6, .6);
     if (!o.bij && o.over > .06) { o.tz = -(1.42 + o.over * 1.6); fail = 'long' } if (perfect) o.T *= .93;
@@ -119,7 +123,7 @@ export class Match {
     const p = this.serve ? this.planServe(-1) : plan(this.b, -1, 0, 1.62); this.rplan0 = p; if (!p) { this.rplan = null; return } if (this.remote) { this.rplan = p; this.rk = null; p.kind = p.x * -this.rival.sgn > .1 ? 'bh' : 'fh'; this.rx = this.rival.stance(p.kind, p.x); this.rz = p.z - .42; p.ok = true; return }
     const A = this.ai, P = this.rival, m = this.pick(p.y), rel = (p.x - P.x) * P.sgn; p.shot = m; p.kind = m.kind === 'chop' || m.kind === 'drop' ? 'chop' : m.kind === 'smash' ? 'smash' : rel > .12 ? 'fh' : 'bh'; if (m.kind === 'smash' && rel < -.2) p.kind = 'bh';
     const X = P.stance(p.kind, p.x), v = Math.hypot(this.b.vx, this.b.vz), need = Math.max(0, Math.abs(X - P.x) - .16) / A.speed + .10; p.late = need > p.t;
-    let e = A.err + Math.max(0, v - 7) * .022 + (o.top || 0) * .05 + Math.abs(o.side || 0) * .09 + (o.back || 0) * .05 + (o.perfect ? .05 : 0) + (o.kind === 'smash' ? .22 : 0) + Math.max(0, need / p.t - .55) * .5 + Math.min(.16, this.rally * .006); if (o.kind === 'serve') e *= .4; if (o.kind === 'drop') e += .06; if (o.bij) e = .86; p.err = Math.random() < e;
+    let e = A.err + Math.max(0, v - 7) * .022 + (o.top || 0) * .05 + Math.abs(o.side || 0) * .09 + (o.back || 0) * .05 + (o.perfect ? .05 : 0) + (o.kind === 'smash' ? .22 : 0) + Math.max(0, need / p.t - .55) * .5 + Math.min(.16, this.rally * .006); if (o.kind === 'serve') e *= .4; if (this.input.assist) e *= .7 + this.ease; if (o.kind === 'drop') e += .06; if (o.bij) e = .86; p.err = Math.random() < e;
     if (p.late && !(need < p.t * 1.25 && !p.err)) { p.whiff = true } else if (p.err && Math.random() < .25) p.whiff = true; this.rx = X; this.rz = p.z - .44; this.rplan = p; p.sw = false;
   }
   rivalHits() {
@@ -139,7 +143,7 @@ export class Match {
     let gt = dt * this.ts * this.slow; const b = this.b, h = 1 / 240;
     // online: ease up while the friend's answer travels here
     if (this.remote && this.rplan && this.rplan.t < .10) { gt *= this.rplan.t > .015 ? .25 : 0; this.wait = (this.wait || 0) + dt; if (this.wait > 1.2) gt = dt * this.ts } else this.wait = 0;
-    if (this.input.mode === 'swing' && this.plan && this.plan.t < .02 && !this.sw && this.state === 'rally') { this.lateT = (this.lateT || 0) + dt; if (this.lateT < .17 + (this.input.lag || 0)) gt *= .12 } else this.lateT = 0;
+    if (this.input.mode === 'swing' && this.plan && this.plan.t < .02 && !this.sw && this.state === 'rally') { this.lateT = (this.lateT || 0) + dt; if (this.lateT < (this.input.assist ? .10 : .17) + (this.input.lag || 0)) gt *= .12 } else this.lateT = 0;
     this.acc = (this.acc || 0) + gt;
     while (this.acc >= h) {
       this.acc -= h; const vx0 = b.vx, x0 = b.x; const e = step(b, h);
@@ -154,7 +158,7 @@ export class Match {
   arrive() {
     const I = this.input, p = this.plan, d = I.x - p.x; if (this.auto) { if (this.avMiss) { this.avMiss = false; return this.whiff('') } return this.contact() }
     if (I.mode === 'direct' && Math.abs(d) > this.reach()) return this.whiff(d < 0 ? 'Too far left' : 'Too far right');
-    if (I.mode === 'swing' && !this.sw && this.ease < .2 && Math.random() < .15) return this.whiff('Swing!');
+    if (I.mode === 'swing' && !this.sw && Math.random() < (I.assist ? (.32 - this.ease) * 1.5 : this.ease < .2 ? .15 : 0)) return this.whiff('Swing!');
     // a tiny freeze: feels like contact, and catches the end of a late flick
     this.swingA = 1; this.hold = I.mode === 'direct' ? .055 : .02; this.pend = true; I.peak && I.peak();
   }

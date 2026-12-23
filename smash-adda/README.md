@@ -5,13 +5,14 @@ Table tennis with real spin. Mishti (14) plays for Mitali Sangha, an old club in
 **Play:** https://jayantai-dev.github.io/motiongaming/smash-adda/
 
 ## Ways to play
-- **Finger or mouse**: slide to move the paddle, flick through the ball to hit. Up = topspin, across = sidespin, down = chop.
+- **Touch**: Mishti runs to the ball by herself. Swipe anywhere as the ball lights up; the swipe sets aim, power and spin. A tap works too.
+- **Mouse**: move the paddle, flick through the ball to hit. Up = topspin, across = sidespin, down = chop.
 - **Tilt** (phones, on/off during play): lean the phone to move, flick to hit.
 - **Phone as the paddle**: open the game on a laptop or TV, tap *Phone as paddle*, scan the square. Swing the phone; it buzzes when you hit. The phone judges its own timing, so the buzz does not wait for the network.
 - **Camera**: stand in front of a webcam and play with an empty hand. Video never leaves the device.
 - **Play a friend**: each on their own phone or laptop, joined by a link or a 4-letter code.
 
-Every serve is a little faster than the last (2.5% a point, up to 35%). Trail colours show the spin: orange top, blue back, purple side. A yellow glow means a high ball you can smash. Perfect hits fill the Josh bar for a Bijli smash. Each match gives up to 3 stars: win, mission, win by 3 points. Stars unlock paddles.
+Each rally starts 25% quicker than the base speed and gains 3% with every hit, up to 60%. Trail colours show the spin: orange top, blue back, purple side. A yellow glow means a high ball you can smash. Perfect hits fill the Josh bar for a Bijli smash. Each match gives up to 3 stars: win, mission, win by 3 points. Stars unlock paddles.
 
 ## How it is built
 Static files, no build step. Three.js.

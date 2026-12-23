@@ -18,9 +18,19 @@ export function createInput(el, I) {
   }; const hp = [];
   el.addEventListener('pointerdown', e => { down = true; I.down = true; touch = e.pointerType !== 'mouse'; moved = 0; t0 = now(); hp.length = 0; I.armed = false; if (I.onTouch) I.onTouch(touch); mv(e); try { el.setPointerCapture(e.pointerId) } catch (x) { } });
   el.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || down) { if (e.pointerType === 'mouse') { I.down = true; I.armed = true } for (const c of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).length ? (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]) : [e]) mv(c) } });
-  const up = e => { if (down && now() - t0 < 260 && hp.length && Math.hypot(hp[hp.length - 1][1] - hp[0][1], hp[hp.length - 1][2] - hp[0][2]) < 12) I.tap = true; down = false; if (e.pointerType !== 'mouse') I.down = false; };
+  const up = e => { if (down && now() - t0 < 260 && hp.length && Math.hypot(hp[hp.length - 1][1] - hp[0][1], hp[hp.length - 1][2] - hp[0][2]) < 12 && !quick(e)) I.tap = true; down = false; if (e.pointerType !== 'mouse') I.down = false; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); el.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('deviceorientation', e => { if (!tiltOn || e.gamma == null) return; const a = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0; let r = a === 90 ? e.beta : a === -90 || a === 270 ? -e.beta : e.gamma; if (g0 == null) g0 = 0; tx = cl((r - g0) / 24, -1, 1); I.tiltLive = true });
+  // touch without tilt: a swipe (or a tap) anywhere is a shot. It fires while the finger is still moving, so it feels instant
+  let sx = 0, sy = 0, st = 0, fired = false; const quick = e => e.pointerType !== 'mouse' && !tiltOn && I.onSwipe;
+  const fire = (dx, dy, dt) => { fired = true; const v = Math.hypot(dx, dy) / Math.max(.03, dt) / Math.min(W(), H()); I.onSwipe(dx, -dy, cl((v - 1.2) / 6, 0, 1)) };
+  el.addEventListener('pointerdown', e => { if (!quick(e)) return; sx = e.clientX; sy = e.clientY; st = now(); fired = false });
+  el.addEventListener('pointermove', e => {
+    if (!quick(e) || !down) return; const t = now(), a = hp[0], b = hp[hp.length - 1], d = b && b[0] > a[0] ? Math.hypot(b[1] - a[1], b[2] - a[2]) / (b[0] - a[0]) * 1000 : 0;
+    if (fired) { if (d < 120) { fired = false; sx = e.clientX; sy = e.clientY; st = t } return }      // finger slowed down: ready for the next swipe without lifting
+    if (t - st > 220) { sx = a[1]; sy = a[2]; st = a[0] } const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) > Math.min(W(), H()) * .13) fire(dx, dy, (t - st) / 1000);
+  });
+  el.addEventListener('pointerup', e => { if (!quick(e) || fired) return; const dx = e.clientX - sx, dy = e.clientY - sy, dt = (now() - st) / 1000; if (Math.hypot(dx, dy) > 16) fire(dx, dy, dt); else if (dt < .35) I.onSwipe(0, 1, .30) });
   const keys = {}; addEventListener('keydown', e => { keys[e.code] = 1; if (e.code === 'Space') I.tap = true }); addEventListener('keyup', e => { keys[e.code] = 0 });
   return {
     get tilt() { return tiltOn }, async setTilt(v) { if (v) { const ok = await askMotion(); if (!ok) return false } tiltOn = v; g0 = null; return true },
