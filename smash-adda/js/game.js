@@ -5,6 +5,7 @@ import { damp } from './person.js?v=1';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), sg = v => v < 0 ? -1 : 1;
 const tv = new THREE.Vector3();
 export const HITZ = 1.60;
+const UP = .025, MAXUP = .35;      // faster per serve, and the most it can add
 
 // what a flick does. s = speed of the paddle across the view (m/s), vx right, vy up. y = height of the ball
 export function readShot(vx, vy, y, ez = 0, P = {}) {
@@ -27,11 +28,14 @@ export class Match {
     this.on = on; this.rival = rival; this.pad = pad; this.world = world; this.b = mkBall(); this.ballOn = false; this.state = 'idle'; this.t = 0; this.ts = .65; this.slow = 1; this.hold = 0; this.trail = []; this.padX = .3; this.padY = 1.0; this.padZ = HITZ; this.vis = { x: .3, y: 1, z: HITZ + .05 }; this.input = { x: .3, y: 1, vx: 0, vy: 0, mode: 'direct' }; this.auto = false; this.spinCol = 'none'; this.swingA = 0;
   }
   start(o) {   // {to, ai, ease, mission, paddle, remote, serveFirst}
-    Object.assign(this, { to: o.to, ai: o.ai, ease: o.ease || 0, mission: o.mission || null, P: o.paddle || {}, remote: o.remote || null, me: 0, them: 0, first: o.first == null ? (Math.random() < .5) : o.first, josh: 0, streak: 0, rally: 0, stats: { hits: 0, perfect: 0, best: 0, smash: 0, top: 0, side: 0, saves: 0, topwin: 0, josh: 0, lead: 0, streak: 0, winners: 0 }, over: false, done: false, ts: o.ai ? o.ai.time : .68, pointN: 0 });
+    Object.assign(this, { to: o.to, ai: o.ai, ease: o.ease || 0, mission: o.mission || null, P: o.paddle || {}, remote: o.remote || null, me: 0, them: 0, first: o.first == null ? (Math.random() < .5) : o.first, josh: 0, streak: 0, rally: 0, stats: { hits: 0, perfect: 0, best: 0, smash: 0, top: 0, side: 0, saves: 0, topwin: 0, josh: 0, lead: 0, streak: 0, winners: 0 }, over: false, done: false, ts0: o.ai ? o.ai.time : .68, pointN: 0 });
     this.mx = 0; this.rx = 0; this.rz = -2.0; this.rival.x = 0; this.rival.z = -2.0; this.next();
   }
   get myServe() { const n = this.me + this.them, d = this.me >= this.to - 1 && this.them >= this.to - 1; return (d ? n % 2 : (n >> 1) % 2) === 0 ? this.first : !this.first }
+  // the ball gets a little quicker with every serve (both screens count the same points, so online stays in step)
+  get heat() { return Math.min(MAXUP, (this.me + this.them) * UP) }
   next() {
+    this.ts = this.ts0 * (1 + this.heat);
     this.rally = 0; this.offX = 0; this.ballOn = true; this.plan = null; this.rplan = null; this.trail.length = 0; this.last = 0; this.nb = 0; this.serve = true; this.spinCol = 'none'; this.bij = false; this.hold = 0; this.slow = 1; this.sw = null; this.opSmash = false; this.high = false; this.ok = true;
     this.state = this.myServe ? 'serve' : 'rserve'; this.st = 0; this.kindMe = null; this.rx = 0; this.rz = -2.0; this.on.serve && this.on.serve(this.myServe); if (this.late) { const d = this.late; this.late = null; if (!this.myServe) this.remoteHit(d) }
   }
