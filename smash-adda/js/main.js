@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { View, isTouch } from './view.js?v=1';
 import { Person, loadModel, makeRacket } from './person.js?v=1';
 import { Robot } from './robot.js?v=1';
-import { Match } from './game.js?v=1';
+import { Match } from './game.js?v=2';
 import { createInput } from './input.js?v=1';
 import { audio } from './audio.js?v=1';
 import { buzz } from './motion.js?v=1';
@@ -58,6 +58,8 @@ const UP = () => ctl === 'phone' ? 'Swing' : ctl === 'cam' ? 'Swing your hand' :
 const on = {
   serve(me) {
     $('nA').classList.toggle('sv', me); $('nB').classList.toggle('sv', !me); pads('serve', { me }); if (demo()) return; const m = G.m; const pt = m.to - 1; if (m.me >= pt && m.me > m.them) call('Match point'); else if (m.me >= pt && m.me === m.them) call('Deuce', 'Win by two');
+    const up = Math.round(m.heat * 100); $('spd').textContent = up ? `Speed +${up}%` : ''; $('spd').classList.remove('go'); void $('spd').offsetWidth; $('spd').classList.add('go'); $('spd').style.bottom = ctl === 'cam' ? 'calc(158px + var(--sb))' : '';
+    if (!me && m.me + m.them > 1 && !store.get('spd', 0)) { store.set('spd', 1); hint('The ball gets a little faster with every serve') }
     if (me && (m.me + m.them < 3 || G.idle)) hint(ctl === 'phone' ? 'Your serve. Swing the phone' : ctl === 'cam' ? 'Your serve. Swing your hand up' : isTouch ? 'Your serve. Flick up on the screen' : 'Your serve. Flick the mouse up, or click');
   },
   toss() { hint('', 0) },
