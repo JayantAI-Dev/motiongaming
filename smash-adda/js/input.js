@@ -35,7 +35,7 @@ export function createInput(el, I) {
   return {
     get tilt() { return tiltOn }, async setTilt(v) { if (v) { const ok = await askMotion(); if (!ok) return false } tiltOn = v; g0 = null; return true },
     update(dt) {
-      if (I.mode !== 'direct' || I.ext) return; if (tiltOn && touch !== false) { const k = 1 - Math.exp(-dt * 16); px += (tx * RX - px) * k; py = 1.02 }
+      if (I.mode !== 'direct' || I.ext) return; if (tiltOn) { const k = 1 - Math.exp(-dt * 16); px += (tx * RX - px) * k; py = 1.02 }
       if (keys.ArrowLeft) px = cl(px - dt * 2.6, -RX, RX); if (keys.ArrowRight) px = cl(px + dt * 2.6, -RX, RX);
       I.x = px; I.y = py; this.vel();
     },
