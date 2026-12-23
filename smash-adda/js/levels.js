@@ -50,7 +50,7 @@ export const LEVELS = [
     say: ['dida', 'Mullick’s machine never tires, Mishti. But it has never been to Shyambazar. Make it think.'], win: ['dida', 'The club stays! Tonight, mishti for the whole para.'], gift: 4 },
 ];
 export const TIPS = {
-  swipe: ['Swipe to hit', 'Mishti runs to the ball for you. When the ball lights up, swipe anywhere on the screen.', 'Swipe up to hit, left or right to aim, faster for more power. A quick tap works too.'],
+  swipe2: ['Swipe to hit', 'Mishti runs to the ball for you. Swipe anywhere just as the ball reaches your paddle, when it shines brightest.', 'Too early goes wide, too late goes in the net. Swipe left or right to aim, faster for more power, but only smash high balls.'],
   aim: ['Move', 'Slide your finger or mouse and the paddle follows. It hits the ball by itself.', 'Flick through the ball to hit harder. Flick left or right to aim.'],
   chop: ['Blue trail = backspin', 'Backspin drags the ball down into the net.', 'Flick UP as you hit to brush over it.'],
   smash: ['Smash', 'A high ball glows yellow.', 'Flick hard on it. A hard flick on a low ball flies off the table.'],

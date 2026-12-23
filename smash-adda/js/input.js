@@ -30,7 +30,7 @@ export function createInput(el, I) {
     if (fired) { if (d < 120) { fired = false; sx = e.clientX; sy = e.clientY; st = t } return }      // finger slowed down: ready for the next swipe without lifting
     if (t - st > 220) { sx = a[1]; sy = a[2]; st = a[0] } const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) > Math.min(W(), H()) * .13) fire(dx, dy, (t - st) / 1000);
   });
-  el.addEventListener('pointerup', e => { if (!quick(e) || fired) return; const dx = e.clientX - sx, dy = e.clientY - sy, dt = (now() - st) / 1000; if (Math.hypot(dx, dy) > 16) fire(dx, dy, dt); else if (dt < .35) I.onSwipe(0, 1, .30) });
+  el.addEventListener('pointerup', e => { if (!quick(e) || fired) return; const dx = e.clientX - sx, dy = e.clientY - sy, dt = (now() - st) / 1000; if (Math.hypot(dx, dy) > 16) fire(dx, dy, dt); else if (dt < .35) I.onSwipe(0, 1, .15) });
   const keys = {}; addEventListener('keydown', e => { keys[e.code] = 1; if (e.code === 'Space') I.tap = true }); addEventListener('keyup', e => { keys[e.code] = 0 });
   return {
     get tilt() { return tiltOn }, async setTilt(v) { if (v) { const ok = await askMotion(); if (!ok) return false } tiltOn = v; g0 = null; return true },
