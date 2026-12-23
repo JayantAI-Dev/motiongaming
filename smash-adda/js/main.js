@@ -5,7 +5,7 @@ import { Person, loadModel, makeRacket } from './person.js?v=1';
 import { Robot } from './robot.js?v=1';
 import { Match } from './game.js?v=2';
 import { createInput } from './input.js?v=1';
-import { audio } from './audio.js?v=1';
+import { audio } from './audio.js?v=2';
 import { buzz } from './motion.js?v=1';
 import { PLACES, PLACE_ORDER, RIVALS, LEVELS, TIPS, PADDLES } from './levels.js?v=1';
 
