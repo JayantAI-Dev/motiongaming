@@ -8,7 +8,7 @@ Table tennis with real spin. Mishti (14) plays for Mitali Sangha, an old club in
 - **Touch**: Mishti runs to the ball by herself. Swipe anywhere just as the ball reaches the paddle; the swipe sets aim, power and spin. Early goes wide, late goes in the net, no swipe is a miss, and the timing window shrinks level by level. A tap is a soft shot.
 - **Mouse**: move the paddle, flick through the ball to hit. Up = topspin, across = sidespin, down = chop.
 - **Tilt** (phones, on/off during play): lean the phone to move, flick to hit.
-- **Phone as the paddle**: open the game on a laptop or TV, tap *Phone as paddle*, scan the square. Swing the phone; it buzzes when you hit. The phone judges its own timing, so the buzz does not wait for the network.
+- **Phone as the paddle**: open the game on a laptop or TV, tap *Phone as paddle*, scan the square. Point the top of the phone left or right to move, swing it to hit; it buzzes when you hit. Without a swing the ball is missed. The phone judges its own timing, so the buzz does not wait for the network.
 - **Camera**: stand in front of a webcam and play with an empty hand. Video never leaves the device.
 - **Play a friend**: each on their own phone or laptop, joined by a link or a 4-letter code.
 
