@@ -97,6 +97,13 @@ export class Match {
     this.trailPts = []; this.trailGeo = new THREE.BufferGeometry(); this.trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 40), 3));
     this.trail = new THREE.Line(this.trailGeo, new THREE.LineBasicMaterial({ color: '#bffaf0', transparent: true, opacity: 0.7 }));
     this.trail.frustumCulled = false; this.scene.add(this.trail);
+    // keyboard shot direction: an arrow on the ground in front of the batter (mint = along the ground, gold = lofted)
+    { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#7ff0e0', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+      const shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 2.2), m); shaft.rotation.x = -Math.PI / 2; shaft.position.z = -1.1;
+      const hs = new THREE.Shape(); hs.moveTo(-0.32, 0); hs.lineTo(0.32, 0); hs.lineTo(0, 0.55); hs.closePath();
+      const head = new THREE.Mesh(new THREE.ShapeGeometry(hs), m); head.rotation.x = -Math.PI / 2; head.position.z = -2.15;
+      g.add(shaft, head); g.visible = false; g.renderOrder = 5; this.shotArrow = g; this.shotMat = m; this.scene.add(g) }
+    this.batX = 0; this.shot = null;
     this.aimPath = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 48), 3)), new THREE.LineDashedMaterial({ color: '#ffffff', dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.8 }));
     this.aimPath.frustumCulled = false; this.scene.add(this.aimPath); this.aimPath.visible = false;
     this.setupPeople();
@@ -156,7 +163,7 @@ export class Match {
     this.resetPositions(true);
   }
   resetPositions(snap) {
-    const s = this.striker; s.root.position.set(-0.32, 0, 0.1); s.root.rotation.set(0, Math.PI / 2, 0); s.play('bat', { mode: 'ready', w: 0 }); s.holdBat();
+    this.batX = 0; const s = this.striker; s.root.position.set(-0.32, 0, 0.1); s.root.rotation.set(0, Math.PI / 2, 0); s.play('bat', { mode: 'ready', w: 0 }); s.holdBat();
     const b = this.bowler; b.root.position.set(0.35, 0, -21.5); b.root.rotation.set(0, 0, 0); b.play('idle', {});
     const kp = this.keeper; kp.root.position.set(-0.85, 0, 2.5); kp.root.rotation.set(0, Math.PI + 0.3, 0); kp.play('field');
     this.fielders.forEach(k => { if (snap || !k.placed) { k.root.position.copy(k.home); k.root.rotation.y = Math.atan2(-k.home.x, -0.5 - k.home.z) ; k.placed = true } k.play('idle', {}); k.target = null; k.fidget = Math.random() * 3 });
@@ -231,6 +238,11 @@ export class Match {
     this.inRuns = d.inRuns; this.inWkts = d.inWkts; this.inBalls = d.inBalls; this.over = d.over.slice();
     if (this.batting) { this.st.runs = this.inRuns; this.st.wkts = this.inWkts } else { this.st.oppRuns = this.inRuns; this.st.oppWkts = this.inWkts; this.st.oppBalls = this.inBalls }
   }
+  // ---------- batter footwork: step across the crease before the ball arrives ----------
+  moveBat(dx) {
+    if (!this.hb || this.swung || this.runner || !['wait', 'runup', 'flight'].includes(this.state)) return;
+    this.batX = clamp(this.batX + dx, -0.55, 0.55); this.striker.root.position.x = -0.32 + this.batX;
+  }
   // ---------- deliveries ----------
   planDelivery(type, bx, bz, power, rel) {
     const T = TYPES[type]; const v = T.v * (0.78 + 0.32 * power) * (this.online || this.friend ? 0.85 : !this.hw ? (0.62 + 0.3 * (this.L.pace || 0.7)) : 1);
@@ -296,11 +308,11 @@ export class Match {
     const d = this.delivery, pr = d.pr;
     const t = dt != null ? dt : this.flightT - (pr.at ? pr.at.t : 9);
     this.swingAnim = { t: 0.12, aim, loft: loft ?? power };
-    this.pendingHit = { dt: t, power, aim, loft: loft ?? power, win: this.win };
+    this.pendingHit = { dt: t, power, aim, loft: loft ?? power, win: this.win, batX: this.batX };
     if (this.online) this.online.send('os', Object.assign({ k: this.plan.k }, this.pendingHit));
     return { dt: t, contact: this.contactOK(t) };
   }
-  contactOK(dt, win = this.win) { const pr = this.delivery && this.delivery.pr; return !!(pr && pr.at && Math.abs(dt) <= win && pr.at.p.x > -0.95 && pr.at.p.x < 1.25) }
+  contactOK(dt, win = this.win, bx = this.batX) { const pr = this.delivery && this.delivery.pr; return !!(pr && pr.at && Math.abs(dt) <= win && pr.at.p.x - bx > -0.95 && pr.at.p.x - bx < 1.25) }
   // the computer bats against your ball
   aiPlan(d) {
     const pr = d.pr; const skill = this.them.skill ?? 0.45;
@@ -423,6 +435,10 @@ export class Match {
       this.striker.set('bat', { mode: 'swing', u, aim: this.swingAnim.aim, loft: this.swingAnim.loft });
       if (u >= 1 && this.state !== 'play' && this.state !== 'flight') { if (this.swingAnim.t > 0.9) { this.swingAnim = null } }
     }
+    // keyboard shot arrow
+    { const A = this.shotArrow, on = !!this.shot && this.hb && !this.swung && ['wait', 'runup', 'flight'].includes(this.state);
+      A.visible = on;
+      if (on) { const phi = this.shot.aim * 0.85 * (this.place === 'gully' ? 0.5 : this.place === 'roof' ? 0.8 : 1); A.position.set(this.striker.root.position.x + 0.35, 0.03, -0.35); A.rotation.y = -phi; this.shotMat.color.set(this.shot.loft ? '#ffd23f' : '#7ff0e0') } }
     // fielders
     this.updFielders(dt);
     for (const k of all) if (k && k.root.visible) k.update(dt);
@@ -448,7 +464,7 @@ export class Match {
       this.stepFlight(this.ball.position, this.bv, d, h, () => this.ev('pitch', {}));
       // online: the batter's device tells us how they swung (or that they didn't)
       let rep = null;
-      if (this.online && !this.hb) { rep = this.rsw && this.rsw[this.plan.k]; if (rep && !rep.none && !this.swung) { this.swung = true; this.swingAnim = { t: 0, aim: rep.aim, loft: rep.loft }; this.pendingHit = rep } }
+      if (this.online && !this.hb) { rep = this.rsw && this.rsw[this.plan.k]; if (rep && !rep.none && !this.swung) { if (rep.batX != null) this.striker.root.position.x = -0.32 + rep.batX; this.swung = true; this.swingAnim = { t: 0, aim: rep.aim, loft: rep.loft }; this.pendingHit = rep } }
       // computer swings
       if (!this.hb && this.aiSwing && !this.swung && this.flightT >= this.aiSwing.at) {
         this.swung = true; this.swingAnim = { t: 0, aim: this.aiSwing.aim, loft: this.aiSwing.loft }; this.pendingHit = this.aiSwing;
@@ -457,7 +473,7 @@ export class Match {
       // so out/miss decisions wait until the timing window (plus the link delay) has closed.
       if (pz < HIT_Z && this.ball.position.z >= HIT_Z) this.hitDone = true;
       const ph = this.pendingHit;
-      if (ph && this.contactOK(ph.dt, ph.win) && (this.hitDone || this.flightT >= d.pr.at.t + ph.dt - 0.004)) {
+      if (ph && this.contactOK(ph.dt, ph.win, ph.batX ?? 0) && (this.hitDone || this.flightT >= d.pr.at.t + ph.dt - 0.004)) {
         this.pendingHit = null; this.crate.rotation.set(0, 0, 0); this.crate.position.set(0, 0, 1.05); this.resolveHit(ph); return;
       }
       if (pz < 0.74 && this.ball.position.z >= 0.74 && d.pr.stumps && !d.wide && !this.crateDown) { this.crateDown = true; this.crateHit(); this.ev('stumps', {}) }
