@@ -1,8 +1,8 @@
 // The phone as a pair of gloves for a big screen: lean it (and yourself) to dive. It streams where the gloves should be,
 // and buzzes when the ball hits them.
-import { join } from './net.js?v=1';
-import { askMotion, buzz } from './motion.js?v=1';
-import { phoneTilt, screenAngle } from './input.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, buzz } from './motion.js?v=2';
+import { phoneTilt, screenAngle } from './input.js?v=2';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export async function startPad(code, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }, big = t => { $('pdR').textContent = t }; scr.classList.add('off'); S('Connecting to the big screen'); $('pdOn').style.display = $('pdC').style.display = 'none'; big('…'); let net; try { net = await join(code) } catch (e) { return onFail(e.code || 'could not connect') }

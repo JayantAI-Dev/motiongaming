@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../vendor/jsm/utils/SkeletonUtils.js';
+export { keeperBody, makeBody, makeKeeper, REST_Y } from './keeper.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const loader = new GLTFLoader(), cache = {};
@@ -18,7 +19,9 @@ const key = (k, t) => { if (t <= k[0][0]) return k[0].slice(); for (let i = 1; i
 let gloveG = null; const gTex = {}; const tl = new THREE.TextureLoader();
 export async function loadGloves() { if (!gloveG) { const g = await loader.loadAsync(base + 'models/glove.glb?v=1'); g.scene.traverse(o => { if (o.isMesh) gloveG = o }) } return gloveG }
 function gloveMap(k, l) { const n = k + (l ? '-l' : ''); if (!gTex[n]) { let ok; const t = gTex[n] = tl.load(base + 'models/glove-' + n + '.webp?v=1', () => ok(), undefined, () => ok()); t.userData = { ready: new Promise(r => { ok = r }) }; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4 } return gTex[n] }
-export function makeGlove(kind, left) { const m = new THREE.Mesh(gloveG.geometry, new THREE.MeshStandardMaterial({ map: gloveMap(kind, left), roughness: .72, side: left ? THREE.BackSide : THREE.FrontSide })); if (left) { m.material.side = THREE.FrontSide; m.scale.x = -1 } m.castShadow = true; m.frustumCulled = false; m.userData.left = left; return m }
+export function makeGlove(kind, left) { const m = new THREE.Mesh(gloveG.geometry, new THREE.MeshStandardMaterial({ map: gloveMap(kind, left), roughness: .72, side: left ? THREE.BackSide : THREE.FrontSide })); if (left) { m.material.side = THREE.FrontSide; m.scale.x = -1 } m.castShadow = true; m.frustumCulled = false; m.userData.left = left; m.userData.curl = { value: .2 }; m.material.onBeforeCompile = curlShade(m.userData.curl); return m }
+// fingers bend: everything above the knuckles rolls towards the palm (+z) on an arc
+const curlShade = u => s => { s.uniforms.uCurl = u; s.vertexShader = 'uniform float uCurl;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `float bS = max(0.0, position.y - 0.060), bK = uCurl * 11.0 + 0.001, bA = bS * bK, bC = cos(bA), bN = sin(bA);\n#include <beginnormal_vertex>\nobjectNormal = vec3(objectNormal.x, objectNormal.y * bC - objectNormal.z * bN, objectNormal.y * bN + objectNormal.z * bC);`).replace('#include <begin_vertex>', `#include <begin_vertex>\nif (bS > 0.0) { transformed.y = 0.060 + bN / bK - position.z * bN; transformed.z = (1.0 - bC) / bK + position.z * bC; }`) };
 export function skinGlove(m, kind) { m.material.map = gloveMap(kind, m.userData.left); m.material.needsUpdate = true }
 export const glovesReady = k => Promise.all([gloveMap(k, false).userData.ready, gloveMap(k, true).userData.ready]);
 
@@ -91,7 +94,10 @@ export class Athlete {
 
   // ---------------------------------------------------------------- the keeper. body: from keeperBody()
   keep(b, dt) {
-    const P = this.P; P.hip.copy(b.hip); P.hq.copy(b.hq); P.sp = [b.lean, 0, 0]; const rs = 1 - Math.min(1, b.off * 1.8), hd = b.hold ? .05 : .085; P.hL.copy(b.hL).addScaledVector(b.ax, -hd); P.hR.copy(b.hR).addScaledVector(b.ax, -hd); for (const q of [P.hL, P.hR]) { q.y -= .22 * rs; q.z -= .04 * rs } P.hL.x -= .10 * rs; P.hR.x += .10 * rs; P.eL.set(-.8, -.6, .5); P.eR.set(.8, -.6, .5); if (b.d > .3) { P.eL.set(0, -b.ax.x * .6 - .2, .8); P.eR.set(0, b.ax.x * .6 - .2, .8) } P.fL.copy(b.fL); P.fR.copy(b.fR); P.pL = b.pL; P.pR = b.pR; P.yL = Math.PI + .3; P.yR = Math.PI - .3; P.kn.copy(b.kn); P.look.copy(b.look); P.smile = b.hold ? .8 : 0; P.cheer = b.d * .4; P.frown = b.hold ? 0 : .35; this.gu = b.ax; this.x = b.hip.x; this.z = b.hip.z; this.yaw = Math.PI; this.fst = {};
+    const P = this.P; P.hip.copy(b.hip); P.hq.copy(b.hq); P.sp = [b.lean, 0, 0]; const rs = 1 - Math.min(1, b.off * 1.8); P.hL.copy(b.L.p).addScaledVector(b.L.u, -.085); P.hR.copy(b.R.p).addScaledVector(b.R.u, -.085); for (const q of [P.hL, P.hR]) { q.y -= .22 * rs; q.z -= .04 * rs } P.hL.x -= .10 * rs; P.hR.x += .10 * rs;
+    // elbows: loose in front, behind the hands in flight, tucked against the ribs round the ball
+    P.eL.set(-.8, -.6, .5); P.eR.set(.8, -.6, .5); if (b.d > .3) { P.eL.set(-b.ax.y * .35, -b.ax.x * .6 - .2, .8); P.eR.set(b.ax.y * .35, b.ax.x * .6 - .2, .8) } if (b.hug > 0) { P.eL.lerp(v0.set(-b.ax.y * .7 - b.ax.x * .7, b.ax.x * .7 - b.ax.y * .7, .1), b.hug); P.eR.lerp(v0.set(b.ax.y * .7 - b.ax.x * .7, -b.ax.x * .7 - b.ax.y * .7, .1), b.hug) }
+    P.fL.copy(b.fL); P.fR.copy(b.fR); P.pL = b.pL; P.pR = b.pR; P.yL = Math.PI + .3; P.yR = Math.PI - .3; P.kn.copy(b.kn); P.look.copy(b.look); P.smile = b.hold ? .9 * b.up : 0; P.cheer = b.d * .4; P.frown = b.hold ? 0 : b.sad ? 1 : .35; this.gu = b; this.x = b.hip.x; this.z = b.hip.z; this.yaw = Math.PI; this.fst = {};
   }
 
   // ---------------------------------------------------------------- solve the skeleton for the pose in P
@@ -102,7 +108,7 @@ export class Athlete {
     B.chest.getWorldQuaternion(q1).invert(); B.head.getWorldPosition(v0); v2.copy(P.look).sub(v0).applyQuaternion(q1); const yw = clamp(Math.atan2(v2.x, v2.z), -1.25, 1.25), pt = clamp(-Math.atan2(v2.y, Math.hypot(v2.x, v2.z)), -.8, .8); this.hy = damp(this.hy || 0, yw, 14, dt); this.hp = damp(this.hp || 0, pt, 14, dt); B.neck.quaternion.setFromEuler(eu.set(this.hp * .4, this.hy * .4, 0, 'YXZ')); B.head.quaternion.setFromEuler(eu.set(this.hp * .45, this.hy * .45, 0, 'YXZ')); for (const s of 'LR') B['eye' + s].quaternion.setFromEuler(eu.set(this.hp * .15, clamp(yw - this.hy * .85, -.45, .45), 0, 'YXZ'));
     for (const s of 'LR') { this.ik('arm' + s, 'fore' + s, this.L[s].ud, this.L[s].fd, this.L[s].ua, this.L[s].fa, P['h' + s], P['e' + s], RP[s]); B['hand' + s].quaternion.identity(); this.ik('thigh' + s, 'shin' + s, this.L[s].td, this.L[s].sd, this.L[s].th, this.L[s].sh, P['f' + s], P['kn' + s] || P.kn, V001); q2.setFromEuler(eu.set(P['p' + s], P['y' + s], 0, 'YXZ')); B['foot' + s].parent.getWorldQuaternion(q1).invert(); B['foot' + s].quaternion.copy(q1).multiply(q2) }
     this.root.updateMatrixWorld(true);
-    if (this.gl) for (const s of 'LR') { const g = this.gl[s], h = B['hand' + s]; h.getWorldPosition(g.position); if (this.gu) { frame(v2.copy(this.gu), v3.set(0, 0, -1), g.quaternion) } else { h.getWorldQuaternion(q1); v2.copy(this.L[s].fd).applyQuaternion(q1); frame(v2, v3.set(s === 'L' ? .4 : -.4, -.3, -1).applyQuaternion(P.hq), g.quaternion) } g.position.addScaledVector(v2.normalize(), .012) }
+    if (this.gl) for (const s of 'LR') { const g = this.gl[s], h = B['hand' + s]; h.getWorldPosition(g.position); if (this.gu) { const H = this.gu[s]; frame(v2.copy(H.u), H.f, g.quaternion); g.userData.curl.value = H.c } else { h.getWorldQuaternion(q1); v2.copy(this.L[s].fd).applyQuaternion(q1); frame(v2, v3.set(s === 'L' ? .4 : -.4, -.3, -1).applyQuaternion(P.hq), g.quaternion); g.userData.curl.value = .35 } g.position.addScaledVector(v2.normalize(), .012) }
     this.blink -= dt; if (this.blink < -.14) this.blink = 1.4 + Math.random() * 3.2; const bl = this.blink < 0 ? Math.sin(-this.blink / .14 * Math.PI) : 0, w = [bl, P.smile, P.cheer, P.frown]; for (let i = 0; i < 4; i++) this.ex[i] = i ? damp(this.ex[i], w[i], 9, dt) : bl; for (const f of this.faces) for (let i = 0; i < 4; i++) f.morphTargetInfluences[i] = this.ex[i];
   }
   // two bones to a world point; pole = where the elbow or knee points
@@ -115,20 +121,6 @@ const V001 = V(0, 0, 1), RP = { L: V(.35, -.3, -1).normalize(), R: V(-.35, -.3, 
 const v0 = V(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), v5 = V(), v6 = V(), v7 = V(), v8 = V(), t3 = V(), t4 = V(), t5 = V(), t6 = V(), t7 = V(), t8 = V(), t9 = V(), q1 = Q(), q2 = Q(), q4 = Q(), q5 = Q(), pq = Q(), qa = Q(), qb = Q();
 const dirY = (a, yaw, o) => { const c = Math.cos(yaw), s = Math.sin(yaw); return o.set(a[0] * c + a[2] * s, a[1], -a[0] * s + a[2] * c) };
 function aim(d0, d1, p0, p1, out) { frame(d0, t9.copy(p0).addScaledVector(d0, -p0.dot(d0)), qa); frame(d1, t9.copy(p1).addScaledVector(d1, -p1.dot(d1)), qb); return out.copy(qb).multiply(qa.invert()) }
-
-// ---- where a keeper's body is when the hands are at (x, y). Used for the full body and for your own eyes.
-const REST_Y = 1.16; export { REST_Y };
-export function makeBody() { return { hip: V(), hq: Q(), hL: V(), hR: V(), fL: V(), fR: V(), pL: 0, pR: 0, kn: V(0, 0, -1), look: V(0, 1, -8), ax: V(0, 1, 0), head: V(0, 1.45, .1), d: 0, phi: 0, lean: 0, hold: false } }
-export function keeperBody(k, b, t, h = 1.53) {
-  const sc = h / 1.53, sd = k.x < 0 ? -1 : 1, ax = Math.abs(k.x), low = clamp(1 - (k.y - .15) / 1.7, 0, 1), d = b.d = ss((ax - .5) / .75), phi = b.phi = d * lerp(.80, 1.5, low) + (1 - d) * k.x * .22 * sd; const s = Math.sin(phi) * sd, c = Math.cos(phi), z = -.30; b.ax.set(s, c, 0);
-  // standing: hips under the shoulders, knees bend for low balls. Flying: hips trail behind the hands
-  const bob = (1 - d) * Math.abs(Math.sin(t * 5.2)) * .018, bend = clamp((.85 - k.y) / .7, 0, 1), sx = k.x * .55, sy = lerp(.70, .46, bend) * sc - .03 - bob + clamp((k.y - 1.7) / .7, 0, 1) * .14, fx = k.x - s * 1.02 * sc, fy = Math.max(.19, k.y - c * 1.02 * sc);
-  b.hip.set(lerp(sx, fx, d), lerp(sy, fy, d), lerp(.12, -.05, d)); q1.setFromAxisAngle(v0.set(0, 0, 1), -phi * sd * (d > 0 ? 1 : .6)); q2.setFromEuler(eu.set((1 - d) * lerp(.30, .85, bend), Math.PI, 0, 'YXZ')); b.hq.copy(q1).multiply(q2); b.lean = (1 - d) * lerp(.18, .55, bend) - d * .12;
-  const px = c * .125, py = -s * .125; if (k.two) { b.hR.set(k.rx, k.ry, z); b.hL.set(k.lx, k.ly, z) } else { b.hR.set(k.x + px, k.y + py, z); b.hL.set(k.x - px, k.y - py, z) } const open = k.hold ? 0 : 1; b.hold = k.hold;
-  // legs: a wide stance, or stretched out behind with the top knee tucked
-  const up = clamp((k.y - 1.9) / .5, 0, 1) * .12 * (1 - d); for (const q of ['L', 'R']) { const g = q === 'R' ? 1 : -1, F = b['f' + q], lead = g === sd ? 1 : 0; const X = g * .27 * sc + k.x * .28, Y = .075 + up; const lx = b.hip.x - s * (lead ? .70 : .52) * sc + g * c * .10, ly = b.hip.y - c * (lead ? .70 : .52) * sc + (lead ? -.06 : .20 * Math.abs(s)); F.set(lerp(X, lx, d), Math.max(.07, lerp(Y, ly, d)), lerp(.10, lead ? .06 : .34, d)); b['p' + q] = d * .9 + up * 4 } b.kn.set(s * .15, .1 * d, -1);
-  b.off = k.hold ? 1 : Math.hypot(k.x, k.y - REST_Y); b.head.copy(b.hip).addScaledVector(b.ax, .66 * sc); if (d < 1) b.head.z = lerp(-.12, -.05, d); return b;
-}
 
 function tune(o) {
   const m = o.material; if (m.userData.done) return; m.userData.done = 1; const n = m.name; if (m.map) m.map.anisotropy = 4;

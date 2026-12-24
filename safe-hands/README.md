@@ -11,6 +11,8 @@ A goalkeeper game. Lia Fernandes (15) of Mango Lane XI in Goa is the last one to
 - **Phone as gloves**: open the game on a laptop or TV, tap *Phone as gloves*, scan the square. Hold the phone at your chest and lean. It buzzes when you save (Android; iPhone browsers have no vibration).
 - **Camera**: your two empty hands are the two gloves. Video never leaves the device.
 
+Clean saves are held: she closes both gloves on the ball, pulls it in, lands and gets up with it. Before the kick, mouse, tilt, phone and camera move her on her feet; the full dive opens as the boot meets the ball.
+
 **Reading a kick:** hips turn to the chosen corner during the run-up, eyes may lie. Trail colours: teal curls, orange is power, purple wobbles, yellow is a chip. Saves fill Focus; when it is full the next kick is in slow motion. Parried balls can be kicked again.
 
 **Modes:** Story (stars: survive, mission, let in one fewer than allowed; stars unlock gloves), Endless (3 lives, shots get quicker), Shootout duel (save one, shoot one, against the computer or a friend on their own device; each side judges its own saves).
@@ -18,7 +20,7 @@ A goalkeeper game. Lia Fernandes (15) of Mango Lane XI in Goa is the last one to
 ## How it is built
 Static files, no build step. Three.js.
 - `js/game.js` kicks, ball flight, hands, saves, rebounds, replays, duels. `js/levels.js` places, story, difficulty, gloves.
-- `js/athlete.js` people with inverse kinematics: run-up and kick, dives, moods. `js/view.js` cameras, your gloves, ball, trails. `js/world.js` grounds: a path-traced picture stretched over its own depth, with a live goal, net and people lit by the same scene.
+- `js/athlete.js` people with inverse kinematics: run-up and kick, moods. `js/keeper.js` the keeper's body: footwork, crouch and push-off, landing, hugging the ball, getting up. `js/view.js` cameras, your gloves, ball, trails. `js/world.js` grounds: a path-traced picture stretched over its own depth, with a live goal, net and people lit by the same scene.
 - `js/input.js` touch, mouse, keys, tilt. `js/pad.js` the phone gloves. `js/webcam.js` two hands on camera. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback. `js/main.js` screens.
 - `tools/people.py` builds `models/*.glb` (uses `../smash-adda/tools/humans.py` and MakeHuman assets); `tools/places.py` renders `img/*` with Blender Cycles (`pip install bpy`). They only need to run again to change people or grounds.
 

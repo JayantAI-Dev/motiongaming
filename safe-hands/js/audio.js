@@ -7,6 +7,7 @@ export const audio = {
   kick(p = .6) { if (!ac) return; tone(150, .13, .75, 0, 'sine', .35); tone(420, .035, .25 * p, 0, 'triangle', .6); burst(.03, .5 * p, 1700, .8) },
   step(v = .1) { if (!ac) return; burst(.045, v, 300, .8); tone(90, .05, v * .8, 0, 'sine', .6) },
   glove(kind, x = 0) { if (!ac) return; const c = kind === 'catch'; tone(c ? 190 : 240, .10, .7, x, 'sine', .45); burst(c ? .06 : .035, .75, c ? 850 : 1500, .7, x); burst(.10, .16, 2600, .6, x, .006) },
+  pat(x) { if (!ac) return; tone(260, .05, .16, x, 'sine', .5); burst(.03, .22, 1300, .7, x) },
   body(x) { if (!ac) return; tone(110, .16, .8, x, 'sine', .5); burst(.05, .4, 500, .7, x) },
   net() { if (!ac) return; for (let i = 0; i < 9; i++) burst(.05, .20 * Math.exp(-i * .3), 2300 - i * 130, .8, (i % 3 - 1) * .3, .004, ac.currentTime + i * .022) },
   post() { if (!ac) return; for (const [f, v, d] of [[640, .5, .7], [1490, .28, .45], [2710, .14, .3], [3960, .08, .2]]) tone(f, d, v, 0, 'sine', .995); burst(.012, .5, 3000, 1) },

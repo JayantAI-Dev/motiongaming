@@ -1,6 +1,6 @@
 // On-device control. Touch: a swipe is a dive. Mouse: the gloves follow it. Tilt: lean the phone. Arrow keys work too.
-import { askMotion } from './motion.js?v=1';
-import { REST_Y } from './athlete.js?v=1';
+import { askMotion } from './motion.js?v=2';
+import { REST_Y } from './athlete.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now(), D = Math.PI / 180;
 // how far the phone leans (right side down = +) and tips (more upright = +), however it is held
 export function phoneTilt(e, ang = 0) {
