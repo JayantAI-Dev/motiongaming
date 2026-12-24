@@ -3,7 +3,7 @@
 // #join or #join-CODE turns this page into the phone pad (bat or ball) for a big screen.
 import * as THREE from 'three';
 import { loadKids, Kid, CAST } from './kids.js?v=1';
-import { Match, TYPES, TYPE_KEYS } from './match.js?v=6';
+import { Match, TYPES, TYPE_KEYS } from './match.js?v=7';
 import { TEAMS, PLACES, LEVELS, loadStars, saveStars, unlocked, missionDone, missionProgress } from './levels.js?v=1';
 import { askMotion, createSensor, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=2';
 import { createAudio } from './audio.js?v=1';
@@ -544,7 +544,7 @@ function startGame() {
     $('hMeter').style.display = bat ? 'none' : 'block'; $('hMlab').style.display = bat ? 'none' : 'flex'; setMeter(0);
     $('hHint').textContent = bat ? (touchButtons() ? 'Swipe as the ball hits the green' : 'Swing as the ball hits the green') : '';
     $('hBands').innerHTML = bat ? '' : [['YORKER', -1.65, '#16b3a1'], ['FULL', -3.5, '#7ff0e0'], ['GOOD', -5.9, '#ffd23f'], ['SHORT', -8.6, '#ff5d7a']].map(([t, z, c]) => `<div data-z="${z}" style="color:${c}">‹ ${t}</div>`).join('');
-    touchSet();
+    touchSet(); shotUI();
   }
   function setMeter(p) { $('hMeterI').style.width = Math.round(clamp(p, 0, 1) * 100) + '%' }
   // the bowling meter: hold (touch button or Space) and let go; the longer the hold, the faster the ball
@@ -561,7 +561,7 @@ function startGame() {
       if (remote()) h = bat ? `<b>📱 Your phone = bat ${padTilt ? '· Tilt aim ON' : '· Tilt OFF'}</b>${padTilt ? 'Swing the phone when the ball arrives. Lean it left or right as you swing to aim.' : 'Pick Leg / Straight / Off on the phone, then swing or tap.'}` : `<b>📱 Your phone = ball</b>Drag the ring on your phone, pick a ball, then swing your arm over (or hold and let go).`;
       else h = bat ? `<b>📱 This phone = bat</b>${tilt ? 'Hold it like the handle and swing. Lean to aim.' : 'Swipe toward where you want to hit.'}` : `<b>📱 Bowling</b>Drag to move the ring, pick a ball, swing the phone over (or use the button).`;
     } else if (CTL === 'cam') h = bat ? '<b>🙌 Camera</b>Swing both hands across like a bat. Finish high for a big hit.' : '<b>🙌 Camera</b>Raise a hand and move it to place the ring. Swing your arm over to bowl.';
-    else h = touch ? (bat ? '<b>🎮 Touch</b>Pick Ground shot or Lofted. Swipe toward where you want to hit as the ball arrives.' : '<b>🎮 Touch</b>Drag to move the ring, pick a ball, hold the button and let go.') : (bat ? '<b>⌨️ Keys</b>Space = swing · Shift+Space = big hit · ← → aim · or swipe with the mouse' : '<b>⌨️ Keys</b>Arrows or drag = ring · 1-5 = ball · hold Space, let go = bowl');
+    else h = touch ? (bat ? '<b>🎮 Touch</b>Pick Ground shot or Lofted. Swipe toward where you want to hit as the ball arrives.' : '<b>🎮 Touch</b>Drag to move the ring, pick a ball, hold the button and let go.') : (bat ? '<b>⌨️ Keys</b>← → shot direction · ↑ lofted / ↓ ground · A D move the batter · Space = swing · Shift+Space = big hit' : '<b>⌨️ Keys</b>Arrows or drag = ring · hold Space, let go = bowl (longer = faster)');
     $('hCtl').innerHTML = h;
     $('bTilt').textContent = 'Tilt aim: ' + (tilt ? 'ON' : 'OFF');
   }
@@ -674,7 +674,10 @@ function startGame() {
     if (e.code === 'Escape' && mode === 'hud') { togglePause(); return }
     if (mode !== 'hud' || !M || paused) { if (e.code === 'Enter' || e.code === 'Space') { if (mode !== 'hud' && !document.querySelector('.sheet.on')) { e.preventDefault(); nav() } } return }
     if (!myBowl()) {
-      if (e.code === 'Space') { e.preventDefault(); const big = e.shiftKey; const a = keys.ArrowLeft ? -1 : keys.ArrowRight ? 1 : 0; swingNow({ power: big ? 1 : 0.6, aim: a, loft: big ? 1 : 0.25, dt: dtAt(performance.now()) }) }
+      // ← → pick where the shot goes, ↑ lofted / ↓ along the ground, A D step across the crease, Space swings
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); const i = SHOT_DIRS.findIndex(s => s.a === keyShot.aim); keyShot.aim = SHOT_DIRS[clamp(i + (e.code === 'ArrowRight' ? 1 : -1), 0, SHOT_DIRS.length - 1)].a; shotUI() }
+      else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); keyShot.loft = e.code === 'ArrowUp'; shotUI() }
+      else if (e.code === 'Space') { e.preventDefault(); const big = e.shiftKey; swingNow({ power: big ? 1 : keyShot.loft ? 0.8 : 0.6, aim: keyShot.aim, loft: keyShot.loft ? (big ? 1 : 0.85) : (big ? 0.45 : 0.2), dt: dtAt(performance.now()) }) }
     } else {
       if (e.code === 'Space') { e.preventDefault(); holdBegin() }
     }
@@ -683,7 +686,17 @@ function startGame() {
     keys[e.code] = false;
     if (e.code === 'Space') holdEnd();
   });
+  // keyboard batting: a chosen shot direction (kept between balls) and footwork
+  const SHOT_DIRS = [{ a: -1, n: 'Fine leg' }, { a: -0.55, n: 'Mid-wicket' }, { a: 0, n: 'Straight' }, { a: 0.55, n: 'Cover' }, { a: 1, n: 'Point' }];
+  const keyShot = { aim: 0, loft: false };
+  function shotUI() {
+    const kb = M && !touch && myBat() && CTL === 'keys';
+    if (M) M.shot = kb ? keyShot : null;
+    const el = $('hShot'); if (!el) return; el.style.display = kb ? 'flex' : 'none';
+    if (kb) el.innerHTML = SHOT_DIRS.map(s => `<i class="${s.a === keyShot.aim ? 'on' : ''}">${s.n}</i>`).join('') + `<b class="${keyShot.loft ? 'loft' : ''}">${keyShot.loft ? '↑ Lofted' : '↓ Ground'}</b>`;
+  }
   function keyAim(dt) {
+    if (mode === 'hud' && M && myBat() && !touch) { const mv = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); if (mv) M.moveBat(mv * 1.8 * dt) }
     if (!myBowl() || mode !== 'hud') return;
     const dx = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0), dz = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
     if (dx || dz) M.nudgeAim(dx * 1.2 * dt, dz * 5 * dt);
