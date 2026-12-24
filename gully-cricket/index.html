@@ -180,6 +180,10 @@ body.tb #hud .code{display:none!important}
 #vs .chips{display:flex;gap:8px;flex-wrap:wrap}
 #vs .chip{font-size:16px;padding:8px 14px}
 #vs .go{display:flex;justify-content:space-between;margin-top:16px}
+#hud .shot{gap:5px;justify-content:center;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+#hud .shot i{font-style:normal;font:700 12px Inter,sans-serif;padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.08);opacity:.7}
+#hud .shot i.on{background:var(--mint);color:#06231f;opacity:1}
+#hud .shot b{font:800 12px Inter,sans-serif;padding:4px 9px;border-radius:9px;border:1.5px solid var(--mint);color:var(--mint);margin-left:4px}#hud .shot b.loft{border-color:var(--sun);color:var(--sun)}
 #vs .olin{font:700 17px Inter,sans-serif;padding:10px 14px;border-radius:12px;border:2px solid rgba(127,240,224,.5);background:rgba(255,255,255,.06);color:#fff;width:100%;max-width:260px;display:block;margin:4px 0 8px}
 #vs .olin.code{font:800 26px 'Baloo 2';letter-spacing:.2em;text-transform:uppercase;width:150px;text-align:center;margin:0}
 #vs .olst{margin-top:10px;font-size:15px;line-height:1.45}#vs .olst .code{display:block;font:800 46px 'Baloo 2';letter-spacing:.2em;color:var(--mint)}
@@ -343,7 +347,7 @@ body.tb #hud .code{display:none!important}
   <div class="panel mission"><div class="lbl">MISSION</div><div class="txt" id="hMis"></div><div class="prog"><i id="hProg"></i></div></div>
   <div class="bands" id="hBands"></div>
   <div class="tag" id="hTag" style="display:none"></div>
-  <div class="panel timing" id="hTiming"><div class="hint" id="hHint"></div><div class="bar" id="hBar"><i class="mk ball" id="hBall"></i><i class="mk" id="hMk"></i></div><div class="lab" id="hLab"><span>EARLY</span><span style="color:var(--mint)">PERFECT</span><span>LATE</span></div><div class="meter" id="hMeter"><i id="hMeterI"></i></div><div class="mlab" id="hMlab"><span>SPIN</span><span>MEDIUM</span><span>FAST</span></div></div>
+  <div class="panel timing" id="hTiming"><div class="shot" id="hShot" style="display:none"></div><div class="hint" id="hHint"></div><div class="bar" id="hBar"><i class="mk ball" id="hBall"></i><i class="mk" id="hMk"></i></div><div class="lab" id="hLab"><span>EARLY</span><span style="color:var(--mint)">PERFECT</span><span>LATE</span></div><div class="meter" id="hMeter"><i id="hMeterI"></i></div><div class="mlab" id="hMlab"><span>SPIN</span><span>MEDIUM</span><span>FAST</span></div></div>
   <div class="panel ctlp" id="hCtl"></div>
   <div class="panel code" id="hCode" style="display:none"></div>
 </div>
@@ -371,7 +375,7 @@ body.tb #hud .code{display:none!important}
 <p><b>Batting.</b> The ball pitches on the teal ring. Swing as it reaches you. The bar at the bottom shows your timing: early sends it to the left (leg side), late to the right (off side), perfect goes far.</p>
 <p><b>Phone.</b> Hold your phone like the bat handle and swing. Tilt aim ON: lean the phone left or right as you swing to aim. Tilt aim OFF: pick Leg, Straight or Off on the phone and swing (or tap). The phone buzzes the moment the ball touches the bat.</p>
 <p><b>Camera.</b> No phone needed. Stand back so the camera sees you from the waist up. Swing your hands across like a bat; finish high for a big hit. To bowl, hold a hand up and move it to place the ring, then swing your arm over.</p>
-<p><b>Buttons.</b> Space = swing, Shift + Space = big hit, ← → = aim. Bowling: arrows move the ring, 1 to 5 pick the ball, hold Space and let go to bowl. On touch screens use the on-screen buttons.</p>
+<p><b>Buttons.</b> ← → pick where the shot goes (fine leg, mid-wicket, straight, cover, point), ↑ lofted, ↓ along the ground, A and D move the batter across the crease, Space = swing, Shift + Space = big hit. Bowling: arrows move the ring, hold Space and let go to bowl (longer hold = faster ball). On touch screens use the on-screen buttons.</p>
 <p><b>Gully rules.</b> Hit a window: out. Caught after one bounce with one hand: out. On the terrace, over the wall is out.</p>
 <p><b>Big screen.</b> Open this page on a laptop or TV, pick Phone, then open the link it shows on your phone and type the room code.</p>
 <div style="text-align:right"><button class="btn" data-close>Got it</button></div></div></div>
@@ -396,6 +400,6 @@ body.tb #hud .code{display:none!important}
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=10"></script>
+<script type="module" src="js/main.js?v=11"></script>
 </body>
 </html>
