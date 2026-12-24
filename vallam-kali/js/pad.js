@@ -1,7 +1,7 @@
 // The phone as an oar for the big screen. The screen shares the drum beat; the phone feels the pull, judges it and buzzes by itself,
 // so the buzz never waits for the network.
-import { join } from './net.js?v=1';
-import { askMotion, leanSensor, strokeSensor, buzz } from './motion.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, leanSensor, strokeSensor, buzz } from './motion.js?v=2';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export async function startPad(code, name, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }, big = t => { $('pdB').textContent = t }; scr.classList.add('wait'); S('Finding the boat'); big('…'); for (const i of ['pdOn', 'pdAar', 'pdTilt']) $(i).style.display = 'none';

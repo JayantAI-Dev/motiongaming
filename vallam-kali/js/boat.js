@@ -1,9 +1,9 @@
 // A chundan vallam: the long black hull, the tall brass-plated stern, silk parasols, and a full crew.
 import * as THREE from 'three';
-import { mat } from './gfx.js?v=1';
-import { Build, TRS, canvasTex, noise, rng } from './geo.js?v=1';
-import { makeCrowd } from './crowd.js?v=1';
-import { SPC } from './water.js?v=1';
+import { mat } from './gfx.js?v=2';
+import { Build, TRS, canvasTex, noise, rng } from './geo.js?v=2';
+import { makeCrowd } from './crowd.js?v=2';
+import { SPC } from './water.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
 export const BOW = -17, STERN = 18.6;
 // hull lines along the boat (z: bow negative, stern positive)

@@ -1,5 +1,5 @@
 // Fingers, keys, mouse and tilt on the device that shows the race.
-import { askMotion, leanSensor } from './motion.js?v=1';
+import { askMotion, leanSensor } from './motion.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export function createInput(el, o) {   // o: { row(), aarpo(), stick(el), touch }
   const s = { steer: 0, tilt: false, lean: 0, keys: {}, drag: null, stop: null }; const pts = new Map();

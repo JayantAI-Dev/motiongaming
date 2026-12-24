@@ -1,6 +1,6 @@
 // Hundreds of rowers and watchers: light meshes whose whole movement is stored in a texture (tools/crowd.py).
 import * as THREE from 'three';
-import { mat, base, VER, tex } from './gfx.js?v=1';
+import { mat, base, VER, tex } from './gfx.js?v=2';
 const files = {}, maps = {};
 async function vat(name, lod) {
   const k = name + lod; return files[k] = files[k] || (async () => {
