@@ -48,15 +48,19 @@ export class Match {
     this.t += dt; this.st += dt; const I = this.input; if (this.state === 'idle') { this.moveRival(dt); return }
     // paddle follows the input, and leans in to the ball when it is close
     let tx = I.x, ty = I.y, tz = HITZ + .06; const pl = this.plan, b = this.b;
+    // a phone paddle that tells us how it leans (I.lean) moves the player; nothing else does
+    const led = I.mode === 'swing' && !this.auto && I.lean != null; if (led) this.ax = lerp(this.ax ?? .3, I.lean, 1 - Math.exp(-dt * 16));
     if (this.auto) this.autoPlay(dt); if (this.auto || I.mode === 'swing') { tx = this.ax ?? .3; ty = 1.02 }
-    if (I.mode === 'swing' && !pl && this.swingA < .2) this.ax = lerp(this.ax ?? .3, .28, 1 - Math.exp(-dt * 3));
-    if (pl) { const left = pl.t / this.ts, d = pl.x - tx, reach = this.reach() + .10; tz = pl.z + .05; ty = lerp(ty, pl.y, cl(1.25 - left * 1.2, .3, .96)); if (Math.abs(d) < reach) tx += d * cl(1 - left * 2.6, 0, 1) * .92; if (I.mode === 'swing') { const s = 1 - Math.exp(-dt * 7); this.ax = lerp(this.ax ?? .3, pl.x, s); tx = this.ax } }
+    if (I.mode === 'swing' && !led && !pl && this.swingA < .2) this.ax = lerp(this.ax ?? .3, .28, 1 - Math.exp(-dt * 3));
+    if (pl && led) { const left = pl.t / this.ts; tz = pl.z + .05; if (this.sw) { tx = pl.x; ty = pl.y } else ty = lerp(ty, pl.y, cl(.8 - left * 1.2, 0, .6)) }
+    else if (pl) { const left = pl.t / this.ts, d = pl.x - tx, reach = this.reach() + .10; tz = pl.z + .05; ty = lerp(ty, pl.y, cl(1.25 - left * 1.2, .3, .96)); if (Math.abs(d) < reach) tx += d * cl(1 - left * 2.6, 0, 1) * .92; if (I.mode === 'swing') { const s = 1 - Math.exp(-dt * 7); this.ax = lerp(this.ax ?? .3, pl.x, s); tx = this.ax } }
     else tx += (this.offX || 0) * this.swingA;      // follow through where the ball was before going back to your hand
     const f = 1 - Math.exp(-dt * (this.swingA > 0 ? 40 : 26)); const v = this.vis; v.x = lerp(v.x, tx, f); v.y = lerp(v.y, cl(ty, TH + .06, 1.55), f); v.z = lerp(v.z, tz, 1 - Math.exp(-dt * 14)); this.swingA = Math.max(0, this.swingA - dt * 3.4); this.padX = tx;
     if (this.state === 'serve') this.playerServe(dt); else if (this.state === 'toss') this.tossing(dt); else if (this.state === 'rserve') this.rivalServe(dt); else if (this.state === 'rally' || this.state === 'point') this.rallyStep(dt);
     if (this.state === 'point' && this.st > (this.done ? 2.2 : 1.7)) { if (this.done) { if (!this.over) { this.over = true; this.state = 'idle'; this.ballOn = false; this.on.end && this.on.end(this.me > this.them) } } else this.next() }
     this.moveRival(dt); this.trailStep(dt);
   }
+  leanReach() { return .40 + this.ease * .45 + (this.P.sweet || 0) * .3 }
   reach() { return .27 + this.ease * .25 + (this.P.sweet || 0) * .3 + (this.input.mode === 'swing' ? 2 : 0) }
 
   // ---- serving
@@ -96,7 +100,7 @@ export class Match {
   // ---- the player meets the ball
   contact() {
     const I = this.input, b = this.b, pl = this.plan; this.offX = pl.x - (this.auto || I.mode === 'swing' ? this.ax ?? .3 : I.x); let vx = I.vx, vy = I.vy, perfT = 1, tm = null;
-    if (I.mode === 'swing') { const w = this.sw; if (!w) { if (this.opSmash && Math.random() > .5 + this.ease) return this.whiff('Swing!'); vx = 0; vy = .5 } else { tm = w; const k = 1.2 + w.p * 6; vx = w.side * k; vy = w.up * k; perfT = I.assist ? (Math.abs(w.off) < SWEET ? 1 : 0) : 1 - Math.abs(w.dt) / .17 } this.sw = null }
+    if (I.mode === 'swing') { const w = this.sw; if (!w) return this.whiff('Swing!'); { tm = w; const k = 1.2 + w.p * 6; vx = w.side * k; vy = w.up * k; perfT = I.assist ? (Math.abs(w.off) < SWEET ? 1 : 0) : 1 - Math.abs(w.dt) / .17 } this.sw = null }
     if (this.auto) { vx = this.av[0]; vy = this.av[1] }
     const dx = this.auto ? .03 : I.mode === 'swing' ? 0 : I.x - pl.x, P = this.P, o = readShot(vx, vy, b.y, this.ease * .5 + (I.assist ? .10 : 0), P), inc = this.sh || {}; o.dx = dx;
     const perfect = o.s >= .9 && o.over <= 0 && (I.mode === 'swing' ? perfT > .62 : Math.abs(dx) < .10 * (1 + (P.sweet || 0)) + this.ease * .03) && o.kind !== 'block'; o.perfect = perfect;
@@ -165,7 +169,7 @@ export class Match {
   arrive() {
     const I = this.input, p = this.plan, d = I.x - p.x; if (this.auto) { if (this.avMiss) { this.avMiss = false; return this.whiff('') } return this.contact() }
     if (I.mode === 'direct' && Math.abs(d) > this.reach()) return this.whiff(d < 0 ? 'Too far left' : 'Too far right');
-    if (I.mode === 'swing' && !this.sw && (I.assist || Math.random() < (this.ease < .2 ? .15 : 0))) return this.whiff('Swing!');
+    if (I.mode === 'swing' && !this.sw) return this.whiff(I.lean != null && Math.abs(I.lean - p.x) > this.leanReach() ? I.lean < p.x ? 'Too far left' : 'Too far right' : 'Swing!');
     // a tiny freeze: feels like contact, and catches the end of a late flick
     this.swingA = 1; this.hold = I.mode === 'direct' ? .055 : .02; this.pend = true; I.peak && I.peak();
   }

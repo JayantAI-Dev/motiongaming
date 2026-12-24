@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { View, isTouch } from './view.js?v=3';
 import { Person, loadModel, makeRacket } from './person.js?v=1';
 import { Robot } from './robot.js?v=1';
-import { Match } from './game.js?v=4';
+import { Match } from './game.js?v=5';
 import { createInput } from './input.js?v=3';
 import { audio } from './audio.js?v=2';
 import { buzz } from './motion.js?v=1';
@@ -65,7 +65,7 @@ const on = {
     if (me && (m.me + m.them < 3 || G.idle)) hint(ctl === 'phone' ? 'Your serve. Swing the phone' : ctl === 'cam' ? 'Your serve. Swing your hand up' : swiping() ? 'Your serve. Swipe up, or tap' : isTouch ? 'Your serve. Flick up on the screen' : 'Your serve. Flick the mouse up, or click');
   },
   toss() { hint('', 0) },
-  incoming(eta, p) { pads('in', { eta: p ? eta : null }) },
+  incoming(eta, p) { pads('in', { eta: p ? eta : null, x: p ? +p.x.toFixed(2) : 0, r: +G.m.leanReach().toFixed(2) }) },
   hit(who, o, b) {
     const pan = cl(b.x * .8, -1, 1), v = demo() ? .3 : 1; if (!demo() || G.scr === null) audio.hit(o.p * v, pan, o.bij ? 'smash' : o.kind); view.spark(b.x, b.y, b.z, o.bij ? 40 : o.kind === 'smash' ? 18 : o.perfect ? 10 : 3, o.bij ? 'bij' : m2col(o)); if (o.kind === 'smash') { view.shake = o.bij ? 1.6 : .8; world.hype = 1 }
     if (demo()) return; speed(); if (who > 0) { if (ctl !== 'phone') buzz(o.kind === 'smash' ? 60 : o.p > .5 ? 40 : 25); else if (o.kind !== 'serve') pads('bz', {}); if (o.bij) { audio.zap(); call('Bijli!'); view.zap(b, { x: b.x + b.vx * .16, y: b.y + b.vy * .16, z: b.z + b.vz * .16 }) } else if (o.tim) pop(o.tim, b, '#f6ead0'); else if (o.perfect) pop(o.kind === 'smash' ? 'Perfect smash' : 'Perfect', b, '#ffd84a'); else if (o.kind === 'smash') pop('Smash', b, '#ffd84a'); G.lastFail = o.fail; G.lastTim = o.tim; G.lastBack = false; hud() } else { G.lastBack = (o.back || 0) > .4; if (o.kind === 'smash') { audio.whoosh(1); if (!G.warn) { G.warn = 1; hint('Smash coming! Just get the paddle there') } } }
@@ -114,7 +114,7 @@ async function intro(l) {
   G.state = 'intro'; G.kind = 'story'; G.level = l; await stage(l.place, l.who); if (!G.m) newMatch(demoCfg()); G.m.rival = G.rival; G.m.auto = false; G.m.state = 'idle'; G.m.ballOn = false; G.rival.x = 0; view.mode = 'talk'; view.cut = true; audio.ambience(PLACES[l.place].amb); show('intro'); const R = RIVALS[l.who]; G.rival.setMood(l.say[0] === l.who ? 'talk' : 'taunt', 7);
   $('inT').textContent = `Match ${l.id}: ${R.name}`; $('inW').textContent = RIVALS[l.say[0]].name + ':'; $('inS').textContent = l.say[1]; const v = stars[l.id] || 0; $('inG').innerHTML = [[1, `Win. First to ${l.to}`], [2, l.mission.t], [4, 'Win by 3 points or more']].map(([b, t]) => `<div class="goal"><i class="star${v & b ? ' y' : ''}"></i>${t}</div>`).join(''); $('inG').style.display = $('inC').style.display = ''; ctlRow($('inC')); $('bGo').textContent = 'Start match'; const nx = LEVELS[l.id]; if (nx && nx.place !== l.place) world.preload(nx.place);
 }
-function tip(k, then) { if (ctl === 'touch' && !store.get('tip-swipe2', 0)) k = 'swipe2'; const t = TIPS[k]; if (!t || store.get('tip-' + k, 0) || Q.get('auto')) return then(); store.set('tip-' + k, 1); $('hwT').textContent = t[0]; let a = t[1], b = t[2]; if (k === 'aim' && ctl === 'phone') { a = 'Mishti runs to the ball for you. Swing the phone when it reaches her.'; b = 'Swing up for topspin, across for sidespin, down for a chop.' } if (k === 'aim' && ctl === 'cam') { a = 'Move your hand and the paddle follows.'; b = 'Swing through the ball to hit harder and to aim.' } $('hwS').innerHTML = a + '<br><br>' + b; show('how'); $('bHow').onclick = () => { audio.ui(); then() } }
+function tip(k, then) { if (ctl === 'touch' && !store.get('tip-swipe2', 0)) k = 'swipe2'; if (ctl === 'phone' && !store.get('tip-lean', 0)) { store.set('tip-lean', 1); store.set('tip-aim', 0); k = 'aim' }; const t = TIPS[k]; if (!t || store.get('tip-' + k, 0) || Q.get('auto')) return then(); store.set('tip-' + k, 1); $('hwT').textContent = t[0]; let a = t[1], b = t[2]; if (k === 'aim' && ctl === 'phone') { a = 'Point the top of the phone left or right to move Mishti. Swing it when the ball reaches her.'; b = 'She only moves and hits when you do. Swing up for topspin, across for sidespin, down for a chop.' } if (k === 'aim' && ctl === 'cam') { a = 'Move your hand and the paddle follows.'; b = 'Swing through the ball to hit harder and to aim.' } $('hwS').innerHTML = a + '<br><br>' + b; show('how'); $('bHow').onclick = () => { audio.ui(); then() } }
 function play(cfg) {
   G.state = 'play'; G.cfg = cfg; G.warn = G.sawHigh = 0; G.joshFull = false; view.mode = 'play'; view.cut = true; show(null); $('tiltB').style.display = isTouch && ctl !== 'cam' && ctl !== 'phone' ? 'block' : 'none'; tiltLabel(); input.x = .3; input.y = 1.02; const m = newMatch(cfg); hud(); G.paused = false; return m;
 }
@@ -148,12 +148,13 @@ async function bigRoom(ok, back) {
   G.onPad = () => { G.onPad = null; ok() }; if (G.nPad) return G.onPad(); const u = LINK('join', G.code); $('jnB').innerHTML = `<div class="row" style="flex-wrap:nowrap;gap:20px;margin:14px 0">${await qr(u)}<p class="say" style="margin:0">Point your phone’s camera at this square and open the link.<br><br>Or open Smash Adda on the phone, tap <b>Phone as paddle</b> and type<br><b style="font:400 44px/1.2 Erica">${G.code}</b></p></div>`; $('jnE').textContent = '';
 }
 function wireBig() {
-  const n = G.big; n.on('pi', (d, id) => n.emit('po', d, id)); n.onPeers(p => { G.nPad = p.length; if (!p.length && ctl === 'phone' && G.state === 'play') { hint('The phone left. Open the link again to reconnect', 6000) } });
+  const n = G.big; n.on('pi', (d, id) => n.emit('po', d, id)); n.onPeers(p => { G.nPad = p.length; if (!p.length) input.lean = null; if (!p.length && ctl === 'phone' && G.state === 'play') { hint('The phone left. Open the link again to reconnect', 6000) } });
   n.on('ready', () => { G.nPad = Math.max(1, G.nPad || 0); audio.star(1); if (G.onPad) G.onPad(); else if (G.state === 'play' && G.m) n.emit('serve', { me: G.m.state === 'serve' }) });
+  n.on('x', d => { input.lean = cl(+d.x || 0, -1.1, 1.1) });
   n.on('sw', d => { audio.whoosh(d.p); const m = G.m; if (!m || G.state !== 'play' || ctl !== 'phone') return; if (m.state === 'serve') m.sw = d; else if (d.ok && m.plan) m.sw = d });
 }
 function typeCode(title, text, go, back) { joinCard(title, `<p class="say">${text}</p><p style="margin-bottom:12px"><input class="code" id="codeI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"></p>`, [['Join', () => { const c = $('codeI').value.trim().toUpperCase(); if (c.length === 4) go(c); else $('jnE').textContent = 'The code has 4 letters.' }], ['Back', back, 'line']]); $('codeI').focus() }
-async function bePad(c) { G.state = 'pad'; G.m = null; show('pad'); const { startPad } = await import('./pad.js?v=1'); G.pad = await startPad(c, why => { typeCode('Phone as paddle', 'Type the code on the big screen.', bePad, home); $('jnE').textContent = why === 'no screen with that code' ? 'No screen with that code. Check the letters.' : 'Could not connect. Try again.' }) }
+async function bePad(c) { G.state = 'pad'; G.m = null; show('pad'); const { startPad } = await import('./pad.js?v=2'); G.pad = await startPad(c, why => { typeCode('Phone as paddle', 'Type the code on the big screen.', bePad, home); $('jnE').textContent = why === 'no screen with that code' ? 'No screen with that code. Check the letters.' : 'Could not connect. Try again.' }) }
 
 // ---------------------------------------------------------------- a friend, each on their own device
 const WHO = ['mishti', 'riju', 'tina', 'pema', 'anvi', 'vihaan', 'bablu', 'dida']; let meWho = store.get('who', isTouch ? 'riju' : 'pema'), meName = store.get('name', '');
