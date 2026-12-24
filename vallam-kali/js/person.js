@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../vendor/jsm/utils/SkeletonUtils.js';
-import { mat, base, VER } from './gfx.js?v=1';
+import { mat, base, VER } from './gfx.js?v=2';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;

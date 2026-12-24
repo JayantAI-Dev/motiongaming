@@ -1,7 +1,7 @@
 // Spray, petals, sparks and fireworks: one pool of points thrown by the graphics card. Plus the rain.
 import * as THREE from 'three';
-import { AIR } from './gfx.js?v=1';
-import { LPX } from './land.js?v=1';
+import { AIR } from './gfx.js?v=2';
+import { LPX } from './land.js?v=2';
 export class Fx {
   constructor(g) {
     const N = this.N = g.q > 1 ? 5200 : 3200; this.i = 0; const G = this.geo = new THREE.BufferGeometry(); this.a = new Float32Array(N * 3); this.v = new Float32Array(N * 4); this.c = new Float32Array(N * 4); this.k = new Float32Array(N * 4).fill(-99); const A = (n, a, s) => { const b = new THREE.BufferAttribute(a, s); b.setUsage(THREE.DynamicDrawUsage); G.setAttribute(n, b); return b }; this.at = [A('position', this.a, 3), A('vel', this.v, 4), A('col', this.c, 4), A('tm', this.k, 4)];

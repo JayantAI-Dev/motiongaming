@@ -1,6 +1,6 @@
 // The backwater: a mirror of the world, broken by ripples; a live wave simulation around the boats (bow waves, oar rings, foam).
 import * as THREE from 'three';
-import { AIR, FOG_FN } from './gfx.js?v=1';
+import { AIR, FOG_FN } from './gfx.js?v=2';
 export const NB = 4, SPC = .82;
 const SIM = 110, COMMON = `
 uniform vec4 bt[${NB}]; uniform vec4 bv[${NB}];   // x, z, sin, cos | speed, stroke splash, length ahead, on

@@ -7,6 +7,10 @@ A Kerala snake boat race. Ammu (15) stands at the stern of Ponnan, an old villag
 ## How a race works
 - A ring closes on the oar with every drum beat. Row at the moment it closes. Perfect strokes drive the boat; early strokes clash; the drum gets quicker towards the finish.
 - Steer for lotus flowers, fast currents and floating lamps. Keep away from water hyacinth and other boats' oars. Following a rival's wake gives a small pull.
+- Steering swings the nose first; the hull follows where the nose points and keeps turning a little after you let go.
+- Boosters on banana-leaf rafts: kanji pot (speed), coconut oil (weed cannot hold you), golden drum (good strokes count as perfect), conch (soaks the boat ahead). Rivals take them too.
+- Row through marigold gates, dodge ferry canoes, land six of eight in a drum roll, and take the crew's dares, short missions called out during the race.
+- Shells from all of this buy upgrades in the boat shed.
 - Good strokes fill the gold bar. When it is full, shout **Aarppo!** and the crew answers **Irro!** and rows harder for five seconds.
 - Three stars for each race: finish first, do the mission, keep the crew in time (80% or better). Stars unlock five oars.
 
@@ -18,7 +22,7 @@ A Kerala snake boat race. Ammu (15) stands at the stern of Ponnan, an old villag
 
 ## How it is built
 Static files, no build step. Three.js.
-- `js/race.js` the race: beat, judging, rivals, missions, things on the water. `js/levels.js` places, boats, story.
+- `js/race.js` the race: beat, judging, rivals, missions, things on the water. `js/boosts.js` boosters, gates and ferries. `js/levels.js` places, boats, story, upgrades.
 - `js/gfx.js` HDR drawing, fog, colour. `js/water.js` a mirror, a live wave and foam simulation, and the river's colour. `js/land.js` banks, palms, houses, stands, lamps.
 - `js/boat.js` the boats, `js/crowd.js` rowers and spectators (baked animation, drawn in one go), `js/person.js` Ammu, with inverse kinematics.
 - `js/audio.js` drums, song and shouts, all made in code. `js/main.js` screens and cameras. `js/pad.js` the phone oar. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback.

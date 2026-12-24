@@ -1,8 +1,8 @@
 // The river banks: palms, mango trees, bananas, paddy, houses, houseboats, a temple with its lamps, the finish stands and the crowd.
 import * as THREE from 'three';
-import { mat, AIR, tex } from './gfx.js?v=1';
-import { Build, TRS, canvasTex, noise, rng } from './geo.js?v=1';
-import { makeCrowd } from './crowd.js?v=1';
+import { mat, AIR, tex } from './gfx.js?v=2';
+import { Build, TRS, canvasTex, noise, rng } from './geo.js?v=2';
+import { makeCrowd } from './crowd.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
 export class Course {
   constructor(P, len) { this.P = P; this.len = len; this.W = P.W; this.crv = new THREE.Vector4(P.crv[0], P.crv[1], P.crv[2], P.crv[3]) }
