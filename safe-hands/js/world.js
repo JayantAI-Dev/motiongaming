@@ -2,8 +2,8 @@
 // view from behind the ball (f). Each is stretched over a grid of its own depth, so it shifts properly when the
 // camera moves. The goal, net, ball and people are live 3D on top, and the crowd in the picture bounces.
 import * as THREE from 'three';
-import { PLACES } from './levels.js?v=1';
-import { base } from './athlete.js?v=1';
+import { PLACES } from './levels.js?v=2';
+import { base } from './athlete.js?v=2';
 const HFOV = 112 * Math.PI / 180, ASPECT = 1.6, GW = 321, GH = 201, VER = '1', D2R = Math.PI / 180;
 export const EYE = (v, D) => v === 'k' ? { p: [0, 1.5, .55], yaw: 0, pit: -5 * D2R } : { p: [0, 1.75, -D - 2.8], yaw: Math.PI, pit: -3 * D2R };
 async function tex(url, r) { const im = new Image(); im.src = url; await im.decode(); const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; r.initTexture(t); return t }

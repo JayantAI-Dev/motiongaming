@@ -1,11 +1,11 @@
 // Safe Hands: screens, story map, shootouts, friends and phones.
-import { View, isTouch } from './view.js?v=1';
-import { Athlete, loadModel, loadGloves, glovesReady, REST_Y } from './athlete.js?v=1';
-import { Match } from './game.js?v=1';
-import { createInput, tiltY } from './input.js?v=1';
-import { audio } from './audio.js?v=1';
-import { buzz } from './motion.js?v=1';
-import { PLACES, PLACE_ORDER, WHO, LEVELS, TIPS, GLOVES } from './levels.js?v=1';
+import { View, isTouch } from './view.js?v=2';
+import { Athlete, loadModel, loadGloves, glovesReady, REST_Y } from './athlete.js?v=2';
+import { Match } from './game.js?v=2';
+import { createInput, tiltY } from './input.js?v=2';
+import { audio } from './audio.js?v=2';
+import { buzz } from './motion.js?v=2';
+import { PLACES, PLACE_ORDER, WHO, LEVELS, TIPS, GLOVES } from './levels.js?v=2';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), cl = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 const store = { get(k, d) { try { const v = localStorage.getItem('sh-' + k); return v == null ? d : JSON.parse(v) } catch (e) { return d } }, set(k, v) { try { localStorage.setItem('sh-' + k, JSON.stringify(v)) } catch (e) { } } };
@@ -65,6 +65,9 @@ const on = {
   mission(q) { if (demo()) return; audio.star(2); board(); $('mis').classList.add('pop') },
   replay(v) { if (demo()) return; $('hud').classList.toggle('rep', v); $('skip').style.display = v ? 'block' : 'none' },
   bounce(b, v) { audio.bounce(cl(v / 5, .1, 1) * vol()); if (v > 1.5) view.spark(b.x, .05, b.z, 6, G.place === 'town' ? '#a9c0d2' : '#b8906a', 1.2) },
+  // she hits the ground, and the two pats of the gloves before a kick
+  land(x, d) { audio.body(cl(x / 3, -1, 1)); view.shake = .9; for (const o of [-.35, 0, .35]) view.spark(x + o, .06, -.15, 7, G.place === 'town' ? '#a9c0d2' : G.place === 'cup' ? '#7fa65c' : '#b8906a', 1.5) },
+  clap(x) { if (!demo()) audio.pat(cl(x / 3, -1, 1)) },
   net(b) { audio.net() }, post() { audio.post() },
   rebound(m) { if (demo()) return; m.swiped = null; hint('Second kick!', 1000); audio.step(.3) },
   strikerAt() { const p = G.striker.P.hip; return { x: p.x, z: p.z } },
@@ -149,11 +152,11 @@ async function qr(url) { try { if (!window.qrcode) await new Promise((a, b) => {
 const joinCard = (title, body, buttons) => { $('jnT').textContent = title; $('jnB').innerHTML = body; $('jnE').textContent = ''; const r = $('jnR'); r.innerHTML = ''; for (const [t, f, c] of buttons) { const b = el('button', 'btn ' + (c || ''), t); b.onclick = () => { audio.unlock(); audio.ui(); f(b) }; r.append(b) } show('join') };
 const codeBox = (sq, text, c) => `<div class="row" style="flex-wrap:${isTouch ? 'wrap' : 'nowrap'};gap:20px;margin:14px 0">${sq}<p class="say" style="margin:0">${text}<br><b class="kode">${c}</b></p></div>`;
 async function bigRoom(ok, back) {
-  const { host, newCode } = await import('./net.js?v=1'); joinCard('Use your phone as the gloves', '<p class="say">Opening a room…</p>', [['Back', back, 'line']]); if (!G.big) { const c = G.code = Q.get('code') || newCode(); try { G.big = await host(c) } catch (e) { $('jnE').textContent = 'Could not open a room. Check the internet and try again.'; return } const n = G.big; n.onPeers(p => { G.nPad = p.length; if (!p.length && ctl === 'phone' && G.state === 'play') hint('The phone left. Open the link again to reconnect', 6000) }); n.on('ready', () => { G.nPad = Math.max(1, G.nPad || 0); audio.star(1); if (G.onPad) G.onPad() }); n.on('g', d => { G.pg = { x: cl(+d.x || 0, -1, 1), y: cl(+d.y || 0, -1, 1), t: performance.now() } }) }
+  const { host, newCode } = await import('./net.js?v=2'); joinCard('Use your phone as the gloves', '<p class="say">Opening a room…</p>', [['Back', back, 'line']]); if (!G.big) { const c = G.code = Q.get('code') || newCode(); try { G.big = await host(c) } catch (e) { $('jnE').textContent = 'Could not open a room. Check the internet and try again.'; return } const n = G.big; n.onPeers(p => { G.nPad = p.length; if (!p.length && ctl === 'phone' && G.state === 'play') hint('The phone left. Open the link again to reconnect', 6000) }); n.on('ready', () => { G.nPad = Math.max(1, G.nPad || 0); audio.star(1); if (G.onPad) G.onPad() }); n.on('g', d => { G.pg = { x: cl(+d.x || 0, -1, 1), y: cl(+d.y || 0, -1, 1), t: performance.now() } }) }
   G.onPad = () => { G.onPad = null; ok() }; if (G.nPad) return G.onPad(); $('jnB').innerHTML = codeBox(await qr(LINK('join', G.code)), 'Point your phone’s camera at this square and open the link.<br><br>Or open Safe Hands on the phone, tap <b>Phone as gloves</b> and type', G.code); $('jnE').textContent = '';
 }
 function typeCode(title, text, go, back) { joinCard(title, `<p class="say">${text}</p><p style="margin-bottom:12px"><input class="code" id="codeI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"></p>`, [['Join', () => { const c = $('codeI').value.trim().toUpperCase(); if (c.length === 4) go(c); else $('jnE').textContent = 'The code has 4 letters.' }], ['Back', back, 'line']]); $('codeI').focus() }
-async function bePad(c) { G.state = 'pad'; G.m = null; show('pad'); audio.ambience(null); const { startPad } = await import('./pad.js?v=1'); G.pad = await startPad(c, w => { typeCode('Phone as gloves', 'Type the code on the big screen.', bePad, home); $('jnE').textContent = w === 'no screen with that code' ? 'No screen with that code. Check the letters.' : 'Could not connect. Try again.' }) }
+async function bePad(c) { G.state = 'pad'; G.m = null; show('pad'); audio.ambience(null); const { startPad } = await import('./pad.js?v=2'); G.pad = await startPad(c, w => { typeCode('Phone as gloves', 'Type the code on the big screen.', bePad, home); $('jnE').textContent = w === 'no screen with that code' ? 'No screen with that code. Check the letters.' : 'Could not connect. Try again.' }) }
 
 // ---------------------------------------------------------------- duels: you save one, you shoot one
 const FACES = ['lia', 'savio', 'zelia', 'pinto', 'kiara', 'arjun', 'zara', 'tino']; let meWho = store.get('who', 'lia'), meName = store.get('name', '');
@@ -164,12 +167,12 @@ function duel() {
 async function duelCpu(foe) { G.level = null; G.friend = null; G.wantDuel = true; G.state = 'load'; const un = PLACE_ORDER.filter(p => open(LEVELS.find(l => l.place === p))), pl = Q.get('place') || un[Math.floor(Math.random() * un.length)], k = cl(total() / 36, 0, 1); G.key = ''; await stage(pl, foe, meWho); G.kind = 'duel'; audio.ambience(pl); tips([how()], () => play({ n: 5, ai: { ...LEVELS[6].ai, T: mix(.98, .82, k), wide: mix(.65, .9, k), reb: 0, mix: { place: 5, power: 3, curl: 3, low: 2, chip: 1 } }, ease: .2, duel: { first: Math.random() < .5 ? 'keep' : 'shoot', skill: mix(.35, .6, k) } })) }
 const clean = d => ({ name: String(d.name || 'Friend').replace(/[<>&"]/g, '').slice(0, 10), who: FACES.includes(d.who) ? d.who : 'savio' });
 async function vsHost() {
-  const { host, newCode } = await import('./net.js?v=1'), c = Q.get('code') || newCode(); joinCard('Waiting for your friend', '<p class="say">Opening a room…</p>', [['Back', leave, 'line']]); G.kind = 'vs'; let n; try { n = G.vs = await host('f' + c) } catch (e) { $('jnE').textContent = 'Could not open a room. Check the internet and try again.'; return }
+  const { host, newCode } = await import('./net.js?v=2'), c = Q.get('code') || newCode(); joinCard('Waiting for your friend', '<p class="say">Opening a room…</p>', [['Back', leave, 'line']]); G.kind = 'vs'; let n; try { n = G.vs = await host('f' + c) } catch (e) { $('jnE').textContent = 'Could not open a room. Check the internet and try again.'; return }
   const u = LINK('vs', c); joinCard('Waiting for your friend', codeBox(isTouch ? '' : await qr(u), 'Send them the link, or tell them the code', c), [['Share link', async b => { try { if (navigator.share) await navigator.share({ title: 'Safe Hands', text: 'Penalty shootout? You against me.', url: u }); else { await navigator.clipboard.writeText(u); b.textContent = 'Link copied' } } catch (e) { } }], ['Back', leave, 'line']]);
   n.on('hi', d => { if (G.friend && G.state === 'play') return; G.friend = clean(d); G.vsHost = true; deal(Q.get('place') || PLACE_ORDER[Math.floor(Math.random() * 4)]) }); wireVs(n); n.onPeers(p => { if (!p.length && G.friend) gone() });
 }
 function deal(place) { const first = Math.random() < .5; G.vs.emit('go', { place, first: !first, name: meName, who: meWho }); vsStart(place, first) }
-async function vsJoin(c) { const { join } = await import('./net.js?v=1'); if (!meName) meName = 'Friend'; G.kind = 'vs'; G.state = 'join'; joinCard('Joining', '<p class="say">Finding your friend…</p>', [['Back', leave, 'line']]); let n; try { n = G.vs = await join('f' + c) } catch (e) { $('jnE').textContent = e.code === 'no screen with that code' ? 'No room with that code. Check the letters.' : 'Could not connect. Try again.'; return } n.on('go', d => { G.friend = clean(d); G.vsHost = false; vsStart(PLACES[d.place] ? d.place : 'lane', !!d.first) }); n.onLost = gone; wireVs(n); n.emit('hi', { name: meName, who: meWho }) }
+async function vsJoin(c) { const { join } = await import('./net.js?v=2'); if (!meName) meName = 'Friend'; G.kind = 'vs'; G.state = 'join'; joinCard('Joining', '<p class="say">Finding your friend…</p>', [['Back', leave, 'line']]); let n; try { n = G.vs = await join('f' + c) } catch (e) { $('jnE').textContent = e.code === 'no screen with that code' ? 'No room with that code. Check the letters.' : 'Could not connect. Try again.'; return } n.on('go', d => { G.friend = clean(d); G.vsHost = false; vsStart(PLACES[d.place] ? d.place : 'lane', !!d.first) }); n.onLost = gone; wireVs(n); n.emit('hi', { name: meName, who: meWho }) }
 function wireVs(n) {   // each side judges its own saves, so nobody loses to a slow network
   const ok = () => G.kind === 'vs' && G.m && G.m.cfg.duel && G.m.cfg.duel.remote; G.early = null; let seen = performance.now(); n.on('hb', () => { seen = performance.now() }); clearInterval(G.hb); G.hb = setInterval(() => { if (G.vs !== n) return clearInterval(G.hb); n.emit('hb', {}); if (!G.friend) seen = performance.now(); else if (performance.now() - seen > 20000) gone() }, 2000);
   n.on('shot', d => { d.i = +d.i || 0; if (!ok()) { G.early = d; return } const m = G.m; if (m.i === d.i && m.role === 'keep' && m.phase === 'ready' && !m.shotIn) { m.remoteShot(d) } else m.cfg.duel.queue = d });
@@ -181,7 +184,7 @@ function gone() { if (G.kind !== 'vs' || !G.friend) return; const n = G.friend.n
 
 // ---------------------------------------------------------------- camera
 async function camera(ok, back) {
-  show('camS'); const { makeWebcam } = await import('./webcam.js?v=1'); const c = G.cam = G.cam || makeWebcam(), box = $('cmP'); box.innerHTML = ''; c.preview.style.cssText = 'width:100%;max-width:320px;border-radius:10px;display:block'; box.append(c.preview); const say = t => { $('cmS').textContent = t }; $('bCamGo').disabled = true; $('bCamX').onclick = () => { audio.ui(); back() }; $('bCamGo').onclick = () => { audio.ui(); $('camDock').innerHTML = ''; c.preview.style.cssText = ''; $('camDock').append(c.preview); $('camDock').style.display = 'block'; ok() };
+  show('camS'); const { makeWebcam } = await import('./webcam.js?v=2'); const c = G.cam = G.cam || makeWebcam(), box = $('cmP'); box.innerHTML = ''; c.preview.style.cssText = 'width:100%;max-width:320px;border-radius:10px;display:block'; box.append(c.preview); const say = t => { $('cmS').textContent = t }; $('bCamGo').disabled = true; $('bCamX').onclick = () => { audio.ui(); back() }; $('bCamGo').onclick = () => { audio.ui(); $('camDock').innerHTML = ''; c.preview.style.cssText = ''; $('camDock').append(c.preview); $('camDock').style.display = 'block'; ok() };
   say('Stand where the camera sees you from the waist up.'); try { await c.start(say) } catch (e) { say(e.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this site and try again.' : e.message === 'no camera' ? 'No camera found on this device.' : 'The camera did not start. Close other apps that use it and try again.'); return }
   say('Stand back so both hands stay in the picture when you stretch. The yellow dots are your gloves.'); $('bCamGo').disabled = false;
 }
