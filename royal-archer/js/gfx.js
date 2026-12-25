@@ -3,6 +3,8 @@ import * as THREE from 'three';
 export const base = new URL('../', import.meta.url).href, VER = '1';
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
 // shared by every material: the air and the sun, kept in view space
+// the archer's own lens (see heroize in view.js)
+export const HK = { value: 1 }, HZ = { value: 0 };
 export const AIR = { fogSunV: { value: new THREE.Vector3() }, fogUp: { value: new THREE.Vector4() }, fogSunC: { value: new THREE.Color() }, fogK: { value: new THREE.Vector3(.002, .0, .5) }, sunC: { value: new THREE.Color() }, uT: { value: 0 }, uWind: { value: .3 } };
 THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
 varying vec3 vFogP;
@@ -62,7 +64,7 @@ export class Gfx {
     this.P = P; const old = this.skyM.uniforms.map.value; const t = await tex('sky-' + P.sky, { generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping }); this.skyM.uniforms.map.value = t; if (old) old.dispose(); this.skyM.uniforms.low.value.set(P.low); this.skyM.uniforms.gain.value = P.gain || 1;
     const env = new THREE.Scene(), m = new THREE.Mesh(this.sky.geometry, this.skyM); m.frustumCulled = false; env.add(m); if (this.envT) this.envT.dispose(); this.envT = this.pm.fromScene(env, 0, .1, 50); this.scene.environment = this.envT.texture; this.scene.environmentIntensity = P.env;
     const a = P.sun[0] * Math.PI / 180, e = P.sun[1] * Math.PI / 180; this.sunD = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); this.lightD = this.sunD.clone(); if (this.lightD.y < .28) { this.lightD.y = .28; this.lightD.normalize() }
-    this.sun.color.set(P.sunC); this.sun.intensity = P.sunI; AIR.sunC.value.set(P.sunC).multiplyScalar(P.sunI); this.hemi.color.set(P.hemi[0]); this.hemi.groundColor.set(P.hemi[1]); this.hemi.intensity = P.hemi[2]; this.scene.fog.color.set(P.fog); AIR.fogSunC.value.set(P.fogSun); AIR.fogK.value.set(...P.fogK); AIR.uWind.value = P.wind; const u = this.outM.uniforms; u.grade.value.set(...P.grade); u.sat.value = P.sat; u.ex.value = P.ex; u.bl.value = P.bloom; u.vig.value = P.vig;
+    this.sun.color.set(P.sunC); this.sun.intensity = P.sunI; if (P.key) { this.lightD.set(...P.key[0]).normalize(); this.sun.color.set(P.key[1]); this.sun.intensity = P.key[2] } AIR.sunC.value.set(P.sunC).multiplyScalar(P.sunI); this.hemi.color.set(P.hemi[0]); this.hemi.groundColor.set(P.hemi[1]); this.hemi.intensity = P.hemi[2]; this.scene.fog.color.set(P.fog); AIR.fogSunC.value.set(P.fogSun); AIR.fogK.value.set(...P.fogK); AIR.uWind.value = P.wind; const u = this.outM.uniforms; u.grade.value.set(...P.grade); u.sat.value = P.sat; u.ex.value = P.ex; u.bl.value = P.bloom; u.vig.value = P.vig;
   }
   air(cam) { const v = cam.matrixWorldInverse; AIR.fogSunV.value.copy(this.sunD).transformDirection(v); const up = AIR.fogUp.value; _v.set(0, 1, 0).transformDirection(v); up.set(_v.x, _v.y, _v.z, cam.matrixWorld.elements[13]) }
   pass(m, to, t) { if (t) m.uniforms.t.value = t.texture; this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.qc) }
