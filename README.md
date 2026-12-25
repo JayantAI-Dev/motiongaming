@@ -6,6 +6,7 @@ Browser games you play with your phone as a motion controller. One device is the
 
 | Folder | Game | Players |
 |---|---|---|
+| [`garuda-squadron/`](garuda-squadron/) | **Garuda Squadron**: jet dogfights where the phone is the flight stick. Tara and an old jet win back the stolen monsoon in 12 missions with extra tasks and stars, over mountains, islands, canyons and a night sea of clouds, against an enemy ace, a five-headed ship, a flying snake and a flying fortress. Endless patrol, five jets, hangar upgrades. Thumbs, tilt (on/off), keys, mouse, palm on camera, or a phone as the stick with a second phone as gunner | 1–2 |
 | [`dead-signal/`](dead-signal/) | **The Cure Signal**: your phone is the cure gun that turns the Hollow back into people | 1–2 |
 | [`monsoon-glide/`](monsoon-glide/) | **Monsoon Glide**: fly a paper glider over a rain-soaked city at dusk; tilt the phone to steer, on the phone alone or with a big screen. Endless | 1 |
 | [`leg-day-express/`](leg-day-express/) | **Leg Day Express**: a three-lane city runner driven by your legs. Jog on the spot to run, lean to switch lanes, hop to jump. Counts your steps: a star every 500, a badge every 1,000, 10,000 a day is the goal | 1 |
