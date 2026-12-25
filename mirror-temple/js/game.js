@@ -1,6 +1,6 @@
 // One chamber in play: which mirror you hold, how it turns and clicks into its notches, and what the light does then.
 import * as THREE from 'three';
-import { trace, STATES, N8, lit } from './optics.js?v=1';
+import { trace, settle, STATES, N8, lit } from './optics.js?v=1';
 import { build, colOf, Ring, tone } from './pieces.js?v=1';
 import { YB, ease } from './view.js?v=1';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mod = (a, n) => ((a % n) + n) % n;
@@ -18,7 +18,8 @@ export class Chamber {
   release() { const o = this.held; if (!o) return; this.held = null; this.ring.hold = 0; this.aim(o, Math.round(o.ang / o.unit), o.gA) }
   nudge(d, o = this.sel) { if (this.phase !== 'play' || !o) return; if (this.held) this.release(); this.select(o); const from = o.goal != null ? o.goal : Math.round(o.ang / o.unit); this.on.notch(o, from + d); this.aim(o, from + d, o.a) }
   aim(o, to, from) { o.goal = to; const a = mod(to, o.n); if (a !== from && a !== o.a) { if (this.last !== o) { this.turns++; this.last = o; this.on.turned && this.on.turned() } } o.a = a }
-  hint() { if (this.phase !== 'play') return null; const w = this.moving.filter(o => o.p.s != null && o.a !== o.p.s); if (!w.length) return null; const S = this.segs || [], seen = o => { const s = S.find(s => s.end === o.p); return s ? s.s0 : 99 }; w.sort((a, b) => seen(a) - seen(b)); const o = w[0]; this.hints++; this.select(o); let d = mod(o.p.s - o.a, o.n); if (d > o.n / 2) d -= o.n; this.aim(o, Math.round(o.ang / o.unit) + d, o.a); return o }
+  // a hint never wakes a cobra if another turn will do
+  hint() { if (this.phase !== 'play') return null; const w = this.moving.filter(o => o.p.s != null && o.a !== o.p.s); if (!w.length) return null; const S = this.segs || [], seen = o => { const s = S.find(s => s.end === o.p); return s ? s.s0 : 99 }; w.sort((a, b) => seen(a) - seen(b)); const by = new Map(this.moving.map(o => [o.p, o])), calm = o => { const r = settle(this.ps, p => p === o.p ? p.s : by.has(p) ? by.get(p).a : p.a || 0); return !this.ps.some(p => p.t === 'cobra' && r.got.get(p)) }; const o = w.find(calm) || w[0]; this.hints++; this.select(o); let d = mod(o.p.s - o.a, o.n); if (d > o.n / 2) d -= o.n; this.aim(o, Math.round(o.ang / o.unit) + d, o.a); return o }
   get rest() { return !this.held && this.moving.every(o => o.goal == null) && this.o.every(o => o.p.t !== 'gate' || o.o === (o.on ? 1 : 0)) }
   light() {
     const O = p => p.o, r = trace(this.ps, p => p.t === 'prism' ? mod(Math.round(O(p).ang), 2) : O(p).ang, g => O(g).clear); const S = this.segs = r.segs; let k = 0;
