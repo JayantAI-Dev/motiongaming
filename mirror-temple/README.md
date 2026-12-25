@@ -6,7 +6,7 @@ Play: https://jayantai-dev.github.io/motiongaming/mirror-temple/
 
 ## Story
 
-Tara follows her Baba's notebook into a temple that went dark three hundred years ago. Moru, a brass peacock and the temple's last servant, wakes up and helps her. 24 puzzles in four chambers:
+Naina follows her Baba's notebook into a temple that went dark three hundred years ago. Moru, a brass peacock and the temple's last servant, wakes up and helps her. 24 puzzles in four chambers:
 
 | Chamber | What is new |
 |---|---|
