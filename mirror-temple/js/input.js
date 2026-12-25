@@ -1,0 +1,17 @@
+// On this device. Tap a mirror: it turns one notch. Hold it and drag round it, or hold it and turn the phone. Wheel and keys work too.
+import { askMotion, twister } from './motion.js?v=1';
+export function createInput(el, G) {
+  let d = null, tw = null, twist = false; const C = G.room, live = () => G.state === 'play' && !G.paused && !G.scr, dead = v => Math.sign(v) * Math.max(0, Math.abs(v) - .05), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const ang = (o, x, y) => { const q = G.view.toScreen(o.p.x, .66, o.p.z), b = G.view.toBoard(x, y), dx = b[0] - o.p.x, dz = b[1] - o.p.z; return { a: Math.atan2(dz, dx), r: Math.hypot(dx, dz), sx: q[0] } };
+  el.addEventListener('pointerdown', e => { G.onDown(e); if (!live() || d) return; const o = C.near(e.clientX, e.clientY, e.pointerType === 'mouse' ? .75 : .95); d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), hit: o, far: 0, sum: 0 }; const h = o || (twist ? C.sel : null); if (h && C.grab(h)) { d.o = h; const q = ang(h, e.clientX, e.clientY); d.orbit = o && q.r > .46; d.a = q.a; if (tw) tw.grip() } try { el.setPointerCapture(e.pointerId) } catch (x) { } });
+  el.addEventListener('pointermove', e => {
+    const w = G.view.look; if (e.pointerType === 'mouse') { w.x = e.clientX / innerWidth * 2 - 1; w.y = e.clientY / innerHeight * 2 - 1; if (!d && live()) el.style.cursor = C.near(e.clientX, e.clientY, .7) ? 'grab' : 'default' } if (!d || e.pointerId !== d.id || !d.o || !d.hit) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.far = Math.max(d.far, Math.hypot(dx, dy)); if (d.far < 9) return; const q = ang(d.o, e.clientX, e.clientY);
+    if (!d.orbit && q.r > .62) { d.orbit = true; d.a = q.a; d.lx = e.clientX; return } if (d.orbit) { d.sum += wrap(q.a - d.a); d.a = q.a } else { d.sum += (e.clientX - (d.lx ?? d.x)) / C.cell() * 1.25; d.lx = e.clientX }
+  });
+  const up = e => { if (!d || e.pointerId !== d.id) return; const q = d; d = null; if (!q.o) return; const quick = performance.now() - q.t < 300, still = q.far < 9 && Math.abs(turn(q)) < (quick ? .5 : .12); if (e.type === 'pointerup' && still && q.hit && performance.now() - q.t < 420) { C.release(); C.nudge(1) } else C.release() }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  const turn = q => q.sum + (twist && tw && tw.alive ? dead(tw.turn) * 2.1 : 0);
+  el.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); el.addEventListener('contextmenu', e => e.preventDefault());
+  let wh = 0; el.addEventListener('wheel', e => { e.preventDefault(); if (!live()) return; const o = C.near(e.clientX, e.clientY, 1) || C.sel; if (!o) return; wh += e.deltaY; if (Math.abs(wh) > 45) { C.nudge(Math.sign(wh), o); wh = 0 } }, { passive: false });
+  addEventListener('keydown', e => { if (!live() || e.target.tagName === 'INPUT') return; const k = e.code; if (k === 'ArrowRight' || k === 'KeyD') C.nudge(1, C.sel || C.moving[0]); else if (k === 'ArrowLeft' || k === 'KeyA') C.nudge(-1, C.sel || C.moving[0]); else if (k === 'ArrowDown' || k === 'KeyS' || k === 'Tab' && !e.shiftKey) C.step(1); else if (k === 'ArrowUp' || k === 'KeyW' || k === 'Tab') C.step(-1); else if (k === 'KeyH') G.hint(); else if (k === 'KeyR') G.restart(); else return; e.preventDefault() });
+  return { get twist() { return twist }, async setTwist(v) { if (v && !(await askMotion())) return false; twist = v; if (v && !tw) tw = twister(); return true }, update() { if (d && d.o && C.held === d.o) C.turn(turn(d)) }, drop() { d = null } };
+}
