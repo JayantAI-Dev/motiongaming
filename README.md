@@ -6,6 +6,7 @@ Browser games you play with your phone as a motion controller. One device is the
 
 | Folder | Game | Players |
 |---|---|---|
+| [`royal-archer/`](royal-archer/) | **Royal Archer**: archery where your phone is the bow. Kesar, a potter's daughter, wins 12 contests with missions and stars across the forts of Rajasthan, up to the burning arrow that lights the Great Lamp on Diwali night. Touch, mouse, keys, tilt, camera or phone bow, endless mode, and duels with the computer or a friend on their own device | 1–2 |
 | [`power-punch/`](power-punch/) | **Power Punch**: first-person boxing where you throw the punches with a phone in your fist (or one in each), your own hands on camera, touch or keys. Read the guard, slip, duck and block. Kayal carries ice at a Chennai harbour and boxes 12 opponents with missions and stars, up to the national final; plus mitt workouts of 3, 6 or 10 minutes with Master Anbu | 1 |
 | [`garuda-squadron/`](garuda-squadron/) | **Garuda Squadron**: jet dogfights where the phone is the flight stick. Tara and an old jet win back the stolen monsoon in 12 missions with extra tasks and stars, over mountains, islands, canyons and a night sea of clouds, against an enemy ace, a five-headed ship, a flying snake and a flying fortress. Endless patrol, five jets, hangar upgrades. Thumbs, tilt (on/off), keys, mouse, palm on camera, or a phone as the stick with a second phone as gunner | 1–2 |
 | [`dead-signal/`](dead-signal/) | **The Cure Signal**: your phone is the cure gun that turns the Hollow back into people | 1–2 |

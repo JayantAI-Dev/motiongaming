@@ -1,6 +1,6 @@
 # Royal Archer
 
-Kesar is a potter's daughter from Mitti Dhani, the village under the fort of Amargarh. Her teacher, Bhairon Baba, was the king's archer until he lost his sight. Every Diwali one burning arrow must light the Great Lamp above the city, and only the winner of the royal contest may shoot it. 12 contests in 4 places: the potters' village, Suraj Mahal court, the lake at sunset, and the fort on Diwali night.
+Kesar is a potter's daughter from Mitti Dhani, the village under the fort of Amargarh. Bhairon Baba, her blind teacher, lit the Great Lamp with a burning arrow for thirty Diwalis. It has been dark for three years, and the Queen is choosing a new Royal Archer. 12 contests in 4 places: the potters' village, Suraj Mahal court, the lake at sunset, and the fort on Diwali night.
 
 **Play:** https://jayantai-dev.github.io/motiongaming/royal-archer/
 
@@ -14,7 +14,7 @@ Kesar is a potter's daughter from Mitti Dhani, the village under the fort of Ama
 
 Wait for full draw: a weak pull drops short. The ring shrinks as she steadies and grows again if you hold too long. The wind arrow shows which way the arrow will drift.
 
-**Modes:** Story (stars: win, mission, high score; stars unlock five bows), Endless (smash thrown pots before they land; aim at the pot itself, three drops end it), Duel (five arrows each, against the computer or a friend on their own device).
+**Modes:** Story (stars: win, mission, and a harder goal; stars unlock five bows), Endless (smash thrown pots before they land; aim at the pot itself, three drops end it), Duel (five arrows each, against the computer or a friend on their own device).
 
 ## How it is built
 Static files, no build step. Three.js.
