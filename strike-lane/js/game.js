@@ -13,7 +13,7 @@ export function reach({ x, v, ang, hook }, lane) {
 // the angle that brings this throw to `target` at the pins
 export function aimFor(shot, target, lane) { let a = -.12, b = .12; for (let i = 0; i < 16; i++) { const m = (a + b) / 2; reach({ ...shot, ang: m }, lane) < target ? a = m : b = m } return (a + b) / 2 }
 // what to hit: the pocket on a full rack; otherwise the front pin, a little towards its neighbours, or thin on a split
-export function targetFor(pins, side = 1) { const up = pins.filter(Boolean); if (up.length === 10) return .072 * side; if (!up.length) return 0; const f = up.reduce((a, b) => b.z > a.z + .01 ? b : a), rest = up.filter(p => p !== f && Math.abs(p.x - f.x) < .45); let off = 0; if (rest.length) { const m = rest.reduce((s, p) => s + p.x, 0) / rest.length - f.x; off = isSplit(pins) ? -Math.sign(m) * .10 : cl(m * .45, -.08, .08) } return cl(f.x + off, -HW + .06, HW - .06) }
+export function targetFor(pins, side = 1) { const up = pins.filter(Boolean); if (up.length === 10) return .072 * side; if (!up.length) return 0; const f = up.reduce((a, b) => b.z > a.z + .01 ? b : a), rest = up.filter(p => p !== f && Math.abs(p.x - f.x) < .47); let off = 0; if (rest.length) { const m = rest.reduce((s, p) => s + p.x, 0) / rest.length - f.x; off = isSplit(pins) ? (rest.every(p => Math.abs(p.z - f.z) < .06) ? m / 2 : -Math.sign(m) * (Math.abs(m) > .4 ? .14 : .055)) : cl(m * .45, -.08, .08) } return cl(f.x + off, -HW + .06, HW - .06) }
 
 export class Game {
   // cfg: { kind, n, players: [{ name, who, by: 'me' | 'ai' | 'net', ball, sig }], lane, bumpers, level bits, seed }
