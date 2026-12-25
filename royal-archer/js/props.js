@@ -60,7 +60,7 @@ export class Pot {
   }
   toss(v, g) { this.v = v; this.g = g; this.spin = rnd(-4, 4); return this }
   centre(o = V()) { return o.copy(this.o.position) }
-  test(p0, p1) { return this.alive ? seg(p0, p1, this.o.position, this.r * 1.02 + .02) : null }
+  test(p0, p1) { return this.alive ? seg(p0, p1, this.o.position, this.r * (this.v ? 1.3 : 1.02) + .02) : null }
   hit(h, ar, G) { this.alive = false; this.pot.visible = false; G.shatter(this, ar.v); ar.slow(.8) }
 }
 function seg(p0, p1, c, r) { _a.subVectors(p1, p0); _b.subVectors(c, p0); const l = _a.lengthSq() || 1e-9, k = Math.max(0, Math.min(1, _a.dot(_b) / l)); _c.copy(p0).addScaledVector(_a, k).sub(c); return _c.lengthSq() < r * r ? { k, r: _c.length() } : null }
