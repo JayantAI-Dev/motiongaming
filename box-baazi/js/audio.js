@@ -1,5 +1,5 @@
 // Every sound is made here: bat, net, stumps, crowd bursts, dhol for the dances. Nothing runs as a constant background noise.
-import { LINES } from './commentary.js?v=6';
+import { LINES } from './commentary.js?v=7';
 export function createAudio() {
   let ctx = null, out, nb; const get = (k, d) => { try { return localStorage.getItem(k) ?? d } catch (e) { return d } }; let on = get('bb-sound', '1') !== '0', voice = get('bb-voice', '1') !== '0', lang = get('bb-lang', 'hi') === 'en' ? 'en' : 'hi';
   function init() { if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume(); return } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); out = ctx.createGain(); out.gain.value = on ? .85 : 0; const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; out.connect(c); c.connect(ctx.destination); nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }

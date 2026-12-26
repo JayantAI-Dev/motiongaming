@@ -1,12 +1,12 @@
 // One match in the box: people, ball, nets, runs, wickets, arguments, cameras. main.js feeds it input and shows its events.
 // Axes: the batter stands near z = 0 looking towards -z, the bowler lets go near z = -17.4, off side = +x.
 import * as THREE from 'three';
-import { World, BOX } from './world.js?v=6';
-import { Trail, Bits, Crowd } from './fx.js?v=6';
-import { Replay } from './replay.js?v=6';
-import { Player, clamp, lerp, ss, damp } from './player.js?v=6';
-import { makeBall, makeStumps, makeBat } from './props.js?v=6';
-import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=6';
+import { World, BOX } from './world.js?v=7';
+import { Trail, Bits, Crowd } from './fx.js?v=7';
+import { Replay } from './replay.js?v=7';
+import { Player, clamp, lerp, ss, damp } from './player.js?v=7';
+import { makeBall, makeStumps, makeBat } from './props.js?v=7';
+import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=7';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // outcomes use a seeded generator: online, both devices seed it the same way for every ball
 let rs = (Math.random() * 4294967296) >>> 0; export const seedR = s => { rs = s >>> 0 };
@@ -154,9 +154,9 @@ export class Match {
     let phi = this.hb ? h.aim * 1.12 + (h.dt / h.win) * .10 + gauss() * (1 - q) * .08 : h.aim * .85 + (h.dt / h.win) * .5 + gauss() * (1 - q) * .25, sp = 8 + 17.5 * h.power * (.28 + .72 * q) + .2 * d.speed, el = (h.loft > .62 ? .30 + .28 * (h.loft - .62) / .38 : .05 + h.loft * .2) + (1 - q) * (this.hb ? h.loft > .62 ? rnd(-.05, .20) : rnd(0, .14) : rnd(-.05, .35)), edge = false; sp *= this.trait('pw'); if (h.josh) { sp *= 1.28; el = Math.max(el, .16) }
     if (q < .2 && R() < this.hbP(.3, .5)) { edge = true; phi = rnd(2.3, 3.1) * (R() < .5 ? -1 : 1); sp *= .45; el = rnd(.1, .6) } this.bv.set(Math.sin(phi) * sp * Math.cos(el), sp * Math.sin(el), -Math.cos(phi) * sp * Math.cos(el)); { // front foot suits full balls, back foot suits short ones
       const f = this.foot, short = d.bz < -7.2, full = d.bz > -4.6; if (f === 'front') { this.bv.multiplyScalar(full ? 1.10 : short ? .82 : 1.03) } else if (f === 'back') this.bv.multiplyScalar(short ? 1.12 : full ? .86 : .98) }
-    this.state = 'play'; this.pt = 0; this.rec.mark('hit', this.bp, h.josh); this.H = { q, pct, edge, sp, bounces: 0, net: 0, bonus: 0, josh: h.josh, nets: 0, by: [] }; if (this.batting) { this.st.timingSum += pct; this.st.timingN++; if (pct >= 90) this.st.perfect++; if (h.josh) this.st.josh++ } this.useJosh(this.joshI, h.josh); if (!edge) this.addJosh(this.joshI, (.08 + .30 * q * q) * this.trait('josh')); this.leg = LEG * (this.trait('leg') + this.trait('leg', this.non)) / 2;
+    this.state = 'play'; this.pt = 0; this.rec.mark('hit', this.bp, h.josh); this.H = { q, pct, edge, sp, bounces: 0, net: 0, bonus: 0, josh: h.josh, nets: 0, by: [] }; if (this.batting) { this.st.timingSum += pct; this.st.timingN++; if (pct >= 90) this.st.perfect++; if (h.josh) this.st.josh++ } this.useJosh(this.joshI, h.josh); if (!edge) this.addJosh(this.joshI, (.08 + .30 * q * q) * this.trait('josh')); this.leg = LEG * (this.trait('leg') + this.trait('leg', this.non)) / 2 * (this.selfRun ? .7 : 1);
     this.trail.clear(); this.trail.style(h.josh ? 1 : this.magic ? 2 : 0); this.bits.burst(this.bp, h.josh ? 50 : 10 + 20 * q | 0, { v: 3 + 4 * q, c: h.josh ? ['#ff8a1f', '#ffd34d', '#ff3d3d'] : ['#fff6c2', '#d6ff3d'], s: .07, d: .4 }); if (q > .72 || h.josh) { this.slow = .22; this.slowT = h.josh ? .34 : .16; this.shake = .05 + q * .05 } this.ring.visible = false;
-    this.ev('hit', { pct, power: h.power, edge, bat: this.hb, josh: h.josh, foot: this.foot, aim: h.aim, loft: h.loft, kmh: Math.round(sp * 3.6 * 1.2) }); this.planField(); this.runner = { on: false, t: 0, leg: 0, done: 0, want: 0, back: false, ai: .3 };
+    this.ev('hit', { pct, power: h.power, edge, bat: this.hb, josh: h.josh, foot: this.foot, aim: h.aim, loft: h.loft, kmh: Math.round(sp * 3.6 * 1.2) }); this.planField(); this.runner = { on: false, t: 0, leg: 0, done: 0, want: 0, back: false, ai: this.selfRun ? .06 : .3 };
   }
 
   // ---------------------------------------------------------------- the ball in the box
@@ -207,10 +207,11 @@ export class Match {
   remoteMove(d) { if (d.k === this.key() && !this.hb && !this.swung) { this.batX = d.x; this.batZ = d.z; this.replanAt() } }
   // seconds until the ball could be back at the stumps, as a batter would guess it
   timeLeft() { if (this.fielded) return this.retT; const c = this.chase; if (!c) return 3.2; return Math.max(0, c.t0 + c.t - this.pt) + (c.dive ? 1.25 : .5) + .35 + Math.min(Math.hypot(c.p.x, c.p.z - 2.3), c.p.z < -11 ? Math.hypot(c.p.x, c.p.z + 19.5) : 99) / 24 }
-  autoRun(dt) { const q = this.runner; if (this.dead || (q.ai -= dt) > 0) return; q.ai = .25; const rest = q.on ? this.leg - q.t : 0; if (q.want > (q.on ? 1 : 0) || (q.on && rest > .6)) return; if (this.timeLeft() - rest > this.leg + .22 + (q.n0 = q.n0 ?? gauss() * .22)) { if (this.chase && this.chase.p.y > .3 && !this.H.bounces && !this.H.net && !this.fielded && this.chase.f && !this.chase.dive) return; this.callRun(); q.n0 = null } }
+  // the computer's batters, and the player's own in camera mode (selfRun: quicker on their feet and careful) decide runs here
+  autoRun(dt) { const q = this.runner; if (this.dead || (q.ai -= dt) > 0) return; q.ai = this.selfRun ? .08 : .25; const rest = q.on ? this.leg - q.t : 0; if (q.want > (q.on ? 1 : 0) || (q.on && rest > .6)) return; if (this.timeLeft() - rest > this.leg + (this.selfRun ? .38 : .22 + (q.n0 = q.n0 ?? gauss() * .22))) { if (this.chase && this.chase.p.y > .3 && !this.H.bounces && !this.H.net && !this.fielded && this.chase.f && !this.chase.dive) return; this.callRun(); q.n0 = null } }
   // legs, turns and the last reach for the crease
   running(dt) {
-    const S = this.state, q = this.runner, s = this.striker, n = this.non; if (!q || (S !== 'play' && S !== 'result' && S !== 'hold')) return; const live = S === 'play'; if (live && (this.auto || !this.hb) && (!this.online || this.hb)) this.autoRun(dt); if (this.sw && this.sw.t < .42 && live) { if (q.on) q.t = Math.min(q.t, 0); return }
+    const S = this.state, q = this.runner, s = this.striker, n = this.non; if (!q || (S !== 'play' && S !== 'result' && S !== 'hold')) return; const live = S === 'play'; if (live && (this.auto || !this.hb || this.selfRun) && (!this.online || this.hb)) this.autoRun(dt); if (this.sw && this.sw.t < .42 && live) { if (q.on) q.t = Math.min(q.t, 0); return }
     const dir = q.done % 2 ? -1 : 1, prog = t => { const ta = .60, td = .34, v = 1 / (this.leg - ta / 2 - td / 2); t = clamp(t, 0, this.leg); return t < ta ? v * t * t / ta / 2 : t < this.leg - td ? v * (t - ta / 2) : 1 - v * (this.leg - t) ** 2 / td / 2 };
     if (q.on) {
       q.t += dt * (q.back ? -1 : 1); if (q.back && q.t <= 0) { q.on = q.back = false; q.want = 0; q.t = 0 } else if (q.t >= this.leg) { if (live) { q.done++; q.want--; this.ev('ran', { n: q.done }) } q.t = 0; if (!live || q.want <= 0 || this.dead) { q.on = false; q.want = 0 } }
