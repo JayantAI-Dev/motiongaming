@@ -1,7 +1,7 @@
 // Ball trail, sparks, confetti, and the crowd (little pictures of our own people, taken when the turf loads).
 import * as THREE from 'three';
-import { Player } from './player.js?v=1';
-import { BOX, dot, rngOf } from './world.js?v=1';
+import { Player } from './player.js?v=2';
+import { BOX, dot, rngOf } from './world.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export class Trail {
@@ -10,7 +10,7 @@ export class Trail {
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#d6ff3d') }, k: { value: 1 } }, vertexShader: 'attribute float a; varying float o; void main(){ o = a; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float o; uniform vec3 c; uniform float k; void main(){ gl_FragColor = vec4(c * k * o * o, 1.); }' }); this.o = new THREE.Mesh(g, this.m); this.o.frustumCulled = false; this.o.renderOrder = 6; scene.add(this.o); this.w = .05; this.fire = 0;
   }
   clear() { this.p.length = 0; this.o.visible = false }
-  style(fire) { this.fire = fire; this.m.uniforms.c.value.set(fire ? '#ff6a1a' : '#d6ff3d'); this.m.uniforms.k.value = fire ? 3.2 : .9; this.w = fire ? .12 : .045 }
+  style(fire) { this.fire = fire; this.m.uniforms.c.value.set(['#d6ff3d', '#ff6a1a', '#ff9bf0'][fire]); this.m.uniforms.k.value = [.9, 3.2, 1.7][fire]; this.w = [.045, .12, .07][fire] }
   push(p, cam) {
     this.p.unshift(p.clone()); if (this.p.length > this.n) this.p.pop(); if (this.p.length < 2) return; this.o.visible = true; const a = this.g.attributes.position; for (let i = 0; i < this.n; i++) { const q = this.p[Math.min(i, this.p.length - 1)], r = this.p[Math.min(i + 1, this.p.length - 1)], s = this.p[Math.max(0, Math.min(i, this.p.length - 1) - 1)]; d1.copy(s).sub(r); d2.copy(cam.position).sub(q); d1.cross(d2).setLength(this.w * (1 - i / this.n)); if (!isFinite(d1.x)) d1.set(0, 0, 0); a.setXYZ(i * 2, q.x + d1.x, q.y + d1.y, q.z + d1.z); a.setXYZ(i * 2 + 1, q.x - d1.x, q.y - d1.y, q.z - d1.z) } a.needsUpdate = true;
   }

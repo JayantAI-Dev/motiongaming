@@ -9,7 +9,7 @@ function batGeo() {
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; ix.push(a, a + 1, b, b, a + 1, b + 1) }
   const e = p.length / 3; p.push(0, bot - .002, -.005); uv.push(.25, 0); for (let j = 0; j < M; j++) ix.push(N * (M + 1) + j, N * (M + 1) + j + 1, e);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals();
-  const h = new THREE.LatheGeometry([[0, .008], [.0165, .006], [.019, -.004], [.0165, -.02], [.0168, -.15], [.0172, -.27], [.018, -.33], [0, -.33]].reverse().map(q => new THREE.Vector2(...q)), 14); return geo = { g, h };
+  const h = new THREE.LatheGeometry([[0, .008], [.0165, .006], [.0185, -.004], [.0150, -.02], [.0150, -.21], [.0165, -.27], [.018, -.33], [0, -.33]].reverse().map(q => new THREE.Vector2(...q)), 14); return geo = { g, h };
 }
 export function makeBat({ wood = '#e9cf9b', a = '#d6ff3d', b = '#1a1440', grip = '#ff3d8b', name = 'BAAZI' } = {}) {
   const G = batGeo(), t = tex(512, 512, (g, W, H) => { g.fillStyle = wood; g.fillRect(0, 0, W, H); for (let i = 0; i < 46; i++) { g.strokeStyle = `rgba(120,74,24,${.05 + Math.random() * .12})`; g.lineWidth = 1 + Math.random() * 2; const x = Math.random() * W; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 6, H * .3, x - 6, H * .7, x + 3, H); g.stroke() } for (const x of [0, W / 2]) { g.save(); g.beginPath(); g.rect(x, 0, W / 2, H); g.clip(); g.translate(x + W / 4, 0); g.fillStyle = b; g.fillRect(-W / 4, 86, W / 2, 128); g.fillStyle = a; g.fillRect(-W / 4, 78, W / 2, 10); g.fillRect(-W / 4, 212, W / 2, 10); g.save(); g.translate(0, 150); g.rotate(-Math.PI / 2); g.font = '46px Bungee'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = a; g.scale(.62, 1.5); g.fillText(name, 0, 4); g.restore(); g.fillStyle = 'rgba(90,40,20,.22)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc((Math.random() - .5) * 90, 300 + Math.random() * 120, 6 + Math.random() * 8, 0, 7); g.fill() } g.restore() } });
@@ -18,7 +18,10 @@ export function makeBat({ wood = '#e9cf9b', a = '#d6ff3d', b = '#1a1440', grip =
 }
 export function makeBall() {
   const t = tex(256, 128, (g, W, H) => { g.fillStyle = '#e4ff3a'; g.fillRect(0, 0, W, H); for (let i = 0; i < 1400; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.16)' : 'rgba(110,140,0,.16)'; g.fillRect(Math.random() * W, Math.random() * H, 2, 2) } g.strokeStyle = '#fbfff0'; g.lineWidth = 7; g.beginPath(); for (let x = 0; x <= W; x += 4) g.lineTo(x, H / 2 + Math.sin(x / W * Math.PI * 4) * 30); g.stroke() });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(.042, 20, 14), new THREE.MeshStandardMaterial({ map: t, roughness: .9, emissive: '#c8f020', emissiveIntensity: .55 })); m.castShadow = true; return m;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.042, 20, 14), new THREE.MeshStandardMaterial({ map: t, roughness: .9, emissive: '#c8f020', emissiveIntensity: .55 })); m.castShadow = true;
+  // the magic ball: gold with a soft violet halo
+  const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hg = hc.getContext('2d'), gr = hg.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,214,90,.95)'); gr.addColorStop(.35, 'rgba(255,120,240,.45)'); gr.addColorStop(1, 'rgba(120,60,255,0)'); hg.fillStyle = gr; hg.fillRect(0, 0, 64, 64);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(.34); halo.visible = false; m.add(halo); m.userData.magic = on => { halo.visible = on; m.material.color.set(on ? '#ffcf4a' : '#ffffff'); m.material.emissive.set(on ? '#ff9a1a' : '#c8f020'); m.material.emissiveIntensity = on ? 1.1 : .55 }; return m;
 }
 // plastic stumps on a rubber foot, the kind every turf owns
 export function makeStumps(col = '#ffe14a') {

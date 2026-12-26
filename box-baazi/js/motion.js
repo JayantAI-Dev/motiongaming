@@ -11,8 +11,10 @@ export async function askMotion() {
 
 // onSwing(power 0..1, when) fires at the peak of a swing: that is when a real bat meets the ball.
 // onLean(x) gives -1 (phone leaned left) .. 1 (leaned right), measured from where it was at calibrate().
-export function createSensor({ onSwing, onLean, threshold = 300 } = {}) {
-  let have = false, gyro = false, live = 0, g0 = 0, gNow = 0, lean = 0;
+// onTilt(side, fore) gives degrees since calibrate(): side + = right edge down, fore + = top edge tipped away.
+// It works from the direction of gravity, so it holds up at any grip and in landscape.
+export function createSensor({ onSwing, onLean, onTilt, threshold = 300 } = {}) {
+  let have = false, gyro = false, live = 0, g0 = 0, gNow = 0, lean = 0, sd = 0, fo = 0, s0 = 0, f0 = 0, fresh = true;
   function onOri(e) {
     if (e.gamma == null) return;
     have = true; live = performance.now();
@@ -20,6 +22,9 @@ export function createSensor({ onSwing, onLean, threshold = 300 } = {}) {
     gNow = e.gamma || 0;
     lean = Math.max(-1, Math.min(1, (gNow - g0) / 32));
     onLean && onLean(lean);
+    if (!onTilt) return; const k = Math.PI / 180, b = (e.beta || 0) * k, g = gNow * k; let x = -Math.cos(b) * Math.sin(g), y = Math.sin(b); const z = Math.cos(b) * Math.cos(g), a = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) % 360;
+    if (a === 90) [x, y] = [-y, x]; else if (a === 180) [x, y] = [-x, -y]; else if (a === 270 || a === -90) [x, y] = [y, -x];
+    sd = Math.asin(Math.max(-1, Math.min(1, -x))) / k; fo = -Math.atan2(y, z) / k; if (fresh) { fresh = false; s0 = sd; f0 = fo } let d = fo - f0; if (d > 180) d -= 360; if (d < -180) d += 360; onTilt(sd - s0, d);
   }
   let mlive = 0, inSw = false, peak = 0, t0 = 0, tp = 0, cool = 0;
   function onMot(e) {
@@ -41,7 +46,7 @@ export function createSensor({ onSwing, onLean, threshold = 300 } = {}) {
     get have() { return have && performance.now() - live < 1500 },
     get moving() { return performance.now() - mlive < 1500 },
     get lean() { return lean },
-    calibrate() { g0 = gNow; lean = 0 },
+    calibrate() { g0 = gNow; lean = 0; s0 = sd; f0 = fo },
     stop() { window.removeEventListener('deviceorientation', onOri); window.removeEventListener('devicemotion', onMot) },
   };
 }
