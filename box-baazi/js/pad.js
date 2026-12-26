@@ -1,8 +1,8 @@
 // The phone pad for a big screen (#join-CODE). Batting: the phone is the bat; it buzzes the moment the ball
 // meets the bat. It measures its own swing timing against the ball's arrival so the buzz is instant.
 // Bowling: drag the ring on a mini pitch, then swing your arm over (or hold and let go). Speed picks the ball.
-import { join } from './net.js?v=3';
-import { askMotion, createSensor, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=3';
+import { join } from './net.js?v=4';
+import { sweep, askMotion, createSensor, shotName, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=4';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -11,18 +11,18 @@ export function startPad(code) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
   $('gl').style.display = 'none';
   $('pad').classList.add('on');
-  let tilt = localStorage.getItem('bb-pad-tilt') !== '0';
+  let early = null, tilt = localStorage.getItem('bb-pad-tilt') !== '0';
   let net = null, view = 'join', ballId = 0, ball = null, buzzed = {}, owd = 0.05, rtts = [];
   let aim = 0, lofted = false, sensor = null, bowlAim = { x: 0.15, z: -5.5, type: 'fast' };
   const views = { join: 'pvJoin', wait: 'pvWait', bat: 'pvBat', run: 'pvRun', bowl: 'pvBowl', pick: 'pvPick', tug: 'pvTug' };
-  let runT = 0; function setView(v) { if (v === 'run' && view !== 'run') runT = performance.now(); view = v; for (const k in views) $(views[k]).classList.toggle('on', k === v); if (v === 'wait') $('pdBLast').textContent = ''; tiltUI(); const mb = $('pdMotion'); if (mb) mb.style.display = (v === 'bat' || v === 'bowl') && !(sensor && sensor.moving) ? '' : 'none'; if (v === 'bowl') drawPitch() }
+  let runT = 0; function setView(v) { if (v === 'run' && view !== 'run') runT = performance.now(); view = v; early = null; for (const k in views) $(views[k]).classList.toggle('on', k === v); if (v === 'wait') $('pdBLast').textContent = ''; tiltUI(); const mb = $('pdMotion'); if (mb) mb.style.display = (v === 'bat' || v === 'bowl') && !(sensor && sensor.moving) ? '' : 'none'; if (v === 'bowl') drawPitch() }
   function tiltUI() {
-    $('pdTilt').textContent = 'Tilt aim: ' + (tilt ? 'ON' : 'OFF');
+    $('pdTilt').textContent = tilt ? 'Swing' : 'Swipe';
     $('pdTilt').style.display = view === 'bat' || view === 'bowl' ? '' : 'none';
-    $('pdDial').style.display = tilt ? '' : 'none';
+    $('pdMv').classList.toggle('lr', tilt); $('pdSwH').textContent = tilt ? 'SWING' : 'SWIPE';
     $('pdAim3').style.display = tilt ? 'none' : 'flex';
-    $('pdSwingTxt').textContent = tilt ? 'Hold the phone like the bat handle. Swing when the ball reaches you. Lean left or right as you swing to aim.' : 'Pick Ground shot or Lofted. Swipe on this pad toward where you want to hit, as the ball reaches you.';
-    $('pdBowl').textContent = tilt ? 'Swing your arm over to bowl' : 'Hold, then let go to bowl';
+    $('pdSwingTxt').textContent = tilt ? 'Swing left, straight or right: the ball goes that way. Swing upwards to loft it.' : 'Pick Ground shot or Lofted. Swipe on this pad toward where you want to hit, as the ball reaches you.';
+    $('pdBowl').textContent = tilt ? 'Swing your arm over, or hold this' : 'Hold. Let go at the speed you want';
   }
   $('pdTilt').onclick = () => { tilt = !tilt; localStorage.setItem('bb-pad-tilt', tilt ? '1' : '0'); tiltUI(); if (sensor) sensor.calibrate(); net && net.emit('tilt', { on: tilt }) };
   $('pdCode').value = code || '';
@@ -33,7 +33,7 @@ export function startPad(code) {
   async function go(c) {
     if (c.length !== 4) { $('pdErr').textContent = 'The code has 4 letters.'; return }
     // motion permission needs this tap on iPhone
-    askMotion().then(() => { if (!sensor) sensor = createSensor({ onSwing, onLean: x => { aim = x; $('pdDialK').style.left = (50 + x * 42) + '%' } }) });
+    askMotion().then(() => { if (!sensor) sensor = createSensor({ onSwing, threshold: 260 }) });
     // opened from a link, the iPhone never got the tap it needs for motion: ask for one
     setTimeout(motionCheck, 2500);
     $('pdErr').textContent = 'Connecting…'; $('pdSt').textContent = 'Connecting to ' + c + '…';
@@ -43,7 +43,7 @@ export function startPad(code) {
     net.presence({ name: 'Phone' });
     net.emit('tilt', { on: tilt });
     net.on('mode', m => { if (m.v === 'pick') { $('pdPickT').textContent = m.t; const B = $('pdPick'); B.innerHTML = ''; m.o.forEach(([k, a, b]) => { const e = document.createElement('button'); e.className = 'opt'; e.innerHTML = '<b></b><span></span>'; e.firstChild.textContent = a; e.lastChild.textContent = b; e.onclick = () => net.emit('pick', { k }); B.appendChild(e) }); setView('pick'); return }
-      if (m.v === 'tug') { setView('tug'); return } if (m.v === 'wait') { $('pdMsg').textContent = m.msg || 'Look at the big screen.'; setView('wait') } else { if (m.aim) bowlAim = Object.assign(bowlAim, m.aim); setView(m.v); if (sensor && m.v !== 'run') sensor.calibrate() } if (m.title) $('pdTitle').textContent = m.title });
+      if (m.v === 'tug') { setView('tug'); return } if (m.v === 'wait') { $('pdMsg').textContent = m.msg || 'Look at the big screen.'; setView('wait') } else { if (m.aim) bowlAim = Object.assign(bowlAim, m.aim); setView(m.v); if (sensor && m.v !== 'run') sensor.calibrate() } if (sensor) sensor.learn = m.v !== 'bat'; if (m.v === 'wait') $('pdPrac').textContent = ''; if (m.title) $('pdTitle').textContent = m.title });
     // a ball is on its way: when will it reach the bat (in this phone's clock)?
     net.on('ball', b => { ballId = b.id; ball = { id: b.id, at: performance.now() + (b.eta - owd) * 1000, sh: 0, hit: b.hit, win: b.win || 0.16, swung: false }; $('pdLast').textContent = '' });
     // the batter moved up or back: the ball arrives a little earlier or later
@@ -64,12 +64,15 @@ export function startPad(code) {
 
   // ---------- batting ----------
   function flash() { const s = $('pdSwing'); s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit') }
-  function swing(power, tp, a, loft) {
+  // Lifting the bat back is a quick movement too. A swing well before the ball is only remembered;
+  // if a better timed one follows, that one counts. If none does, the early one goes through as a miss.
+  function swing(power, tp, a, loft, last) {
     if (!net) return;
     const now = tp || performance.now();
     let dt = null;
     if (ball && !ball.swung) {
-      ball.swung = true; dt = (now - ball.at) / 1000;
+      dt = (now - ball.at) / 1000; if (!last && dt < -ball.win) { if (dt > -1) { const b = ball; if (!early || early.b !== b) setTimeout(() => { const e = early; if (e && e.b === b && !b.swung) swing(e.p, e.t, e.a, e.l, true) }, (b.win - dt) * 1000 + 30); early = { b, p: power, t: now, a, l: loft } } return }
+      ball.swung = true;
       // ball on the bat: buzz right now, without waiting for the screen
       if (ball.hit && Math.abs(dt) <= ball.win) { buzzed[ball.id] = 1; hitBuzz(1 - Math.abs(dt) / ball.win, power > 0.8); flash() }
     }
@@ -81,14 +84,17 @@ export function startPad(code) {
     let b = $('pdMotion');
     if (!b) { b = document.createElement('button'); b.id = 'pdMotion'; b.className = 'btn'; b.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:50;font-size:18px;padding:14px 22px;box-shadow:0 6px 24px rgba(0,0,0,.5)'; document.body.appendChild(b) }
     b.textContent = '📳 Tap to turn on swing'; b.style.display = view === 'bat' || view === 'bowl' ? '' : 'none';
-    b.onclick = () => { askMotion().then(ok => { if (!sensor) sensor = createSensor({ onSwing, onLean: x => { aim = x; $('pdDialK').style.left = (50 + x * 42) + '%' } }); b.textContent = ok ? 'Swing is on ✓' : 'Motion is blocked: Settings › Safari › Motion & Orientation'; setTimeout(() => { if (sensor && sensor.moving) b.style.display = 'none'; else motionCheck() }, 2000) }) };
+    b.onclick = () => { askMotion().then(ok => { if (!sensor) sensor = createSensor({ onSwing, threshold: 260 }); b.textContent = ok ? 'Swing is on ✓' : 'Motion is blocked: Settings › Safari › Motion & Orientation'; setTimeout(() => { if (sensor && sensor.moving) b.style.display = 'none'; else motionCheck() }, 2000) }) };
   }
-  function onSwing(power, tp) {
-    if (tilt && (view === 'bat' || view === 'wait')) { $('pdLast').textContent = `✓ Swing felt (${Math.round(power * 100)}%)` }
-    if (view === 'bat' && tilt) swing(power, tp, aim, power);
+  function onSwing(power, tp, shot) {
+    if (view === 'bat' && tilt) { show(shot, power); swing(power, tp, shot.aim, shot.loft) }
+    else if (view === 'wait' && tilt) $('pdPrac').textContent = 'Practice swing: ' + shotName(shot.aim, shot.loft);
     else if (view === 'bowl' && tilt) bowl(clamp(0.12 + 0.88 * power, 0.12, 1));
-    else if (view === 'run') { if (tilt && performance.now() - runT > 700) run(1) } else if (view === 'tug') { net && net.emit('tap', { n: 3 }); buzz(12) }
+    else if (view === 'run') { if (tilt && performance.now() - runT > 700) run(1) }
+    else if (view === 'tug') { net && net.emit('tap', { n: 3 }); buzz(12) }
   }
+  // say what the phone felt, so the player learns which swing does what
+  function show(shot, power) { const c = shot.aim < -.3 ? 0 : shot.aim > .3 ? 2 : 1; $('pdZone').querySelectorAll('i').forEach((e, i) => e.classList.toggle('on', i === c)); $('pdLast').textContent = shotName(shot.aim, shot.loft) + (power > .75 ? ', hard' : '') }
   $('pdAim3').querySelectorAll('button').forEach(b => b.onclick = () => { lofted = b.dataset.s === 'l'; $('pdAim3').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)) });
   // tilt off: swipe on the pad toward where you want to hit
   let sw = null;
@@ -137,12 +143,12 @@ export function startPad(code) {
   const speedName = p => p >= 0.7 ? 'Fast' : p >= 0.42 ? 'Medium swing' : 'Spin';
   function bowl(power) { if (!net) return; setMeter(power); net.emit('bowl', Object.assign({ power }, bowlAim)); $('pdBLast').textContent = `Bowled! ${speedName(power)}, ${Math.round(70 + power * 75)} km/h`; buzz(30) }
   let holdT = 0, lastM = 0;
-  const holdP = () => clamp((performance.now() - holdT) / 900, 0.12, 1);
+  const holdP = () => sweep(performance.now() - holdT);
   function meterLoop() {
     if (!holdT) return; const p = holdP(); setMeter(p);
     const n = performance.now(); if (net && n - lastM > 80) { lastM = n; net.emit('meter', { p }) }
     requestAnimationFrame(meterLoop);
   }
-  $('pdBowl').onpointerdown = e => { e.preventDefault(); if (tilt) return; holdT = performance.now(); $('pdBowl').classList.add('hold'); meterLoop() };
-  $('pdBowl').onpointerup = $('pdBowl').onpointercancel = () => { $('pdBowl').classList.remove('hold'); if (!tilt && holdT) { const p = holdP(); holdT = 0; bowl(p) } };
+  $('pdBowl').onpointerdown = e => { e.preventDefault(); holdT = performance.now(); $('pdBowl').classList.add('hold'); meterLoop() };
+  $('pdBowl').onpointerup = $('pdBowl').onpointercancel = () => { $('pdBowl').classList.remove('hold'); if (holdT) { const p = holdP(); holdT = 0; bowl(p) } };
 }

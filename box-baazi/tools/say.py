@@ -1,35 +1,24 @@
-# Records the commentary: python3 tools/say.py <folder with model.onnx, tokenizer.json, hm_psi.bin> [line ids]
-# Files: huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX. Needs pip onnxruntime soundfile espeakng-loader phonemizer-fork, and ffmpeg.
-import json, os, re, subprocess, sys
-import espeakng_loader, numpy as np, onnxruntime as ort, soundfile as sf
-from phonemizer.backend.espeak.wrapper import EspeakWrapper
-from phonemizer import phonemize
+# Records the commentary: python3 tools/say.py <hi|en> <voice sample.wav> [line ids]
+# Needs pip chatterbox-tts, node and ffmpeg. The model (ResembleAI/chatterbox, about 3 GB) downloads itself.
+# About ten seconds a line on a laptop. Listen to the result: a line that comes out badly is worth another SEED.
+import json, os, subprocess, sys
+import soundfile as sf, torch
+from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
-EspeakWrapper.set_library(espeakng_loader.get_library_path())
-EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
+lang, voice, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-src, ids = sys.argv[1], sys.argv[2:]
-vocab = json.load(open(f'{src}/tokenizer.json'))['model']['vocab']
-net = ort.InferenceSession(f'{src}/model.onnx', providers=['CPUExecutionProvider'])
-style = np.fromfile(f'{src}/hm_psi.bin', dtype=np.float32).reshape(-1, 1, 256)
-lines = dict(re.findall(r"(\w+): \['([^']+)'", open(f'{here}/js/commentary.js').read()))
-os.makedirs(f'{here}/snd', exist_ok=True)
-
-
-def sounds(text):
-    out = []
-    for p in re.findall(r'[^!,.]+[!,.]?', text):
-        s = phonemize(p.strip(' !,.'), language='hi', backend='espeak', strip=True, with_stress=True)
-        out.append(s.replace('r.', 'ɽ') + (p[-1] if p[-1] in '!,.' else ''))
-    return ' '.join(out)
-
-
+js = f"import {{ LINES }} from '{here}/js/commentary.js'; console.log(JSON.stringify(LINES))"
+events = json.loads(subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, check=True).stdout)
+lines = {f'{e}{i + 1}': pair[lang == 'en'] for e, l in events.items() for i, pair in enumerate(l)}
+out = f'{here}/snd/{lang}'
+os.makedirs(out, exist_ok=True)
+model = ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+# high exaggeration and low cfg_weight: an excited voice that takes its own pace
+TRIM = 'silenceremove=start_periods=1:start_threshold=-42dB,areverse'
+FX = f'{TRIM},{TRIM},highpass=f=110,acompressor=threshold=-18dB:ratio=3:attack=4:release=80,aecho=.9:.5:38:.10,loudnorm=I=-15:TP=-1.5'
 for k in ids or lines:
-    t = [vocab[c] for c in sounds(lines[k]) if c in vocab]
-    a = net.run(None, {'input_ids': [[0, *t, 0]], 'style': style[len(t)], 'speed': np.array([1.12], np.float32)})[0].squeeze()
-    loud = np.where(np.abs(a) > .012)[0]
-    a = a[max(0, loud[0] - 600):loud[-1] + 2400]
-    sf.write('/tmp/say.wav', a, 24000)
-    fx = 'highpass=f=110,acompressor=threshold=-18dB:ratio=3:attack=4:release=80,aecho=.9:.5:38:.10,loudnorm=I=-15:TP=-1.5'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/say.wav', '-af', fx, '-ar', '24000', '-ac', '1', '-b:a', '56k', f'{here}/snd/{k}.mp3'], check=True)
-    print(k, round(len(a) / 24000, 2), 's')
+    torch.manual_seed(int(os.environ.get('SEED', 1)))
+    wav = model.generate(lines[k], language_id=lang, audio_prompt_path=voice, exaggeration=.85, cfg_weight=.35, temperature=.8)
+    sf.write('/tmp/say.wav', wav.squeeze().numpy(), model.sr)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '/tmp/say.wav', '-af', FX, '-ar', '24000', '-ac', '1', '-b:a', '56k', f'{out}/{k}.mp3'], check=True)
+    print(k, flush=True)

@@ -1,7 +1,8 @@
 // Camera play: no phone needed. Stand in front of the camera (laptop webcam, or a phone propped up) and play
 // with empty hands. MediaPipe Pose runs on this device (engine and body model shared with Leg Day Express); no video leaves it.
-//  - batting: a fast swing of your hands hits; swing across to aim, finish high for a big hit
-//  - bowling: hold a hand up and move it to place the ring, then swing your arm over to bowl
+//  - batting: hands together, swing left, straight or right and the ball goes there; swing upwards to loft it; step sideways to move
+//  - bowling: one raised hand places the ring, the other arm swings over; a faster arm is a faster ball
+import { shotOf } from './motion.js?v=4';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dzn = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 // one-euro filter: steady when you stand still, quick when you actually step
@@ -38,46 +39,38 @@ export function preloadCamera() {
   getModel().catch(() => { });
 }
 
-// one player's arms: swing detection (bat or bowl) and pointing (where the bowling ring goes)
+// One player's arms and body. All distances are in shoulder widths, x to the player's own right, y up from the shoulders.
+//  batting: hands together, swing. The way the hands travel is the way the ball goes; travelling upwards lofts it.
+//  bowling: one raised hand holds the ring still on a spot, the other arm swings over; its speed is the ball's speed.
+const HOLD = .3, OVER = .55;
 function makeArms(onSwing) {
-  const px = oneEuro(1.2, 2), py = oneEuro(1.2, 2);
-  const s = { seen: 0, prev: null, inSw: false, peak: 0, t0: 0, cool: 0, vx: 0, vy: 0, over: 0, point: null, hands: false };
+  const px = oneEuro(1.0, 1.6), py = oneEuro(1.0, 1.6), bx = oneEuro(.8, .8);
+  const s = { mode: 'bat', seen: 0, prev: null, sw: null, cool: 0, over: 0, point: null, hand: null, trail: [], hands: false, handsT: 0, live: 0, body: null, home: null };
+  s.setMode = m => { if (m === s.mode) return; s.mode = m; s.sw = null; s.prev = null; s.point = null; s.hand = null; s.over = 0; s.trail.length = 0 };
   s.feed = (p, w, t, ar) => {
-    const vis = i => (p[i].visibility ?? 1) > 0.45;
-    if (!vis(11) || !vis(12)) return;
-    s.seen = t;
-    const shW = Math.max(0.03, Math.hypot((p[11].x - p[12].x) * ar, p[11].y - p[12].y));
-    const shY = (p[11].y + p[12].y) / 2, mid = (p[11].x + p[12].x) / 2 * ar;
-    // x is mirrored so moving your hand to your right moves things right on the screen
-    const W = k => vis(k) ? { x: -(p[k].x * ar - mid) / shW, y: (shY - p[k].y) / shW } : null;
-    const cur = { R: W(16), L: W(15), t };
-    s.hands = !!(cur.R && cur.L && Math.hypot(cur.R.x - cur.L.x, cur.R.y - cur.L.y) < 0.75); if (s.hands) s.handsT = t;
-    // a hand raised high and held still points: it moves the bowling ring
-    const up = [cur.R, cur.L].filter(Boolean).sort((a, b) => b.y - a.y)[0];
-    if (up && up.y > 0.25 && !s.inSw) s.point = { x: px.f(clamp(up.x / 1.6, -1, 1), t), y: py.f(clamp((up.y - 0.25) / 1.4, 0, 1), t), t };
-    if (up && up.y > 0.9) s.over = t; // arm went over the head
-    let sp = 0, vx = 0, vy = 0;
-    if (s.prev) {
-      const dt = Math.max(0.016, (t - s.prev.t) / 1000);
-      for (const k of ['R', 'L']) if (cur[k] && s.prev[k]) {
-        const dx = (cur[k].x - s.prev[k].x) / dt, dy = (cur[k].y - s.prev[k].y) / dt, v = Math.hypot(dx, dy);
-        if (v > sp) { sp = v; vx = dx; vy = dy }
-      }
+    const vis = i => (p[i].visibility ?? 1) > .45; if (!vis(11) || !vis(12)) return; s.seen = t;
+    const shW = Math.max(.03, Math.hypot((p[11].x - p[12].x) * ar, p[11].y - p[12].y)), shY = (p[11].y + p[12].y) / 2, mid = (p[11].x + p[12].x) / 2 * ar;
+    s.size = s.size ? s.size + (shW - s.size) * .1 : shW; const u = Math.max(shW, s.size * .8);   // turning sideways makes the shoulders look narrow
+    s.body = bx.f(-mid / s.size, t); if (s.home == null) s.home = s.body; else s.home += (s.body - s.home) * .0025;   // the middle follows slowly, about ten seconds
+    const W = k => vis(k) ? { x: -(p[k].x * ar - mid) / u, y: (shY - p[k].y) / u } : null, cur = { R: W(16), L: W(15), t }, a = s.prev, dt = a ? Math.max(.016, (t - a.t) / 1000) : 0;
+    const vel = k => a && a[k] && cur[k] ? { x: (cur[k].x - a[k].x) / dt, y: (cur[k].y - a[k].y) / dt } : null, sp = v => v ? Math.hypot(v.x, v.y) : 0;
+    s.hands = !!(cur.R && cur.L && Math.hypot(cur.R.x - cur.L.x, cur.R.y - cur.L.y) < .85); if (s.hands) s.handsT = t; s.prev = cur; const vR = vel('R'), vL = vel('L');
+    if (s.mode === 'bat') { // both hands move as one; if one is hidden behind the other, use the one that shows
+      const v = vR && vL ? { x: (vR.x + vL.x) / 2, y: (vR.y + vL.y) / 2 } : vR || vL; s.live = sp(v); track(v, t, 6.5, 170, () => { const q = s.sw, n = Math.hypot(q.dx, q.dy) || 1, e = shotOf(q.dx / n, q.up / (q.pk || 1)); onSwing({ hands: q.hands || s.handsT > t - 350, power: clamp((q.pk - 6.5) / 10, 0, 1), aim: e.aim, loft: e.loft, at: q.tp }) }); return
     }
-    s.prev = cur;
-    if (t >= s.cool) {
-      if (!s.inSw) { if (sp > 7) { s.inSw = true; s.peak = sp; s.t0 = t; s.vx = vx; s.vy = vy; s.handsSw = s.hands || s.handsT > t - 300 } }
-      else {
-        if (sp > s.peak) { s.peak = sp; s.vx = vx; s.vy = vy }
-        if (sp < s.peak * 0.6 || t - s.t0 > 170) {
-          s.inSw = false; s.cool = t + 420;
-          const pw = clamp((s.peak - 7) / 11, 0, 1);
-          // sideways part of the swing = where the shot goes; upward finish = lofted
-          onSwing({ hands: s.handsSw, power: pw, aim: clamp(s.vx / (s.peak + 1e-6) * 1.4, -1, 1), loft: clamp(0.4 + s.vy / (s.peak + 1e-6), 0, 1), over: t - s.over < 700, at: t });
-        }
-      }
-    }
+    // bowling. The first hand held up and still becomes the pointing hand and stays it until it drops.
+    if (s.hand && (!cur[s.hand] || cur[s.hand].y < HOLD - .35)) s.hand = null; if (!s.hand) for (const k of ['R', 'L']) if (cur[k] && cur[k].y > HOLD && sp(vel(k)) < 3.5) { s.still = s.still && s.still.k === k ? s.still : { k, t }; if (t - s.still.t > 220) s.hand = k; break }
+    const bowl = s.hand === 'R' ? 'L' : s.hand === 'L' ? 'R' : sp(vR) > sp(vL) ? 'R' : 'L', v = vel(bowl), h = cur[bowl]; s.live = sp(v); if (h && h.y > OVER) s.over = t;
+    if (s.hand && !s.sw && s.live < 5) { const h = cur[s.hand]; s.trail.push({ t, x: px.f(clamp(h.x / 1.7, -1, 1), t), y: py.f(clamp((h.y - HOLD) / 1.3, 0, 1), t) }); while (s.trail.length > 40) s.trail.shift(); s.point = s.trail.at(-1) }
+    if (!s.sw && (t - s.over > 300 || !v || v.y > Math.hypot(v.x, v.y) * .5)) return;   // taking the arm back and up is not the ball yet
+    track(v, t, 6, 200, () => { const q = s.sw; if (t - s.over > 600) return; // the ring stays where it was just before the arm came over
+      const o = [...s.trail].reverse().find(e => e.t < q.t0 - 200); onSwing({ over: true, power: clamp((q.pk - 6) / 13, 0, 1), spot: o || s.point, at: q.tp }) });
   };
+  // follow one fast movement from start to finish
+  function track(v, t, min, ms, done) {
+    const m = v ? Math.hypot(v.x, v.y) : 0; if (t < s.cool) return; if (!s.sw) { if (m > min) s.sw = { t0: t, tp: t, pk: m, dx: v.x, dy: v.y, up: v.y, hands: s.hands || s.handsT > t - 300 }; return }
+    const q = s.sw; if (v) { q.dx += v.x; q.dy += v.y; if (m > q.pk) { q.pk = m; q.tp = t } if (m > q.pk * .5) q.up = v.y } if (m < q.pk * .6 || t - q.t0 > ms) { done(); s.sw = null; s.cool = t + 200 }
+  }
   return s;
 }
 
@@ -156,6 +149,8 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
     // is this player in view right now?
     live() { return st.on && now() - arms.seen < 600 },
     get point() { return arms.point && now() - arms.point.t < 400 ? arms.point : null },
+    // how far the player has stepped from where they stood, in shoulder widths
+    get step() { return now() - arms.seen < 500 && arms.home != null ? arms.body - arms.home : 0 },
     get hands() { return arms.hands },
     // testing: feed landmarks
     feed(p, w, t = now(), ar = 4 / 3) { arms.feed(p, w, t, ar) },

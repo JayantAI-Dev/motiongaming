@@ -1,12 +1,12 @@
 // One match in the box: people, ball, nets, runs, wickets, arguments, cameras. main.js feeds it input and shows its events.
 // Axes: the batter stands near z = 0 looking towards -z, the bowler lets go near z = -17.4, off side = +x.
 import * as THREE from 'three';
-import { World, BOX } from './world.js?v=3';
-import { Trail, Bits, Crowd } from './fx.js?v=3';
-import { Replay } from './replay.js?v=3';
-import { Player, clamp, lerp, ss, damp } from './player.js?v=3';
-import { makeBall, makeStumps, makeBat } from './props.js?v=3';
-import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=3';
+import { World, BOX } from './world.js?v=4';
+import { Trail, Bits, Crowd } from './fx.js?v=4';
+import { Replay } from './replay.js?v=4';
+import { Player, clamp, lerp, ss, damp } from './player.js?v=4';
+import { makeBall, makeStumps, makeBat } from './props.js?v=4';
+import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=4';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // outcomes use a seeded generator: online, both devices seed it the same way for every ball
 let rs = (Math.random() * 4294967296) >>> 0; export const seedR = s => { rs = s >>> 0 };
@@ -148,12 +148,13 @@ export class Match {
     const dt = clamp(gauss() * .078 * (1 + f) * (1.4 - sk), -.32, .32), pw = clamp((f < .3 ? rnd(.72, 1) : rnd(.4, .8)) + sk * .15, 0, 1); this.ai = { at: pr.at.t + Math.min(dt, .04) - .32, h: { dt, power: pw, aim: rnd(-.8, .8), loft: R() < .12 + sk * .25 ? .7 + .2 * sk : pw * .4, win: .24, batX: 0, josh: false } };
   }
   contact(h) {
-    const d = this.delivery, pr = d.pr, q = 1 - Math.pow(Math.min(1, Math.abs(h.dt) / h.win), 1.8), pct = Math.round(q * 100); this.bp.copy(pr.at.p); let phi = h.aim * .85 + (h.dt / h.win) * .5 + gauss() * (1 - q) * .25, sp = 8 + 17.5 * h.power * (.28 + .72 * q) + .2 * d.speed, el = (h.loft > .62 ? .30 + .28 * (h.loft - .62) / .38 : .05 + h.loft * .2) + (1 - q) * rnd(-.05, .35), edge = false; sp *= this.trait('pw'); if (h.josh) { sp *= 1.28; el = Math.max(el, .16) }
+    const d = this.delivery, pr = d.pr, q = 1 - Math.pow(Math.min(1, Math.abs(h.dt) / h.win), 1.8), pct = Math.round(q * 100); this.bp.copy(pr.at.p); // a person's shot goes where they aimed it; timing decides how clean it is
+    let phi = this.hb ? h.aim * 1.12 + (h.dt / h.win) * .10 + gauss() * (1 - q) * .08 : h.aim * .85 + (h.dt / h.win) * .5 + gauss() * (1 - q) * .25, sp = 8 + 17.5 * h.power * (.28 + .72 * q) + .2 * d.speed, el = (h.loft > .62 ? .30 + .28 * (h.loft - .62) / .38 : .05 + h.loft * .2) + (1 - q) * (this.hb ? h.loft > .62 ? rnd(-.05, .20) : rnd(0, .14) : rnd(-.05, .35)), edge = false; sp *= this.trait('pw'); if (h.josh) { sp *= 1.28; el = Math.max(el, .16) }
     if (q < .2 && R() < this.hbP(.3, .5)) { edge = true; phi = rnd(2.3, 3.1) * (R() < .5 ? -1 : 1); sp *= .45; el = rnd(.1, .6) } this.bv.set(Math.sin(phi) * sp * Math.cos(el), sp * Math.sin(el), -Math.cos(phi) * sp * Math.cos(el)); { // front foot suits full balls, back foot suits short ones
       const f = this.foot, short = d.bz < -7.2, full = d.bz > -4.6; if (f === 'front') { this.bv.multiplyScalar(full ? 1.10 : short ? .82 : 1.03) } else if (f === 'back') this.bv.multiplyScalar(short ? 1.12 : full ? .86 : .98) }
     this.state = 'play'; this.pt = 0; this.rec.mark('hit', this.bp, h.josh); this.H = { q, pct, edge, sp, bounces: 0, net: 0, bonus: 0, josh: h.josh, nets: 0, by: [] }; if (this.batting) { this.st.timingSum += pct; this.st.timingN++; if (pct >= 90) this.st.perfect++; if (h.josh) this.st.josh++ } this.useJosh(this.joshI, h.josh); if (!edge) this.addJosh(this.joshI, (.08 + .30 * q * q) * this.trait('josh')); this.leg = LEG * (this.trait('leg') + this.trait('leg', this.non)) / 2;
     this.trail.clear(); this.trail.style(h.josh ? 1 : this.magic ? 2 : 0); this.bits.burst(this.bp, h.josh ? 50 : 10 + 20 * q | 0, { v: 3 + 4 * q, c: h.josh ? ['#ff8a1f', '#ffd34d', '#ff3d3d'] : ['#fff6c2', '#d6ff3d'], s: .07, d: .4 }); if (q > .72 || h.josh) { this.slow = .22; this.slowT = h.josh ? .34 : .16; this.shake = .05 + q * .05 } this.ring.visible = false;
-    this.ev('hit', { pct, power: h.power, edge, bat: this.hb, josh: h.josh, foot: this.foot, kmh: Math.round(sp * 3.6 * 1.2) }); this.planField(); this.runner = { on: false, t: 0, leg: 0, done: 0, want: 0, back: false, ai: .3 };
+    this.ev('hit', { pct, power: h.power, edge, bat: this.hb, josh: h.josh, foot: this.foot, aim: h.aim, loft: h.loft, kmh: Math.round(sp * 3.6 * 1.2) }); this.planField(); this.runner = { on: false, t: 0, leg: 0, done: 0, want: 0, back: false, ai: .3 };
   }
 
   // ---------------------------------------------------------------- the ball in the box
@@ -317,14 +318,14 @@ export class Match {
   }
 
   // ---------------------------------------------------------------- camera
-  setCam(snap) { const up = innerHeight > innerWidth; const c = this.camKind === 'bat' ? [[1.35, 2.35, 5.5], [-.1, up ? 1.0 : .9, -9], 43] : [[-.3, 4.0, -27.5], [.02, .1, up ? -8.5 : -7.2], up ? 27 : 31]; this.goal = c; if (snap) { this.cp.set(...c[0]); this.cl.set(...c[1]); this.cf = c[2] } }
+  setCam(snap) { const up = innerHeight > innerWidth, low = !up && innerHeight <= 520; const c = this.camKind === 'bat' ? [[1.35, 2.35, 5.5], [-.1, up ? 1.0 : .9, -9], 43] : [[-.3, 4.0, -27.5], [.02, .1, up ? -8.5 : low ? -9.2 : -7.2], up ? 27 : low ? 21 : 31]; this.goal = c; if (snap) { this.cp.set(...c[0]); this.cl.set(...c[1]); this.cf = c[2] } }
   updCam(dt) {
     if (!this.scn && this.goal) { const [a, b, f] = this.goal; tv.set(...a); tw.set(...b); let F = f; const S = this.state, live = S === 'play' || (S === 'result' && this.pt > 0 && this.last && !this.last.wide && this.bp && this.H); if (live) { const p = this.bp, far = clamp(Math.hypot(p.x, p.z) / 26, 0, 1); if (this.camKind === 'bat') { tw.set(p.x * .75, clamp(p.y * .7, .6, 5.5), Math.min(p.z, -2.5)); tv.x += p.x * .12; tv.z -= far * 2.2; F = f - far * 9 } else { tw.set(p.x * .7, clamp(p.y * .6, .6, 4), clamp(p.z, -14, 4)); tv.set(-.6 + p.x * .1, 4.6, -27.2); F = 44 } } this.cp.lerp(tv, 1 - Math.exp(-dt * 3)); this.cl.lerp(tw, 1 - Math.exp(-dt * 6)); this.cf = damp(this.cf, F, 4, dt) }
     this.shake = Math.max(0, this.shake - dt * .28); const c = this.cam, s = this.shake; c.position.copy(this.cp); c.position.x += Math.sin(this.time * 71) * s; c.position.y += Math.sin(this.time * 83) * s; c.lookAt(this.cl); const a = c.aspect, fv = a < 1 ? 2 * Math.atan(Math.tan(this.cf * Math.PI / 360) * lerp(1.62, 1, clamp((a - .45) / .55, 0, 1))) * 180 / Math.PI : this.cf; if (Math.abs(c.fov - fv) > .01) { c.fov = fv; c.updateProjectionMatrix() }
   }
   resize(w, h) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.bits.m.uniforms.h.value = h; this.goal && this.setCam() }
   // while batting on a wide screen the picture sits a little higher, so the timing bar never covers the batter's feet
-  lift() { const c = this.cam, up = this.hb && !this.scn && !this.hideHud && (c.aspect > 1.2 || c.aspect < 1) && !['idle', 'over'].includes(this.state) ? .085 : 0; if (up) c.setViewOffset(1000 * c.aspect, 1000, 0, 1000 * up, 1000 * c.aspect, 1000); else if (c.view) c.clearViewOffset() }
+  lift() { const c = this.cam, up = this.hb && !this.scn && !this.hideHud && (c.aspect > 1.2 || c.aspect < 1) && !['idle', 'over'].includes(this.state) ? innerHeight <= 520 ? .17 : .085 : 0; if (up) c.setViewOffset(1000 * c.aspect, 1000, 0, 1000 * up, 1000 * c.aspect, 1000); else if (c.view) c.clearViewOffset() }
   render() { this.lift(); this.gfx.render(this.scene, this.cam) }
   dispose() { this.crowd.rt.dispose(); const seen = new Set(); this.scene.traverse(o => { if (o.isSkinnedMesh) { o.skeleton && o.skeleton.dispose(); return } if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); for (const k in m.uniforms || {}) { const t = m.uniforms[k].value; if (t && t.isTexture && !t.isRenderTargetTexture) t.dispose() } m.dispose() } if (o.shadow && o.shadow.map) o.shadow.map.dispose() }) }
 }
