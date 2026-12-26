@@ -1,12 +1,12 @@
 // One match in the box: people, ball, nets, runs, wickets, arguments, cameras. main.js feeds it input and shows its events.
 // Axes: the batter stands near z = 0 looking towards -z, the bowler lets go near z = -17.4, off side = +x.
 import * as THREE from 'three';
-import { World, BOX } from './world.js?v=5';
-import { Trail, Bits, Crowd } from './fx.js?v=5';
-import { Replay } from './replay.js?v=5';
-import { Player, clamp, lerp, ss, damp } from './player.js?v=5';
-import { makeBall, makeStumps, makeBat } from './props.js?v=5';
-import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=5';
+import { World, BOX } from './world.js?v=6';
+import { Trail, Bits, Crowd } from './fx.js?v=6';
+import { Replay } from './replay.js?v=6';
+import { Player, clamp, lerp, ss, damp } from './player.js?v=6';
+import { makeBall, makeStumps, makeBat } from './props.js?v=6';
+import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=6';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // outcomes use a seeded generator: online, both devices seed it the same way for every ball
 let rs = (Math.random() * 4294967296) >>> 0; export const seedR = s => { rs = s >>> 0 };
