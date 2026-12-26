@@ -1,7 +1,7 @@
 // Every sound is made here: bat, net, stumps, crowd bursts, dhol for the dances. Nothing runs as a constant background noise.
-import { LINES } from './commentary.js?v=3';
+import { LINES } from './commentary.js?v=4';
 export function createAudio() {
-  let ctx = null, out, nb; const get = (k, d) => { try { return localStorage.getItem(k) ?? d } catch (e) { return d } }; let on = get('bb-sound', '1') !== '0', voice = get('bb-voice', '1') !== '0';
+  let ctx = null, out, nb; const get = (k, d) => { try { return localStorage.getItem(k) ?? d } catch (e) { return d } }; let on = get('bb-sound', '1') !== '0', voice = get('bb-voice', '1') !== '0', lang = get('bb-lang', 'hi') === 'en' ? 'en' : 'hi';
   function init() { if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume(); return } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); out = ctx.createGain(); out.gain.value = on ? .85 : 0; const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; out.connect(c); c.connect(ctx.destination); nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }
   function tone(f, t, d, { type = 'sine', vol = .3, f2, at = .002 } = {}) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .02) }
   function noise(t, d, { f = 1200, q = 1, vol = .3, at = .003, type = 'bandpass', f2 } = {}) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = nb; b.type = type; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + d); b.Q.value = q; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + d + .02) }
@@ -10,25 +10,28 @@ export function createAudio() {
   const roar = (t, big, sad) => { const n = big ? 22 : 9; for (let i = 0; i < n; i++) { const f = 190 + Math.random() * 330, a = t + Math.random() * (big ? .45 : .25), d = (big ? .7 : .4) + Math.random() * .6; tone(f * (sad ? 1.1 : .9), a, d, { type: 'sawtooth', vol: .014, f2: f * (sad ? .7 : 1.25), at: .06 }) } for (let i = 0; i < (big ? 26 : 10); i++) noise(t + .1 + Math.random() * (big ? 1.6 : .8), .035, { f: 1500 + Math.random() * 1200, q: 2, vol: .10 }) };
   const dha = (t, v = 1) => { tone(105, t, .30, { f2: 52, vol: .55 * v }); noise(t, .05, { f: 900, q: 1.2, vol: .16 * v }) }, ta = (t, v = 1) => { tone(420, t, .07, { f2: 300, vol: .16 * v, type: 'triangle' }); noise(t, .045, { f: 2600, q: 2, vol: .20 * v }) };
   // ---- the commentator. One line at a time; a bigger moment cuts off a smaller one, never the other way round.
-  const clips = {}; let cur = null, curP = 0, curEnd = 0, voices = [], keep = null, woke = false; const S = window.speechSynthesis;
+  const clips = {}, last = {}, got = {}; let cur = null, curP = 0, curEnd = 0, voices = [], keep = null, woke = false; const S = window.speechSynthesis;
   const seeVoices = () => { try { voices = S.getVoices() } catch (e) { } }; if (S) { seeVoices(); S.addEventListener && S.addEventListener('voiceschanged', seeVoices) }
   // iPhones let a page speak only after it has spoken once inside a tap
   function wake() { if (woke || !S) return; woke = true; seeVoices(); try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; S.speak(u) } catch (e) { } }
-  function load() { if (load.p || !ctx) return load.p; const q = Object.keys(LINES), one = async () => { for (let k; k = q.shift();) try { const r = await fetch(`snd/${k}.mp3`); if (r.ok) { const b = await r.arrayBuffer(); clips[k] = await new Promise((y, n) => ctx.decodeAudioData(b, y, n)) } } catch (e) { } }; return load.p = Promise.all([one(), one(), one()]) }
+  // only the chosen language is fetched
+  function load() { if (load[lang] || !ctx) return load[lang]; const q = Object.entries(LINES).flatMap(([k, l]) => l.map((_, i) => `${lang}/${k}${i + 1}`)), one = async () => { for (let k; k = q.shift();) try { const r = await fetch(`snd/${k}.mp3`); if (r.ok) { const b = await r.arrayBuffer(); clips[k] = await new Promise((y, n) => ctx.decodeAudioData(b, y, n)) } } catch (e) { } }; const L = lang; return load[L] = Promise.all([one(), one(), one()]).then(() => { got[L] = 1 }) }
   function hush() { if (cur) { try { cur.stop() } catch (e) { } cur = null } if (S && S.speaking) S.cancel(); curEnd = 0 }
-  function say(id, p = 1) {
+  // who = the batter on strike, for the lines that are only theirs. The same line is never picked twice in a row.
+  function say(ev, p = 1, who) {
     try {
-      const l = LINES[id]; if (!on || !voice || !l || !ctx) return false; const now = ctx.currentTime; if (now < curEnd && p < curP) return false; const busy = S && S.speaking; hush(); curP = p; const b = clips[id];
+      const a = [ev, `${ev}_${who}`].flatMap(k => (LINES[k] || []).map((l, i) => [`${k}${i + 1}`, l])), f = a.length > 1 ? a.filter(x => x[0] !== last[ev]) : a, c = f[Math.floor(Math.random() * f.length)]; if (!c) return false; const [id, l] = c; if (!on || !voice || !l || !ctx) return false; const now = ctx.currentTime; if (now < curEnd && p < curP) return false; const busy = S && S.speaking; hush(); curP = p; last[ev] = id; const b = clips[`${lang}/${id}`];
       if (b) { const s = cur = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 1.25; s.connect(g); g.connect(out); s.start(now + .12); curEnd = now + .12 + b.duration; return true }
-      if (!S) return false; if (!voices.length) seeVoices(); const hi = voices.find(v => /^hi/i.test(v.lang)), en = voices.find(v => /^en.IN/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang)), v = hi || en, u = keep = new SpeechSynthesisUtterance(hi || !v ? l[0] : l[1]); if (v) u.voice = v; u.lang = v ? v.lang : 'hi-IN'; u.rate = 1.08; u.pitch = 1.1; curEnd = now + 2.4;
+      if (!S || !got[lang]) return false; if (!voices.length) seeVoices(); const hi = voices.find(v => /^hi/i.test(v.lang)), en = voices.find(v => /^en.IN/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang)), v = lang === 'hi' ? hi || en : en, u = keep = new SpeechSynthesisUtterance(v === hi && v ? l[0] : l[1]); if (v) u.voice = v; u.lang = v ? v.lang : 'en-IN'; u.rate = 1.08; u.pitch = 1.1; curEnd = now + 2.4;
       // speaking in the same moment as a cancel is silently dropped on iPhones
       if (busy) setTimeout(() => S.speak(u), 90); else S.speak(u); return true
     } catch (e) { return false }
   }
   return {
-    init() { init(); wake(); load() }, get on() { return on }, get voice() { return voice },
+    init() { init(); wake(); load() }, get on() { return on }, get voice() { return voice }, get lang() { return lang },
     set(v) { on = v; try { localStorage.setItem('bb-sound', v ? '1' : '0') } catch (e) { } if (out) out.gain.setTargetAtTime(v ? .85 : 0, ctx.currentTime, .05); if (!v) hush() },
     setVoice(v) { voice = v; if (!v) hush(); try { localStorage.setItem('bb-voice', v ? '1' : '0') } catch (e) { } },
+    setLang(v) { lang = v === 'en' ? 'en' : 'hi'; hush(); load(); try { localStorage.setItem('bb-lang', lang) } catch (e) { } },
     say, load,
     hit: (q = 1, josh) => go(t => { tone(300 + q * 190, t, .07, { f2: 130, vol: .6, type: 'triangle' }); tone(1150, t, .018, { f2: 600, vol: .22 }); tone(150, t, .12, { f2: 70, vol: .5 }); noise(t, .02, { f: 3000, vol: .25 * q + .01 }); if (josh) { tone(80, t, .5, { f2: 38, vol: .7 }); noise(t, .35, { f: 500, f2: 3200, q: .8, vol: .28 }) } }),
     edge: () => go(t => tone(760, t, .04, { f2: 420, vol: .25, type: 'triangle' })), bounce: () => go(t => { tone(230, t, .05, { f2: 105, vol: .22, type: 'triangle' }); noise(t, .02, { f: 900, vol: .06 }) }),

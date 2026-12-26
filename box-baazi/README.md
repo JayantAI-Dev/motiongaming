@@ -15,11 +15,13 @@ Box cricket at 2 am. Night Shift, a team of office workers, plays on the roof of
 - Some close catches turn into an argument. Check a phone video, shout them down, or bowl it again.
 
 ## Ways to play
-- **Touch**: pick Ground or Lofted, swipe where you want to hit as the ball arrives. The round pad moves the batter left, right, to the front foot and the back foot. RUN and BACK run between the wickets. To bowl, drag the ring and hold the button: a short hold is spin, a long one is fast.
+- **Touch**: pick Ground or Lofted, swipe where you want to hit as the ball arrives. The round pad moves the batter left, right, to the front foot and the back foot. RUN and BACK run between the wickets. To bowl, drag the ring and hold the button: the meter runs from spin to fast and back until you let go. Turn the phone sideways for the wide view (Android turns by itself).
 - **Keys**: arrows pick direction and height, W A S D move the batter, Space swings, Shift + Space hits big, R runs, B turns back. Bowling: arrows move the ring, hold Space and let go.
 - **Tilt** (phones, on/off during play): lean the phone to move the batter, tip it for front and back foot, swipe or tap to hit. When bowling, tilt moves the ring.
-- **Phone as the bat**: open the game on a laptop or TV and scan the square. The phone buzzes when bat meets ball. Nothing plays by itself.
-- **Camera**: swing empty hands. Video never leaves the device.
+- **Phone as the bat**: open the game on a laptop or TV and scan the square. Swing left, straight or right and the ball goes that way; swing upwards to loft it. A backlift is not taken for a shot. The phone buzzes when bat meets ball. Nothing plays by itself. When bowling, drag the ring and swing your arm over.
+- **Camera**: batting, hold your hands together and swing where the ball should go, upwards to loft it, and step sideways to move. Bowling, one raised hand places the ring and the other arm bowls: a faster arm is a faster ball. Video never leaves the device.
+
+Commentary in Hindi or English, or off, on the home screen and in the pause menu.
 
 **Modes:** Story (stars: win, mission, class), Vs match (computer, friend on this screen, friend on their own device), Tournament. The toss is a bat flip: Pahaad or Maidaan.
 
@@ -28,7 +30,7 @@ Static files, no build step. Three.js for drawing.
 - `js/match.js` the match: bowling, batting, nets, fielding, running, arguments, scenes, cameras. `js/levels.js` cast, teams, turfs, the 12 matches.
 - `js/player.js` people with inverse kinematics. `js/kit.js` shirts. `js/props.js` bat, stumps. `js/world.js` the four turfs. `js/fx.js`, `js/gfx.js` effects and renderer.
 - `js/replay.js` records each ball and shows sixes, fours and wickets again in slow motion.
-- `js/main.js` screens and controls. `js/pad.js` the phone bat. `js/webcam.js` camera. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback. `js/audio.js` one-off sounds, `js/commentary.js` the lines the commentator says; there is no background noise.
+- `js/main.js` screens and controls. `js/pad.js` the phone bat. `js/motion.js` reads a swing: which way the tip of the phone travels at its fastest moment, compared with the way the player faces. `js/webcam.js` camera. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback. `js/audio.js` one-off sounds, `js/commentary.js` the lines the commentator says; there is no background noise.
 - Online, the bowler's device decides the delivery and the batter's device decides the result, so both screens always agree.
 - `tools/people.py` builds the 12 players, `tools/pack.py` shrinks them. Only needed to change people.
 
@@ -36,7 +38,7 @@ Test hooks: `?level=N`, `?go`, `?all=1`, `?auto=.8`, `?place=rain`, `?q=0..2`, `
 
 ## Credits
 - People: made from [MakeHuman](https://static.makehumancommunity.org/about/license.html) core assets, CC0.
-- Commentary clips (`snd/`): made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), voice hm_psi, by `tools/say.py`.
+- Commentary clips (`snd/`): made with [Chatterbox Multilingual](https://github.com/resemble-ai/chatterbox) (MIT) by `tools/say.py`.
 - Three.js, PeerJS, qrcode-generator (Kazuhiko Arase): MIT. MediaPipe Pose: Apache 2.0 (shared with Leg Day Express).
 - Fonts: Bungee, Teko, Hind: SIL Open Font License (`fonts/`).
 - All teams, people and advertisers in the game are made up.
