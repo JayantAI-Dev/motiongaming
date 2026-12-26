@@ -1,12 +1,12 @@
 // One match in the box: people, ball, nets, runs, wickets, arguments, cameras. main.js feeds it input and shows its events.
 // Axes: the batter stands near z = 0 looking towards -z, the bowler lets go near z = -17.4, off side = +x.
 import * as THREE from 'three';
-import { World, BOX } from './world.js?v=4';
-import { Trail, Bits, Crowd } from './fx.js?v=4';
-import { Replay } from './replay.js?v=4';
-import { Player, clamp, lerp, ss, damp } from './player.js?v=4';
-import { makeBall, makeStumps, makeBat } from './props.js?v=4';
-import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=4';
+import { World, BOX } from './world.js?v=5';
+import { Trail, Bits, Crowd } from './fx.js?v=5';
+import { Replay } from './replay.js?v=5';
+import { Player, clamp, lerp, ss, damp } from './player.js?v=5';
+import { makeBall, makeStumps, makeBat } from './props.js?v=5';
+import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=5';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // outcomes use a seeded generator: online, both devices seed it the same way for every ball
 let rs = (Math.random() * 4294967296) >>> 0; export const seedR = s => { rs = s >>> 0 };
@@ -128,6 +128,8 @@ export class Match {
   // ---------------------------------------------------------------- batting
   // sideways across the crease, and down the pitch (front foot, z below 0) or back towards the stumps (back foot)
   moveBat(dx, dz = 0) { this.setBat(this.batX + dx, this.batZ + dz) }
+  // camera play: this.hands is where the player holds their hands right now (null when they are out of the picture)
+  handAt(dt) { const h = this.hands, o = this.hs = this.hs || { x: 0, y: -1, w: 0 }; o.w = damp(o.w, h && this.hb ? 1 : 0, h ? 9 : 4, dt); if (h) { const f = o.w < .1 ? 1 : 1 - Math.exp(-dt * 26); o.x += (h.x - o.x) * f; o.y += (h.y - o.y) * f } return o.w > .01 ? { ...o } : null }
   setBat(x, z) {
     if (!this.hb || this.swung || this.scn || !['wait', 'runup', 'flight'].includes(this.state)) return; x = clamp(x, -.75, .75); z = clamp(z, -1.3, .4); const mz = Math.abs(z - this.batZ) > .002; if (!mz && Math.abs(x - this.batX) < .002) return; this.batX = x; this.batZ = z; if (mz) this.replanAt(); if (this.online) { const n = this.time; if (n - (this.mvT || 0) > .08) { this.mvT = n; this.online.send('mv', { k: this.key(), x, z }) } }
   }
@@ -250,7 +252,7 @@ export class Match {
   act(dt) {
     const S = this.state, bp = this.ball.visible && this.bp && (S === 'flight' || S === 'play') ? this.ball.position : this.bowler.head(tb), s = this.striker, n = this.non, w = this.bowler; for (const p of this.all) p.look.lerp(p === w && S !== 'play' ? tv.set(-.2, 1, 0) : bp, 1 - Math.exp(-dt * 9));
     // batter
-    if (S === 'wait' || S === 'aim' || S === 'runup' || S === 'flight' || (S === 'play' && this.sw && this.sw.t < .42)) { if (S !== 'play') { const tx = -.42 + this.batX, tz = .05 + this.batZ, d = Math.hypot(tx - s.x, tz - s.z), k = d > 1e-4 ? Math.min(1, 2.6 * dt / d, 12 * dt) : 0; s.x += (tx - s.x) * k; s.z += (tz - s.z) * k } if (this.sw) this.sw.t += dt; else if (this.air > 0) { this.air -= dt; if (s.p.sw) s.p.sw.t += dt; if (this.air <= 0) s.play('bat', { lift: 0 }) } else { s.set('bat', { lift: S === 'runup' ? clamp((this.tau + .7) * 2, 0, 1) : S === 'flight' ? 1 : 0 }); s.p.sw = null } } else if (S === 'result' && s.act === 'bat' && this.sw) this.sw.t += dt;
+    if (S === 'wait' || S === 'aim' || S === 'runup' || S === 'flight' || (S === 'play' && this.sw && this.sw.t < .42)) { if (S !== 'play') { const tx = -.42 + this.batX, tz = .05 + this.batZ, d = Math.hypot(tx - s.x, tz - s.z), k = d > 1e-4 ? Math.min(1, 2.6 * dt / d, 12 * dt) : 0; s.x += (tx - s.x) * k; s.z += (tz - s.z) * k } if (this.sw) this.sw.t += dt; else if (this.air > 0) { this.air -= dt; if (s.p.sw) s.p.sw.t += dt; if (this.air <= 0) s.play('bat', { lift: 0 }) } else { s.p.hand = this.handAt(dt); s.set('bat', { lift: S === 'runup' ? clamp((this.tau + .7) * 2, 0, 1) : S === 'flight' ? 1 : 0 }); s.p.sw = null } } else if (S === 'result' && s.act === 'bat' && this.sw) this.sw.t += dt;
     this.running(dt);
     // bowler
     if (S === 'runup' || S === 'flight') { const t = this.tau; w.z = t < 0 ? -17.75 + 4.4 * t * (t < -1 ? 1 : 1) : -17.75 + 1.5 * (1 - Math.exp(-t * 2.6)); w.x = lerp(.62, .56, clamp(t + 1, 0, 1)); w.yaw = 0; if (t < 1.1) { w.set('bowl', { tau: t, v: 4.4 }); w.p.tau = t } else w.set('field') } else if (S === 'wait' || S === 'aim') w.set('stand');

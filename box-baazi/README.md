@@ -19,7 +19,7 @@ Box cricket at 2 am. Night Shift, a team of office workers, plays on the roof of
 - **Keys**: arrows pick direction and height, W A S D move the batter, Space swings, Shift + Space hits big, R runs, B turns back. Bowling: arrows move the ring, hold Space and let go.
 - **Tilt** (phones, on/off during play): lean the phone to move the batter, tip it for front and back foot, swipe or tap to hit. When bowling, tilt moves the ring.
 - **Phone as the bat**: open the game on a laptop or TV and scan the square. Swing left, straight or right and the ball goes that way; swing upwards to loft it. A backlift is not taken for a shot. The phone buzzes when bat meets ball. Nothing plays by itself. When bowling, drag the ring and swing your arm over.
-- **Camera**: batting, hold your hands together and swing where the ball should go, upwards to loft it, and step sideways to move. Bowling, one raised hand places the ring and the other arm bowls: a faster arm is a faster ball. Video never leaves the device.
+- **Camera**: the batter holds the bat where your hands are, and arrows in the camera picture show leg side, straight and off side. Batting, hold your hands together and swing where the ball should go, upwards to loft it, and step sideways to move. Bowling, one raised hand places the ring and the other arm bowls: a faster arm is a faster ball. Video never leaves the device.
 
 Commentary in Hindi or English, or off, on the home screen and in the pause menu.
 
