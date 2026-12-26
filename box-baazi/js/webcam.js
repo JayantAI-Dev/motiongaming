@@ -2,7 +2,7 @@
 // with empty hands. MediaPipe Pose runs on this device (engine and body model shared with Leg Day Express); no video leaves it.
 //  - batting: hands together, swing left, straight or right and the ball goes there; swing upwards to loft it; step sideways to move
 //  - bowling: one raised hand places the ring, the other arm swings over; a faster arm is a faster ball
-import { shotOf } from './motion.js?v=4';
+import { shotOf, shotName } from './motion.js?v=5';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dzn = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 // one-euro filter: steady when you stand still, quick when you actually step
@@ -45,7 +45,7 @@ export function preloadCamera() {
 const HOLD = .3, OVER = .55;
 function makeArms(onSwing) {
   const px = oneEuro(1.0, 1.6), py = oneEuro(1.0, 1.6), bx = oneEuro(.8, .8);
-  const s = { mode: 'bat', seen: 0, prev: null, sw: null, cool: 0, over: 0, point: null, hand: null, trail: [], hands: false, handsT: 0, live: 0, body: null, home: null };
+  const s = { mode: 'bat', seen: 0, prev: null, sw: null, cool: 0, over: 0, point: null, hand: null, trail: [], hands: false, handsT: 0, live: 0, at: null, body: null, home: null };
   s.setMode = m => { if (m === s.mode) return; s.mode = m; s.sw = null; s.prev = null; s.point = null; s.hand = null; s.over = 0; s.trail.length = 0 };
   s.feed = (p, w, t, ar) => {
     const vis = i => (p[i].visibility ?? 1) > .45; if (!vis(11) || !vis(12)) return; s.seen = t;
@@ -55,6 +55,8 @@ function makeArms(onSwing) {
     const W = k => vis(k) ? { x: -(p[k].x * ar - mid) / u, y: (shY - p[k].y) / u } : null, cur = { R: W(16), L: W(15), t }, a = s.prev, dt = a ? Math.max(.016, (t - a.t) / 1000) : 0;
     const vel = k => a && a[k] && cur[k] ? { x: (cur[k].x - a[k].x) / dt, y: (cur[k].y - a[k].y) / dt } : null, sp = v => v ? Math.hypot(v.x, v.y) : 0;
     s.hands = !!(cur.R && cur.L && Math.hypot(cur.R.x - cur.L.x, cur.R.y - cur.L.y) < .85); if (s.hands) s.handsT = t; s.prev = cur; const vR = vel('R'), vL = vel('L');
+    // where the hands are, for the bat on the screen
+    const c = cur.R && cur.L ? { x: (cur.R.x + cur.L.x) / 2, y: (cur.R.y + cur.L.y) / 2 } : cur.R || cur.L; if (c) s.at = { x: c.x, y: c.y, t };
     if (s.mode === 'bat') { // both hands move as one; if one is hidden behind the other, use the one that shows
       const v = vR && vL ? { x: (vR.x + vL.x) / 2, y: (vR.y + vL.y) / 2 } : vR || vL; s.live = sp(v); track(v, t, 6.5, 170, () => { const q = s.sw, n = Math.hypot(q.dx, q.dy) || 1, e = shotOf(q.dx / n, q.up / (q.pk || 1)); onSwing({ hands: q.hands || s.handsT > t - 350, power: clamp((q.pk - 6.5) / 10, 0, 1), aim: e.aim, loft: e.loft, at: q.tp }) }); return
     }
@@ -76,9 +78,9 @@ function makeArms(onSwing) {
 
 export function makeWebcam({ onSwing = () => { } } = {}) {
   const st = { on: false, err: '', people: 0, delegate: '' };
-  const arms = makeArms(o => onSwing(o));
+  let told = null; const arms = makeArms(o => { if (!o.over && o.hands) told = { aim: o.aim, loft: o.loft, t: now() }; onSwing(o) });
   let video = null, stream = null, landmarker = null, running = false, lastT = -1, poses = [];
-  const preview = document.createElement('canvas'); preview.width = 240; preview.height = 180; preview.className = 'camPrev';
+  const preview = document.createElement('canvas'); preview.width = 480; preview.height = 360; preview.className = 'camPrev';
   const pg = preview.getContext('2d');
 
   function draw() {
@@ -86,13 +88,30 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
     pg.save(); pg.translate(w, 0); pg.scale(-1, 1);
     if (video && video.readyState >= 2) pg.drawImage(video, 0, 0, w, h); else { pg.fillStyle = '#111'; pg.fillRect(0, 0, w, h) }
     poses.forEach((lm, k) => {
-      pg.strokeStyle = k === 0 ? '#d6ff3d' : '#b9a7ff'; pg.lineWidth = 3; pg.lineCap = 'round';
+      pg.strokeStyle = k === 0 ? '#d6ff3d' : '#b9a7ff'; pg.lineWidth = 5; pg.lineCap = 'round';
       for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16]]) {
         if ((lm[a].visibility ?? 1) < 0.45 || (lm[b].visibility ?? 1) < 0.45) continue;
         pg.beginPath(); pg.moveTo(lm[a].x * w, lm[a].y * h); pg.lineTo(lm[b].x * w, lm[b].y * h); pg.stroke();
       }
+      if (k === 0) for (const i of [15, 16]) if ((lm[i].visibility ?? 1) > .45) { pg.fillStyle = '#fff'; pg.beginPath(); pg.arc(lm[i].x * w, lm[i].y * h, 11, 0, 7); pg.fill() }
     });
-    pg.restore();
+    pg.restore(); if (st.on) guide(w, h);
+  }
+
+  // arrows that show which swing does what. The one that was just read lights up.
+  function label(t, x, y, px, col = '#fff') { pg.font = `700 ${px}px Hind, sans-serif`; pg.textAlign = 'center'; pg.lineWidth = px * .28; pg.lineJoin = 'round'; pg.strokeStyle = 'rgba(11,10,32,.85)'; pg.strokeText(t, x, y); pg.fillStyle = col; pg.fillText(t, x, y) }
+  function arrow(x0, y0, x1, y1, on) {
+    const a = Math.atan2(y1 - y0, x1 - x0), H = 34, bx = x1 - Math.cos(a) * H, by = y1 - Math.sin(a) * H;
+    for (const [c, g] of [['rgba(11,10,32,.7)', 8], [on ? '#d6ff3d' : 'rgba(255,255,255,.72)', 0]]) { pg.strokeStyle = pg.fillStyle = c; pg.lineCap = 'round'; pg.lineJoin = 'round'; pg.lineWidth = 14 + g; pg.beginPath(); pg.moveTo(x0, y0); pg.lineTo(bx, by); pg.stroke(); pg.lineWidth = g || 1; pg.beginPath(); pg.moveTo(x1, y1); pg.lineTo(bx + Math.sin(a) * 26, by - Math.cos(a) * 26); pg.lineTo(bx - Math.sin(a) * 26, by + Math.cos(a) * 26); pg.closePath(); pg.fill(); if (g) pg.stroke() }
+  }
+  function guide(w, h) {
+    const t = now(), seen = arms.at && t - arms.at.t < 700, note = (s) => { pg.fillStyle = 'rgba(255,61,139,.94)'; pg.fillRect(0, h - 58, w, 58); pg.font = '700 27px Hind, sans-serif'; pg.textAlign = 'center'; pg.fillStyle = '#fff'; pg.fillText(s, w / 2, h - 20) };
+    if (arms.mode === 'bat') {
+      const r = told && t - told.t < 1300 ? told : null, z = r ? (r.aim < -.3 ? 0 : r.aim > .3 ? 2 : 1) : -1, y = h * .66;
+      arrow(w * .36, y, w * .07, y - 26, z === 0); arrow(w * .5, y - 8, w * .5, h * .36, z === 1); arrow(w * .64, y, w * .93, y - 26, z === 2);
+      label('LEG', w * .16, y + 42, 29, z === 0 ? '#d6ff3d' : '#fff'); label('STRAIGHT', w * .5, y + 36, 29, z === 1 ? '#d6ff3d' : '#fff'); label('OFF', w * .84, y + 42, 29, z === 2 ? '#d6ff3d' : '#fff');
+      if (!seen) note('Lift both hands into the picture'); else if (r) label(shotName(r.aim, r.loft), w / 2, 40, 32, '#d6ff3d');
+    } else if (!arms.hand) note('Hold one hand up to aim'); else label('Swing the other arm over', w / 2, h - 20, 29);
   }
 
   function loop() {
@@ -149,6 +168,8 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
     // is this player in view right now?
     live() { return st.on && now() - arms.seen < 600 },
     get point() { return arms.point && now() - arms.point.t < 400 ? arms.point : null },
+    // the player's hands, null when the camera cannot see them
+    get handsAt() { return arms.at && now() - arms.at.t < 450 ? arms.at : null },
     // how far the player has stepped from where they stood, in shoulder widths
     get step() { return now() - arms.seen < 500 && arms.home != null ? arms.body - arms.home : 0 },
     get hands() { return arms.hands },
