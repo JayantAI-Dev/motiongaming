@@ -1,7 +1,7 @@
 // The four turfs: one netted box, four very different nights around it.
 // roof = office roof in the glass towers · metro = under the metro line · rain = society turf in the monsoon · old = the old city, cup night
 import * as THREE from 'three';
-import { MIRROR } from './gfx.js?v=2';
+import { MIRROR } from './gfx.js?v=3';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = c => new THREE.Color(c);
 export const BOX = { x: 9.5, z0: -28, z1: 6.5, h: 8.2, wall: 1.15 };       // half width, far wall, back wall, net height
 const LEN = BOX.z1 - BOX.z0, CZ = (BOX.z0 + BOX.z1) / 2;
