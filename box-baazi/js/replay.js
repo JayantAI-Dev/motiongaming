@@ -1,7 +1,7 @@
 // Slow motion replays. While a ball is live every body, the ball and the stumps are written down;
 // afterwards the same moment is shown again from the side, then from where the ball went.
 import * as THREE from 'three';
-import { BONES } from './player.js?v=2';
+import { BONES } from './player.js?v=3';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), NB = BONES.length, PP = 1 + 3 + NB * 4 + 7, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) };
 const GAP = 1 / 50, MAX = 700;
 

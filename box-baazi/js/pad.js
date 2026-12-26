@@ -1,8 +1,8 @@
 // The phone pad for a big screen (#join-CODE). Batting: the phone is the bat; it buzzes the moment the ball
 // meets the bat. It measures its own swing timing against the ball's arrival so the buzz is instant.
 // Bowling: drag the ring on a mini pitch, then swing your arm over (or hold and let go). Speed picks the ball.
-import { join } from './net.js?v=2';
-import { askMotion, createSensor, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=2';
+import { join } from './net.js?v=3';
+import { askMotion, createSensor, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=3';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

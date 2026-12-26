@@ -1,7 +1,7 @@
 // Ball trail, sparks, confetti, and the crowd (little pictures of our own people, taken when the turf loads).
 import * as THREE from 'three';
-import { Player } from './player.js?v=2';
-import { BOX, dot, rngOf } from './world.js?v=2';
+import { Player } from './player.js?v=3';
+import { BOX, dot, rngOf } from './world.js?v=3';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export class Trail {

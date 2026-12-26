@@ -4,12 +4,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../vendor/jsm/utils/SkeletonUtils.js';
-import { kitMaterial } from './kit.js?v=2';
-import { makeBat } from './props.js?v=2';
+import { kitMaterial } from './kit.js?v=3';
+import { makeBat } from './props.js?v=3';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const loader = new GLTFLoader(), cache = {}, base = new URL('../', import.meta.url).href;
-export function loadModel(n) { return cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=2').then(g => { cache[n].v = g; return g }).catch(e => { delete cache[n]; throw e }) }
+export function loadModel(n) { return cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=3').then(g => { cache[n].v = g; return g }).catch(e => { delete cache[n]; throw e }) }
 export const model = n => cache[n] && cache[n].v;
 
 const mX = V(), mY = V(), mZ = V(), mM = new THREE.Matrix4();
