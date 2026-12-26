@@ -28,7 +28,7 @@ Static files, no build step. Three.js for drawing.
 - `js/match.js` the match: bowling, batting, nets, fielding, running, arguments, scenes, cameras. `js/levels.js` cast, teams, turfs, the 12 matches.
 - `js/player.js` people with inverse kinematics. `js/kit.js` shirts. `js/props.js` bat, stumps. `js/world.js` the four turfs. `js/fx.js`, `js/gfx.js` effects and renderer.
 - `js/replay.js` records each ball and shows sixes, fours and wickets again in slow motion.
-- `js/main.js` screens and controls. `js/pad.js` the phone bat. `js/webcam.js` camera. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback. `js/audio.js` one-off sounds and commentary; there is no background noise.
+- `js/main.js` screens and controls. `js/pad.js` the phone bat. `js/webcam.js` camera. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback. `js/audio.js` one-off sounds, `js/commentary.js` the lines the commentator says; there is no background noise.
 - Online, the bowler's device decides the delivery and the batter's device decides the result, so both screens always agree.
 - `tools/people.py` builds the 12 players, `tools/pack.py` shrinks them. Only needed to change people.
 
@@ -36,6 +36,7 @@ Test hooks: `?level=N`, `?go`, `?all=1`, `?auto=.8`, `?place=rain`, `?q=0..2`, `
 
 ## Credits
 - People: made from [MakeHuman](https://static.makehumancommunity.org/about/license.html) core assets, CC0.
+- Commentary clips (`snd/`): made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), voice hm_psi, by `tools/say.py`.
 - Three.js, PeerJS, qrcode-generator (Kazuhiko Arase): MIT. MediaPipe Pose: Apache 2.0 (shared with Leg Day Express).
 - Fonts: Bungee, Teko, Hind: SIL Open Font License (`fonts/`).
 - All teams, people and advertisers in the game are made up.
