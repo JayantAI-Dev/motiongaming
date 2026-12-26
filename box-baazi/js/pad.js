@@ -1,8 +1,8 @@
 // The phone pad for a big screen (#join-CODE). Batting: the phone is the bat; it buzzes the moment the ball
 // meets the bat. It measures its own swing timing against the ball's arrival so the buzz is instant.
 // Bowling: drag the ring on a mini pitch, then swing your arm over (or hold and let go). Speed picks the ball.
-import { join } from './net.js?v=1';
-import { askMotion, createSensor, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, createSensor, buzz, hitBuzz, motionNeedsTap } from './motion.js?v=2';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -14,8 +14,8 @@ export function startPad(code) {
   let tilt = localStorage.getItem('bb-pad-tilt') !== '0';
   let net = null, view = 'join', ballId = 0, ball = null, buzzed = {}, owd = 0.05, rtts = [];
   let aim = 0, lofted = false, sensor = null, bowlAim = { x: 0.15, z: -5.5, type: 'fast' };
-  const views = { join: 'pvJoin', wait: 'pvWait', bat: 'pvBat', bowl: 'pvBowl', pick: 'pvPick', tug: 'pvTug' };
-  function setView(v) { view = v; for (const k in views) $(views[k]).classList.toggle('on', k === v); if (v === 'wait') $('pdBLast').textContent = ''; tiltUI(); const mb = $('pdMotion'); if (mb) mb.style.display = (v === 'bat' || v === 'bowl') && !(sensor && sensor.moving) ? '' : 'none'; if (v === 'bowl') drawPitch() }
+  const views = { join: 'pvJoin', wait: 'pvWait', bat: 'pvBat', run: 'pvRun', bowl: 'pvBowl', pick: 'pvPick', tug: 'pvTug' };
+  let runT = 0; function setView(v) { if (v === 'run' && view !== 'run') runT = performance.now(); view = v; for (const k in views) $(views[k]).classList.toggle('on', k === v); if (v === 'wait') $('pdBLast').textContent = ''; tiltUI(); const mb = $('pdMotion'); if (mb) mb.style.display = (v === 'bat' || v === 'bowl') && !(sensor && sensor.moving) ? '' : 'none'; if (v === 'bowl') drawPitch() }
   function tiltUI() {
     $('pdTilt').textContent = 'Tilt aim: ' + (tilt ? 'ON' : 'OFF');
     $('pdTilt').style.display = view === 'bat' || view === 'bowl' ? '' : 'none';
@@ -43,9 +43,11 @@ export function startPad(code) {
     net.presence({ name: 'Phone' });
     net.emit('tilt', { on: tilt });
     net.on('mode', m => { if (m.v === 'pick') { $('pdPickT').textContent = m.t; const B = $('pdPick'); B.innerHTML = ''; m.o.forEach(([k, a, b]) => { const e = document.createElement('button'); e.className = 'opt'; e.innerHTML = '<b></b><span></span>'; e.firstChild.textContent = a; e.lastChild.textContent = b; e.onclick = () => net.emit('pick', { k }); B.appendChild(e) }); setView('pick'); return }
-      if (m.v === 'tug') { setView('tug'); return } if (m.v === 'wait') { $('pdMsg').textContent = m.msg || 'Look at the big screen.'; setView('wait') } else { if (m.aim) bowlAim = Object.assign(bowlAim, m.aim); setView(m.v); if (sensor) sensor.calibrate() } if (m.title) $('pdTitle').textContent = m.title });
+      if (m.v === 'tug') { setView('tug'); return } if (m.v === 'wait') { $('pdMsg').textContent = m.msg || 'Look at the big screen.'; setView('wait') } else { if (m.aim) bowlAim = Object.assign(bowlAim, m.aim); setView(m.v); if (sensor && m.v !== 'run') sensor.calibrate() } if (m.title) $('pdTitle').textContent = m.title });
     // a ball is on its way: when will it reach the bat (in this phone's clock)?
-    net.on('ball', b => { ballId = b.id; ball = { id: b.id, at: performance.now() + (b.eta - owd) * 1000, hit: b.hit, win: b.win || 0.16, swung: false }; $('pdLast').textContent = '' });
+    net.on('ball', b => { ballId = b.id; ball = { id: b.id, at: performance.now() + (b.eta - owd) * 1000, sh: 0, hit: b.hit, win: b.win || 0.16, swung: false }; $('pdLast').textContent = '' });
+    // the batter moved up or back: the ball arrives a little earlier or later
+    net.on('shift', b => { if (ball && ball.id === b.id && !ball.swung) { ball.at += (b.d - ball.sh) * 1000; ball.sh = b.d } });
     net.on('buzz', b => { if (!buzzed[b.id]) { buzzed[b.id] = 1; hitBuzz(b.q, b.big) } flash() });
     net.on('res', r => { $('pdLast').textContent = r.text; $('pdBLast').textContent = r.text; if (/OUT|BOWLED|CAUGHT/.test(r.text) && view === 'bat') buzz(160) });
     net.on('pong', d => { rtts.push(performance.now() - d.t); if (rtts.length > 9) rtts.shift(); const s = [...rtts].sort((a, b) => a - b); owd = clamp(s[Math.floor(s.length / 2)] / 2000, 0, 0.3); net.emit('owd', { v: owd }) });
@@ -55,6 +57,10 @@ export function startPad(code) {
   }
   $('pvTug').onpointerdown = e => { e.preventDefault(); net && net.emit('tap', {}); buzz(12) };
   $('pdOk').onclick = () => net && net.emit('ok', {});
+
+  // moving the batter, and running
+  $('pdMv').querySelectorAll('button').forEach(b => { const s = on => { b.classList.toggle('on', !!on); net && net.emit('mv', on ? { x: +b.dataset.x || 0, z: +b.dataset.z || 0 } : { x: 0, z: 0 }) }; b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); s(1) }; b.onpointerup = b.onpointercancel = () => s(0) });
+  const run = a => { net && net.emit('run', { a }); buzz(25) }; $('pdRun').onpointerdown = e => { e.preventDefault(); run(1) }; $('pdBack').onpointerdown = e => { e.preventDefault(); run(0) };
 
   // ---------- batting ----------
   function flash() { const s = $('pdSwing'); s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit') }
@@ -81,7 +87,7 @@ export function startPad(code) {
     if (tilt && (view === 'bat' || view === 'wait')) { $('pdLast').textContent = `✓ Swing felt (${Math.round(power * 100)}%)` }
     if (view === 'bat' && tilt) swing(power, tp, aim, power);
     else if (view === 'bowl' && tilt) bowl(clamp(0.12 + 0.88 * power, 0.12, 1));
-    else if (view === 'tug') { net && net.emit('tap', { n: 3 }); buzz(12) }
+    else if (view === 'run') { if (tilt && performance.now() - runT > 700) run(1) } else if (view === 'tug') { net && net.emit('tap', { n: 3 }); buzz(12) }
   }
   $('pdAim3').querySelectorAll('button').forEach(b => b.onclick = () => { lofted = b.dataset.s === 'l'; $('pdAim3').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)) });
   // tilt off: swipe on the pad toward where you want to hit

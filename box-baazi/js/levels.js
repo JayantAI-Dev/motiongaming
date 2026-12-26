@@ -6,6 +6,11 @@ export const CAST = {
   karan: { name: 'Karan', num: 1, say: ['TARGET', 'DONE?'] }, vani: { name: 'Vani', num: 9, say: ['MIND', 'THE GAP'] }, deepu: { name: 'Deepu', num: 302, say: ['NO BALL', 'GAMES'] }, sultan: { name: 'Sultan', num: 10, say: ['PEHLE', 'PAYMENT'] }, tenzin: { name: 'Tenzin', num: 27, say: ['ZZZ'] },
   imran: { name: 'Imran bhai', num: 5, say: ['MY RULES'] }, nikhat: { name: 'Nikhat', num: 3, say: ['LIVE'] }, chopra: { name: 'Chopra sir (on the phone)' },
 };
+// what each batter is good at: [name, in words, effect]
+export const TRAIT = {
+  power: ['💪 Power', 'Hits it harder', { pw: 1.13 }], timing: ['🎯 Timing', 'Bigger green zone', { win: 1.22 }], speed: ['⚡ Speed', 'Runs faster', { leg: .84 }], reach: ['🦾 Reach', 'Gets to wide balls', { reach: .22 }], josh: ['🔥 Josh', 'Fills Josh faster', { josh: 1.6 }],
+};
+export const SKILL = { zoya: 'josh', kavya: 'timing', reddy: 'power', bunny: 'speed', sameer: 'reach', karan: 'josh', vani: 'timing', sultan: 'power', tenzin: 'speed', deepu: 'reach' };
 export const US = ['zoya', 'kavya', 'reddy', 'bunny', 'sameer'];
 export const TEAMS = {
   night: { name: 'Night Shift', short: 'NIGHT SHIFT', col: '#d6ff3d', kit: K('#3a25c8', '#7a4dff', '#d6ff3d', 'fade', '#1d1745') },
@@ -28,7 +33,7 @@ export const LEVELS = [
     pre: [['kavya', 'Zoya, headset utaar. Bat pakad.', 'Zoya, headset off. Grab a bat.'], ['zoya', 'Abhi? Call pe thi main!', 'Now? I was on a call!'], ['kavya', 'Customer so gaya. Side net pe maar, extra run milta hai.', 'The customer fell asleep. Hit the side net, you get extra runs.']], post: ['kavya', 'Haath hai tere mein. Kal se roz, 2 baje.', 'You have hands. Every night from now on, 2 am.'] },
   { place: 'roof', title: 'Day vs Night', opp: 'day', kind: 'bat', balls: 12, target: 20, wkts: 3, pace: .62, m: { k: 'sixes', n: 1, text: 'Hit the far net on the full (six)' },
     pre: [['karan', 'Night Shift? Din mein uthte ho kabhi?', 'Night Shift? Do you people ever wake up in the day?'], ['zoya', 'Uthenge. Tumhara score dekh ke hasne ke liye.', 'We will. To laugh at your score.']], post: ['reddy', 'Accounts mein likh diya: ek jeet.', 'I have entered it in the books: one win.'] },
-  { place: 'roof', title: 'The car park notice', opp: 'day', kind: 'bowl', balls: 12, target: 20, wkts: 2, pace: .6, m: { k: 'wkts', n: 1, text: 'Take a wicket' },
+  { place: 'roof', title: 'The car park notice', opp: 'day', kind: 'bowl', balls: 12, target: 24, wkts: 2, pace: .6, m: { k: 'wkts', n: 1, text: 'Take a wicket' },
     pre: [['chopra', 'Yeh turf hatega. VIP parking banegi yahan.', 'This turf is going. We are building VIP parking here.'], ['kavya', 'Sir, agar hum 2 AM Cup jeet gaye toh?', 'Sir, what if we win the 2 AM Cup?'], ['chopra', 'Haan haan. Jeet ke dikhao. Tab turf tumhara.', 'Sure, sure. Win it. Then the turf is yours.']], post: ['bunny', 'Boss ne "haan" bola. Maine record kiya!', 'The boss said yes. I recorded it!'] },
   { place: 'metro', title: 'Pillar 114', opp: 'nine', kind: 'bat', balls: 12, target: 23, wkts: 3, pace: .68, wind: .8, m: { k: 'dham', n: 1, text: 'Hit the DHAMAKA board' },
     pre: [['vani', 'Platform Nine pe swagat hai. Agli train tumhari hai.', 'Welcome to Platform Nine. The next train is yours.'], ['zoya', 'Hum jeet ke jaayenge. Train ruk sakti hai.', 'We leave when we have won. The train can wait.']], post: ['bunny', 'Woh board pe laga! Aath run! AATH!', 'It hit the board! Eight runs! EIGHT!'] },

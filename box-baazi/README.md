@@ -5,16 +5,19 @@ Box cricket at 2 am. Night Shift, a team of office workers, plays on the roof of
 **Play:** https://jayantai-dev.github.io/motiongaming/box-baazi/
 
 ## The rules of the box
-- The turf is wrapped in nets. The ball stays live off a net, and a fielder can catch it off the net.
+- The turf is wrapped in nets. The ball stays live off a net, but a catch off the net is not out.
 - Far net along the ground is 4, on the full is 6. The glowing DHAMAKA board pays 8 and moves every over.
 - 3 wickets end an innings.
 - **Josh** fills as you play well. When it is full, your next hit or ball is special.
+- You decide the runs. If the throw beats you to the crease, somebody is run out. Leave the crease and miss, and you are stumped.
+- The first ball of every over is a magic ball: runs count double, and a wicket also costs 5 runs.
+- After a wicket the batting side chooses who comes in. Each player is good at one thing (`TRAIT` and `SKILL` in `js/levels.js`).
 - Some close catches turn into an argument. Check a phone video, shout them down, or bowl it again.
 
 ## Ways to play
-- **Touch**: pick Ground or Lofted, swipe where you want to hit as the ball arrives. To bowl, drag the ring and hold the button: a short hold is spin, a long one is fast.
-- **Keys**: arrows pick direction and height, A and D move the batter, Space swings, Shift + Space hits big. Bowling: arrows move the ring, hold Space and let go.
-- **Tilt** (phones, on/off during play): swing the phone.
+- **Touch**: pick Ground or Lofted, swipe where you want to hit as the ball arrives. The round pad moves the batter left, right, to the front foot and the back foot. RUN and BACK run between the wickets. To bowl, drag the ring and hold the button: a short hold is spin, a long one is fast.
+- **Keys**: arrows pick direction and height, W A S D move the batter, Space swings, Shift + Space hits big, R runs, B turns back. Bowling: arrows move the ring, hold Space and let go.
+- **Tilt** (phones, on/off during play): lean the phone to move the batter, tip it for front and back foot, swipe or tap to hit. When bowling, tilt moves the ring.
 - **Phone as the bat**: open the game on a laptop or TV and scan the square. The phone buzzes when bat meets ball. Nothing plays by itself.
 - **Camera**: swing empty hands. Video never leaves the device.
 
@@ -24,6 +27,7 @@ Box cricket at 2 am. Night Shift, a team of office workers, plays on the roof of
 Static files, no build step. Three.js for drawing.
 - `js/match.js` the match: bowling, batting, nets, fielding, running, arguments, scenes, cameras. `js/levels.js` cast, teams, turfs, the 12 matches.
 - `js/player.js` people with inverse kinematics. `js/kit.js` shirts. `js/props.js` bat, stumps. `js/world.js` the four turfs. `js/fx.js`, `js/gfx.js` effects and renderer.
+- `js/replay.js` records each ball and shows sixes, fours and wickets again in slow motion.
 - `js/main.js` screens and controls. `js/pad.js` the phone bat. `js/webcam.js` camera. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback. `js/audio.js` one-off sounds and commentary; there is no background noise.
 - Online, the bowler's device decides the delivery and the batter's device decides the result, so both screens always agree.
 - `tools/people.py` builds the 12 players, `tools/pack.py` shrinks them. Only needed to change people.
