@@ -2,7 +2,7 @@
 // with empty hands. MediaPipe Pose runs on this device (engine and body model shared with Leg Day Express); no video leaves it.
 //  - batting: hands together, swing left, straight or right and the ball goes there; swing upwards to loft it; step sideways to move
 //  - bowling: one raised hand places the ring, the other arm swings over; a faster arm is a faster ball
-import { shotOf, shotName } from './motion.js?v=5';
+import { shotOf, shotName } from './motion.js?v=6';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dzn = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 // one-euro filter: steady when you stand still, quick when you actually step
@@ -81,9 +81,12 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
   let told = null; const arms = makeArms(o => { if (!o.over && o.hands) told = { aim: o.aim, loft: o.loft, t: now() }; onSwing(o) });
   let video = null, stream = null, landmarker = null, running = false, lastT = -1, poses = [];
   const preview = document.createElement('canvas'); preview.width = 480; preview.height = 360; preview.className = 'camPrev';
+  preview.title = 'Click for a bigger or smaller picture'; preview.onpointerdown = e => { e.stopPropagation(); preview.classList.toggle('big') };
   const pg = preview.getContext('2d');
 
+  // you, mirrored, with the tracking drawn on top. The picture keeps the camera's own shape (a phone held upright films upright).
   function draw() {
+    const vw = video && video.videoWidth, vh = video && video.videoHeight; if (vw && vh) { const s = 480 / Math.min(vw, vh) * .75, nw = Math.round(vw * s), nh = Math.round(vh * s); if (preview.width !== nw || preview.height !== nh) { preview.width = nw; preview.height = nh } }
     const w = preview.width, h = preview.height;
     pg.save(); pg.translate(w, 0); pg.scale(-1, 1);
     if (video && video.readyState >= 2) pg.drawImage(video, 0, 0, w, h); else { pg.fillStyle = '#111'; pg.fillRect(0, 0, w, h) }
@@ -101,17 +104,17 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
   // arrows that show which swing does what. The one that was just read lights up.
   function label(t, x, y, px, col = '#fff') { pg.font = `700 ${px}px Hind, sans-serif`; pg.textAlign = 'center'; pg.lineWidth = px * .28; pg.lineJoin = 'round'; pg.strokeStyle = 'rgba(11,10,32,.85)'; pg.strokeText(t, x, y); pg.fillStyle = col; pg.fillText(t, x, y) }
   function arrow(x0, y0, x1, y1, on) {
-    const a = Math.atan2(y1 - y0, x1 - x0), H = 34, bx = x1 - Math.cos(a) * H, by = y1 - Math.sin(a) * H;
-    for (const [c, g] of [['rgba(11,10,32,.7)', 8], [on ? '#d6ff3d' : 'rgba(255,255,255,.72)', 0]]) { pg.strokeStyle = pg.fillStyle = c; pg.lineCap = 'round'; pg.lineJoin = 'round'; pg.lineWidth = 14 + g; pg.beginPath(); pg.moveTo(x0, y0); pg.lineTo(bx, by); pg.stroke(); pg.lineWidth = g || 1; pg.beginPath(); pg.moveTo(x1, y1); pg.lineTo(bx + Math.sin(a) * 26, by - Math.cos(a) * 26); pg.lineTo(bx - Math.sin(a) * 26, by + Math.cos(a) * 26); pg.closePath(); pg.fill(); if (g) pg.stroke() }
+    const a = Math.atan2(y1 - y0, x1 - x0), H = 26, bx = x1 - Math.cos(a) * H, by = y1 - Math.sin(a) * H;
+    for (const [c, g] of [['rgba(11,10,32,.45)', 6], [on ? '#d6ff3d' : 'rgba(255,255,255,.8)', 0]]) { pg.strokeStyle = pg.fillStyle = c; pg.lineCap = 'round'; pg.lineJoin = 'round'; pg.lineWidth = 9 + g; pg.beginPath(); pg.moveTo(x0, y0); pg.lineTo(bx, by); pg.stroke(); pg.lineWidth = g || 1; pg.beginPath(); pg.moveTo(x1, y1); pg.lineTo(bx + Math.sin(a) * 18, by - Math.cos(a) * 18); pg.lineTo(bx - Math.sin(a) * 18, by + Math.cos(a) * 18); pg.closePath(); pg.fill(); if (g) pg.stroke() }
   }
   function guide(w, h) {
-    const t = now(), seen = arms.at && t - arms.at.t < 700, note = (s) => { pg.fillStyle = 'rgba(255,61,139,.94)'; pg.fillRect(0, h - 58, w, 58); pg.font = '700 27px Hind, sans-serif'; pg.textAlign = 'center'; pg.fillStyle = '#fff'; pg.fillText(s, w / 2, h - 20) };
+    const F = Math.min(29, w / 15), t = now(), seen = arms.at && t - arms.at.t < 700, note = (s) => { pg.fillStyle = 'rgba(255,61,139,.94)'; pg.fillRect(0, h - 58, w, 58); pg.font = `700 ${F * .93}px Hind, sans-serif`; pg.textAlign = 'center'; pg.fillStyle = '#fff'; pg.fillText(s, w / 2, h - 20) };
     if (arms.mode === 'bat') {
-      const r = told && t - told.t < 1300 ? told : null, z = r ? (r.aim < -.3 ? 0 : r.aim > .3 ? 2 : 1) : -1, y = h * .66;
-      arrow(w * .36, y, w * .07, y - 26, z === 0); arrow(w * .5, y - 8, w * .5, h * .36, z === 1); arrow(w * .64, y, w * .93, y - 26, z === 2);
-      label('LEG', w * .16, y + 42, 29, z === 0 ? '#d6ff3d' : '#fff'); label('STRAIGHT', w * .5, y + 36, 29, z === 1 ? '#d6ff3d' : '#fff'); label('OFF', w * .84, y + 42, 29, z === 2 ? '#d6ff3d' : '#fff');
-      if (!seen) note('Lift both hands into the picture'); else if (r) label(shotName(r.aim, r.loft), w / 2, 40, 32, '#d6ff3d');
-    } else if (!arms.hand) note('Hold one hand up to aim'); else label('Swing the other arm over', w / 2, h - 20, 29);
+      const r = told && t - told.t < 1300 ? told : null, z = r ? (r.aim < -.3 ? 0 : r.aim > .3 ? 2 : 1) : -1, y = h * .80;
+      arrow(w * .36, y, w * .07, y - 22, z === 0); arrow(w * .5, y - 6, w * .5, h * .56, z === 1); arrow(w * .64, y, w * .93, y - 22, z === 2);
+      label('LEG', w * .16, y + 40, F, z === 0 ? '#d6ff3d' : '#fff'); label('STRAIGHT', w * .5, y + 34, F, z === 1 ? '#d6ff3d' : '#fff'); label('OFF', w * .84, y + 40, F, z === 2 ? '#d6ff3d' : '#fff');
+      if (!seen) note('Lift both hands into the picture'); else if (r) label(shotName(r.aim, r.loft), w / 2, 40, F * 1.08, '#d6ff3d');
+    } else if (!arms.hand) note('Hold one hand up to aim'); else label('Swing the other arm over', w / 2, h - 20, F);
   }
 
   function loop() {
