@@ -1,0 +1,103 @@
+"""The magicians in Chhoo Mantar as rigged GLB files. Same people builder as Talwar (../../talwar/tools/warriors.py, MakeHuman CC0 assets),
+with a wardrobe for magic: wide bell sleeves, hoods, shoulder capes, tall hats, crowns, robes with stars, and glowing trim the game can light up.
+  python mages.py --data /path/to/makehuman-data/package --out ../models [name ...]"""
+import os
+here = os.path.dirname(os.path.abspath(__file__)); W_ = here + '/../../talwar/tools/warriors.py'; src = open(W_).read().split("PEOPLE = {")[0]
+src = src.replace("os.path.dirname(os.path.abspath(__file__))", repr(os.path.dirname(os.path.abspath(W_)))).replace("H.posehands(v, Both())", "H.posehands(v, 'R')").replace("    if p.get('mask'):", "    prims += extras(G, v, p, sc, cloud, J, v0)\n    if p.get('mask'):", 1).replace("def beardmesh", "def _b", 1)
+exec(compile(src, W_, 'exec'))
+G_ = '#d9a441'
+
+def glow(G, c):
+    k = G.material('glow', None, .35, color=(*(srgb(c) / 255) ** 2.2, 1), double=True); G.j['materials'][k]['emissiveFactor'] = ((srgb(c) / 255) ** 2.2).tolist(); return k
+def tube(G, sc, C, U, Vv, ru, rv, W, mat, n=40, uvk=4, folds=0, fk=9):
+    """a tube through centres C with half axes ru along U and rv along Vv"""
+    a = np.linspace(0, 2 * np.pi, n + 1)[None]; t = np.linspace(0, 1, len(C))[:, None]; f = 1 + folds * t * np.cos(a * fk); P = C[:, None] + (np.sin(a) * ru[:, None] * f)[..., None] * U + (np.cos(a) * rv[:, None] * f)[..., None] * Vv
+    q = grid(len(C), n + 1, False); uv = np.stack(np.broadcast_arrays(a / (2 * np.pi) * uvk, t), -1).reshape(-1, 2); return H.primitive(G, sc(P.reshape(-1, 3)), q, q, uv, np.repeat(W, n + 1, 0), mat)
+def star(a, x, y, cx, cy, r, col, s=1, n=4):
+    dx, dy = x - cx, y - cy; d = np.hypot(dx, dy); th = np.arctan2(dy, dx); m = d < r * (.28 + .72 * np.abs(np.cos(th * n / 2)) ** 7); a[m] = a[m] * (1 - s) + srgb(col) * s
+def night(W, Hh, base, gold, n=60, seed=3, edge=None, bw=.12, moon=1):
+    """a robe cloth sewn with stars and little moons"""
+    q = np.random.default_rng(seed); a = fabric(W, Hh, base, .03); y, x = np.mgrid[0:Hh, 0:W] / Hh
+    for i in range(n):
+        cx, cy, r = q.uniform(0, W / Hh), q.uniform(.02, .86), q.choice([.012, .018, .03, .045], p=[.4, .3, .2, .1])
+        if moon and i % 9 == 0: d = np.hypot(x - cx, y - cy); a[(d < .035) & (np.hypot(x - cx - .016, y - cy + .008) > .031)] = srgb(gold)
+        else: star(a, x, y, cx, cy, r, gold, .9)
+    if edge: border(a, 1 - y, bw, edge, gold, x * Hh / W, 40 * W / Hh / 2)
+    return a
+def leaves(W, Hh, base, cols, n=260, seed=5):
+    q = np.random.default_rng(seed); a = fabric(W, Hh, base, .05); y, x = np.mgrid[0:Hh, 0:W] / Hh
+    for i in range(n):
+        cx, cy, t, L = q.uniform(0, W / Hh), q.uniform(0, 1), q.uniform(0, 6.3), q.uniform(.025, .06); u = ((x - cx) * np.cos(t) + (y - cy) * np.sin(t)) / L; w = (-(x - cx) * np.sin(t) + (y - cy) * np.cos(t)) / L; m = np.abs(w) < .38 * np.sqrt(np.clip(1 - u * u, 0, 1)) * (1 - .3 * u); a[m] = srgb(cols[i % len(cols)]) * (.85 + .3 * (np.abs(w[m]) > .05))[:, None]
+    return a
+skirt_old = skirt_tex
+def skirt_tex(p, W=1024, Hh=512):
+    s = p['skirt']; k = s.get('cloth')
+    if not k: return skirt_old(p, W, Hh)
+    a = night(W, Hh, s['col'], s.get('gold', G_), 90, edge=s['edge'], bw=s.get('bw', .13)) if k == 'night' else leaves(W, Hh, s['col'], s['cols'])
+    y = np.linspace(0, 1, Hh)[:, None] * np.ones((1, W)); x = np.linspace(0, 1, W)[None] * np.ones((Hh, 1)); a = a * (.80 + .20 * (.5 + .5 * np.cos(x * 2 * np.pi * s.get('pl', 28)))[..., None] * (.3 + .7 * y[..., None]) + .10) * (1 - .28 * np.exp(-y * 9))[..., None]; return img(a)
+
+def extras(G, v, p, sc, cloud, J, v0):
+    out = []; hb = headbox(v); cz = (hb['z0'] + hb['z1']) / 2; ax = hb['x']; az = (hb['z1'] - hb['z0']) / 2; Ht = hb['top'] - hb['eye']; gc = glow(G, p['glow']) if p.get('glow') else None; sh = p['_sh']; shw = p['_shw']
+    if p.get('sleeve'):      # bell sleeves that hang from the forearm
+        s_ = p['sleeve']; a = night(512, 256, s_['col'], s_.get('gold', G_), 26, 8, s_['edge'], .20, 0) if s_.get('stars', 1) else fabric(512, 256, s_['col'], .04); y = np.linspace(0, 1, 256)[:, None] * np.ones((1, 512))
+        if not s_.get('stars', 1): border(a, 1 - y, .2, s_['edge'], s_.get('gold', G_), np.linspace(0, 1, 512)[None] * np.ones((256, 1)), 24)
+        mt = G.material('cloth', G.image(img(a), 86), .84, double=True)
+        for s in 'LR':
+            e0 = jpos(v, f'lowerarm01.{s}____head'); w0 = jpos(v, f'wrist.{s}____head'); u0 = jpos(v, f'upperarm01.{s}____head'); d = w0 - e0; L = np.linalg.norm(d); d /= L; kn = jpos(v0, f'finger2-1.{s}____head') - jpos(v0, f'finger5-1.{s}____head'); kn -= d * (kn @ d); kn /= np.linalg.norm(kn); sd = np.cross(d, kn); t = np.linspace(-.42, s_.get('len', .93), 16); big = s_.get('big', 1.0); q = np.clip((t + .1) / 1.0, 0, 1)
+            C = np.stack([e0 + d * L * k if k > 0 else e0 + (u0 - e0) * -k * .8 for k in t]); rad = .62 + .16 * p.get('weight', 0) + .10 * p.get('muscle', 0) + .55 * big * q ** 1.6; dr = 1.0 * big * q ** 2; C = C - kn * dr[:, None] * .75; W = np.zeros((len(t), len(KEEP))); k = ss(-.12, .12, t); W[:, K['fore' + s]] = k; W[:, K['arm' + s]] = 1 - k
+            out.append(tube(G, sc, C, sd, kn, rad * .86, rad + dr * .55, W, mt, uvk=2, folds=.05, fk=7))
+            if gc is not None: E = np.repeat(C[-1:], 3, 0) + d * np.array([[-.06], [.03], [.06]]); out.append(tube(G, sc, E, sd, kn, np.repeat(rad[-1] * .86, 3) * [1.03, 1.05, 1.0], np.repeat(rad[-1] + dr[-1] * .55, 3) * [1.03, 1.05, 1.0], W[-3:], gc, folds=0))
+    if p.get('mantle'):      # a short cape over the shoulders
+        m = p['mantle']; n_, NT = 11, 73; f = np.linspace(0, 1, n_)[:, None]; T = np.linspace(0, 2 * np.pi, NT)[None]; nk = jpos(v, 'neck01____head'); y0 = nk[1] + .55; y1 = sh - m.get('len', 1.7); kc = np.abs(cloud[:, 1] - sh + .8) < .7; zf, zb = cloud[kc, 2].max(), cloud[kc, 2].min(); mz = (zf + zb) / 2; dz = (zf - zb) / 2
+        prof = f ** .55; rx = .72 + (shw + .62 - .72) * prof + .25 * f ** 3; rz = .78 + (dz + .42 - .78) * prof + .22 * f ** 3; yy = y0 + (y1 - y0) * f ** 1.5 - .1; wav = 1 + .035 * np.cos(T * 11) * f; P = np.stack([np.sin(T) * rx * wav, np.broadcast_to(yy, (n_, NT)) - .25 * f * np.abs(np.sin(T)) ** 2, nk[2] * (1 - f) + mz * f + np.cos(T) * rz * wav], -1)
+        W = np.zeros((n_, NT, len(KEEP))); side = np.abs(np.sin(T)) ** 2 * ss(.25, .8, f) * .75; W[..., K['chest']] = 1 - side
+        for s, sg in (('L', 1), ('R', -1)): on = side * (np.sin(T) * sg > 0); W[..., K['cla' + s]] += on * .55; W[..., K['arm' + s]] += on * .45
+        k = 1 - ss(0, .2, f); W *= (1 - k)[..., None]; W[..., K['neck']] += k * np.ones_like(T); a = night(512, 256, m['col'], m.get('gold', G_), 18, 12, m['edge'], .16, 0) if m.get('cloth') != 'leaf' else leaves(512, 256, m['col'], m['cols'], 200); q = grid(n_, NT, False); out.append(H.primitive(G, sc(P.reshape(-1, 3)), q, q, np.stack(np.broadcast_arrays(T / np.pi, f), -1).reshape(-1, 2), W.reshape(-1, len(KEEP)), G.material('cape', G.image(img(a), 86), .82, double=True)))
+        w = np.zeros(len(KEEP)); w[K['chest']] = 1; zc = P[3, 0, 2]; mt = metal(G, G_, .25); yb = P[3, 0, 1]; out += [ball(G, sc, (0, yb, zc + .05), (.24, .24, .10), 'chest', mt)]
+        if gc is not None: out.append(ball(G, sc, (0, yb, zc + .12), (.15, .15, .10), 'chest', gc))
+    if p.get('hood'):
+        h_ = p['hood']; n_, NT = 18, 61; f = np.linspace(0, 1, n_)[:, None]; T = np.linspace(-np.pi, np.pi, NT)[None]; cy = hb['eye'] - .05; rx = ax + .52; ry = Ht + .62; cc = np.where(np.cos(T) > 0, 1, 1.18); z0 = cz + az * .92; back = 2 * az + .62; g = np.sqrt(np.clip(1 - f ** 2.6, 0, 1)); lip = 1 - .10 * np.exp(-f * 14)
+        P = np.stack([np.sin(T) * rx * g * lip * (1 - .12 * np.clip(-np.cos(T), 0, 1)), cy + np.cos(T) * ry * cc * g * lip + .55 * f ** 2 * 0 + .25 * f, z0 + .25 * np.cos(T) * (1 - f) - back * f], -1); W = np.zeros((n_, NT, len(KEEP))); lo = ss(-.2, -1.1, np.cos(T)) if 0 else np.clip(-np.cos(T), 0, 1) * .5; W[..., K['neck']] = lo; W[..., K['head']] = 1 - lo; q = grid(n_, NT, False); a = fabric(512, 256, h_['col'], .04); y = np.linspace(0, 1, 256)[:, None] * np.ones((1, 512)); border(a, y, .13, h_['edge'], h_.get('gold', G_), np.linspace(0, 1, 512)[None] * np.ones((256, 1)), 22); out.append(H.primitive(G, sc(P.reshape(-1, 3)), q, q, np.stack(np.broadcast_arrays(T / np.pi * .5 + .5, f), -1).reshape(-1, 2), W.reshape(-1, len(KEEP)), G.material('cape', G.image(img(a), 86), .85, double=True)))
+    if p.get('hat'):
+        t = p['hat']; y0 = hb['eye'] + Ht * .52; rx, rz = ax * 1.10 + .10, az * 1.10 + .10; mt = G.material('turban', G.image(img(night(512, 256, t['col'], t.get('gold', G_), 30, 21, None, moon=1)), 88), .7, double=True); band = G.material('sash', G.image(img(fabric(64, 64, t['band'], .03)), 80), .6, double=True); n_ = 26; f = np.linspace(0, 1, n_); T = np.linspace(0, 2 * np.pi, 49)[None]; w = np.repeat(one('head', 1), n_ * 49, 0)
+        if t['kind'] == 'cone': L = t.get('h', 4.2); r = (1 - f) ** .9 * (1 + .05 * np.sin(f * 40) * f) + .02; bend = np.stack([.9 * f ** 2.6, L * f - .55 * f ** 3, -1.5 * f ** 2.2], 1); sq = 1
+        else: L = t.get('h', 2.0); r = np.where(f < .86, .95 + .16 * f ** 2, (.95 + .16) * np.sqrt(np.clip(1 - ((f - .86) / .14) ** 2, 0, 1)) ** .25); r[-1] = 0; bend = np.stack([0 * f, L * np.minimum(f, .87) / .87, 0 * f], 1)
+        P = np.stack([np.sin(T) * rx * r[:, None] + bend[:, :1], y0 + bend[:, 1:2] + 0 * T, cz + np.cos(T) * rz * r[:, None] + bend[:, 2:]], -1); q = grid(n_, 49, False); out.append(H.primitive(G, sc(P.reshape(-1, 3)), q, q, np.stack(np.broadcast_arrays(T / np.pi, 1 - f[:, None]), -1).reshape(-1, 2), w, mt)); br = t.get('brim', .9)
+        out.append(lathe(G, sc, (0, y0, cz), [(1.0, .08), (1 + br * .5, .02), (1 + br * .92, .06 + t.get('curl', .12)), (1 + br, .10 + t.get('curl', .12)), (1 + br * .92, .02 + t.get('curl', .12)), (1 + br * .5, -.04), (.98, 0)], 'head', mt, scale=(-rx, rz))); out.append(lathe(G, sc, (0, y0, cz), [(1.0, .06), (1.05, .08), (1.03, .50), (.96, .52)], 'head', band, scale=(-rx, rz))); fz = cz + rz * 1.05
+        out.append(ball(G, sc, (0, y0 + .30, fz), (.20, .24, .08), 'head', metal(G, G_, .25)));
+        if gc is not None: out.append(ball(G, sc, (0, y0 + .30, fz + .05), (.12, .15, .08), 'head', gc))
+        if t['kind'] == 'cone': e = bend[-1]; out.append(ball(G, sc, (e[0], y0 + e[1], cz + e[2]), (.18, .18, .18), 'head', gc if gc is not None else metal(G, G_, .25)))
+        p['_rim'] = lambda x, z: np.full(np.shape(x), y0 + .1)
+    if p.get('crown'):
+        t = p['crown']; y0 = hb['eye'] + Ht * .60; rx, rz = ax * 1.06 + .16, az * 1.06 + .14; mt = metal(G, t['col'], .25); out.append(lathe(G, sc, (0, y0, cz), [(1.0, 0), (1.04, .04), (1.04, .22), (1.0, .26)], 'head', mt, scale=(-rx, rz)))
+        for i in range(t.get('n', 9)):
+            a = (i - (t.get('n', 9) - 1) / 2) * t.get('step', .36); L = t.get('h', 1.5) * (1 - .45 * abs(a) / 2) * (1 if i % 2 == 0 else .62); c = np.array([np.sin(a) * rx * 1.02, y0 + .15, cz + np.cos(a) * rz * 1.02]); up = np.array([np.sin(a) * .30, 1, np.cos(a) * .22]); out.append(lathe(G, sc, c, [(.13, 0), (.10, L * .35), (.045, L * .8), (0, L)], 'head', mt, up, n=8))
+            if gc is not None and i % 2 == 0: out.append(ball(G, sc, c + np.array([np.sin(a) * .1, .05, np.cos(a) * .1]), (.09, .12, .09), 'head', gc, 10))
+    if p.get('wreath'):
+        y0 = hb['eye'] + Ht * .62; rx, rz = ax * 1.10 + .12, az * 1.10 + .12; q = np.random.default_rng(2); ms = [G.material('leaf', None, .6, color=(*(srgb(c) / 255) ** 2.2, 1), double=True) for c in p['wreath']]
+        for i in range(46): a = i / 46 * 2 * np.pi; r = .20 + .10 * q.random(); out.append(ball(G, sc, (np.sin(a) * rx * 1.02, y0 + q.uniform(-.10, .22) + .15 * np.cos(a) * 0, cz + np.cos(a) * rz * 1.02), (r * q.uniform(.5, 1), r * q.uniform(.5, 1.1), r * q.uniform(.4, .8)), 'head', ms[i % len(ms)], 8))
+        if gc is not None: [out.append(ball(G, sc, (np.sin(a) * rx * 1.12, y0 + .12, cz + np.cos(a) * rz * 1.12), (.11, .11, .11), 'head', gc, 10)) for a in (-1.1, -.55, 0, .55, 1.1)]
+    if p.get('collar'):      # a high standing collar
+        n_, NT = 8, 41; f = np.linspace(0, 1, n_)[:, None]; T = np.linspace(.75, 2 * np.pi - .75, NT)[None]; nk = jpos(v, 'neck01____head'); P = np.stack([np.sin(T) * (.82 + 1.0 * f ** 1.4), nk[1] + .1 + f * (1.5 - .5 * np.cos(T)) , nk[2] - .05 + np.cos(T) * (.86 + .75 * f ** 1.4)], -1); W = np.repeat(one('chest', 1), n_ * NT, 0); q = grid(n_, NT, False); a = fabric(256, 128, p['collar'][0], .03); y = np.linspace(1, 0, 128)[:, None] * np.ones((1, 256)); border(a, 1 - y if 0 else np.linspace(1, 0, 128)[:, None] * np.ones((1, 256)), .22, p['collar'][1], G_, np.linspace(0, 1, 256)[None] * np.ones((128, 1)), 12); out.append(H.primitive(G, sc(P.reshape(-1, 3)), q, q, np.stack(np.broadcast_arrays(T / 6, f), -1).reshape(-1, 2), W, G.material('cape', G.image(img(a), 86), .8, double=True)))
+    if p.get('bangles'):
+        for s in 'LR':
+            a0 = jpos(v, f'lowerarm01.{s}____head'); a1 = jpos(v, f'wrist.{s}____head'); d = (a1 - a0) / np.linalg.norm(a1 - a0)
+            for i, c in enumerate(p['bangles']): out.append(lathe(G, sc, a1 - d * (.22 + i * .13), [(.33, -.035), (.375, 0), (.33, .035), (.31, 0), (.33, -.035)], 'fore' + s, metal(G, c, .22), d, n=28))
+    return out
+
+T_ = lambda base, edge, **k: angarkha(base, edge, k.pop('gold', G_), **k)
+PEOPLE = {
+ 'meher':   dict(g=1, age=20, weight=-.15, muscle=.2, height=.02, race=IND, tone=.46, head=1.08, hair='Braid01', plait=0, clothes=[SUITF, 'shoes04'], top=T_('#17566e', '#f2b233', but='#ffe9a8'), bottom=churi('#f2b233'), skirt=dict(col='#17566e', cloth='night', edge='#c23a52', gold='#ffdf8a', len=.15, flare=2.3), sash=['#c23a52', '#e8697e'], sleeve=dict(col='#17566e', edge='#c23a52', gold='#ffdf8a', big=.62, len=.80), bangles=['#e8c25a', '#c23a52', '#e8c25a'], bindi=1, shoe='#8a4a1e', glow='#7fe9ff', extra={**EF, 'mouth/mouth-angles-up': .25, '*cheek/@-cheek-bones-out': .3}),
+ 'jugnu':   dict(g=1, age=72, weight=.15, muscle=-.2, height=-.25, race=IND, tone=.44, head=1.06, hair='Braid01', plait=1, haircol='#d9d6cf', clothes=[SUITF, 'shoes04'], top=T_('#b5651d', '#5a1f3a', but='#ffd98a'), bottom=churi('#5a1f3a'), skirt=dict(col='#8a3b52', cloth='night', edge='#e8a33a', len=.72, flare=2.4), sash=['#e8a33a', '#c97b1c'], mantle=dict(col='#e0962a', edge='#7a1f3a', len=2.2), sleeve=dict(col='#8a3b52', edge='#e8a33a', big=.6), bangles=['#d9a441', '#d9a441', '#7a1f3a'], bindi=1, glow='#ffd36a', extra=dict(E)),
+ 'bittu':   dict(g=0, age=20, weight=-.3, muscle=-.1, height=.10, race=IND, tone=.46, head=1.09, hair='short02', tache=.8, clothes=[SUIT, 'shoes01'], top=T_('#a8202c', '#f4e7c4', cross=0), bottom=churi('#26212e'), skirt=dict(col='#a8202c', panel='#7c1420', edge='#f0c75a', gold='#a8202c', len=-.05, flare=1.8), sash=['#f0c75a', '#fff0c4'], hat=dict(kind='top', col='#1e1a2a', band='#c23a3a', h=2.1, brim=.55, curl=.16), sleeve=dict(col='#a8202c', edge='#f0c75a', big=.35, stars=0), glow='#ffb84a', extra={**E, 'head/head-oval': .4, '*ears/@-ear-size-big': .5}),
+ 'barfi':   dict(g=1, age=47, weight=.95, muscle=-.1, height=.02, race=IND, tone=.34, head=1.06, hair='Braid01', plait=1, haircol='#e9eef6', clothes=[SUITF, 'shoes04'], top=T_('#e58bb0', '#f6fbff', gold='#bfe4ff', but='#ffffff'), bottom=churi('#dff0ff'), skirt=dict(col='#d77aa4', buti='#ffffff', panel='#f3c3d6', edge='#eef8ff', gold='#86c6ee', len=.82, flare=3.4, pl=30), sash=['#eef8ff', '#a9daf5'], sashg='#86c6ee', mantle=dict(col='#eef6ff', edge='#86c6ee', gold='#ffffff', len=1.8), sleeve=dict(col='#d77aa4', edge='#eef8ff', gold='#86c6ee', big=1.0), crown=dict(col='#d6ecff', n=7, h=1.1, step=.4), bindi=1, bangles=['#d6ecff', '#e58bb0', '#d6ecff'], glow='#9fe6ff', extra={**EF, 'head/head-round': .7, '*cheek/@-cheek-volume-inflate': .8, 'mouth/mouth-angles-up': .3}),
+ 'nath':    dict(g=0, age=70, weight=-.2, muscle=-.1, height=.25, race=IND, tone=.36, head=1.05, hair='short04', haircol='#e4e2de', beard=1, tache=1.05, clothes=[SUIT, 'shoes01'], top=T_('#1c2558', '#c98d2f', but='#ffe9a8'), bottom=churi('#1c2558'), skirt=dict(col='#1c2558', cloth='night', edge='#6a4aa8', gold='#ffe08a', len=.86, flare=2.8), sash=['#c98d2f', '#f0c75a'], hat=dict(kind='cone', col='#1c2558', band='#c98d2f', h=4.6, brim=.75, gold='#ffe08a'), mantle=dict(col='#2f3a80', edge='#c98d2f', len=1.9), sleeve=dict(col='#1c2558', edge='#6a4aa8', gold='#ffe08a', big=1.25), glow='#ffe07a', extra=dict(E)),
+ 'rani':    dict(g=1, age=27, weight=-.2, muscle=.5, height=.20, race=IND, tone=.42, head=1.06, hair='short01', haircol='#dfe6ff', clothes=[SUITF, 'shoes01'], top=T_('#20203a', '#ffd23f', but='#ffd23f'), bottom=churi('#15152a'), skirt=dict(col='#20203a', panel='#ffd23f', edge='#ffd23f', gold='#20203a', len=.05, flare=2.0, pl=24), sash=['#ffd23f', '#fff2a8'], pads=1, plate='#ffd23f', trim='#fff2c4', sleeve=dict(col='#20203a', edge='#ffd23f', gold='#fff2a8', big=.5, len=.75), bracer=['#ffd23f', '#fff0c0', 1], bindi=1, shoe='#20203a', glow='#b9a8ff', extra={**EF, '*cheek/@-cheek-bones-out': .5}),
+ 'patthar': dict(g=0, age=44, weight=.65, muscle=1.0, height=.80, race=IND, tone=.60, head=1.0, hair='short04', beard=1, tache=1.2, clothes=[SUIT, 'shoes01'], top=T_('#6a5a4a', '#3a322c', gold='#c98d2f', cross=0), bottom=churi('#3a322c'), skirt=dict(col='#6a5a4a', panel='#57493c', edge='#a3512a', gold='#d9a441', len=.35, flare=1.8, pl=20), sash=['#a3512a', '#c9702f'], sashw=1.1, pads=1, plate='#8a8076', trim='#c98d2f', mirror=1, mir=1.05, bracer=['#7a7066', '#c98d2f', 1], turban=dict(cols=['#8a4a2a', '#a3622f', '#8a4a2a', '#6a3a22'], bulk=.55, tlen=4), glow='#ff9a4a', extra={**E, 'head/head-square': .8, 'torso/torso-scale-horiz-incr': .3}),
+ 'vanya':   dict(g=1, age=36, weight=-.1, muscle=.2, height=.22, race=IND, tone=.52, head=1.06, hair='long01', haircol='#2a1c14', clothes=[SUITF, 'shoes04'], top=T_('#33502a', '#8a5a2a', gold='#b9d06a', but='#8fb04a'), bottom=churi('#3a2c1c'), skirt=dict(col='#2c4424', cloth='leaf', cols=['#4f7a30', '#7a9a3c', '#3c5f2c', '#a8782f'], edge='#8a5a2a', len=.78, flare=3.0), sash=['#8a5a2a', '#b07a3a'], mantle=dict(col='#2c4424', cloth='leaf', cols=['#5a8a34', '#7fa040', '#3f6a30', '#c08a35'], edge='#8a5a2a', len=2.3), sleeve=dict(col='#33502a', edge='#8a5a2a', gold='#b9d06a', big=1.0, stars=0), wreath=['#5a8a34', '#e8e0c0', '#3f6a30', '#d86a7a'], bindi=1, glow='#a8ff7a', extra=dict(EF)),
+ 'chhal':   dict(g=0, age=32, weight=-.35, muscle=.2, height=.32, race=IND, tone=.38, head=1.05, hair='short02', clothes=[SUIT, 'shoes01'], top=T_('#5a2a8a', '#e85a2a', gold='#ffe08a', but='#e85a2a'), bottom=churi('#e85a2a'), skirt=dict(col='#5a2a8a', panel='#e85a2a', edge='#1fa390', gold='#ffe08a', len=.10, flare=2.4, pl=16), sash=['#1fa390', '#5fd0b8'], hat=dict(kind='cone', col='#5a2a8a', band='#e85a2a', h=3.6, brim=.30, curl=.2), mask=['#f0e6d0', '#e85a2a'], cape=dict(col='#1fa390', edge='#5a2a8a', buti='#ffe08a'), sleeve=dict(col='#e85a2a', edge='#1fa390', gold='#ffe08a', big=.8, stars=0), glow='#ff7ad9', extra={**E, 'head/head-invertedtriangular': .6}),
+ 'sannata': dict(g=1, age=38, weight=-.3, muscle=.2, height=.35, race=IND, tone=.24, head=1.04, haircol='#c9ced8', clothes=[SUITF, 'shoes03'], top=T_('#aab4c8', '#5a6682', gold='#e8eefc'), bottom=churi('#7a86a0'), skirt=dict(col='#aab4c8', edge='#5a6682', gold='#e8eefc', len=.88, flare=2.6, pl=34), sash=['#5a6682', '#7f8cab'], sashg='#e8eefc', hood=dict(col='#aab4c8', edge='#5a6682', gold='#e8eefc'), mantle=dict(col='#aab4c8', edge='#5a6682', gold='#e8eefc', len=1.9), mask=['#e8eefc', '#cfd8ea'], sleeve=dict(col='#aab4c8', edge='#5a6682', gold='#e8eefc', big=1.3, stars=0), cape=dict(col='#8f9bb4', edge='#5a6682', buti='#c9d4ea', gold='#e8eefc'), glow='#cfe0ff', extra=dict(EF)),
+ 'maun':    dict(g=0, age=54, weight=-.05, muscle=.5, height=.75, race=IND, tone=.20, head=1.03, hair='long01', haircol='#e6e6f2', clothes=[SUIT, 'shoes01'], top=T_('#1a1430', '#6a4ae0', gold='#cfc4ff', but='#4a3a9a'), bottom=churi('#120e22'), skirt=dict(col='#1a1430', cloth='night', edge='#3f2c9a', gold='#cfc4ff', len=.90, flare=3.0), sash=['#3f2c9a', '#6a4ae0'], sashg='#cfc4ff', collar=['#1a1430', '#6a4ae0'], crown=dict(col='#c9cbe0', n=11, h=2.3, step=.30), cape=dict(col='#140f26', edge='#3f2c9a', buti='#6a5ad0', gold='#cfc4ff'), sleeve=dict(col='#1a1430', edge='#3f2c9a', gold='#cfc4ff', big=1.4), pads=1, plate='#2a2446', trim='#cfc4ff', mask=['#c9cbe0', '#a9aac8'], glow='#a05aff', extra={**E, 'head/head-rectangular': .5, '*cheek/@-cheek-bones-out': .6}),
+}
+if __name__ == '__main__':
+    for n in (H.A.names or PEOPLE): build(n, PEOPLE[n])
