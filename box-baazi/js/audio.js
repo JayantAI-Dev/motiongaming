@@ -1,5 +1,5 @@
 // Every sound is made here: bat, net, stumps, crowd bursts, dhol for the dances. Nothing runs as a constant background noise.
-import { LINES } from './commentary.js?v=10';
+import { LINES, LESSONS } from './commentary.js?v=11';
 export function createAudio() {
   let ctx = null, out, nb; const get = (k, d) => { try { return localStorage.getItem(k) ?? d } catch (e) { return d } }; let on = get('bb-sound', '1') !== '0', voice = get('bb-voice', '1') !== '0', lang = get('bb-lang', 'hi') === 'en' ? 'en' : 'hi';
   function init() { if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume(); return } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = new A(); out = ctx.createGain(); out.gain.value = on ? .85 : 0; const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; out.connect(c); c.connect(ctx.destination); nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }
@@ -16,6 +16,15 @@ export function createAudio() {
   function wake() { if (woke || !S) return; woke = true; seeVoices(); try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; S.speak(u) } catch (e) { } }
   // only the chosen language is fetched
   function load() { if (load[lang] || !ctx) return load[lang]; const q = Object.entries(LINES).flatMap(([k, l]) => l.map((_, i) => `${lang}/${k}${i + 1}`)), one = async () => { for (let k; k = q.shift();) try { const r = await fetch(`snd/${k}.mp3`); if (r.ok) { const b = await r.arrayBuffer(); clips[k] = await new Promise((y, n) => ctx.decodeAudioData(b, y, n)) } } catch (e) { } }; const L = lang; return load[L] = Promise.all([one(), one(), one()]).then(() => { got[L] = 1 }) }
+  // real crowds for sixes, fours and wickets (tools/crowd.py). If they have not arrived, the shouting is made here
+  const CROWD = { six: ['six1', 'six2'], four: ['four1', 'four2'], out: ['out1', 'out2'] }; let yell = null, yellN = 0;
+  const fetchTo = async id => { if (clips[id]) return; try { const r = await fetch(`snd/${id}.mp3`); if (r.ok) { const b = await r.arrayBuffer(); clips[id] = await new Promise((y, n) => ctx.decodeAudioData(b, y, n)) } } catch (e) { } };
+  function loadCrowd() { if (loadCrowd.p || !ctx) return loadCrowd.p; return loadCrowd.p = Promise.all(Object.values(CROWD).flat().map(k => fetchTo('crowd/' + k))) }
+  function crowd(kind) { go(t => { const l = CROWD[kind], b = clips['crowd/' + l[yellN++ % l.length]]; if (!b) return roar(t, kind !== 'four'); if (yell) { yell.g.gain.setTargetAtTime(0, t, .08); yell.s.stop(t + .5) } const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = .97 + Math.random() * .06; g.gain.value = kind === 'four' ? .6 : .8; s.connect(g); g.connect(out); s.start(t); yell = { s, g }; s.onended = () => { if (yell && yell.s === s) yell = null } }) }
+  // the coach of the camera school: one clip a lesson, fetched when the school opens
+  const TEACH = Object.keys(LESSONS); let teachL = null;
+  function loadTeach() { if (!ctx || teachL === lang) return; teachL = lang; const q = TEACH.map(k => `${lang}/t_${k}`), one = async () => { for (let k; k = q.shift();) await fetchTo(k) }; one(); one() }
+  async function teach(id) { init(); const w = teach.w = {}, k = `${lang}/t_${id}`; if (!ctx || !on || !voice) return; await fetchTo(k); const b = clips[k]; if (!b || teach.w !== w || !on || !voice) return; hush(); curP = 2; const s = cur = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 1.2; s.connect(g); g.connect(out); s.start(); curEnd = ctx.currentTime + b.duration }
   function hush() { if (cur) { try { cur.stop() } catch (e) { } cur = null } if (S && S.speaking) S.cancel(); curEnd = 0 }
   // who = the batter on strike, for the lines that are only theirs. The same line is never picked twice in a row.
   function say(ev, p = 1, who) {
@@ -28,11 +37,11 @@ export function createAudio() {
     } catch (e) { return false }
   }
   return {
-    init() { init(); wake(); load() }, get on() { return on }, get voice() { return voice }, get lang() { return lang },
+    init() { init(); wake(); load(); loadCrowd() }, get on() { return on }, get voice() { return voice }, get lang() { return lang },
     set(v) { on = v; try { localStorage.setItem('bb-sound', v ? '1' : '0') } catch (e) { } if (out) out.gain.setTargetAtTime(v ? .85 : 0, ctx.currentTime, .05); if (!v) hush() },
     setVoice(v) { voice = v; if (!v) hush(); try { localStorage.setItem('bb-voice', v ? '1' : '0') } catch (e) { } },
     setLang(v) { lang = v === 'en' ? 'en' : 'hi'; hush(); load(); try { localStorage.setItem('bb-lang', lang) } catch (e) { } },
-    say, load,
+    say, load, loadTeach, teach, crowd, quiet() { teach.w = null; hush() },
     hit: (q = 1, josh) => go(t => { tone(300 + q * 190, t, .07, { f2: 130, vol: .6, type: 'triangle' }); tone(1150, t, .018, { f2: 600, vol: .22 }); tone(150, t, .12, { f2: 70, vol: .5 }); noise(t, .02, { f: 3000, vol: .25 * q + .01 }); if (josh) { tone(80, t, .5, { f2: 38, vol: .7 }); noise(t, .35, { f: 500, f2: 3200, q: .8, vol: .28 }) } }),
     edge: () => go(t => tone(760, t, .04, { f2: 420, vol: .25, type: 'triangle' })), bounce: () => go(t => { tone(230, t, .05, { f2: 105, vol: .22, type: 'triangle' }); noise(t, .02, { f: 900, vol: .06 }) }),
     net: () => go(t => { for (let i = 0; i < 5; i++) tone(190 + i * 61, t + i * .012, .32 - i * .03, { f2: 160 + i * 50, vol: .07, type: 'triangle' }); noise(t, .14, { f: 2400, f2: 900, q: 1.4, vol: .16 }) }), roof: () => go(t => { tone(520, t, .3, { f2: 500, vol: .09, type: 'square' }); noise(t, .1, { f: 3200, vol: .12 }) }),
