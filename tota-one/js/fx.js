@@ -1,8 +1,8 @@
 // Flames (a film of simulated fire), smoke and steam that know where the sun is, sparks, falling water and rain.
 import * as THREE from 'three';
-import { base, VER, AIR, FOG_FN } from './gfx.js?v=1';
-import { FIRE, FIRE_FN } from './shared.js?v=1';
-import { GN } from './fire.js?v=1';
+import { base, VER, AIR, FOG_FN } from './gfx.js?v=2';
+import { FIRE, FIRE_FN } from './shared.js?v=2';
+import { GN } from './fire.js?v=2';
 const PRE = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }, R = Math.random, V3 = THREE.Vector3;
 const dyn = (n, k, C = THREE.InstancedBufferAttribute) => { const b = new C(new Float32Array(n * k), k); b.setUsage(THREE.DynamicDrawUsage); return b }, QUAD = () => { const G = new THREE.InstancedBufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); G.setIndex([0, 1, 2, 0, 2, 3]); G.instanceCount = 0; return G };
 const hash = k => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s) };

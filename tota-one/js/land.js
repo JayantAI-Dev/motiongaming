@@ -1,8 +1,8 @@
 // The ground and the water: one height picture, tiles that get finer near you, baked sunlight, fire marks painted live,
 // and lakes whose reflections are found by marching a ray over the height picture. Grown from Garuda Squadron's.
 import * as THREE from 'three';
-import { base, VER, AIR, FOG_FN, UNTM } from './gfx.js?v=1';
-import { noise, FIRE, FIRE_FN } from './shared.js?v=1';
+import { base, VER, AIR, FOG_FN, UNTM } from './gfx.js?v=2';
+import { noise, FIRE, FIRE_FN } from './shared.js?v=2';
 export const SIZE = 8192; const N = 1024, LO = -60, HI = 1900, Q = 32, LEAF = 256, LV = 6, RNG = 2.6;
 const pic = async (n, o = {}) => { const t = await new THREE.TextureLoader().loadAsync(`${base}img/${n}.webp?v=${VER}`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; Object.assign(t, o); return t };
 const bytes = im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); return x.getImageData(0, 0, im.width, im.height).data };

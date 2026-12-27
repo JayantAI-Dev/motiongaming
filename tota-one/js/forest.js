@@ -1,8 +1,8 @@
 // Tens of thousands of trees. Near ones are real branches; far ones are pictures of the same trees, drawn when the game starts
 // from four heights so they fit a camera that looks down. Every tree reads the fire picture to know if it is wet, burning or black.
 import * as THREE from 'three';
-import { base, VER, AIR, FOG_FN } from './gfx.js?v=1';
-import { noise, FIRE, FIRE_FN } from './shared.js?v=1';
+import { base, VER, AIR, FOG_FN } from './gfx.js?v=2';
+import { noise, FIRE, FIRE_FN } from './shared.js?v=2';
 const CH = 256, FAR = 1980, ELEV = [6, 27, 50, 78], CELL = 256; const V3 = THREE.Vector3;
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // one tree, 1 unit tall. Cards are bent twigs out of leaves.webp; slot: 0 bark, 1 leaf

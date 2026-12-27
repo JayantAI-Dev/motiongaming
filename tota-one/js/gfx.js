@@ -1,6 +1,6 @@
 // Renderer, sky, air (sun-tinted haze and low mist), and the final picture: bloom, tone curve, grade. From Garuda Squadron, with the sunbeams of Lehar Rush.
 import * as THREE from 'three';
-export const base = new URL('../', import.meta.url).href, VER = '1';
+export const base = new URL('../', import.meta.url).href, VER = '2';
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
 // shared by every material: the air and the sun, kept in view space
 export const AIR = { fogSunV: { value: new THREE.Vector3() }, fogUp: { value: new THREE.Vector4() }, fogSunC: { value: new THREE.Color() }, fogK: { value: new THREE.Vector3(.002, .0, .5) }, sunC: { value: new THREE.Color() }, uT: { value: 0 }, sunW: { value: new THREE.Vector3() } };
