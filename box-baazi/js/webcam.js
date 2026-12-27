@@ -3,7 +3,7 @@
 //  - batting: hands together. The bat in the game is wherever your hands are, and the ball is hit while they swing:
 //    left, straight or right is where it goes, swinging upwards lofts it, a step sideways moves the batter
 //  - bowling: one raised open hand places the ring, closing the fist locks it, the other arm swings over; a faster arm is a faster ball
-import { shotOf, shotName } from './motion.js?v=9';
+import { shotOf, shotName } from './motion.js?v=10';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dzn = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 // one-euro filter: steady when you stand still, quick when you actually step

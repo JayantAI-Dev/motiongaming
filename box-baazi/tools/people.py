@@ -10,6 +10,7 @@ sp = importlib.util.spec_from_file_location('sh', here + '/../../safe-hands/tool
 H = S.H; R = dict; IND, HILL, E = H.IND, H.HILL, H.EYE
 M = ['male_casualsuit04', 'shoes06']; W = ['female_casualsuit01', 'shoes06']
 K = R(top='#f00000', bottom='#0000f0')
+ME = '#6e4a34'
 PEOPLE = {
  # the Night Shift
  'zoya':   R(K, g=1, age=23, weight=-.12, muscle=.35, height=.18, race=IND, tone=.40, head=1.09, hair='ponytail01', haircol='#1b110e', clothes=W, shoe='#f4f4f0', long=1, extra={**E, 'mouth/mouth-angles-up': .3}),
@@ -25,6 +26,15 @@ PEOPLE = {
  'tenzin': R(K, g=0, age=24, weight=-.1, muscle=.5, height=.06, race=HILL, tone=.28, head=1.09, hair='short04', haircol='#120d0c', clothes=M, shoe='#e9e4da', long=1, extra={**E}),
  'nikhat': R(K, g=1, age=22, weight=-.2, muscle=.4, height=.10, race=IND, tone=.34, head=1.08, hair='long01', haircol='#2a1710', clothes=W, shoe='#19c2d4', long=1, extra={**E, '*cheek/@-cheek-bones-out': .4}),
  'imran':  R(K, g=0, age=58, weight=.3, muscle=.1, height=.05, race=IND, tone=.48, head=1.07, hair='short04', haircol='#b9b4ac', clothes=M, shoe='#2a2320', moustache='#6f6a64', sat=.92, long=1, extra={**E, 'stomach/stomach-tone-decr': .4, 'mouth/mouth-angles-up': .2}),
+ # for "My player": faces nobody in the story has. Light skin and mid-brown hair, because the game tints both darker (js/me.js)
+ 'me1':    R(K, g=1, age=24, weight=-.1, muscle=.45, height=.14, race=IND, tone=.24, head=1.09, hair='bob01', haircol=ME, clothes=W, shoe='#f4f4f0', long=1, extra={**E, 'head/head-oval': .5, 'mouth/mouth-angles-up': .2}),
+ 'me2':    R(K, g=1, age=27, weight=.12, muscle=.5, height=.10, race=IND, tone=.24, head=1.08, hair='curly2', haircol=ME, clothes=W, shoe='#ffffff', long=1, extra={**E, 'head/head-round': .6}),
+ 'me3':    R(K, g=1, age=20, weight=-.2, muscle=.5, height=.42, race=HILL, tone=.24, head=1.09, hair='ponytail01', haircol=ME, clothes=W, shoe='#ff7a4d', long=1, extra={**E, '*cheek/@-cheek-bones-out': .4}),
+ 'me4':    R(K, g=1, age=33, weight=.45, muscle=.3, height=.08, race=IND, tone=.24, head=1.07, hair='long01', haircol=ME, clothes=W, shoe='#d8ff3c', long=1, extra={**E, '*cheek/@-cheek-volume-inflate': .4}),
+ 'me5':    R(K, g=0, age=22, weight=-.2, muscle=.55, height=.18, race=IND, tone=.24, head=1.08, hair='Harvey_Hawk1', haircol=ME, clothes=M, shoe='#ffffff', long=1, extra={**E, 'head/head-oval': .4}),
+ 'me6':    R(K, g=0, age=29, weight=.02, muscle=.8, height=.18, race=IND, tone=.24, head=1.06, hair='short01', haircol=ME, clothes=M, shoe='#2b2f3a', long=1, stubble=.95, moustache='#2a1c14', extra={**E, 'head/head-square': .5}),
+ 'me7':    R(K, g=0, age=26, weight=.1, muscle=.4, height=.12, race=HILL, tone=.24, head=1.08, hair='short04', haircol=ME, clothes=M, shoe='#19c2d4', long=1, extra={**E, 'head/head-round': .4}),
+ 'me8':    R(K, g=0, age=35, weight=.7, muscle=.4, height=.14, race=IND, tone=.24, head=1.06, hair='short02', haircol=ME, clothes=M, shoe='#f4f4f0', long=1, stubble=.6, extra={**E, 'stomach/stomach-tone-decr': .5, '*cheek/@-cheek-volume-inflate': .3}),
 }
 # both hands closed: everyone here holds a bat, a ball or a fist
 pose0 = H.posehands

@@ -1,14 +1,15 @@
 // One match in the box: people, ball, nets, runs, wickets, arguments, cameras. main.js feeds it input and shows its events.
 // Axes: the batter stands near z = 0 looking towards -z, the bowler lets go near z = -17.4, off side = +x.
 import * as THREE from 'three';
-import { World, BOX } from './world.js?v=9';
-import { Trail, Bits, Crowd } from './fx.js?v=9';
-import { Replay } from './replay.js?v=9';
-import { Player, clamp, lerp, ss, damp } from './player.js?v=9';
-import { loadEffects, effectsLayer, stepEffects, burst } from './effects.js?v=9';
-import { loadPhysics, loosen } from './physics.js?v=9';
-import { makeBall, makeStumps, makeBat } from './props.js?v=9';
-import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=9';
+import { World, BOX } from './world.js?v=10';
+import { Trail, Bits, Crowd } from './fx.js?v=10';
+import { Replay } from './replay.js?v=10';
+import { Player, clamp, lerp, ss, damp } from './player.js?v=10';
+import { loadEffects, effectsLayer, stepEffects, burst } from './effects.js?v=10';
+import { loadPhysics, loosen } from './physics.js?v=10';
+import { makeBall, makeStumps, makeBat } from './props.js?v=10';
+import { TEAMS, CAST, TRAIT, SKILL, BOWL, BSKILL } from './levels.js?v=10';
+import { squad, look, me, SHIRTS } from './me.js?v=10';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // outcomes use a seeded generator: online, both devices seed it the same way for every ball
 let rs = (Math.random() * 4294967296) >>> 0; export const seedR = s => { rs = s >>> 0 };
@@ -51,9 +52,11 @@ export class Match {
   get camKind() { return this.hb && !(this.friend && (this.state === 'aim' || this.state === 'idle')) ? 'bat' : 'bowl' }
 
   people() {
-    this.P = {}; const mk = (n, kit, i) => { const c = CAST[n], p = this.P[n] = new Player(n, { ...kit, num: c.num, name: c.name.toUpperCase().split(' ')[0], say: c.say }); p.key = n; this.scene.add(p.root); return p }; this.ours = US.map(n => mk(n, this.us.kit)); const T = [this.them.cap, ...['karan', 'vani', 'deepu', 'sultan', 'tenzin'].filter(n => n !== this.them.cap)]; this.theirs = T.map(n => mk(n, this.them.kit));
+    this.P = {}; const mk = this.mk = (n, kit) => { const c = CAST[n], p = this.P[n] = new Player(n, { ...(n === 'me' ? { ...SHIRTS[me.shirt], look: look() } : kit), num: c.num, name: c.name.toUpperCase().split(' ')[0], say: c.say }); p.key = n; this.scene.add(p.root); return p }; this.ours = squad().map(n => mk(n, this.us.kit)); const T = [this.them.cap, ...['karan', 'vani', 'deepu', 'sultan', 'tenzin'].filter(n => n !== this.them.cap)]; this.theirs = T.map(n => mk(n, this.them.kit));
     this.ump = mk('imran', { base: '#f7f7f2', mid: '#dfe6ea', trim: '#19b8a6', style: 'yoke', bottom: '#23262f' }); this.fan = mk('nikhat', { base: '#ff3d8b', mid: '#ff9ac0', trim: '#fff', style: 'sash', bottom: '#20233a' }); this.all = Object.values(this.P);
   }
+  // the player changed how they look: put the new person where the old one stood
+  remake() { const o = this.P.me, i = this.ours.indexOf(o); if (!o) return; this.scene.remove(o.root); const p = this.mk('me', this.us.kit); this.ours[i] = p; this.all = Object.values(this.P); for (const k of ['striker', 'non', 'bowler', 'keeper']) if (this[k] === o) this[k] = p; p.place(o.x, o.z, o.yaw); p.look.copy(o.look); if (o.bat) p.giveBat(this.batSkin(p)); p.play(o.act); this.settle([p]) }
   marks() {
     const m = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }), flat = (g, mt, y) => { const o = new THREE.Mesh(g.rotateX(-Math.PI / 2), mt); o.position.y = y; o.visible = false; o.renderOrder = 4; this.scene.add(o); return o }; this.ring = flat(new THREE.RingGeometry(.21, .30, 40), m('#d6ff3d'), .045); this.dotM = flat(new THREE.CircleGeometry(.08, 24), m('#d6ff3d'), .046); this.ring.material.color.multiplyScalar(1.4);
     this.bands = new THREE.Group(); for (const [c, a, b] of [['#ff5d7a', -10, -7.2], ['#ffd23f', -7.2, -4.6], ['#6fe0ff', -4.6, -2.4], ['#d6ff3d', -2.4, -.9]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(1.6, b - a - .06).rotateX(-Math.PI / 2), m(c)); o.material.opacity = .30; o.position.set(0, .042, (a + b) / 2); this.bands.add(o) } this.bands.visible = false; this.scene.add(this.bands);
@@ -63,8 +66,16 @@ export class Match {
   // who does what this innings
   arrange() {
     const bat = this.batting, B = bat ? this.ours : this.theirs, F = bat ? this.theirs : this.ours; for (const p of this.all) { p.takeBat(); p.v = 0 } const w = this.inWkts || 0; this.order = B; if (!w) { this.gone = []; this.striker = B[0]; this.non = B[1] }
-    this.bowler = bat ? F[0] : F[0]; if (this.L.opp === 'nets' && bat) { this.bowler = this.theirs[0] } this.keeper = F[4]; this.fld = [F[1], F[2], F[3]]; this.fld.forEach((f, i) => { f.home = V(FIELD[i][0], 0, FIELD[i][1]) }); this.fz = undefined; this.seen = []; this.hist = []; this.weak = {}; this.bench = B.filter(p => p !== this.striker && p !== this.non); this.st1.traverse(() => { }); this.reset(true);
+    this.bowler = bat ? F[0] : F[0]; if (this.L.opp === 'nets' && bat) { this.bowler = this.theirs[0] } this.keeper = F[4]; this.fld = [F[1], F[2], F[3]]; this.fld.forEach((f, i) => { f.home = V(FIELD[i][0], 0, FIELD[i][1]) }); this.fz = undefined; this.lastB = null; this.seen = []; this.hist = []; this.weak = {}; this.bench = B.filter(p => p !== this.striker && p !== this.non); this.st1.traverse(() => { }); this.reset(true);
   }
+  // who bowls this over. Nobody bowls two in a row; a person picks from the rest, the computer sends its captain first and then changes
+  pickBowler(cb) {
+    const all = [this.bowler, ...this.fld, this.keeper], l = all.filter(p => p !== this.lastB), go = k => { if (this.state !== 'pickbowl') return; this.setBowler(l.find(p => p.key === k) || l[0]); this.reset(true); cb() }; this.state = 'pickbowl';
+    if (this.hw && !this.auto) { this.setCam(true); this.ev('nextBowl', { l: l.map(p => p.key), go }) } else go(!this.lastB ? this.bowler.key : l.find(p => p === this.capB || p !== this.keeper).key);
+  }
+  // the old bowler takes over the place in the field that the new one leaves
+  setBowler(p) { const o = this.bowler; if (!this.lastB) this.capB = o; this.lastB = p; if (p === o) return; const i = this.fld.indexOf(p); if (i >= 0) { o.home = p.home; this.fld[i] = o } else this.keeper = o; this.bowler = p }
+  skillB(k, d) { const s = this.hw && this.bowler && BOWL[BSKILL[this.bowler.key]]; return (s && s[2][k]) ?? d }
   // a wicket fell: the batting side sends in somebody who has not been out yet, and they take strike
   wicket(r, cb) {
     const out = r.who === 'non' ? this.non : this.striker, stay = out === this.striker ? this.non : this.striker; this.gone.push(out); let l = this.order.filter(p => p !== stay && !this.gone.includes(p)); if (!l.length) l = this.order.filter(p => p !== stay && p !== out);
@@ -83,7 +94,7 @@ export class Match {
   start() { this.inn = 0; this.beginInnings() }
   beginInnings() {
     this.inBalls = 0; this.inRuns = 0; this.inWkts = 0; this.over = []; this.dn = 0; this.arrange(); if (this.two) this.target = this.inn === 0 ? 0 : (this.innings[0] === 'bat' ? this.st.runs : this.st.oppRuns) + 1; if (this.inn) this.target = Math.max(1, this.target); this.argued = !!(this.online || this.friend || this.L.noArg); this.josh = [0, 0]; this.setDham();
-    this.ev('innings', { bat: this.batting, target: this.target, balls: this.L.balls, wkts: this.L.wkts }); this.nextBall(1.5);
+    this.ev('innings', { bat: this.batting, target: this.target, balls: this.L.balls, wkts: this.L.wkts }); this.pickBowler(() => this.nextBall(1.5));
   }
   // the Dhamaka board moves every over (same place on both devices)
   setDham() { const k = (this.inn * 7 + Math.floor(this.inBalls / 6) * 3 + this.place.length) % 5; this.W.setDhamaka([[0, 4.2], [1, -15], [-1, -13], [0, -4.6], [1, -9]][k]) }
@@ -94,15 +105,17 @@ export class Match {
   setAim(x, z) { this.aim.x = clamp(x, -1.1, 1.1); this.aim.z = clamp(z, -10, -.6); this.updAim() }
   nudgeAim(dx, dz) { this.setAim(this.aim.x + dx, this.aim.z + dz) }
   updAim() {
-    if (!this.hw) return; this.ring.position.set(this.aim.x, .045, this.aim.z); this.dotM.position.set(this.aim.x, .046, this.aim.z); const d = this.plan0(this.aim.type, this.aim.x, this.aim.z, .7), p = d.p0.clone(), v = d.v0.clone(), M = new THREE.Matrix4(); let n = 0; for (let i = 0; i < 26 * 9 && p.z < 1; i++) { if (i % 9 === 0) this.path.setMatrixAt(n++, M.makeTranslation(p.x, p.y, p.z)); this.fly(p, v, d, 1 / 160, null, true) } this.path.count = n; this.path.instanceMatrix.needsUpdate = true; this.path.visible = true; this.ev('aimInfo', { type: this.aim.type, len: this.lenName(this.aim.z), line: this.lineName(this.aim.x) });
+    if (!this.hw) return; this.ring.position.set(this.aim.x, .045, this.aim.z); this.dotM.position.set(this.aim.x, .046, this.aim.z); const d = this.plan0(this.aim.type, this.aim.x, this.aim.z, .7, false, this.arm()), p = d.p0.clone(), v = d.v0.clone(), M = new THREE.Matrix4(); let n = 0; for (let i = 0; i < 26 * 9 && p.z < 1; i++) { if (i % 9 === 0) this.path.setMatrixAt(n++, M.makeTranslation(p.x, p.y, p.z)); this.fly(p, v, d, 1 / 160, null, true) } this.path.count = n; this.path.instanceMatrix.needsUpdate = true; this.path.visible = true; this.ev('aimInfo', { type: this.aim.type, len: this.lenName(this.aim.z), line: this.lineName(this.aim.x) });
   }
+  // what the bowler's own skill does to the ball
+  arm() { return { sp: this.skillB('sp', 1), sw: this.skillB('sw', 1), tn: this.skillB('tn', 1), f: this.skillB('f', 0) } }
   lenName(z) { return z > -2.4 ? 'yorker' : z > -4.6 ? 'full' : z > -7.2 ? 'good length' : 'short' }
   lineName(x) { return x < -.25 ? 'leg side' : x < .3 ? 'on the stumps' : x < .65 ? 'off stump' : 'wide outside off' }
   typeFor(p) { return p >= .7 ? 'fast' : p >= .42 ? 'swing' : this.aim.x > .15 ? 'off' : 'leg' }
   previewPower(p) { const t = this.typeFor(p); if (t !== this.aim.type) { this.aim.type = t; this.updAim() } }
   bowl(power = .7) {
-    if (this.state !== 'aim') return false; const pw = this.pw = clamp(power, 0, 1); this.aim.type = this.typeFor(pw); this.path.visible = false; const josh = this.josh[1 - this.joshI] >= 1, sc = (.09 + (1 - pw) * .11) * (josh ? .4 : 1) * (this.place === 'rain' ? 1.25 : 1); this.useJosh(1 - this.joshI, josh);
-    this.pl = { k: this.key(), type: this.aim.type, bx: this.aim.x + gauss() * sc, bz: this.aim.z + gauss() * sc * 1.6, power: pw, josh, seed: (Math.random() * 4294967296) >>> 0 }; if (this.online) this.online.send('ob', this.pl); this.go(); return true;
+    if (this.state !== 'aim') return false; const pw = this.pw = clamp(power, 0, 1); this.aim.type = this.typeFor(pw); this.path.visible = false; const josh = this.josh[1 - this.joshI] >= 1, sc = (.09 + (1 - pw) * .11) * (josh ? .4 : 1) * this.skillB('sc', 1) * (this.place === 'rain' ? 1.25 : 1); this.useJosh(1 - this.joshI, josh);
+    this.pl = { k: this.key(), type: this.aim.type, bx: this.aim.x + gauss() * sc, bz: this.aim.z + gauss() * sc * 1.6, power: pw, josh, ...this.arm(), seed: (Math.random() * 4294967296) >>> 0 }; if (this.online) this.online.send('ob', this.pl); this.go(); return true;
   }
   useJosh(i, on) { if (on) { this.josh[i] = 0; this.ev('josh', { v: 0, i }) } }
   addJosh(i, v) { const a = this.josh[i]; this.josh[i] = clamp(a + v, 0, 1); if (this.josh[i] !== a) this.ev('josh', { v: this.josh[i], i, full: a < 1 && this.josh[i] >= 1 }) }
@@ -114,18 +127,18 @@ export class Match {
   // the run-up starts
   go() { this.rec.clear(); this.state = 'runup'; this.tau = -1.35; this.delivery = null; this.swung = false; this.pend = null; this.live = null; this.fld.forEach(f => { if (this.online || Math.hypot(f.x - f.home.x, f.z - f.home.z) > 3) f.place(f.home.x, f.home.z); f.v = 0 }); if (this.friend) this.setCam(true); if (this.hb) { this.bands.visible = false; this.ring.visible = this.dotM.visible = false } }
   aiBowl() {
-    const pace = this.L.pace || .7, cap = this.them.cap; let type = pick(TK); const q = Math.random(); if (cap === 'sultan') type = q < .7 ? 'fast' : q < .85 ? 'swing' : 'slow'; else if (cap === 'vani') type = q < .6 ? 'swing' : q < .8 ? 'fast' : 'slow'; else if (cap === 'deepu') type = q < .4 ? 'off' : q < .75 ? 'leg' : 'fast'; else if (this.L.opp === 'nets') type = q < .8 ? 'slow' : 'swing';
+    const pace = this.L.pace || .7, cap = this.bowler.key; let type = pick(TK); const q = Math.random(); if (cap === 'sultan') type = q < .7 ? 'fast' : q < .85 ? 'swing' : 'slow'; else if (cap === 'vani') type = q < .6 ? 'swing' : q < .8 ? 'fast' : 'slow'; else if (cap === 'deepu') type = q < .4 ? 'off' : q < .75 ? 'leg' : 'fast'; else if (this.L.opp === 'nets') type = q < .8 ? 'slow' : 'swing';
     let bx = rnd(-.22, .55); if (this.solo && this.L.opp !== 'nets') { const w = Object.entries(this.weak || {}).sort((a, b) => b[1] - a[1])[0]; if (w && w[1] > .5 && Math.random() < .2 + .25 * pace) type = w[0]; if (this.fz === -1) bx = rnd(.05, .62); else if (this.fz === 1) bx = rnd(-.28, .2) }
     return { k: this.key(), type, bx, bz: rnd(-7.2, -2.6) + (Math.random() < .1 ? -2 : 0), power: .5 + .5 * pace };
   }
-  plan0(type, bx, bz, power, josh) {
-    const T = TYPES[type], v = T.v * (.78 + .32 * power) * (this.online || this.friend ? .85 : !this.hw ? .62 + .3 * (this.L.pace || .7) : 1) * (josh ? 1.15 : 1), p0 = REL.clone(), dh = Math.hypot(bx - p0.x, bz - p0.z), tb = dh / v, sw = T.swing * (type === 'swing' ? (bx > .2 ? -1 : 1) : 0) + this.wind * .6;
-    return { type, p0, v0: V((bx - p0.x - .5 * sw * tb * tb) / tb, (-p0.y + BR + .5 * G * tb * tb) / tb, (bz - p0.z) / tb), sw, turn: T.turn * this.T.turn * (josh ? 1.3 : 1), speed: v, bx, bz, kmh: Math.round(v * 3.6 * 1.35), josh, bounced: false };
+  plan0(type, bx, bz, power, josh, a = {}) {
+    const T = TYPES[type], v = T.v * (.78 + .32 * power) * (this.online || this.friend ? .85 : !this.hw ? .62 + .3 * (this.L.pace || .7) : 1) * (josh ? 1.15 : 1) * (a.sp || 1), p0 = REL.clone(), dh = Math.hypot(bx - p0.x, bz - p0.z), tb = dh / v, sw = T.swing * (a.sw || 1) * (type === 'swing' ? (bx > .2 ? -1 : 1) : 0) + this.wind * .6;
+    return { type, p0, v0: V((bx - p0.x - .5 * sw * tb * tb) / tb, (-p0.y + BR + .5 * G * tb * tb) / tb, (bz - p0.z) / tb), sw, turn: T.turn * (a.tn || 1) * this.T.turn * (josh ? 1.3 : 1), sly: a.f || 0, speed: v, bx, bz, kmh: Math.round(v * 3.6 * 1.35), josh, bounced: false };
   }
   fly(p, v, d, dt, cb, dry) { v.x += (d.bounced ? this.wind * .3 : d.sw) * dt; v.y -= G * dt; p.addScaledVector(v, dt); if (p.y < BR && v.y < 0) { p.y = BR; v.y *= -this.T.bounce; if (!d.bounced) { d.bounced = true; v.x += d.turn * (d.tk ?? 1); v.z *= this.T.skid; v.x *= .9; cb && cb() } else { v.x *= .85; v.z *= .85 } } }
   predict(d) { const p = d.p0.clone(), v = d.v0.clone(), q = { ...d, bounced: false }; let t = 0, at = null, stumps = false; for (let i = 0; i < 1200; i++) { const z = p.z; this.fly(p, v, q, 1 / 240); t += 1 / 240; if (!at && z < this.hitZ && p.z >= this.hitZ) at = { t, p: p.clone(), v: v.clone() }; if (z < STUMP_Z && p.z >= STUMP_Z) { stumps = Math.abs(p.x) < .19 && p.y < .80; break } } return { at, stumps } }
   release() {
-    const a = this.pl; if (a.seed != null) seedR(a.seed); const d = this.plan0(a.type, a.bx, a.bz, a.power, a.josh); d.tk = .8 + R() * .4; this.delivery = d; d.pr = this.predict(d); this.ball.visible = true; this.bp = d.p0.clone(); this.ball.position.copy(this.bp); this.bv = d.v0.clone(); this.trail.clear(); this.trail.style(a.josh ? 1 : this.magic ? 2 : 0); this.state = 'flight'; this.ft = 0; this.broke = false; const pr = d.pr; d.wide = !pr.at || pr.at.p.x < -.78 || pr.at.p.x > 1.15 || pr.at.p.y > 1.85; if (this.online) this.dn++;
+    const a = this.pl; if (a.seed != null) seedR(a.seed); const d = this.plan0(a.type, a.bx, a.bz, a.power, a.josh, a); d.tk = .8 + R() * .4; this.delivery = d; d.pr = this.predict(d); this.ball.visible = true; this.bp = d.p0.clone(); this.ball.position.copy(this.bp); this.bv = d.v0.clone(); this.trail.clear(); this.trail.style(a.josh ? 1 : this.magic ? 2 : 0); this.state = 'flight'; this.ft = 0; this.broke = false; const pr = d.pr; d.wide = !pr.at || pr.at.p.x < -.78 || pr.at.p.x > 1.15 || pr.at.p.y > 1.85; if (this.online) this.dn++;
     // how slowly the ball seems to die behind the bat while a late swing can still count
     this.setHang(); this.ev('release', { eta: pr.at ? pr.at.t : .9, kmh: d.kmh, type: a.type, bat: this.hb, josh: a.josh }); if (this.hb) { this.ring.position.set(a.bx, .045, a.bz); this.ring.visible = true } this.ai = null; if (!this.hb) this.aiPlan(d);
   }
@@ -167,7 +180,7 @@ export class Match {
   take(h) { if (h.batZ != null && h.batZ !== this.batZ) { this.batZ = h.batZ; this.replanAt() } this.swung = true; this.pend = h; const pr = this.delivery.pr, w = pr.at ? Math.max(this.live ? .05 : .055, pr.at.t - this.ft) : .1; h.go = this.ft + w; h.ok = this.canHit(h) && !this.broke; this.batX = h.batX ?? 0; const at = pr.at ? pr.at.p.clone() : V(.2, .7, .2); if (!h.ok) at.y += .22; this.sw = { t: -Math.min(.32, w), at, aim: h.aim, loft: h.loft }; this.striker.play('bat', { sw: this.sw }, .07) }
   canHit(h) { const a = this.delivery && this.delivery.pr.at, bx = h.batX ?? 0; return !!(a && Math.abs(h.dt) <= h.win && a.p.x - bx > -.80 - this.trait('reach') && a.p.x - bx < 1.15 + this.trait('reach')) }
   aiPlan(d) {
-    const pr = d.pr, sk = this.them.skill ?? .45; if (!pr.at || d.wide || Math.abs(pr.at.p.x) > .85) return; let f = pr.stumps ? .35 : 0; const z = d.bz; f += z > -2.4 && z < -.9 ? .45 : z > -7.2 && z < -4.6 ? .25 : z <= -7.2 ? -.25 : z > -.9 ? -.35 : 0; if (d.type === 'slow') f += .3; if (d.type === 'off' || d.type === 'leg') f += .15; f += (d.speed - 15) / 30; if (d.josh) f += .6; if (this.solo) f += this.readBall(d); f = Math.max(-.6, f);
+    const pr = d.pr, sk = this.them.skill ?? .45; if (!pr.at || d.wide || Math.abs(pr.at.p.x) > .85) return; let f = pr.stumps ? .35 : 0; const z = d.bz; f += z > -2.4 && z < -.9 ? .45 : z > -7.2 && z < -4.6 ? .25 : z <= -7.2 ? -.25 : z > -.9 ? -.35 : 0; if (d.type === 'slow') f += .3; if (d.type === 'off' || d.type === 'leg') f += .15; f += (d.speed - 15) / 30; if (d.josh) f += .6; f += d.sly; if (this.solo) f += this.readBall(d); f = Math.max(-.6, f);
     const dt = clamp(gauss() * .078 * (1 + f) * (1.4 - sk), -.32, .32), pw = clamp((f < .3 ? rnd(.72, 1) : rnd(.4, .8)) + sk * .15, 0, 1); this.ai = { at: pr.at.t + Math.min(dt, .04) - .32, h: { dt, power: pw, aim: rnd(-.8, .8), loft: R() < .12 + sk * .25 ? .7 + .2 * sk : pw * .4, win: .24, batX: 0, josh: false } };
   }
   contact(h) {
@@ -310,7 +323,7 @@ export class Match {
     if (this.inn + 1 < this.innings.length) { this.inn++; const first = this.innings[0] === 'bat' ? this.st.runs : this.st.oppRuns; this.state = 'switch'; this.ev('switch', { first, target: Math.max(1, first + 1), wkts: this.inWkts }); return }
     const win = L.kind === 'bat' ? this.inRuns >= tgt : L.kind === 'bowl' ? this.inRuns < tgt : this.batting ? this.inRuns >= tgt : this.inRuns < tgt - 1, tie = this.two && this.inRuns === tgt - 1; this.state = 'over'; const fin = () => this.ev('end', { win, tie, st: this.st }); if (this.auto || tie || (!win && !this.friend)) return fin(); this.reset(true); this.dance(win ? this.ours : this.theirs, 4.5, fin, true, win);
   }
-  resumeOver() { if (this.state === 'overbreak') this.nextBall(.7) }
+  resumeOver() { if (this.state === 'overbreak') this.pickBowler(() => this.nextBall(.7)) }
 
   // ---------------------------------------------------------------- scenes: a list of shots
   // shot: { d seconds, cam [pos, look, fov, pos2, look2], say [who, words, english], on(), up(t, dt), hold (wait for go()) }
@@ -337,10 +350,10 @@ export class Match {
   }
   // the argument: the catch is not that clear...
   argue(r) {
-    const bat = this.batting, truth = R() < .5, cat = this.held, them = this.theirs[0], me = this.ours[0], cap = this.ours[1]; this.held = null; this.ball.visible = false; this.meet(); this.all.forEach(p => { if (p !== this.ump && p !== this.fan) p.play(pick(['shout', 'shrug', 'hips', 'point', 'shout'])) }); const claim = bat ? pick([['Out hai! Saaf out!', 'Out! Clean as anything!'], ['Catch poora tha. Bat chhodo!', 'Full catch. Drop the bat!']]) : pick([['Zameen pe lagi thi! Not out!', 'It touched the ground! Not out!'], ['Net ko lagi thi! Not out!', 'It touched the net! Not out!']]), back = bat ? pick([['Zameen pe lagi thi, bhai!', 'It touched the ground, brother!'], ['Usne haath hi nahi lagaya!', 'They barely touched it!']]) : pick([['Aankhein check karao. OUT hai!', 'Get your eyes checked. That is OUT!'], ['Poora catch tha. Chalo bahar!', 'Full catch. Off you go!']]);
+    const bat = this.batting, truth = R() < .5, cat = this.held, them = this.theirs[0], z = this.P.zoya, cap = this.P.kavya; this.held = null; this.ball.visible = false; this.meet(); this.all.forEach(p => { if (p !== this.ump && p !== this.fan) p.play(pick(['shout', 'shrug', 'hips', 'point', 'shout'])) }); const claim = bat ? pick([['Out hai! Saaf out!', 'Out! Clean as anything!'], ['Catch poora tha. Bat chhodo!', 'Full catch. Drop the bat!']]) : pick([['Zameen pe lagi thi! Not out!', 'It touched the ground! Not out!'], ['Net ko lagi thi! Not out!', 'It touched the net! Not out!']]), back = bat ? pick([['Zameen pe lagi thi, bhai!', 'It touched the ground, brother!'], ['Usne haath hi nahi lagaya!', 'They barely touched it!']]) : pick([['Aankhein check karao. OUT hai!', 'Get your eyes checked. That is OUT!'], ['Poora catch tha. Chalo bahar!', 'Full catch. Off you go!']]);
     const end = (out, why) => { this.ev('verdict', { out, good: bat ? !out : out, why }); this.play([{ d: 1.7, say: ['imran', out ? 'OUT! Faisla ho gaya.' : 'NOT OUT! Khel chalu.', out ? 'OUT! That is final.' : 'NOT OUT! Play on.'], cam: this.face(this.ump, .25, 2.4, 40), on: () => { this.ump.play(out ? 'out' : 'wide'); (bat !== out ? this.ours : this.theirs).forEach(p => p.play('cheer')); (bat !== out ? this.theirs : this.ours).forEach(p => p.play('head')) } }], () => { this.reset(true); this.state = 'argue'; this.ballResult(out ? { ...r, sub: why } : { runs: bat ? 1 : 0, text: 'NOT OUT!', sub: why }) }) };
     const pickd = c => { this.scn = null; if (c === 'reball') { this.play([{ say: [bat ? 'kavya' : them.key, 'Chalo theek hai. Dobara ball!', 'Fine. Bowl it again!'], cam: this.face(bat ? cap : them, bat ? .5 : -.5), on: () => (bat ? cap : them).play('shrug') }], () => { this.reset(true); this.state = 'argue'; this.ballResult({ runs: 0, void: true, text: 'RE-BALL', sub: 'Nobody is happy. So it is fair.' }) }) } else if (c === 'video') { const n = this.fan; n.place(0, -6.5, Math.PI); if (!this.cell) { this.cell = new THREE.Mesh(new THREE.BoxGeometry(.075, .15, .01), [0, 0, 0, 0, 0, 1].map(k => new THREE.MeshBasicMaterial({ color: k ? '#9fe0ff' : '#15151c' }))); this.scene.add(this.cell) } this.cell.visible = true; const held = () => { n.hand('L', tv).lerp(n.hand('R', tw), .5); this.cell.position.copy(tv); this.cell.position.y += .07; this.cell.rotation.set(.5, Math.PI, 0, 'YXZ') }; this.play([{ say: ['nikhat', 'Ruko! Mere phone pe record hua hai.', 'Wait! I have it on my phone.'], cam: [[1.0, 1.75, -8.8], [0, 1.35, -6.5], 36, [.7, 1.7, -8.4], [0, 1.32, -6.5]], up: held, on: () => { n.play('phone'); this.all.forEach(p => { if (p !== n) { p.look.set(0, 1.2, -6.7); p.play(pick(['hips', 'fold', 'lean'])) } }) } }, { d: 1.8, say: ['nikhat', 'Slow motion... dekho... dekho...', 'Slow motion... look... look...'], up: held, cam: [[.25, 1.62, -7.9], [0, 1.28, -6.55], 30, [.15, 1.55, -7.45], [0, 1.26, -6.55]] }], () => { this.cell.visible = false; end(truth, truth ? 'The video shows a clean catch' : 'The video shows it touched the turf') }) } else { this.play([{ hold: true, cam: [[2.6, 1.7, -3.9], [0, 1.4, -7.5], 40, [-2.6, 1.7, -3.9], [0, 1.4, -7.5]], on: () => { this.cell && (this.cell.visible = false); [...this.ours, ...this.theirs].forEach((p, i) => p.play(i % 3 === 1 ? 'point' : 'shout', { to: V(p.x < 0 ? .8 : -.8, 1.4, -7.5) })); this.ev('tug', { go: w => { this.scn = null; end(bat ? !w : w, w ? 'You shouted louder' : 'They shouted louder') } }) } }]) } };
-    this.play([{ say: [them.key, ...claim], cam: this.face(them, -.5), on: () => them.play(bat ? 'appeal' : 'shout') }, { say: ['zoya', ...back], cam: this.face(me, .5), on: () => me.play('point', { to: V(.8, 1.4, -7.5) }) }, { hold: true, cam: [[0, 2.0, -2.9], [0, 1.35, -7.5], 44, [1.2, 1.9, -3.0], [0, 1.35, -7.5]], on: () => { this.all.forEach(p => { if (p !== this.ump && p !== this.fan) p.play(pick(['shout', 'shrug', 'point', 'plead', 'shout']), { to: V(p.x < 0 ? .8 : -.8, 1.4, -7.5) }) }); this.ev('choice', { t: bat ? 'They say you are out. What now?' : 'They say it is not out. What now?', o: [['video', '📱 Check the phone video', 'The truth decides'], ['shout', '📣 Shout them down', 'Tap fast or shake the phone'], ['reball', '🔁 Bowl it again', 'Safe, nobody wins']], go: pickd }) } }]);
+    this.play([{ say: [them.key, ...claim], cam: this.face(them, -.5), on: () => them.play(bat ? 'appeal' : 'shout') }, { say: ['zoya', ...back], cam: this.face(z, .5), on: () => z.play('point', { to: V(.8, 1.4, -7.5) }) }, { hold: true, cam: [[0, 2.0, -2.9], [0, 1.35, -7.5], 44, [1.2, 1.9, -3.0], [0, 1.35, -7.5]], on: () => { this.all.forEach(p => { if (p !== this.ump && p !== this.fan) p.play(pick(['shout', 'shrug', 'point', 'plead', 'shout']), { to: V(p.x < 0 ? .8 : -.8, 1.4, -7.5) }) }); this.ev('choice', { t: bat ? 'They say you are out. What now?' : 'They say it is not out. What now?', o: [['video', '📱 Check the phone video', 'The truth decides'], ['shout', '📣 Shout them down', 'Tap fast or shake the phone'], ['reball', '🔁 Bowl it again', 'Safe, nobody wins']], go: pickd }) } }]);
   }
 
   // ---------------------------------------------------------------- camera
