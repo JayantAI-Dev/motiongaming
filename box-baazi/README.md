@@ -17,7 +17,8 @@ Box cricket at 2 am. Night Shift, a team of office workers, plays on the roof of
 - Some close catches turn into an argument. Check a phone video, shout them down, or bowl it again.
 
 ## Ways to play
-- **Touch**: pick Ground or Lofted, swipe where you want to hit as the ball arrives. Slide a finger before the ball comes, or press ◀ ▶, to move the batter; the feet pick front or back by themselves. RUN and BACK run between the wickets. To bowl, drag the ring and hold the button: the meter runs from spin to fast and back until you let go. Phones are played upright: Android is held there, an iPhone is asked to turn back.
+- On a phone every match and the camera school are played sideways (`want()` in `js/main.js`); the page asks for a turn.
+- **Touch**: pick Ground or Lofted, swipe where you want to hit as the ball arrives. Slide a finger before the ball comes, or press ◀ ▶, to move the batter; the feet pick front or back by themselves. RUN and BACK run between the wickets. To bowl, drag the ring and hold the button: the meter runs from spin to fast and back until you let go.
 - **Keys**: arrows pick direction and height, W A S D move the batter, Space swings, Shift + Space hits big, R runs, B turns back. Bowling: arrows move the ring, hold Space and let go.
 - **Tilt** (phones, on/off during play): lean the phone to move the batter, tip it for front and back foot, swipe or tap to hit. When bowling, tilt moves the ring.
 - **Phone as the bat**: open the game on a laptop or TV and scan the square. Swing left, straight or right and the ball goes that way; swing upwards to loft it. A backlift is not taken for a shot. The phone buzzes when bat meets ball. Nothing plays by itself. When bowling, drag the ring and swing your arm over.

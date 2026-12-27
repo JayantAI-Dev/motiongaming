@@ -3,7 +3,7 @@
 //  - batting: hands together. The bat in the game is wherever your hands are, and the ball is hit while they swing:
 //    left, straight or right is where it goes, swinging upwards lofts it, a step sideways moves the batter
 //  - bowling: one raised open hand places the ring, closing the fist locks it, the other arm swings over; a faster arm is a faster ball
-import { shotOf, shotName } from './motion.js?v=11';
+import { shotOf, shotName } from './motion.js?v=12';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dzn = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 // one-euro filter: steady when you stand still, quick when you actually step
@@ -189,7 +189,7 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
       arrow(w * .20, y, w * .04, y - 12, z === 0); arrow(w * .5, h * .155, w * .5, 10, z === 1); arrow(w * .80, y, w * .96, y - 12, z === 2);
       label('LEG', w * .12, y + 38, F * .9, on(0)); label('STRAIGHT', w * .5 + F * 3.6, h * .10, F * .9, on(1)); label('OFF', w * .88, y + 38, F * .9, on(2));
       const low = poses[0] && arms.at && arms.at.y < -.9 && Math.max(poses[0][15].y, poses[0][16].y) > .97; lowT = low ? lowT || t : 0;
-      if (!seen) note(w, h, 'Lift both hands into the picture'); else if (e) label(shotName(e.aim, e.loft), w / 2, h - 20, F * 1.08, '#d6ff3d'); else if (lowT && t - lowT > 1500) note(w, h, 'Step back a little to show your hands');
+      if (!seen) note(w, h, poses[0] && poses[0][11].y + poses[0][12].y > 1.6 ? 'Step back to show your hands' : 'Lift both hands into the picture'); else if (e) label(shotName(e.aim, e.loft), w / 2, h - 20, F * 1.08, '#d6ff3d'); else if (lowT && t - lowT > 1500) note(w, h, 'Step back a little to show your hands');
     } else {
       const q = arms.hand && arms.wr[arms.hand]; if (q) { pg.lineWidth = 7; pg.strokeStyle = arms.lock ? '#d6ff3d' : '#6fe0ff'; pg.beginPath(); pg.arc((1 - q.x) * w, q.y * h, 34, 0, 7); pg.stroke() }
       if (arms.mode === 'menu') { if (!arms.hand) note(w, h, 'Lift a hand to choose'); else label('Snap your fingers to select', w / 2, h - 20, F); return }
@@ -212,6 +212,8 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
     try { localStorage.setItem('bb-cammodel', 'lite') } catch (e) { } if (!small()) return; const mk = make; make = null; modelP = null;
     getModel().then(b => mk(b)).then(l => { const old = landmarker; if (running) landmarker = l; if (old) old.close() }).catch(e => console.warn('camera: small model', e));
   }
+  // a face close to the camera is now and then taken for a small body: hips in the picture but no arms. Nobody looks like that
+  const person = p => { const v = i => (p[i].visibility ?? 1) > .45; return v(13) || v(14) || !(v(23) && v(24)) };
   function loop() {
     if (!running) return;
     requestAnimationFrame(loop);
@@ -222,7 +224,7 @@ export function makeWebcam({ onSwing = () => { } } = {}) {
     const t = now(), ar = video.videoWidth / video.videoHeight || 4 / 3, shot = cap && t - cap > 5 && t - cap < 250 ? cap : t - 60;
     try {
       const r = landmarker.detectForVideo(video, t); pace(now() - t);
-      const list = (r.landmarks || []).map((p, i) => ({ p, w: r.worldLandmarks && r.worldLandmarks[i], cx: 1 - (p[11].x + p[12].x) / 2 }));
+      const list = (r.landmarks || []).filter(person).map((p, i) => ({ p, w: r.worldLandmarks && r.worldLandmarks[i], cx: 1 - (p[11].x + p[12].x) / 2 }));
       // right of the picture (as you see yourselves) = Player 1
       list.sort((a, b) => b.cx - a.cx);
       poses = list.map(o => o.p); st.people = list.length;

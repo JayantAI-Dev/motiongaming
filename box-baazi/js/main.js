@@ -1,30 +1,34 @@
 // Box Baazi: screens, controls, HUD. The match itself is match.js.
 // #join-CODE turns this page into the phone bat for a big screen. #vs-CODE joins a friend's match.
 import * as THREE from 'three';
-import { Gfx } from './gfx.js?v=11';
-import { panorama, turfPic, floorPic, wearPic, pavingPic } from './scenery.js?v=11';
-import { Player, loadModel, clamp } from './player.js?v=11';
-import { Match, TYPES } from './match.js?v=11';
-import { TEAMS, CAST, US, PLACES, PLACE_ORDER, LEVELS, TRAIT, SKILL, BOWL, BSKILL, loadStars, saveStars, bits, unlocked, missionDone, missionProgress } from './levels.js?v=11';
-import { me, setMe, loadMe, saveMe, file, FACES, SKINS, HAIRS, SHIRTS, look } from './me.js?v=11';
-import { sweep, shotOf, shotName, askMotion, createSensor, hitBuzz, buzz } from './motion.js?v=11';
-import { createAudio } from './audio.js?v=11';
-import { makeSchool } from './school.js?v=11';
-import { host, join, newCode } from './net.js?v=11';
+import { Gfx } from './gfx.js?v=12';
+import { panorama, turfPic, floorPic, wearPic, pavingPic } from './scenery.js?v=12';
+import { Player, loadModel, clamp } from './player.js?v=12';
+import { Match, TYPES } from './match.js?v=12';
+import { TEAMS, CAST, US, PLACES, PLACE_ORDER, LEVELS, TRAIT, SKILL, BOWL, BSKILL, loadStars, saveStars, bits, unlocked, missionDone, missionProgress } from './levels.js?v=12';
+import { me, setMe, loadMe, saveMe, file, FACES, SKINS, HAIRS, SHIRTS, look } from './me.js?v=12';
+import { sweep, shotOf, shotName, askMotion, createSensor, hitBuzz, buzz } from './motion.js?v=12';
+import { createAudio } from './audio.js?v=12';
+import { makeSchool } from './school.js?v=12';
+import { host, join, newCode } from './net.js?v=12';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), touch = matchMedia('(pointer:coarse)').matches, mobile = touch && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch (e) { return null } }, esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), pick = a => a[Math.floor(Math.random() * a.length)];
-if (location.hash.startsWith('#join')) import('./pad.js?v=11').then(m => m.startPad(location.hash.slice(6).toUpperCase())); else start();
+if (location.hash.startsWith('#join')) import('./pad.js?v=12').then(m => m.startPad(location.hash.slice(6).toUpperCase())); else start();
 
 function start() {
   const audio = createAudio(), canvas = $('gl'), q = Q.has('q') ? +Q.get('q') : mobile ? 1 : 2, gfx = new Gfx(canvas, q); let W = innerWidth, H = innerHeight;
   let M = null, L = null, LI = -1, mode = 'load', paused = false, CTL = store('bb-ctl') || 'keys', faces = {}, stopped = Q.has('stop');
-  // phones play upright. Android can be held upright (see begin); on an iPhone the game waits until the phone is turned back
-  const phone = mobile && Math.min(screen.width, screen.height) < 600; let turned = false;
-  const resize = () => { W = innerWidth; H = innerHeight; turned = phone && W > H && document.activeElement.tagName !== 'INPUT'; $('turn').style.display = turned ? 'grid' : 'none'; gfx.size(W, H); if (M) M.resize(W, H); if (mode === 'map') { clearTimeout(resize.t); resize.t = setTimeout(openMap, 150) } }; addEventListener('resize', resize);
+  // phones: every match and the camera school are played sideways. Menus go either way.
+  // Android can be held the right way by the browser (hold); an iPhone cannot, there the page asks for it (#turn) and the game waits
+  const phone = mobile && Math.min(screen.width, screen.height) < 600; let turned = false, held0 = '';
+  const want = () => !phone ? '' : mode === 'sch' || mode === 'hud' ? 'landscape' : '';
+  function hold() { const w = want(), d = document.documentElement, o = screen.orientation; if (w === held0) return; held0 = w; if (!phone || !o || !o.lock) return; if (!w) { try { o.unlock() } catch (e) { } return } if (d.requestFullscreen) (document.fullscreenElement ? Promise.resolve() : d.requestFullscreen({ navigationUI: 'hide' })).then(() => o.lock(w)).catch(() => { held0 = '' }) }
+  function orient() { const was = turned; turned = !!want() && W < H; $('turn').style.display = turned ? 'grid' : 'none'; if (was !== turned && mode === 'sch') SC.turned(turned) }
+  const resize = () => { W = innerWidth; H = innerHeight; orient(); gfx.size(W, H); if (M) M.resize(W, H); if (mode === 'map') { clearTimeout(resize.t); resize.t = setTimeout(openMap, 150) } }; addEventListener('resize', resize);
   const myBowl = () => !!(M && M.hw && M.state === 'aim' && !M.scn), myBat = () => !!(M && M.hb && M.state !== 'aim'), remote = () => CTL === 'phone' && !mobile, touching = () => touch && CTL !== 'cam', isOn = () => !!(L && L.vs && L.vs.online);
 
-  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); mode = id; $('toast').style.display = 'none'; $('call').style.opacity = 0; $('tb').classList.toggle('on', id === 'hud'); $('bTil').style.display = mobile && CTL !== 'cam' ? '' : 'none'; if (id !== 'hud') { $('oc').style.display = $('pick').style.display = $('tug').style.display = 'none'; subOff() } touchSet(); padSend('mode', padMode()) }
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); mode = id; $('toast').style.display = 'none'; $('call').style.opacity = 0; $('tb').classList.toggle('on', id === 'hud'); $('bTil').style.display = mobile && CTL !== 'cam' ? '' : 'none'; if (id !== 'hud') { $('oc').style.display = $('pick').style.display = $('tug').style.display = 'none'; subOff() } hold(); orient(); touchSet(); padSend('mode', padMode()) }
   const sheet = (id, on) => $(id).classList.toggle('on', on); document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => b.closest('.sheet').classList.remove('on'));
 
   // ---------------- loading
@@ -80,7 +84,7 @@ function start() {
   function newMatch() { if (M) M.dispose(); M = new Match(gfx, L, onEv); M.resize(W, H); if (Q.has('auto')) { M.auto = true; M.skill = +Q.get('auto') || .8 } }
   if (mobile) { $('cPh').textContent = 'Tilt'; $('cPhT').textContent = 'Lean to move, swipe to hit.'; $('cKy').textContent = 'Touch'; $('cKyT').textContent = 'Swipe to hit.' }
   document.querySelectorAll('#ctl button').forEach(b => b.onclick = () => { audio.click(); setCtl(b.dataset.c); if (CTL === 'phone' && mobile) sensorOn() });
-  function setCtl(c) { CTL = c; document.body.classList.toggle('cam', c === 'cam'); store('bb-ctl', c); document.querySelectorAll('#ctl button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); const R = $('room'); R.classList.toggle('on', c !== 'keys' || touch); if (remote()) openRoom(); else if (c === 'keys') R.innerHTML = '<b>Slide your finger</b> left or right and the batter follows, or press ◀ ▶. <b>Swipe</b> to hit when the ball reaches the green. The front and back foot go by themselves.'; else if (c === 'phone') R.innerHTML = 'Hold the phone as you like. <b>Lean it</b> left or right and your batter moves across. Tip the top away for the front foot, towards you for the back foot. <b>Swipe or tap</b> to hit. You can switch Tilt off during play.'; else if (c === 'cam') { R.innerHTML = 'Sit or stand back so the camera sees your hands, not only your face. The batter copies them, and arrows in the picture show the swings. <b>Bat:</b> hands together. Swing left, straight or right and the ball goes there. Swing upwards to loft it. Step sideways to move. <b>Bowl:</b> hold one open hand up to place the ring, close your fist to lock it, swing the other arm over. A faster arm is a faster ball. The video stays on this device.' + (isOn() ? '' : '<button class="btn" id="rLrn">🎓 Watch and practise first</button>'); if ($('rLrn')) $('rLrn').onclick = toSchool; import('./webcam.js?v=11').then(m => m.preloadCamera()) } $('bTil').textContent = 'Tilt ' + (c === 'phone' ? 'on' : 'off') }
+  function setCtl(c) { CTL = c; document.body.classList.toggle('cam', c === 'cam'); store('bb-ctl', c); document.querySelectorAll('#ctl button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); const R = $('room'); R.classList.toggle('on', c !== 'keys' || touch); if (remote()) openRoom(); else if (c === 'keys') R.innerHTML = '<b>Slide your finger</b> left or right and the batter follows, or press ◀ ▶. <b>Swipe</b> to hit when the ball reaches the green. The front and back foot go by themselves.'; else if (c === 'phone') R.innerHTML = 'Hold the phone as you like. <b>Lean it</b> left or right and your batter moves across. Tip the top away for the front foot, towards you for the back foot. <b>Swipe or tap</b> to hit. You can switch Tilt off during play.'; else if (c === 'cam') { R.innerHTML = phone ? '<b>Stand the phone on its long side</b> and step back until it sees your hands. <b>Bat:</b> hands together, swing where the ball should go. <b>Bowl:</b> one open hand places the ring, a fist locks it, the other arm bowls. The video stays on this phone.' : 'Sit or stand back so the camera sees your hands, not only your face. The batter copies them, and arrows in the picture show the swings. <b>Bat:</b> hands together. Swing left, straight or right and the ball goes there. Swing upwards to loft it. Step sideways to move. <b>Bowl:</b> hold one open hand up to place the ring, close your fist to lock it, swing the other arm over. A faster arm is a faster ball. The video stays on this device.' + (isOn() ? '' : '<button class="btn" id="rLrn">🎓 Watch and practise first</button>'); if ($('rLrn')) $('rLrn').onclick = toSchool; import('./webcam.js?v=12').then(m => m.preloadCamera()) } $('bTil').textContent = 'Tilt ' + (c === 'phone' ? 'on' : 'off') }
   $('inB').onclick = () => L.kind === 'vs' ? openVs(!!tour) : openMap(); $('inG').onclick = () => { audio.init(); if (CTL === 'phone' && mobile) sensorOn(); begin() };
 
   // ---------------- phone room
@@ -100,10 +104,9 @@ function start() {
   let sensor = null, cam = null, tl = { s: 0, f: 0 };
   function sensorOn() { askMotion().then(ok => { if (!sensor) sensor = createSensor({ onSwing: () => { if (TG) tugTap(3) }, onTilt: (s, f) => { tl.s = s; tl.f = f } }); sensor.calibrate(); setTimeout(() => { if (CTL === 'phone' && mobile && !(sensor && sensor.have)) toast(ok ? 'No tilt from this phone. Switch Tilt off to use the arrows.' : 'Tilt is blocked. Allow motion in the browser settings, or switch Tilt off.', 4200) }, 2600) }) }
   const winOf = () => CTL === 'cam' ? .30 : remote() ? .26 : .24;
-  // Android can be held upright by the browser; an iPhone cannot, there the page asks for it (#turn)
-  function upright() { const d = document.documentElement, o = screen.orientation; if (phone && d.requestFullscreen && o && o.lock) d.requestFullscreen({ navigationUI: 'hide' }).then(() => o.lock('portrait')).catch(() => { }) }
+  $('tnB').onclick = () => { audio.click(); mode === 'sch' ? SC.close() : leave() };
   function begin() {
-    upright(); if (!L.practice) audio.say('start', 3); if (!(M && M.L === L && M.state === 'idle' && !M.used)) newMatch(); M.used = true; if (!(mobile && CTL === 'cam')) M.realStumps(); M.lag = remote() ? .11 : CTL === 'cam' ? .16 : .03; M.win = winOf(); if (isOn() && ol) M.online = { send: (t, d) => ol && ol.net.emit(t, d) }; M.over = []; M.inRuns = M.inWkts = M.inBalls = 0; show('hud'); $('hSb').parentNode.style.visibility = ''; if (CTL === 'cam') camOn(); roomRc(); if (M.online && ol) { const l = ol.q; ol.q = []; l.forEach(([t, d]) => olMsg(t, d)) }
+    if (!L.practice) audio.say('start', 3); if (!(M && M.L === L && M.state === 'idle' && !M.used)) newMatch(); M.used = true; if (!(mobile && CTL === 'cam')) M.realStumps(); M.lag = remote() ? .11 : CTL === 'cam' ? .16 : .03; M.win = winOf(); if (isOn() && ol) M.online = { send: (t, d) => ol && ol.net.emit(t, d) }; M.over = []; M.inRuns = M.inWkts = M.inBalls = 0; show('hud'); $('hSb').parentNode.style.visibility = ''; if (CTL === 'cam') camOn(); roomRc(); if (M.online && ol) { const l = ol.q; ol.q = []; l.forEach(([t, d]) => olMsg(t, d)) }
     const go = () => { hudAll(); M.start() }; if (M.auto || L.quick) return go(); if (L.kind === 'both') { M.arrange(); M.intro(() => toss(f => { M.setFirst(f); go() })); return } if (L.kind === 'vs' && !isOn()) { M.arrange(); toss(f => { M.setFirst(f); L.vs.first = f; go() }); return } if (L.pre) { M.arrange(); M.intro(go); return } go();
   }
   const roomRc = () => { $('hRc').style.display = remote() ? '' : 'none' };
@@ -111,7 +114,7 @@ function start() {
   function toss(cb) {
     const fr = M.friend, them = TEAMS[L.opp].name; M.meet(); M.play([{ hold: true, cam: [[2.3, 1.7, -3.6], [0, 1.3, -7.5], 40, [-1.4, 1.8, -3.4], [0, 1.3, -7.5]] }], () => { }); choice({ t: fr ? 'Player 1, call the bat flip' : 'Your call. Which side of the bat lands up?', o: [['H', '⛰️ Pahaad', 'The hump of the bat'], ['T', '🏏 Maidaan', 'The flat face']], go: c => { const side = Math.random() < .5 ? 'H' : 'T', won = side === c; M.scn = null; M.flip(side, () => { const w = (side === 'H' ? 'Pahaad! ' : 'Maidaan! '); if (!won && !fr) { const f = Math.random() < .5 ? 'bat' : 'bowl'; M.play([{ d: 2.4, say: [TEAMS[L.opp].cap, f === 'bat' ? 'Hum bowling karenge!' : 'Hum pehle batting karenge!', f === 'bat' ? `${w}They bowl first. You bat.` : `${w}They bat first. You bowl.`], cam: M.face(M.theirs[0], -.5), on: () => M.theirs[0].play('fist') }], () => cb(f)); return } M.play([{ hold: true, cam: M.face(M.ours[1], .5, 2.2, 40), on: () => M.ours[1].play('clap') }], () => { }); choice({ t: `${w}${fr ? (won ? 'Player 1' : 'Player 2') + ' wins it' : 'You win the toss'}. Bat or bowl?`, o: [['bat', '🏏 Bat first', 'Set a score'], ['bowl', '🎾 Bowl first', 'Chase it later']], go: p => { M.scn = null; M.ev('scene', { on: false }); cb(fr && !won ? (p === 'bat' ? 'bowl' : 'bat') : p) } }) }) } });
   }
-  function camOn() { import('./webcam.js?v=11').then(async m => { if (!cam) cam = m.makeWebcam({ onSwing: onCam }); if (!cam.preview.parentNode) $('hud').appendChild(cam.preview); cam.preview.style.display = ''; try { await cam.start(s => toast('📷 ' + s, 1400)); toast('📷 Camera on') } catch (e) { toast('The camera did not start. Using ' + (touch ? 'touch' : 'keys') + '.', 4000); cam.preview.style.display = 'none'; if (SC.on) return SC.noCam(); setCtl('keys'); hudAll() } }) }
+  function camOn() { import('./webcam.js?v=12').then(async m => { if (!cam) cam = m.makeWebcam({ onSwing: onCam }); if (!cam.preview.parentNode) $('hud').appendChild(cam.preview); cam.preview.style.display = ''; try { await cam.start(s => toast('📷 ' + s, 1400)); toast('📷 Camera on') } catch (e) { toast('The camera did not start. Using ' + (touch ? 'touch' : 'keys') + '.', 4000); cam.preview.style.display = 'none'; if (SC.on) return SC.noCam(); setCtl('keys'); hudAll() } }) }
   const camOff = () => { if (cam) { cam.stop(); cam.preview.style.display = 'none' } };
 
   // ---------------- swings

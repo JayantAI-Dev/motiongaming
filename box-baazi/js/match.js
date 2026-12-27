@@ -1,15 +1,15 @@
 // One match in the box: people, ball, nets, runs, wickets, arguments, cameras. main.js feeds it input and shows its events.
 // Axes: the batter stands near z = 0 looking towards -z, the bowler lets go near z = -17.4, off side = +x.
 import * as THREE from 'three';
-import { World, BOX } from './world.js?v=11';
-import { Trail, Bits, Crowd } from './fx.js?v=11';
-import { Replay } from './replay.js?v=11';
-import { Player, clamp, lerp, ss, damp } from './player.js?v=11';
-import { loadEffects, effectsLayer, stepEffects, burst } from './effects.js?v=11';
-import { loadPhysics, loosen } from './physics.js?v=11';
-import { makeBall, makeStumps, makeBat } from './props.js?v=11';
-import { TEAMS, CAST, TRAIT, SKILL, BOWL, BSKILL } from './levels.js?v=11';
-import { squad, look, me, SHIRTS } from './me.js?v=11';
+import { World, BOX } from './world.js?v=12';
+import { Trail, Bits, Crowd } from './fx.js?v=12';
+import { Replay } from './replay.js?v=12';
+import { Player, clamp, lerp, ss, damp } from './player.js?v=12';
+import { loadEffects, effectsLayer, stepEffects, burst } from './effects.js?v=12';
+import { loadPhysics, loosen } from './physics.js?v=12';
+import { makeBall, makeStumps, makeBat } from './props.js?v=12';
+import { TEAMS, CAST, TRAIT, SKILL, BOWL, BSKILL } from './levels.js?v=12';
+import { squad, look, me, SHIRTS } from './me.js?v=12';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // outcomes use a seeded generator: online, both devices seed it the same way for every ball
 let rs = (Math.random() * 4294967296) >>> 0; export const seedR = s => { rs = s >>> 0 };
@@ -358,7 +358,7 @@ export class Match {
   }
 
   // ---------------------------------------------------------------- camera
-  setCam(snap) { const up = innerHeight > innerWidth, low = !up && innerHeight <= 520; const c = this.camKind === 'bat' ? [[1.35, 2.35, 5.5], [-.1, up ? 1.0 : .9, -9], 43] : [[-.3, 4.0, -27.5], [.02, .1, up ? -8.5 : low ? -9.2 : -7.2], up ? 27 : low ? 21 : 31]; this.goal = c; if (snap) { this.cp.set(...c[0]); this.cl.set(...c[1]); this.cf = c[2] } }
+  setCam(snap) { const up = innerHeight > innerWidth, low = !up && innerHeight <= 520; const c = this.camKind === 'bat' ? [[1.35, 2.35, 5.5], [-.1, up ? 1.0 : .9, -9], low ? 38 : 43] : [[-.3, 4.0, -27.5], [.02, .1, up ? -8.5 : low ? -9.2 : -7.2], up ? 27 : low ? 19 : 31]; this.goal = c; if (snap) { this.cp.set(...c[0]); this.cl.set(...c[1]); this.cf = c[2] } }
   updCam(dt) {
     if (!this.scn && this.goal) { const [a, b, f] = this.goal; tv.set(...a); tw.set(...b); let F = f; const S = this.state, live = S === 'play' || (S === 'result' && this.pt > 0 && this.last && !this.last.wide && this.bp && this.H); if (live) { const p = this.bp, far = clamp(Math.hypot(p.x, p.z) / 26, 0, 1); if (this.camKind === 'bat') { tw.set(p.x * .75, clamp(p.y * .7, .6, 5.5), Math.min(p.z, -2.5)); tv.x += p.x * .12; tv.z -= far * 2.2; F = f - far * 9 } else { tw.set(p.x * .7, clamp(p.y * .6, .6, 4), clamp(p.z, -14, 4)); tv.set(-.6 + p.x * .1, 4.6, -27.2); F = 44 } } this.cp.lerp(tv, 1 - Math.exp(-dt * 3)); this.cl.lerp(tw, 1 - Math.exp(-dt * 6)); this.cf = damp(this.cf, F, 4, dt) }
     if (CALM) this.shake = 0; this.shake = Math.max(0, this.shake - dt * .28); const c = this.cam, s = this.shake; c.position.copy(this.cp); c.position.x += Math.sin(this.time * 71) * s; c.position.y += Math.sin(this.time * 83) * s; c.lookAt(this.cl); const a = c.aspect, fv = a < 1 ? 2 * Math.atan(Math.tan(this.cf * Math.PI / 360) * lerp(1.62, 1, clamp((a - .45) / .55, 0, 1))) * 180 / Math.PI : this.cf; if (Math.abs(c.fov - fv) > .01) { c.fov = fv; c.updateProjectionMatrix() }
