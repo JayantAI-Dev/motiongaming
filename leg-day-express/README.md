@@ -108,3 +108,17 @@ The male and female runners, and the people on the pavement, are 3D models built
 ## Street props from CAD (v45)
 
 Parked scooters, the auto-rickshaw obstacle and the street lamps are rounded models built in code with build123d (the `render` skill) instead of stacked boxes; see `tools/props/`. `?props=0` shows the old boxes.
+
+## v49: street detail, planted feet, open-source helpers
+- Shops are real recesses (back wall of goods 1.45 m in, side walls, ceiling, shutter box); six kinds of shop
+  interiors painted in `tex.js shopInt()`, lit from inside and glowing warmly at night.
+- Road (512x1024), footpath tiles and building fronts (512 px) redrawn sharper; a zebra crossing with signals and a
+  roadside shrine every 7th bazaar segment (`world.js junction()`).
+- Gait: feet are placed by two-bone IK (`runner.js legIK`), so the stance foot stays planted while the body passes
+  over it; hips ride the stance leg and fly a short arc between steps. Landings bend the knees, dip the camera
+  (skipped with reduced motion) and kick up dust.
+- Open source used: [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT): models packed with `gltfpack -cc -noq -kn -km -ke -kv`,
+  decoded by `vendor/jsm/libs/meshopt_decoder.module.js` (about half the download). [FastNoise Lite](https://github.com/Auburn/FastNoiseLite) (MIT):
+  `vendor/FastNoiseLite.min.js` for natural wear on the road texture. Licences in `vendor/`.
+- Repack after a Blender rebuild: `npx gltfpack -i male.glb -o models/male.glb -cc -noq -kn -km -ke -kv`
+  (keep `-noq`: the props' geometry is merged into the street as plain floats).

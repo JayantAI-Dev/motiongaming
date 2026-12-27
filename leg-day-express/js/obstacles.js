@@ -1,11 +1,11 @@
 // Things on the road: hurdles to jump, banners to duck, carts, cows, wrong-side autos and the No. 11 bus
 // to dodge; coins and power-ups to collect. Distances are "metres run" (world z = -distance).
 import * as THREE from 'three';
-import * as T from './tex.js?v=48';
-import { LANES } from './world.js?v=48';
-import { createRunner } from './runner.js?v=48';
-import { toon } from './toon.js?v=48';
-import { propParts } from './figure.js?v=48';
+import * as T from './tex.js?v=49';
+import { LANES } from './world.js?v=49';
+import { createRunner } from './runner.js?v=49';
+import { toon } from './toon.js?v=49';
+import { propParts } from './figure.js?v=49';
 
 const std = (o) => toon(Object.assign({ roughness: 0.75, metalness: 0 }, o), THREE.MeshStandardMaterial);
 const lam = (o) => toon(o);

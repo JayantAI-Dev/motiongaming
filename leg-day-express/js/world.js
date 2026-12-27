@@ -1,9 +1,9 @@
 // The street: an endless road through three districts (bazaar, sea face, park), built in 30 m segments
 // that are recycled as you run. Static pieces of a segment are merged per material to keep draw calls low.
 import * as THREE from 'three';
-import * as T from './tex.js?v=48';
-import { toon } from './toon.js?v=48';
-import { propParts } from './figure.js?v=48';
+import * as T from './tex.js?v=49';
+import { toon } from './toon.js?v=49';
+import { propParts } from './figure.js?v=49';
 
 export const L = 30;          // segment length (m)
 export const LANES = [-2.4, 0, 2.4];
@@ -106,7 +106,17 @@ export function createWorld(scene, Q) {
   const FAC = Array.from({ length: 10 }, (_, i) => lam({ map: T.facade(i) }));
   // on phones only small things cast shadows, to keep the frame rate up
   if (Q < 2) for (const m of [...FAC, M.concrete, M.roof, M.tank, M.tankB]) m.userData.noCast = true;
-  const SHOP = Array.from({ length: 4 }, (_, i) => lam({ map: T.shop(i) }));
+  // shop interiors glow a little from their own tube light by day and warmly at night (applySky)
+  const SHOP = Array.from({ length: T.SHOP_N }, (_, i) => { const t = T.shopInt(i); t.wrapS = THREE.RepeatWrapping; return lam({ map: t, color: '#cfc8bd', emissive: '#fff1dc', emissiveMap: t, emissiveIntensity: 0.06 }) });
+  const SHOP_SIDE = lam({ map: T.shopSide() });
+  M.shutter = lam({ map: T.shutter() });
+  M.zebra = lam({ map: T.zebra(), transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }); M.zebra.userData.noCast = true;
+  M.stopLine = lam({ color: '#e9e6dc', polygonOffset: true, polygonOffsetFactor: -2 }); M.stopLine.userData.noCast = true;
+  M.signalPole = lam({ color: '#2f3336' }); M.signalBox = lam({ color: '#1d2124' });
+  M.sigR = new THREE.MeshBasicMaterial({ color: '#ff4a3d' }); M.sigA = new THREE.MeshBasicMaterial({ color: '#4a3a12' }); M.sigG = new THREE.MeshBasicMaterial({ color: '#1a3a22' });
+  for (const m of [M.sigR, M.sigA, M.sigG]) m.userData.noCast = true;
+  M.shrine = lam({ color: '#f3e9da' }); M.shrineDark = lam({ color: '#c0392b', emissive: '#ff9a3c', emissiveIntensity: 0.15 });
+  M.flag = lam({ color: '#ff9933', side: THREE.DoubleSide }); M.marigold = lam({ color: '#ffa31a' });
   // Jayant's watercolour art: a painted apartment block and a chai stall front
   const art = (f, o = {}) => { const t = new THREE.TextureLoader().load(new URL('../img/' + f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return lam(Object.assign({ map: t }, o)) };
   const PAINTED = art('facade-paint.webp'), CHAI = art('chai.webp');
@@ -291,16 +301,30 @@ export function createWorld(scene, Q) {
       // ground floor
       if (opts.shops) {
         const sh = SHOP[Math.floor(T.rnd() * SHOP.length)];
-        b.add(M.concrete, place(boxUV(w, gh, d - 0.6, 3, 3), x + side * 0.3, gh / 2, zc));
+        // v49: the shop is a real recess: back wall of goods 1.4 m in, side walls, ceiling, pillars at the ends
+        const RD = 1.45;
+        b.add(M.concrete, place(boxUV(d - RD - 0.05, gh, w, 3, 3), x + side * (RD + 0.05) / 2, gh / 2, zc));
+        for (const e of [-1, 1]) b.add(M.concrete, place(boxUV(d, gh, 0.28, 3, 3), x, gh / 2, zc + e * (w / 2 - 0.14)));
+        const recess = (mat, sw, zs) => {
+          const back = new THREE.PlaneGeometry(sw, gh - 0.15); back.rotateY(-side * Math.PI / 2);
+          { const n = Math.max(1, Math.round(sw / 4.6)), uv = back.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n) }
+          // rolled-up shutter box along the top of the opening
+          b.add(M.shutter, place(boxUV(0.3, 0.38, sw, 1, 0.38), x - side * (d / 2 - 0.15), gh - 0.19, zs));
+          b.add(mat, place(back, x - side * (d / 2 - RD), (gh - 0.15) / 2, zs));
+          for (const e of [-1, 1]) { const sp = new THREE.PlaneGeometry(RD, gh - 0.15); sp.rotateY(e > 0 ? Math.PI : 0); b.add(SHOP_SIDE, place(sp, x - side * (d / 2 - RD / 2), (gh - 0.15) / 2, zs + e * sw / 2)) }
+          const cl = new THREE.PlaneGeometry(RD, sw); cl.rotateX(Math.PI / 2); b.add(SHOP_SIDE, place(cl, x - side * (d / 2 - RD / 2), gh - 0.15, zs));
+          // a low step at the front
+          b.add(M.concrete, place(boxUV(0.5, 0.22, sw, 3, 3), x - side * (d / 2 - 0.3), 0.11, zs));
+        };
         if (T.rnd() < 0.3 && w > 5) {
           // the chai stall: its own square front, the rest of the ground floor an ordinary shop
           const cw = 3.5, cf = new THREE.PlaneGeometry(cw, gh - 0.2); cf.rotateY(-side * Math.PI / 2);
           b.add(CHAI, place(cf, x - side * (d / 2 - 0.28), gh / 2 - 0.05, zc + (w / 2 - 0.2 - cw / 2)));
-          const rw = w - 0.4 - cw, front = new THREE.PlaneGeometry(rw, gh - 0.2); front.rotateY(-side * Math.PI / 2);
-          b.add(sh, place(front, x - side * (d / 2 - 0.29), gh / 2 - 0.05, zc - (w / 2 - 0.2 - rw / 2)));
+          const rw = w - 0.56 - cw;
+          recess(sh, rw, zc - (w / 2 - 0.28 - rw / 2));
+          b.add(M.concrete, place(boxUV(RD, gh, 0.1, 3, 3), x - side * (d / 2 - RD / 2), gh / 2, zc + (w / 2 - 0.28 - cw)));
         } else {
-        const front = new THREE.PlaneGeometry(w - 0.4, gh - 0.2); front.rotateY(-side * Math.PI / 2);
-        b.add(sh, place(front, x - side * (d / 2 - 0.29), gh / 2 - 0.05, zc));
+          recess(sh, w - 0.56, zc);
         }
         // sign board above the shop
         const sg = SIGN[Math.floor(T.rnd() * SIGN.length)];
@@ -323,6 +347,29 @@ export function createWorld(scene, Q) {
       if (T.rnd() < 0.5) for (let f = 1; f <= floors; f++) b.add(M.concrete, place(new THREE.BoxGeometry(0.7, 0.14, w * 0.8), x - side * (d / 2 + 0.35), gh + f * fh - 0.07, zc));
       z -= w + (T.rnd() < 0.2 ? 0.8 + T.rnd() * 1.5 : 0.05);
     }
+  }
+  // v49 landmark every ~200 m in the bazaar: a zebra crossing with traffic signals and a little roadside shrine,
+  // so the street has places you recognise instead of one endless repeat
+  function junction(b, z) {
+    const zb = new THREE.PlaneGeometry(7.4, 3.2); zb.rotateX(-Math.PI / 2); b.add(M.zebra, place(zb, 0, 0.011, z));
+    for (const s of [-1, 1]) {
+      const x = s * 4.85, zz = z + s * 1.9;
+      b.add(M.signalPole, place(new THREE.CylinderGeometry(0.06, 0.07, 3.4, 8), x, 1.7, zz));
+      b.add(M.signalBox, place(new THREE.BoxGeometry(0.34, 0.95, 0.3), x, 3.2, zz));
+      for (let i = 0; i < 3; i++) { const l = new THREE.CircleGeometry(0.1, 12); l.rotateY(Math.PI); b.add([M.sigR, M.sigA, M.sigG][i], place(l, x, 3.5 - i * 0.29, zz + 0.16)) }
+      // a white stop line before the crossing
+      const sl = new THREE.PlaneGeometry(3.4, 0.25); sl.rotateX(-Math.PI / 2); b.add(M.stopLine, place(sl, s * 2.0, 0.012, z - s * 2.2));
+    }
+    // roadside shrine on the left footpath: plinth, little temple with a dome, saffron flag, marigolds
+    const x = -7.4, zs = z - 4;
+    b.add(M.concrete, place(new THREE.BoxGeometry(1.6, 0.5, 1.6), x, 0.43, zs));
+    b.add(M.shrine, place(new THREE.BoxGeometry(1.1, 1.1, 1.1), x, 1.23, zs));
+    b.add(M.shrineDark, place(new THREE.BoxGeometry(0.06, 0.7, 0.55), x + 0.53, 1.13, zs));
+    b.add(M.shrine, place(new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), x, 1.78, zs));
+    b.add(M.shrine, place(new THREE.ConeGeometry(0.12, 0.45, 8), x, 2.45, zs));
+    b.add(M.signalPole, place(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 5), x, 2.9, zs));
+    const fl = new THREE.PlaneGeometry(0.5, 0.32); fl.rotateY(Math.PI / 2); b.add(M.flag, place(fl, x, 3.3, zs - 0.25));
+    for (let i = 0; i < 9; i++) b.add(M.marigold, place(new THREE.SphereGeometry(0.07, 6, 4), x + 0.56, 1.7 - Math.sin(i / 8 * Math.PI) * 0.18, zs - 0.4 + i * 0.1));
   }
   function sidewalk(b, z0, side, x0, x1, mat) {
     const w = x1 - x0, xc = side * (x0 + w / 2);
@@ -352,6 +399,7 @@ export function createWorld(scene, Q) {
       }
       if (T.rnd() < 0.45) stall(b, (T.rnd() < .5 ? -1 : 1) * 7.2, z0 - 8 - T.rnd() * 14, Math.PI / 2);
       if (T.rnd() < 0.5) pot(b, (T.rnd() < .5 ? -1 : 1) * 7.8, z0 - T.rnd() * L);
+      if (k % 7 === 3) junction(b, z0 - 14);
     } else if (D === 'sea') {
       sidewalk(b, z0, -1, 4.5, 13, M.paveSea); sidewalk(b, z0, 1, 4.5, 7.6, M.pave);
       // railing along the promenade, then rocks and the sea
@@ -478,6 +526,7 @@ export function createWorld(scene, Q) {
     M.pool.opacity = night * 0.5; M.halo.opacity = night * 0.85;
     M.pool.visible = M.halo.visible = night > 0.05;
     for (const m of SIGN) m.emissiveIntensity = 0.08 + night * 0.55;
+    for (const m of SHOP) m.emissiveIntensity = 0.06 + night * 0.5;
     FAC.forEach((m, i) => {
       const on = night > 0.3; if (on && !m.userData.glow) { m.userData.glow = T.facadeGlow(i); m.userData.glow.repeat.copy(m.map.repeat) }
       if (!!m.emissiveMap !== on) { m.emissiveMap = on ? m.userData.glow : null; m.needsUpdate = true }

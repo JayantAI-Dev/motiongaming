@@ -1,6 +1,7 @@
 // Canvas-painted textures: road, pavement, building fronts, shop signs, stripes, banners, the bus.
 // Everything is drawn in code so the game needs no image downloads.
 import * as THREE from 'three';
+import FastNoiseLite from '../vendor/FastNoiseLite.min.js?v=49'; // Auburn/FastNoiseLite (MIT): natural, non-repeating wear on the road
 
 export let ANISO = 4;
 export const setAniso = a => { ANISO = a };
@@ -25,41 +26,65 @@ const shade = (hex, f) => {
 };
 
 // Road for one 30 m segment: u spans x -4.5..4.5, v spans the 30 m length.
+// FastNoise Lite fractal noise, drawn at quarter size and scaled up (cheap on phones); tiles along v (the road's length)
+function noiseWear(g, W, H, seedN, freq, dark, light) {
+  const n = new FastNoiseLite(seedN); n.SetNoiseType(FastNoiseLite.NoiseType.OpenSimplex2); n.SetFractalType(FastNoiseLite.FractalType.FBm); n.SetFractalOctaves(4);
+  const w = W >> 2, h = H >> 2, [c, q] = cv(w, h), im = q.createImageData(w, h), R = h / (2 * Math.PI);
+  for (let y = 0; y < h; y++) { const a = y / h * Math.PI * 2, cy = Math.cos(a) * R, cz = Math.sin(a) * R;
+    for (let x = 0; x < w; x++) { const v = n.GetNoise(x * freq, cy * freq, cz * freq), i = (y * w + x) * 4;
+      if (v < 0) { im.data[i] = dark[0]; im.data[i + 1] = dark[1]; im.data[i + 2] = dark[2]; im.data[i + 3] = Math.min(255, -v * dark[3]) }
+      else { im.data[i] = light[0]; im.data[i + 1] = light[1]; im.data[i + 2] = light[2]; im.data[i + 3] = Math.min(255, v * light[3]) } } }
+  q.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, W, H);
+}
 export function road() {
-  const [c, g] = cv(256, 512);
-  g.fillStyle = '#4a4b50'; g.fillRect(0, 0, 256, 512);
-  speckle(g, 256, 512, 9000, ['#2c2d31', '#6b6c70', '#3a3b3f', '#58595e'], 2.2);
-  // tyre wear: slightly darker bands in each lane
+  // v49: 512x1024 asphalt (about 1.8 cm per pixel across): grain, tyre polish, tar seams, cracks, patches, a manhole
+  const W = 512, Hh = 1024; const [c, g] = cv(W, Hh);
+  g.fillStyle = '#47484d'; g.fillRect(0, 0, W, Hh);
+  speckle(g, W, Hh, 42000, ['#2a2b2f', '#6e6f74', '#3a3b3f', '#5a5b60', '#7c7a74'], 2.4);
+  speckle(g, W, Hh, 6000, ['#8d8a82', '#1e1f22'], 1.2);
+  const X = x => (x + 4.5) / 9 * W, V = m => m / 30 * Hh;
+  // natural tonal variation (FastNoise Lite): darker oily stretches and lighter dusty ones
+  noiseWear(g, W, Hh, 1337 + Math.floor(rnd() * 999), 2.2, [22, 22, 26, 110], [140, 136, 128, 70]);
+  noiseWear(g, W, Hh, 77 + Math.floor(rnd() * 999), 9, [18, 18, 22, 60], [150, 148, 140, 40]);
+  for (let k = 0; k < 10; k++) { const x = rnd() * W, y = rnd() * Hh, r = 30 + rnd() * 90; const gr = g.createRadialGradient(x, y, 0, x, y, r); const dk = rnd() < 0.6; gr.addColorStop(0, dk ? 'rgba(25,25,30,.16)' : 'rgba(120,118,112,.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r) }
+  // tyre polish (darker, smoother) and a dark oily strip in the middle of each lane
   for (const lx of [-2.4, 0, 2.4]) {
-    for (const o of [-0.6, 0.6]) {
-      const x = (lx + o + 4.5) / 9 * 256;
-      const gr = g.createLinearGradient(x - 10, 0, x + 10, 0);
-      gr.addColorStop(0, 'rgba(20,20,24,0)'); gr.addColorStop(0.5, 'rgba(20,20,24,.16)'); gr.addColorStop(1, 'rgba(20,20,24,0)');
-      g.fillStyle = gr; g.fillRect(x - 10, 0, 20, 512);
-    }
+    for (const o of [-0.65, 0.65]) { const x = X(lx + o); const gr = g.createLinearGradient(x - 16, 0, x + 16, 0); gr.addColorStop(0, 'rgba(20,20,24,0)'); gr.addColorStop(0.5, 'rgba(20,20,24,.2)'); gr.addColorStop(1, 'rgba(20,20,24,0)'); g.fillStyle = gr; g.fillRect(x - 16, 0, 32, Hh) }
+    const x = X(lx); const gr = g.createLinearGradient(x - 14, 0, x + 14, 0); gr.addColorStop(0, 'rgba(10,10,12,0)'); gr.addColorStop(0.5, 'rgba(10,10,12,.14)'); gr.addColorStop(1, 'rgba(10,10,12,0)'); g.fillStyle = gr; g.fillRect(x - 14, 0, 28, Hh);
+    for (let k = 0; k < 4; k++) { const y = rnd() * Hh; g.fillStyle = 'rgba(12,12,14,.18)'; g.beginPath(); g.ellipse(x + (rnd() - 0.5) * 10, y, 6 + rnd() * 10, 10 + rnd() * 26, 0, 0, 7); g.fill() }
   }
-  // patches
-  for (let i = 0; i < 5; i++) { g.fillStyle = rnd() < .5 ? 'rgba(30,30,34,.35)' : 'rgba(110,110,112,.18)'; g.fillRect(rnd() * 230, rnd() * 480, 18 + rnd() * 40, 14 + rnd() * 50) }
-  const X = x => (x + 4.5) / 9 * 256, V = m => m / 30 * 512;
-  // dashed lane lines
-  g.fillStyle = '#e9e6dc';
-  for (const lx of [-1.2, 1.2]) for (let m = 0; m < 30; m += 6) g.fillRect(X(lx) - 2.5, V(m), 5, V(3));
-  // solid edge lines (yellow)
-  g.fillStyle = '#e6c24a';
-  for (const lx of [-3.75, 3.75]) g.fillRect(X(lx) - 2.5, 0, 5, 512);
-  speckle(g, 256, 512, 1400, ['#222', '#555'], 1.5);
-  const t = tex(c); return t;
+  // repair patches with a tar outline
+  for (let k = 0; k < 4; k++) { const w = 40 + rnd() * 70, h = 40 + rnd() * 120, x = rnd() * (W - w), y = rnd() * (Hh - h); g.fillStyle = rnd() < 0.5 ? 'rgba(28,28,32,.45)' : 'rgba(105,104,102,.25)'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(15,15,18,.55)'; g.lineWidth = 2.5; g.strokeRect(x, y, w, h) }
+  // hairline cracks
+  g.strokeStyle = 'rgba(22,22,26,.28)'; g.lineWidth = 1;
+  for (let k = 0; k < 9; k++) { let x = rnd() * W, y = rnd() * Hh; g.beginPath(); g.moveTo(x, y); for (let s2 = 0; s2 < 8; s2++) { x += (rnd() - 0.5) * 26; y += 6 + rnd() * 16; g.lineTo(x, y) } g.stroke() }
+  // a manhole cover in the left lane
+  { const x = X(-2.4 + 0.9), y = V(18), r = 18; g.fillStyle = '#2c2c30'; g.beginPath(); g.arc(x, y, r + 3, 0, 7); g.fill(); g.fillStyle = '#55545a'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = '#3a393e'; g.lineWidth = 2; for (let a = -r; a < r; a += 5) { const hw = Math.sqrt(r * r - a * a); g.beginPath(); g.moveTo(x - hw, y + a); g.lineTo(x + hw, y + a); g.stroke() } }
+  // paint: worn, slightly rough edges
+  const paint = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(70,70,74,.5)'; for (let k = 0; k < w * h / 18; k++) g.fillRect(x + rnd() * w, y + rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2) };
+  for (const lx of [-1.2, 1.2]) for (let m = 0; m < 30; m += 6) paint(X(lx) - 5, V(m), 10, V(3), '#e9e6dc');
+  for (const lx of [-3.75, 3.75]) paint(X(lx) - 5, 0, 10, Hh, '#e6c24a');
+  speckle(g, W, Hh, 3000, ['#222', '#555'], 1.5);
+  return tex(c);
 }
 
 export function pavement(tint = '#b9aa98') {
-  const [c, g] = cv(256, 256);
-  g.fillStyle = tint; g.fillRect(0, 0, 256, 256);
-  // 50 cm tiles, 4x4 per texture (2 m)
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-    g.fillStyle = shade(tint, 0.9 + rnd() * 0.18); g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
-    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x * 64 + 2, y * 64 + 2, 60, 3);
+  // v49: 512 px, 30 cm chequered footpath tiles with dark grout, chips, stains and grime
+  const N = 512; const [c, g] = cv(N, N);
+  g.fillStyle = shade(tint, 0.45); g.fillRect(0, 0, N, N);
+  const n = 8, t = N / n, alt = shade(tint, 0.78);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const base = (x + y) % 2 ? tint : alt;
+    const gr = g.createLinearGradient(x * t, y * t, x * t + t, y * t + t); gr.addColorStop(0, shade(base, 1.04 + rnd() * 0.06)); gr.addColorStop(1, shade(base, 0.88 + rnd() * 0.06));
+    g.fillStyle = gr; g.fillRect(x * t + 2.5, y * t + 2.5, t - 5, t - 5);
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x * t + 2.5, y * t + 2.5, t - 5, 2);
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x * t + 2.5, y * t + t - 4.5, t - 5, 2);
+    // little raised dots on the darker tiles (common footpath tile)
+    if ((x + y) % 2 === 0) { g.fillStyle = 'rgba(0,0,0,.10)'; for (let a = 0; a < 3; a++) for (let b2 = 0; b2 < 3; b2++) { g.beginPath(); g.arc(x * t + t * (0.25 + a * 0.25), y * t + t * (0.25 + b2 * 0.25), 3, 0, 7); g.fill() } }
+    if (rnd() < 0.08) { g.fillStyle = shade(tint, 0.5); g.beginPath(); g.moveTo(x * t + rnd() * t, y * t); g.lineTo(x * t + t, y * t + rnd() * t); g.lineTo(x * t + t * 0.7, y * t + t * 0.3); g.fill() }
   }
-  speckle(g, 256, 256, 2200, ['#7d7266', '#d9cdbd', '#5d554c'], 2);
+  speckle(g, N, N, 9000, ['#5d554c', '#d9cdbd', '#3e3832'], 2.2);
+  for (let k = 0; k < 7; k++) { const x = rnd() * N, y = rnd() * N, r = 20 + rnd() * 60; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(50,40,30,.18)'); gr.addColorStop(1, 'rgba(50,40,30,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r) }
   return tex(c);
 }
 
@@ -96,9 +121,13 @@ export function stripes(a = '#f2c230', b = '#1c1c1e', n = 6, diag = true) {
 const WALLS = ['#e9b8a8', '#a8d8c9', '#f1d58a', '#9fc4e6', '#e7a96b', '#d6c8ef', '#f0ece2', '#c7dba0', '#f2b6c6', '#b8e0e8'];
 const FRAMES = ['#2f6b5f', '#3a5f9c', '#7b3b2c', '#efefe6', '#2e2e33', '#b3542f'];
 export function facade(i) {
-  const [c, g] = cv(256, 256);
+  // v49: drawn at 512 px (twice as sharp), plaster texture and stains on top of the 256-unit layout
+  const [c, g] = cv(512, 512); g.scale(2, 2);
   const wall = WALLS[i % WALLS.length];
   g.fillStyle = wall; g.fillRect(0, 0, 256, 256);
+  speckle(g, 256, 256, 9000, [shade(wall, .9), shade(wall, 1.06)], 1.2);
+  for (let k = 0; k < 10; k++) { const x = rnd() * 256, y = rnd() * 256, r = 14 + rnd() * 40; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rnd() < 0.5 ? 'rgba(90,70,50,.10)' : 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r) }
+  g.strokeStyle = 'rgba(60,45,35,.25)'; g.lineWidth = 0.7; for (let k = 0; k < 3; k++) { let x = rnd() * 256, y = rnd() * 256; g.beginPath(); g.moveTo(x, y); for (let s2 = 0; s2 < 5; s2++) { x += (rnd() - 0.5) * 14; y += 4 + rnd() * 8; g.lineTo(x, y) } g.stroke() }
   // weathering: rain streaks and grime near the bottom
   speckle(g, 256, 256, 3000, [shade(wall, .82), shade(wall, 1.08), '#8a8070'], 2.5);
   for (let k = 0; k < 6; k++) { const x = rnd() * 256; const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(60,50,40,0)'); gr.addColorStop(1, 'rgba(60,50,40,.18)'); g.fillStyle = gr; g.fillRect(x, 120 + rnd() * 60, 3 + rnd() * 6, 140) }
@@ -270,4 +299,114 @@ export function facadeGlow(i) {
   else if (style === 1) { for (const x of [44, 146]) { g.fillStyle = '#c98a4a'; for (let y = 66; y < 196; y += 9) g.fillRect(x + 5, y + 5, 56, 3) } }
   else lit(90, 70, 70, 128);
   return tex(c, true);
+}
+
+// v49: the inside of a ground-floor shop, seen through its open front (sits at the back of a recess).
+// 6 kinds, each with its own goods; a tube light along the top lights it, so it reads day and night.
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath() };
+const SHOPK = [
+  { wall: '#e8dcc4', shelf: '#7a5434', kind: 'jars' },     // sweets / kirana jars
+  { wall: '#dfe9ef', shelf: '#c9ced4', kind: 'boxes' },    // medical
+  { wall: '#d9c9a6', shelf: '#6b4a2c', kind: 'sacks' },    // grains / kirana
+  { wall: '#efe0cf', shelf: '#5a3a26', kind: 'cloth' },    // tailor / sarees
+  { wall: '#e4efd8', shelf: '#8a6239', kind: 'fruit' },    // fruit / juice
+  { wall: '#dde3f0', shelf: '#3a3f48', kind: 'phones' },   // mobile / electronics
+];
+export const SHOP_N = SHOPK.length;
+export function shopInt(i) {
+  const K = SHOPK[i % SHOPK.length], W = 768, H = 512;
+  const [c, g] = cv(W, H);
+  // back wall, brighter near the light
+  let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, shade(K.wall, 1.05)); gr.addColorStop(0.55, K.wall); gr.addColorStop(1, shade(K.wall, 0.62));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  speckle(g, W, H, 2500, [shade(K.wall, .85), shade(K.wall, 1.1)], 3);
+  const shelfY = [118, 212, 306];
+  const top = 40;
+  // goods on three shelves
+  const goods = (x, y, w, h) => {
+    const k = K.kind;
+    if (k === 'jars') {
+      const col = pick(['#f2a93b', '#e5443a', '#f4d35e', '#ffcf6e', '#c97b4a', '#f7e7b4', '#6ab04c', '#ff8fa3']);
+      g.fillStyle = 'rgba(210,230,235,.55)'; rr(g, x, y + h * 0.18, w, h * 0.82, 6); g.fill();
+      g.fillStyle = col; rr(g, x + 3, y + h * 0.4, w - 6, h * 0.58, 4); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.18)'; for (let k2 = 0; k2 < 5; k2++) { g.beginPath(); g.arc(x + 6 + rnd() * (w - 12), y + h * 0.5 + rnd() * h * 0.4, 2 + rnd() * 2, 0, 7); g.fill() }
+      g.fillStyle = pick(['#c0392b', '#2e86de', '#e1b12c', '#27ae60']); g.fillRect(x + 2, y + h * 0.1, w - 4, h * 0.12);
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + 4, y + h * 0.25, 3, h * 0.6);
+    } else if (k === 'boxes') {
+      const col = pick(['#ffffff', '#f3f6f9', '#4a90d9', '#e74c3c', '#2ecc71', '#f1c40f', '#9b59b6', '#ecf0f1']);
+      g.fillStyle = col; g.fillRect(x, y + h * (0.1 + rnd() * 0.3), w, h);
+      g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + w * 0.75, y, w * 0.25, h);
+      g.fillStyle = pick(['#c0392b', '#2471a3', '#1e8449', '#7d3c98']); g.fillRect(x + 2, y + h * 0.55, w - 4, 4);
+    } else if (k === 'sacks') {
+      const col = pick(['#e9d8a6', '#f4e3b2', '#d4a373', '#fefae0', '#b5835a', '#e76f51', '#f4a261']);
+      g.fillStyle = shade('#d8c39a', 0.9); rr(g, x - 2, y + h * 0.2, w + 4, h * 0.8, 10); g.fill();
+      g.fillStyle = col; g.beginPath(); g.ellipse(x + w / 2, y + h * 0.28, w / 2 - 2, h * 0.14, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(80,60,40,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + w * 0.3, y + h * 0.45); g.lineTo(x + w * 0.35, y + h); g.moveTo(x + w * 0.7, y + h * 0.5); g.lineTo(x + w * 0.65, y + h); g.stroke();
+    } else if (k === 'cloth') {
+      const col = pick(['#c2185b', '#1565c0', '#2e7d32', '#f9a825', '#6a1b9a', '#d84315', '#00838f', '#ad1457', '#ef6c00']);
+      gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, shade(col, .65)); gr.addColorStop(0.4, shade(col, 1.15)); gr.addColorStop(1, shade(col, .7));
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+      g.fillStyle = pick(['#ffd54f', '#ffffff', '#ffe082']); g.fillRect(x, y + h * 0.15, w, 3); g.fillRect(x, y + h * 0.8, w, 3);
+    } else if (k === 'fruit') {
+      g.fillStyle = '#a97c50'; g.fillRect(x, y + h * 0.45, w, h * 0.55); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y + h * 0.7, w, 3);
+      const col = pick(['#e53935', '#fb8c00', '#fdd835', '#7cb342', '#8e24aa', '#ffb300']);
+      for (let k2 = 0; k2 < 9; k2++) { const r = w * 0.13 + rnd() * 3; const fx = x + r + rnd() * (w - 2 * r), fy = y + h * 0.45 - rnd() * h * 0.25; g.fillStyle = shade(col, 0.8 + rnd() * 0.35); g.beginPath(); g.arc(fx, fy, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(fx - r * 0.35, fy - r * 0.35, r * 0.3, 0, 7); g.fill() }
+    } else {
+      g.fillStyle = '#1c1f26'; rr(g, x + 2, y + h * 0.15, w - 4, h * 0.85, 5); g.fill();
+      gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, pick(['#4fc3f7', '#81c784', '#ba68c8', '#ffb74d'])); gr.addColorStop(1, '#263238');
+      g.fillStyle = gr; rr(g, x + 5, y + h * 0.2, w - 10, h * 0.72, 3); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x + 6, y + h * 0.22, 3, h * 0.5);
+    }
+  };
+  // wall posters/boards above the top shelf (no text), a clock or a calendar
+  g.fillStyle = shade(K.wall, 0.8); g.fillRect(W * 0.12, top + 8, 90, 50); g.fillStyle = pick(['#e74c3c', '#3498db', '#f39c12']); g.fillRect(W * 0.12 + 6, top + 14, 78, 22);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(W * 0.8, top + 34, 20, 0, 7); g.fill(); g.strokeStyle = '#333'; g.lineWidth = 3; g.stroke(); g.beginPath(); g.moveTo(W * 0.8, top + 34); g.lineTo(W * 0.8, top + 20); g.moveTo(W * 0.8, top + 34); g.lineTo(W * 0.8 + 10, top + 38); g.stroke();
+  // marigold garland across the top (very Indian shop)
+  for (let x = 20; x < W - 20; x += 13) { const yy = top - 6 + Math.sin((x / (W - 40)) * Math.PI * 3) ** 2 * 18; g.fillStyle = (x / 13) % 2 < 1 ? '#ff9f1c' : '#ffbf00'; g.beginPath(); g.arc(x, yy, 7, 0, 7); g.fill() }
+  for (const sy of shelfY) {
+    const sh = 74;
+    for (let x = 26; x < W - 34;) { const w = K.kind === 'fruit' ? 56 + rnd() * 20 : K.kind === 'cloth' ? 22 + rnd() * 16 : 26 + rnd() * 22; if (x + w > W - 30) break; goods(x, sy - sh + 6 + (K.kind === 'boxes' ? 0 : rnd() * 8), w - 3, sh - 8 - (K.kind === 'boxes' ? rnd() * 20 : 0)); x += w + 2 }
+    // shelf plank with a lit top edge and a shadow under
+    g.fillStyle = K.shelf; g.fillRect(14, sy, W - 28, 12);
+    g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(14, sy, W - 28, 3);
+    gr = g.createLinearGradient(0, sy + 12, 0, sy + 34); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(14, sy + 12, W - 28, 22);
+  }
+  // shopkeeper's counter: glass top case of goods for sweets/medical/phones, wood for the rest
+  const cy = 360;
+  g.fillStyle = shade(K.shelf, 1.1); g.fillRect(0, cy, W, H - cy);
+  gr = g.createLinearGradient(0, cy, 0, H); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(0,0,0,.4)'); g.fillStyle = gr; g.fillRect(0, cy, W, H - cy);
+  if (K.kind === 'jars' || K.kind === 'boxes' || K.kind === 'phones') {
+    g.fillStyle = 'rgba(30,40,48,.85)'; g.fillRect(30, cy + 18, W - 60, 74);
+    for (let x = 40; x < W - 60; x += 46) { g.fillStyle = K.kind === 'jars' ? pick(['#f5c16c', '#f7e7b4', '#e8a87c', '#fff3c4', '#ff9eb5']) : pick(['#90caf9', '#e0e0e0', '#ffcc80']); for (let k2 = 0; k2 < 3; k2++) { rr(g, x + k2 * 13, cy + 48 - (k2 % 2) * 6, 12, 10, 3); g.fill() } }
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(30, cy + 18, W - 60, 4); g.fillRect(30, cy + 18, 4, 74);
+  }
+  g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(0, cy, W, 4);
+  // tube light glow at the top
+  gr = g.createRadialGradient(W / 2, 6, 10, W / 2, 6, W * 0.55); gr.addColorStop(0, 'rgba(255,250,235,.55)'); gr.addColorStop(1, 'rgba(255,250,235,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H * 0.7);
+  g.fillStyle = '#fffdf4'; rr(g, W * 0.3, 8, W * 0.4, 9, 4); g.fill();
+  // darker edges: the side walls shade the corners
+  gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(0.1, 'rgba(0,0,0,0)'); gr.addColorStop(0.9, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  return tex(c, false);
+}
+// side walls / ceiling of a shop recess: painted plaster, darker toward the back
+export function shopSide() {
+  const [c, g] = cv(128, 128);
+  const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, '#b8ab94'); gr.addColorStop(1, '#6b5f50');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); speckle(g, 128, 128, 600, ['#5a5045', '#d0c4ad'], 2);
+  return tex(c, false);
+}
+// a rolled-up shutter housing: ribbed grey metal with rust
+export function shutter() {
+  const [c, g] = cv(64, 64);
+  g.fillStyle = '#8b9096'; g.fillRect(0, 0, 64, 64);
+  for (let y = 0; y < 64; y += 8) { g.fillStyle = '#6d7278'; g.fillRect(0, y, 64, 2); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, y + 2, 64, 1) }
+  speckle(g, 64, 64, 120, ['#7a4a2a', '#5a5f66'], 3);
+  return tex(c);
+}
+// zebra crossing: worn white bars on transparent, 7.4 m x 3.2 m
+export function zebra() {
+  const [c, g] = cv(512, 224);
+  for (let i = 0; i < 12; i++) { const x = 8 + i * 42; g.fillStyle = '#ecebe4'; g.fillRect(x, 6, 26, 212);
+    g.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 90; k++) { g.globalAlpha = 0.5 + rnd() * 0.5; g.fillRect(x + rnd() * 26, 6 + rnd() * 212, 1 + rnd() * 4, 1 + rnd() * 4) } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over' }
+  return tex(c, false);
 }
