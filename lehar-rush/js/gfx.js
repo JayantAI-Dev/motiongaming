@@ -1,6 +1,6 @@
 // Renderer, sky, air (sun-tinted haze), and the final picture: sunbeams, bloom, tone curve, grade. Draws one view or several (split screen).
 import * as THREE from 'three';
-export const base = new URL('../', import.meta.url).href, VER = '2';
+export const base = new URL('../', import.meta.url).href, VER = '3';
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
 // shared by every material: the air and the sun, kept in view space, and the clear water over the sea floor
 export const AIR = { fogSunV: { value: new THREE.Vector3() }, fogUp: { value: new THREE.Vector4() }, fogSunC: { value: new THREE.Color() }, fogK: { value: new THREE.Vector3(.002, .0, .5) }, sunC: { value: new THREE.Color() }, uT: { value: 0 }, uWind: { value: .3 }, PX: { value: 600 },

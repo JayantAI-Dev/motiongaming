@@ -1,10 +1,10 @@
 // Everything that stands still (or nearly): shores, sea stacks, jungle, the harbour town, waterfalls, balloons, reef, crowd.
 import * as THREE from 'three';
-import { mat, tex, AIR, base, VER } from './gfx.js?v=2';
-import { shape, rng, merge, box, cyl, cone, ball, rod, paint, mtx, inst } from './geo.js?v=2';
-import { Course, fbm, noise } from './course.js?v=2';
-import { Barrel } from './ocean.js?v=2';
-import { makeCrowd } from './crowd.js?v=2';
+import { mat, tex, AIR, base, VER } from './gfx.js?v=3';
+import { shape, rng, merge, box, cyl, cone, ball, rod, paint, mtx, inst } from './geo.js?v=3';
+import { Course, fbm, noise } from './course.js?v=3';
+import { Barrel } from './ocean.js?v=3';
+import { makeCrowd } from './crowd.js?v=3';
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 let T = null;   // textures shared by every place
 async function textures() {
