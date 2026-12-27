@@ -4,12 +4,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../vendor/jsm/utils/SkeletonUtils.js';
-import { kitMaterial } from './kit.js?v=7';
-import { makeBat } from './props.js?v=7';
+import { kitMaterial } from './kit.js?v=8';
+import { makeBat } from './props.js?v=8';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const loader = new GLTFLoader(), cache = {}, base = new URL('../', import.meta.url).href;
-export function loadModel(n) { return cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=7').then(g => { cache[n].v = g; return g }).catch(e => { delete cache[n]; throw e }) }
+export function loadModel(n) { return cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=8').then(g => { cache[n].v = g; return g }).catch(e => { delete cache[n]; throw e }) }
 export const model = n => cache[n] && cache[n].v;
 
 const mX = V(), mY = V(), mZ = V(), mM = new THREE.Matrix4();
@@ -120,10 +120,14 @@ export class Player {
   batting() {
     const p = this.p, k = this.k, hY = this.hipY, T = this.t, sw = p.sw, P = this.P; const l = ss(p.lift || 0), tap = (1 - l) * Math.max(0, Math.sin(T * 5.2)) * .05;
     let h = mix([.04, .84 * k + tap, .36], [-.27, 1.20 * k, .24], l), d = mix([-.14, -1, -.02], [-.42, .86, -.22], l), turn = .10, twist = lerp(.10, -.12, l), lean = .30, crouch = .10, hx = .02, fL = [.24, 0, .10, 0, .75], fR = [-.24, 0, .02, 0, .12], cheer = 0, eL = [.5, -.8, .5], eR = [-.7, -.7, .1], hz = -.06;
-    // p.hand = { x, y, w }: camera play, the player's own hands hold the bat (x to their right, y up from the shoulders, in shoulder widths)
+    // p.hand = { x, y, w, g }: camera play, the player's own hands hold the bat (x to their right, y up from the shoulders, in shoulder widths).
+    // g is 1 during a swing: raised hands are then the follow-through in front of the body, not the backlift behind it
+    let thr = null;
     if (p.hand && p.hand.w > 0) {
       const w = p.hand.w, x = clamp(p.hand.x / 1.2, -1, 1), le = Math.max(0, -x), ri = Math.max(0, x), y = clamp(p.hand.y, -1.6, 1.1), el = ss((y + 1.25) / 2.1) * 2.5, s = Math.sin(el);
+      const up = ss((y + 1.1) / 1.7), g = ss(p.hand.g || 0); thr = { h: [.30 - .10 * ri + .06 * le, clamp((1.34 + y * .34) * k, .80 * k, 1.62 * k), .30 + .20 * ri - .26 * le], d: [.62 - .25 * ri + .10 * le, -.75 + 1.45 * up, .16 + .75 * ri - 1.0 * le], w };
       h = mix(h, [.04 + .40 * le + .10 * ri, clamp((1.36 + y * .38) * k, .74 * k, 1.66 * k), .36 - .20 * le + .24 * ri], w); d = mix(d, [-.16 - .30 * Math.max(0, -Math.cos(el)) + .55 * s * le, -Math.cos(el), (.22 + .5 * ri - 1.0 * le) * s + .25 * x], w);
+      if (g > 0) { h = mix(h, thr.h, g * w); const n = Math.hypot(...d) || 1, m = Math.hypot(...thr.d) || 1; d = mix(d.map(v => v / n), thr.d.map(v => v / m), g * w); turn += .30 * g * w }
       turn += w * (.80 * le - .10 * ri); twist += w * (.35 * le - .12 * ri); lean -= w * .22 * ss((y + 1) / 1.6); hx += w * .06 * le;
     }
     if (sw) {
@@ -132,6 +136,7 @@ export class Player {
       const own = p.hand && p.hand.w > .5, back = own ? h : [-.33, 1.27 * k, .18], bd = own ? d : [-.40, .84, -.30], mid = [cx * .5 - .20, lerp(hit[1], 1.0 * k, .4), .22], md = [-.75, -.30, .30];
       const fin = pull > .5 ? [.10, 1.44 * k, -.12] : cut > .5 ? [.46, 1.18 * k, .44] : mix([.36, 1.34 * k, .20], [.14, 1.62 * k, .02], lo), fd = pull > .5 ? [-.45, .20, -.85] : cut > .5 ? [.62, .10, .75] : mix([.35, .92, .1], [-.62, .30, -.60], lo), ex = [cx + .22 - dx * .3, lerp(hit[1], 1.15 * k, .35), clamp(hit[2] + (pull > .5 ? -.12 : cut > .5 ? .22 : .02), .05, .7)], ed = pull > .5 ? [.85, -.05, -.10] : cut > .5 ? [.60, -.10, .80] : mix([.62, -.45, .20], [.85, .20, .15], lo);
       h = key([[-.32, ...h], [-.17, ...back], [-.065, ...mid], [0, ...hit], [.085, ...ex], [.26, ...fin], [.8, ...fin], [1.2, ...fin]], t); d = key([[-.32, ...d], [-.17, ...bd], [-.065, ...md], [0, ...D], [.085, ...ed], [.26, ...fd], [.8, ...fd], [1.2, ...fd]], t);
+      if (thr && t > .06) { const q = ss((t - .06) / .16) * thr.w * (1 - ss((t - .9) / .3)), n = Math.hypot(...d) || 1, m = Math.hypot(...thr.d) || 1; h = mix(h, thr.h, q); d = mix(d.map(v => v / n), thr.d.map(v => v / m), q) }   // and on after the hit the bat goes where the hands go
       const u = ss((t + .20) / .18), o = ss((t + .03) / .24); turn = lerp(turn, lerp(.35, lerp(.55, .95, Math.max(pull, lo * .7)), o), u); twist = lerp(-.28, lerp(.18, lerp(.45, .85, Math.max(pull, lo)), o), ss((t + .13) / .15)); lean = lerp(lerp(.32, .40, u), lerp(.10, -.05, lo), o); crouch = .10 + .05 * u * (1 - o); hx = .02 + .20 * u * (1 - pull * .6);
       fL = [lerp(.24, lerp(.56, .30, Math.max(pull, cut)), u), Math.sin(clamp((t + .22) / .16, 0, 1) * 3.14) * .07, lerp(.10, lerp(.22, -.04, pull), u), 0, .95]; fR = [-.24 + .10 * o, 0, .02, o * .8, .12 + .7 * o]; cheer = .4 * o; eL = [.6, lerp(-.8, -.1, o), .4]; eR = [-.7, lerp(-.7, -.4, o), lerp(.1, .3, o)];
     }
