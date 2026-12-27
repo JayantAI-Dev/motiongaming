@@ -7,9 +7,10 @@ from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
 lang, voice, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-js = f"import {{ LINES }} from '{here}/js/commentary.js'; console.log(JSON.stringify(LINES))"
-events = json.loads(subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, check=True).stdout)
+js = f"import {{ LINES, LESSONS }} from '{here}/js/commentary.js'; console.log(JSON.stringify([LINES, LESSONS]))"
+events, lessons = json.loads(subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, check=True).stdout)
 lines = {f'{e}{i + 1}': pair[lang == 'en'] for e, l in events.items() for i, pair in enumerate(l)}
+lines.update({f't_{k}': l['say'][lang == 'en'] for k, l in lessons.items()})   # the camera school
 out = f'{here}/snd/{lang}'
 os.makedirs(out, exist_ok=True)
 model = ChatterboxMultilingualTTS.from_pretrained(device='cpu')

@@ -38,12 +38,15 @@ Static files, no build step. Three.js for drawing.
 - `js/replay.js` records each ball and shows sixes, fours and wickets again in slow motion.
 - `js/main.js` screens and controls. `js/pad.js` the phone bat. `js/motion.js` reads a swing: which way the tip of the phone travels at its fastest moment, compared with the way the player faces. `js/webcam.js` camera (`vendor/pose_landmarker_full.task` is Google's MediaPipe body model, Apache 2.0; slow computers fall back to the small one). `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback. `js/audio.js` one-off sounds, `js/commentary.js` the lines the commentator says; there is no background noise.
 - Online, the bowler's device decides the delivery and the batter's device decides the result, so both screens always agree.
+- `js/school.js` the camera school (Learn camera play): films, then practice with a coach. Lesson texts are `LESSONS` in `js/commentary.js`, voices `snd/<hi|en>/t_*.mp3`. Films (`vid/`) are shot in the game itself: `tools/lessons.html`, run by `node tools/lessons.mjs <address> vid [film ...]`.
+- `tools/crowd.py` mixes the crowd's cheers (`snd/crowd/`) that greet every six, four and wicket.
 - `tools/people.py` builds the 12 players and the 8 faces for My player, `tools/pack.py` shrinks them. Only needed to change people.
 
 Test hooks: `?level=N`, `?go`, `?all=1`, `?auto=.8`, `?place=rain`, `?q=0..2`, `?stop` with `__bb.step(n)`, `?peer=127.0.0.1:9000`.
 
 ## Credits
 - People: made from [MakeHuman](https://static.makehumancommunity.org/about/license.html) core assets, CC0.
+- Crowd cheers (`snd/crowd/`): real crowds from [Freesound](https://freesound.org), all public domain (CC0), taken from the FSD50K collection: sounds 139971, 264377, 333404, 333421, 346685, 346689, 353185, 365132, 397434, 400587, 403057, 430046. Mixed by `tools/crowd.py`.
 - Commentary clips (`snd/`): made with [Chatterbox Multilingual](https://github.com/resemble-ai/chatterbox) (MIT) by `tools/say.py`.
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics), [meshoptimizer](https://github.com/zeux/meshoptimizer), [Effekseer](https://github.com/effekseer/Effekseer): MIT (`vendor/*-LICENSE`). Effects in `fx/`: CC0 samples from Effekseer.
 - [Material Maker](https://github.com/RodZill4/material-maker) (paving) and [FastNoise Lite](https://github.com/Auburn/FastNoiseLite) (worn turf): MIT, used only to make the pictures.
