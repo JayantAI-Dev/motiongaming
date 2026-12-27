@@ -1,6 +1,6 @@
 # Lehar Rush
 
-Jet ski racing for one to four riders. *Lehar* is Hindi for wave. Nila (17) and her aunt Mausi pull an old red ski, Jwala, off the sea floor and race it for the Lehar Cup, because the winner decides what happens to the harbour. Twelve races in four places, a mission and three stars in each.
+Jet ski racing for one to four riders. *Lehar* is Hindi for wave. Nila (17) and her aunt Mausi pull an old red ski, Jwala, off the sea floor and race it for the Lehar Cup, because the winner decides what happens to the harbour. Twelve races and eight lifeguard missions in four places, with three stars in each.
 
 ## Playing
 
@@ -14,6 +14,17 @@ Jet ski racing for one to four riders. *Lehar* is Hindi for wave. Nila (17) and 
 Buoy gates, tricks, rival wakes and the inside of the giant wave fill the turbo. Pearls buy engine, hull and tank upgrades in the workshop; stars unlock skis. A race you lose gets a little easier next time.
 
 **Race with friends**: open the game on a laptop, scan the square with up to four phones, split screen. One rider can use the keyboard.
+
+## Lifeguard missions
+
+Eight rescue missions, two in each place, sit beside the races on the story map (`PATROLS` in `js/levels.js`, ids 101 to 108). The first is open from the start, the others open as you win races.
+
+- **Swimmers**: slow down next to them, they climb on (two fit), then bring them to a raft. The ring on a sign shows how long someone can hold on. The arrow points to who to help next.
+- **Nets**: stay beside one until the dolphin is free. **Runaway boats**: ride alongside until you can pull the key. **Sharks**: ride straight at the fin. **Ferry**: she sinks, with six people around her.
+- The engine eases off by itself near someone who needs help, so every way of steering can stop. The turbo overrides it.
+- Nobody drowns: the lifeguard boat takes whoever you miss, and more than two (`miss`) ends the mission.
+
+Stars: finish, do the mission, finish within `par`. `hold` in a mission stretches the waiting times.
 
 ## How the picture is made
 
@@ -33,15 +44,15 @@ Three quality steps (`?q=0..2`) are picked at the start, and the resolution then
 
 ## Files
 
-`js/race.js` rules, physics and rivals (no pictures) · `js/levels.js` places and races · `js/course.js` track shape · `js/world.js` islands, town, crowd · `js/show.js` skis, cameras, spray · `js/main.js` screens and loop · `js/pad.js`, `js/net.js`, `js/relay.js` phone controller · `js/webcam.js`, `js/motion.js` body and tilt · `js/audio.js` sounds, all made in code.
+`js/race.js` rules, physics and rivals (no pictures) · `js/levels.js` places, races and lifeguard missions · `js/rescue.js` rescue rules (no pictures) · `js/rescue3d.js` swimmers, rafts, nets, sharks, ferry · `js/course.js` track shape · `js/world.js` islands, town, crowd · `js/show.js` skis, cameras, spray · `js/main.js` screens and loop · `js/pad.js`, `js/net.js`, `js/relay.js` phone controller · `js/webcam.js`, `js/motion.js` body and tilt · `js/audio.js` sounds, all made in code.
 
-Every module import carries `?v=1`; raise it everywhere when a file changes.
+Every module import carries `?v=2`; raise it everywhere when a file changes.
 
 `tools/skies.py`, `textures.py`, `shapes.py`, `faces.py` remake the pictures and shapes. `faces.py` needs Blender's `bpy` and the MakeHuman package.
 
 ## Test hooks
 
-`?stop` no drawing loop (then `__lr.step(n, dt, draw)`, `__lr.skim(f)`), `?fixres`, `?level=N&go`, `?all=1`, `?auto=1`, `?q=0..2`, `?peer=127.0.0.1:9000`, `?code=ABCD`.
+`?stop` no drawing loop (then `__lr.step(n, dt, draw)`, `__lr.skim(f)`), `?fixres`, `?level=N&go` (101 to 108 for lifeguard missions), `?all=1`, `?auto=1`, `?q=0..2`, `?peer=127.0.0.1:9000`, `?code=ABCD`.
 
 ## Credits
 

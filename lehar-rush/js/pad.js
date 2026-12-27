@@ -1,6 +1,6 @@
 // The phone as the handlebar for the big screen: hold it sideways, turn it to steer, right thumb for turbo, left thumb for the brake, flick it for a trick.
-import { join } from './net.js?v=1';
-import { askMotion, leanSensor, flickSensor, buzz } from './motion.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, leanSensor, flickSensor, buzz } from './motion.js?v=2';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export async function startPad(code, name, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }, N = t => { $('pdN').textContent = t }; scr.className = 'scr on wait'; N('Finding the race'); S('Code ' + code); $('pdOn').style.display = 'none';

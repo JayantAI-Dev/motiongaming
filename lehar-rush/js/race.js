@@ -1,8 +1,9 @@
 // The race: how a jet ski moves on water, gates, ramps, pearls, dolphins, the giant wave, rivals, order, missions.
 // No pictures here, so a whole race can be run in a moment for testing and balance.
-import { swell } from './ocean.js?v=1';
-import { RACERS } from './levels.js?v=1';
-import { rng } from './geo.js?v=1';
+import { swell } from './ocean.js?v=2';
+import { RACERS } from './levels.js?v=2';
+import { rng } from './geo.js?v=2';
+import { Rescue } from './rescue.js?v=2';
 export const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
 export const RAMP = { len: 11, w: 7.4, h: 2.3 }, GATE = 4.6, G0 = 13, VMAX = 25, TRICKS = { flip: 'Backflip', rollL: 'Barrel roll', rollR: 'Barrel roll', spin: 'Full spin', super: 'Superman' };
@@ -25,9 +26,9 @@ export class Rider {
 export class Race {
   // players: [{ id, name, stats }]; hooks: on.<event>(rider, ...)
   constructor(W, level, players, on = {}, { easy = 0 } = {}) {
-    this.W = W; this.C = W.C; this.L = level; this.kind = level.kind || 'race'; this.on = new Proxy(on, { get: (t, k) => t[k] || (() => { }) }); this.t = 0; this.state = 'count'; this.cd = 3.6; this.easy = easy; Object.assign(this, layout(W)); this.laps = level.laps; this.R = rng(level.id * 77 + 5); this.clock = this.kind === 'gates' ? level.t0 : 0; this.add = Math.round((this.C.len * level.laps / VMAX * (level.slack || 1) - level.t0) / (this.gates.length * level.laps) * 10) / 10; this.leg = this.kind === 'out' ? this.C.len / 2 : this.C.len;
+    this.W = W; this.C = W.C; this.L = level; this.kind = level.kind || 'race'; this.on = new Proxy(on, { get: (t, k) => t[k] || (() => { }) }); this.t = 0; this.state = 'count'; this.cd = 3.6; this.easy = easy; Object.assign(this, layout(W)); this.laps = level.laps; this.R = rng(level.id * 77 + 5); if (this.kind === 'patrol') this.gates = []; this.clock = this.kind === 'gates' ? level.t0 : 0; this.add = Math.round((this.C.len * level.laps / VMAX * (level.slack || 1) - level.t0) / (this.gates.length * level.laps) * 10) / 10; this.leg = this.kind === 'out' ? this.C.len / 2 : this.C.len;
     const n = players.length, list = [...level.foes.slice(0, Math.max(0, 6 - n)).map((id, i) => ({ id, name: RACERS[id].name, ai: 1, ...RACERS[id], k: i })), ...players.map((p, i) => ({ ...p, human: 1, pi: i }))]; this.r = list.map((o, i) => { const r = new Rider(o), row = Math.floor(i / 3), col = i % 3; const cnt = Math.min(3, list.length - row * 3); r.i = i; r.d = (col - (cnt - 1) / 2) * 6.5; r.s = -9 - (Math.ceil(list.length / 3) - 1 - row) * 9 + 0; if (list.length === 1) { r.d = 0; r.s = -9 } r.p = r.s; const [x, z] = this.C.at(r.s, r.d); r.x = x; r.z = z; r.h = this.C.head(r.s); r.y = this.surf(x, z, r.s, r.d) - REST; r.pd = r.d; r.got = new Uint8Array(this.pearls.length); r.gi = 0; r.line = (this.R() - .5) * 8; if (r.ai) r.turbo = .75; r.wob = this.R() * 9; r.sk = 1; return r });
-    this.me = this.r.filter(r => r.human); this.order = [...this.r]; this.pods.forEach(p => { p.on = 0; p.pos = p.s; p.d = 0 }); this.rank();
+    this.me = this.r.filter(r => r.human); this.order = [...this.r]; this.pods.forEach(p => { p.on = 0; p.pos = p.s; p.d = 0 }); this.rank(); if (this.kind === 'patrol') this.job = new Rescue(this);
   }
   // height of the water (or ramp, or the wave) at a spot
   surf(x, z, s, d) { const amp = this.W.P.amp; let y = swell(x, z, this.t0 = this.T || 0, amp * this.C.calm(x, z)); const b = this.W.barrel; if (b && s > b.s0 && s < b.s1) { const [a] = b.shape(s); y = Math.max(y * (1 - a * .85), b.floor(s, d)) } return y }
@@ -35,6 +36,7 @@ export class Race {
   step(dt, T) {
     this.T = T; this.t += dt; if (this.state === 'count') { const a = Math.ceil(this.cd); this.cd -= dt; const b = Math.ceil(this.cd); if (b !== a && b > 0 && b < 4) this.on.count(b); if (this.cd <= 0) { this.state = 'go'; this.t = 0; this.on.go(); for (const r of this.r) if (r.human && r.in.gas > .5) r.turbo = Math.min(1, r.turbo + .1) } }
     if (this.state === 'go' && this.kind === 'gates' && this.me.some(r => !r.done)) { this.clock -= dt; if (this.clock <= 0) { this.clock = 0; this.finish(this.me[0], true) } }
+    if (this.job && this.state === 'go') this.job.step(dt);
     for (const r of this.r) { if (r.out && r.gone > 4) continue; if (r.out) r.gone += dt; if (r.ai || r.auto || r.done || r.out) this.think(r, dt); const n = 2; for (let i = 0; i < n; i++) this.ride(r, dt / n) }
     this.bump(); for (const p of this.pods) this.pod(p, dt); this.rank();
   }
@@ -46,7 +48,7 @@ export class Race {
     const want = go && I.turbo && !r.wipe && !r.done && !r.out; if (want && !r.on && r.turbo > .06 && !r.lock) { r.on = true; r.fires++; this.on.turbo(r) } if (!I.turbo) r.lock = false; if (r.on) { r.turbo -= dt * .235 / (1 + st[2] * .16); if (r.turbo <= 0) { r.turbo = 0; r.lock = true } if (!want || r.turbo <= 0) r.on = false } else if (go) r.turbo = Math.min(1, r.turbo + dt * .012);
     const top = VMAX * (1 + st[0] * .014) * r.sk * (1 + (r.on ? .33 : 0) + r.draft * .07 + (r.boost > 0 ? .16 : 0)); if (r.boost > 0) r.boost -= dt;
     if (r.wet) {
-      const a = gas > 0 ? (r.on ? 21 : 12.5) * (1 - (Math.max(0, vf) / (top * Math.max(.15, gas))) ** 2) : -vf * .75; vf += cl(a, -7, 22) * dt; if (I.brake > 0 && go && !r.wipe) vf -= Math.min(Math.max(0, vf - 5), 13 * I.brake * dt); vf -= vf * Math.abs(r.w) * .055 * dt;
+      const a = gas > 0 ? (r.on ? 21 : 12.5) * (1 - (Math.max(0, vf) / (top * Math.max(.15, gas))) ** 2) : -vf * .75; vf += cl(a, -7, 22) * dt; if (I.brake > 0 && go && !r.wipe) vf -= Math.min(Math.max(0, vf - 5), 13 * I.brake * dt); vf -= vf * Math.abs(r.w) * .055 * dt; if (this.job && r.human && go) { const c = this.job.cap(r); if (vf > c) vf = Math.max(c, vf - 15 * dt) }
       const g = 2.5 + st[1] * .22 + (I.brake > 0 ? -.6 : 0); vl *= Math.exp(-g * dt);
       const wm = 1.08 * (1 + st[1] * .03) * ss(.5, 8, Math.abs(vf)) * (I.brake > 0 ? 1.45 : 1) * (r.on ? .84 : 1) * (1 - .12 * ss(14, 32, vf)); let tw = steer * wm; if (r.human && !r.auto && !r.done) { const e = wrap(C.head(r.s + 9) - r.h); tw -= cl(e * .9, -.5, .5) * (1 - Math.abs(steer)) * (this.assist == null ? .55 : this.assist) * (Math.abs(e) < 1.4 ? 1 : 0) } r.w = damp(r.w, tw, 6.5, dt);
     } else { vf -= vf * .02 * dt; r.w = damp(r.w, steer * .42, 3, dt) }
@@ -82,13 +84,14 @@ export class Race {
     const lap = Math.floor((r.p + .001) / C.len); if (lap > r.lap) { r.lap = lap; r.got.fill(0); r.podL = 0; if (r.out || r.done) return; if (lap >= this.laps && this.kind !== 'out') this.finish(r); else this.on.lap(r, lap) }
   }
   cull() { const L = this.r.filter(r => !r.out), n = this.r.length - L.length + 1; if (L.length < 2 || L.filter(r => (r.legs || 0) >= n).length < L.length - 1) return; const o = L.reduce((a, b) => a.p < b.p ? a : b); o.out = true; o.gone = 0; o.place = L.length; this.on.out(o, L.length); if (o.human) this.finish(o, true); const left = L.filter(r => r !== o); if (left.length === 1) this.finish(left[0]) }
-  finish(r, fail) { if (r.done) return; r.done = this.t || .01; r.fail = !!fail; r.place = this.kind === 'out' ? this.r.filter(q => !q.out || q === r).length : this.kind === 'gates' ? 1 : this.r.filter(q => q.done && !q.fail && q !== r).length + 1; r.on = false; if (this.r.length > 1 && r.human && r.place === 1) this.gap = Math.min(...this.r.filter(q => q !== r).map(q => (r.p - q.p) / VMAX)); this.on.finish(r, r.place); if (this.me.every(m => m.done)) this.state = 'over' }
+  finish(r, fail) { if (r.done) return; r.done = this.t || .01; r.fail = !!fail; r.place = this.kind === 'out' ? this.r.filter(q => !q.out || q === r).length : this.kind === 'gates' || this.job ? 1 : this.r.filter(q => q.done && !q.fail && q !== r).length + 1; r.on = false; if (this.r.length > 1 && r.human && r.place === 1) this.gap = Math.min(...this.r.filter(q => q !== r).map(q => (r.p - q.p) / VMAX)); this.on.finish(r, r.place); if (this.me.every(m => m.done)) this.state = 'over' }
   rank() { this.order.sort((a, b) => (a.out - b.out) || (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.p - a.p)); this.order.forEach((r, i) => { if (r.rank !== i + 1) { const was = r.rank; r.rank = i + 1; if (was && r.human && this.state === 'go') this.on.rank(r, i + 1, was) } }) }
   bump() { const A = this.r; for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const a = A[i], b = A[j]; if (a.out || b.out || Math.abs(a.y - b.y) > 1.3) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > 2.5 || d < .01) continue; const nx = dx / d, nz = dz / d, o = (2.5 - d) * .5; a.x -= nx * o; a.z -= nz * o; b.x += nx * o; b.z += nz * o; const v = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (v <= 0) continue; const k = v * .72, ma = 1 + (a.stats[1] || 0) * .1, mb = 1 + (b.stats[1] || 0) * .1; a.vx -= nx * k / ma; a.vz -= nz * k / ma; b.vx += nx * k / mb; b.vz += nz * k / mb; if (v > 1.5) { this.on.bump(a, b, v) } } }
   // dolphins swim along with whoever comes by
   pod(p, dt) { const C = this.C; let m = null, bd = 1e9; for (const r of this.me) { if (r.done) continue; const a = C.wrapD(r.s - p.s); if (a > -45 && a < 210 && Math.abs(a) < bd) { bd = Math.abs(a); m = r } } if (m && !p.on) { p.on = 1; p.t = 0; p.pos = p.s; p.v = Math.max(18, m.spd); const i = Math.round(p.s / C.ds) % C.N; p.d = cl(m.d + (m.d > 0 ? -7 : 7), -C.bL[i] + 4, C.bR[i] - 4); this.on.pod(p, m) } if (!p.on) return; p.t += dt; if (!m) { p.on = 0; return } const a = C.wrapD(m.s + 5 - p.pos); p.v = damp(p.v, m.spd + cl(a * .8, -7, 7), 3, dt); p.pos = C.mod(p.pos + p.v * dt); for (const r of this.me) { if (r.podL || r.done) continue; const q = Math.hypot(C.wrapD(p.pos - r.s), p.d - r.d); if (q < 9.5) { r.podT += dt; if (r.podT > 1.4) { r.podT = 0; r.podL = 1; r.dolphin++; r.turbo = Math.min(1, r.turbo + .35); r.boost = 1.6; this.on.dolphin(r) } } } }
   // rivals ride the same ski by the same rules; they only choose where to point it
   think(r, dt) {
+    if (this.job && !r.done) return this.job.think(r);
     const C = this.C, I = r.in, L = this.L, sp = Math.max(8, r.spd), la = 8 + sp * .62, s = r.s; r.wob += dt; const b = this.W.barrel; let k = 0; for (const o of [10, 22, 36]) k += C.val(C.k, s + o) / 3; const i = Math.round(C.mod(s + la) / C.ds) % C.N, bl = C.bL[i], br = C.bR[i]; let td = (k > 0 ? -1 : 1) * Math.min(1, Math.abs(k) * 55) * (k > 0 ? bl : br) * .55 + r.line + Math.sin(r.wob * .6) * 1.6;
     // some gates, ramps for the brave, the wave wall for everyone who dares
     const skill = r.auto || (r.ai ? r.brave : .8); if (!r.done) { let g = null, gd = 60; for (const q of this.gates) { const a = C.wrapD(q.s - s); if (a > 2 && a < gd) { gd = a; g = q } } if (g && (r.auto || (Math.sin(g.s * 7.3 + r.i * 5) * .5 + .5) < .35 + skill * .35)) td = g.d + Math.sin(r.wob) * .8; for (const q of this.ramps) { const a = C.wrapD(q.s - s); if (a > -RAMP.len && a < 70 && (r.auto || (Math.sin(q.s * 3.1 + r.i * 9 + r.lap) * .5 + .5) < skill)) td = q.d + (r.i % 3 - 1) * 1.2; else if (a > 0 && a < 45 && Math.abs(td - q.d) < 5.5) td = q.d + (td > q.d ? 6.5 : -6.5) } if (b && s > b.s0 - 40 && s < b.s1 - 15) td = b.sd * (skill > .55 ? 3.8 : 1.5) + Math.sin(r.wob * .9 + r.i) * 1.1 }
@@ -98,7 +101,7 @@ export class Race {
     if (!r.wet && r.jump && !r.trick && !r.did && r.air > .08 && r.air < .3 && (r.tk = r.tk == null ? this.R() < skill : r.tk)) I.trick = ['flip', 'rollL', 'rollR', 'spin', 'super'][Math.floor(this.R() * 5)]; if (r.wet) r.tk = null;
   }
   // how far the extra task has come
-  mission(r) { const m = this.L.mis; return { gates: r.gates, tricks: r.tricks, pearls: r.pearls, dolphin: r.dolphin, clean: r.crash ? 0 : 1, streak: r.best, barrel: r.barrel, turbo: r.fires, air: r.airT }[m.k] }
+  mission(r) { const m = this.L.mis; return { gates: r.gates, tricks: r.tricks, pearls: r.pearls, dolphin: r.dolphin, clean: r.crash ? 0 : 1, streak: r.best, barrel: r.barrel, turbo: r.fires, air: r.airT, all: this.job && !this.job.lost ? this.job.saved : 0, pair: this.job && this.job.pairs, shark: this.job && this.job.scared }[m.k] }
   // stars: 1 through to the next, 2 mission, 4 won it well
-  stars(r) { const k = this.kind, n = r.place; const pass = k === 'race' ? n <= 3 : k === 'duel' ? n === 1 : k === 'out' ? n <= 2 : !r.fail, well = k === 'gates' ? pass && this.clock >= 8 : k === 'duel' ? pass && (this.gap || 0) >= 2 : pass && n === 1; return pass ? 1 | (this.mission(r) >= this.L.mis.n ? 2 : 0) | (well ? 4 : 0) : 0 }
+  stars(r) { if (this.job) return this.job.stars(r); const k = this.kind, n = r.place; const pass = k === 'race' ? n <= 3 : k === 'duel' ? n === 1 : k === 'out' ? n <= 2 : !r.fail, well = k === 'gates' ? pass && this.clock >= 8 : k === 'duel' ? pass && (this.gap || 0) >= 2 : pass && n === 1; return pass ? 1 | (this.mission(r) >= this.L.mis.n ? 2 : 0) | (well ? 4 : 0) : 0 }
 }
