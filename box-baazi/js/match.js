@@ -1,12 +1,12 @@
 // One match in the box: people, ball, nets, runs, wickets, arguments, cameras. main.js feeds it input and shows its events.
 // Axes: the batter stands near z = 0 looking towards -z, the bowler lets go near z = -17.4, off side = +x.
 import * as THREE from 'three';
-import { World, BOX } from './world.js?v=7';
-import { Trail, Bits, Crowd } from './fx.js?v=7';
-import { Replay } from './replay.js?v=7';
-import { Player, clamp, lerp, ss, damp } from './player.js?v=7';
-import { makeBall, makeStumps, makeBat } from './props.js?v=7';
-import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=7';
+import { World, BOX } from './world.js?v=8';
+import { Trail, Bits, Crowd } from './fx.js?v=8';
+import { Replay } from './replay.js?v=8';
+import { Player, clamp, lerp, ss, damp } from './player.js?v=8';
+import { makeBall, makeStumps, makeBat } from './props.js?v=8';
+import { TEAMS, CAST, US, TRAIT, SKILL } from './levels.js?v=8';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // outcomes use a seeded generator: online, both devices seed it the same way for every ball
 let rs = (Math.random() * 4294967296) >>> 0; export const seedR = s => { rs = s >>> 0 };
@@ -108,7 +108,7 @@ export class Match {
   remoteResult(d) { (this.rr = this.rr || {})[d.k] = d.r } remoteBowl(d) { (this.rb = this.rb || {})[d.k] = d } remoteSwing(d) { (this.rsw = this.rsw || {})[d.k] = d }
   tally() { if (this.batting) { this.st.runs = this.inRuns; this.st.wkts = this.inWkts } else { this.st.oppRuns = this.inRuns; this.st.oppWkts = this.inWkts; this.st.oppBalls = this.inBalls } }
   // the run-up starts
-  go() { this.rec.clear(); this.state = 'runup'; this.tau = -1.35; this.delivery = null; this.swung = false; this.pend = null; this.fld.forEach(f => { f.place(f.home.x, f.home.z); f.v = 0 }); if (this.friend) this.setCam(true); if (this.hb) { this.bands.visible = false; this.ring.visible = this.dotM.visible = false } }
+  go() { this.rec.clear(); this.state = 'runup'; this.tau = -1.35; this.delivery = null; this.swung = false; this.pend = null; this.live = null; this.fld.forEach(f => { f.place(f.home.x, f.home.z); f.v = 0 }); if (this.friend) this.setCam(true); if (this.hb) { this.bands.visible = false; this.ring.visible = this.dotM.visible = false } }
   aiBowl() {
     const pace = this.L.pace || .7, cap = this.them.cap; let type = pick(TK); const q = Math.random(); if (cap === 'sultan') type = q < .7 ? 'fast' : q < .85 ? 'swing' : 'slow'; else if (cap === 'vani') type = q < .6 ? 'swing' : q < .8 ? 'fast' : 'slow'; else if (cap === 'deepu') type = q < .4 ? 'off' : q < .75 ? 'leg' : 'fast'; else if (this.L.opp === 'nets') type = q < .8 ? 'slow' : 'swing';
     return { k: this.key(), type, bx: rnd(-.22, .55), bz: rnd(-7.2, -2.6) + (Math.random() < .1 ? -2 : 0), power: .5 + .5 * pace };
@@ -129,7 +129,8 @@ export class Match {
   // sideways across the crease, and down the pitch (front foot, z below 0) or back towards the stumps (back foot)
   moveBat(dx, dz = 0) { this.setBat(this.batX + dx, this.batZ + dz) }
   // camera play: this.hands is where the player holds their hands right now (null when they are out of the picture)
-  handAt(dt) { const h = this.hands, o = this.hs = this.hs || { x: 0, y: -1, w: 0 }; o.w = damp(o.w, h && this.hb ? 1 : 0, h ? 9 : 4, dt); if (h) { const f = o.w < .1 ? 1 : 1 - Math.exp(-dt * 26); o.x += (h.x - o.x) * f; o.y += (h.y - o.y) * f } return o.w > .01 ? { ...o } : null }
+  // still hands are smoothed, quick ones are followed at once; g = how far the hands are through a swing
+  handAt(dt) { const h = this.hands, o = this.hs = this.hs || { x: 0, y: -1, w: 0, g: 0 }; o.w = damp(o.w, h && this.hb ? 1 : 0, h ? 9 : 4, dt); o.g = damp(o.g || 0, h && h.sw ? 1 : 0, h && h.sw ? 24 : 5, dt); if (h) { const f = o.w < .1 ? 1 : 1 - Math.exp(-dt * (14 + 8 * Math.min(7, h.fast || 0))); o.x += (h.x - o.x) * f; o.y += (h.y - o.y) * f } return o.w > .01 ? { ...o } : null }
   setBat(x, z) {
     if (!this.hb || this.swung || this.scn || !['wait', 'runup', 'flight'].includes(this.state)) return; x = clamp(x, -.75, .75); z = clamp(z, -1.3, .4); const mz = Math.abs(z - this.batZ) > .002; if (!mz && Math.abs(x - this.batX) < .002) return; this.batX = x; this.batZ = z; if (mz) this.replanAt(); if (this.online) { const n = this.time; if (n - (this.mvT || 0) > .08) { this.mvT = n; this.online.send('mv', { k: this.key(), x, z }) } }
   }
@@ -139,11 +140,12 @@ export class Match {
   setHang() { const at = this.delivery.pr.at; this.hang = at ? clamp((STUMP_Z - this.hitZ) / (at.v.z * (this.win * .8 + this.lag)), .10, 1) : 1 }
   get foot() { return this.batZ < -.4 ? 'front' : this.batZ > .18 ? 'back' : '' }
   // power 0..1, aim -1 leg .. 1 off, loft 0..1, dt = seconds from perfect if the phone measured it
-  swing({ power = .7, aim = 0, dt = null, loft = null } = {}) {
+  // live(): camera play, the shot as the hands are making it, read again right up to the moment the bat meets the ball
+  swing({ power = .7, aim = 0, dt = null, loft = null, live = null } = {}) {
     if (!this.hb || this.swung || !['flight', 'wait', 'runup'].includes(this.state)) return null; if (this.state !== 'flight') { this.air = .9; this.striker.play('bat', { sw: { t: -.2, at: V(0, .7, .2), aim, loft: loft ?? power } }, .06); return { early: true } }
-    const pr = this.delivery.pr, t = dt != null ? dt : this.ft - (pr.at ? pr.at.t : 9), josh = this.josh[this.joshI] >= 1; const h = { dt: t, power, aim, loft: loft ?? power, win: this.win, batX: this.batX, batZ: this.batZ, josh }; this.take(h); if (this.online) this.online.send('os', { k: this.pl.k, ...h }); return { dt: t, contact: this.canHit(h) };
+    const pr = this.delivery.pr, t = dt != null ? dt : this.ft - (pr.at ? pr.at.t : 9), josh = this.josh[this.joshI] >= 1; const h = { dt: t, power, aim, loft: loft ?? power, win: this.win, batX: this.batX, batZ: this.batZ, josh }; if (live) this.live = live; this.take(h); if (this.online) { if (live && h.ok) this.lateOs = true; else this.online.send('os', { k: this.pl.k, ...h }) } return { dt: t, contact: this.canHit(h) };
   }
-  take(h) { if (h.batZ != null && h.batZ !== this.batZ) { this.batZ = h.batZ; this.replanAt() } this.swung = true; this.pend = h; const pr = this.delivery.pr, w = pr.at ? Math.max(.055, pr.at.t - this.ft) : .1; h.go = this.ft + w; h.ok = this.canHit(h) && !this.broke; this.batX = h.batX ?? 0; const at = pr.at ? pr.at.p.clone() : V(.2, .7, .2); if (!h.ok) at.y += .22; this.sw = { t: -Math.min(.32, w), at, aim: h.aim, loft: h.loft }; this.striker.play('bat', { sw: this.sw }, .07) }
+  take(h) { if (h.batZ != null && h.batZ !== this.batZ) { this.batZ = h.batZ; this.replanAt() } this.swung = true; this.pend = h; const pr = this.delivery.pr, w = pr.at ? Math.max(this.live ? .05 : .055, pr.at.t - this.ft) : .1; h.go = this.ft + w; h.ok = this.canHit(h) && !this.broke; this.batX = h.batX ?? 0; const at = pr.at ? pr.at.p.clone() : V(.2, .7, .2); if (!h.ok) at.y += .22; this.sw = { t: -Math.min(.32, w), at, aim: h.aim, loft: h.loft }; this.striker.play('bat', { sw: this.sw }, .07) }
   canHit(h) { const a = this.delivery && this.delivery.pr.at, bx = h.batX ?? 0; return !!(a && Math.abs(h.dt) <= h.win && a.p.x - bx > -.80 - this.trait('reach') && a.p.x - bx < 1.15 + this.trait('reach')) }
   aiPlan(d) {
     const pr = d.pr, sk = this.them.skill ?? .45; if (!pr.at || d.wide || Math.abs(pr.at.p.x) > .85) return; let f = pr.stumps ? .35 : 0; const z = d.bz; f += z > -2.4 && z < -.9 ? .45 : z > -7.2 && z < -4.6 ? .25 : z <= -7.2 ? -.25 : z > -.9 ? -.35 : 0; if (d.type === 'slow') f += .3; if (d.type === 'off' || d.type === 'leg') f += .15; f += (d.speed - 15) / 30; if (d.josh) f += .6;
@@ -242,7 +244,7 @@ export class Match {
   updFlight(dt) {
     const d = this.delivery, n = 4, h = dt / n; for (let i = 0; i < n; i++) {
       this.ft += h; this.fly(this.bp, this.bv, d, h, () => { this.ev('pitch', {}); this.bits.burst(this.bp, 9, { v: 1.6, up: 1, c: this.place === 'rain' ? '#bfe6ff' : '#cfe8b0', k: 1, d: .4, s: .05 }) }); let rep = null; if (this.online && !this.hb) { rep = this.rsw && this.rsw[this.pl.k]; if (rep && !rep.none && !this.swung) this.take({ ...rep }) } if (this.ai && !this.swung && this.ft >= this.ai.at) { const h = this.ai.h; this.take(h); h.go = Math.max(d.pr.at.t, d.pr.at.t + h.dt); this.sw.t = this.ft - h.go }
-      const P = this.pend; if (P && P.ok && this.ft >= P.go) { this.pend = null; this.contact(P); return }
+      const P = this.pend; if (P && this.live) { const l = this.live(); P.aim = this.sw.aim = l.aim; P.loft = this.sw.loft = l.loft; P.power = Math.max(P.power, l.power) } if (P && P.ok && this.ft >= P.go) { this.pend = null; if (this.lateOs) { this.lateOs = false; this.online.send('os', { k: this.pl.k, ...P }) } this.contact(P); return }
       const zv = this.hitZ + (this.bp.z - this.hitZ) * this.hang; if (d.pr.stumps && !d.wide && !this.broke && !(P && P.ok) && zv >= STUMP_Z - .05 && (!this.online || this.hb || rep || this.ft > 25)) { this.broke = true; this.st1.hit(this.bp.x, clamp(d.speed / 18, .5, 1.3)); this.ev('stumps', {}); this.rec.mark('stumps', V(this.bp.x, .75, STUMP_Z)); this.bits.burst(V(this.bp.x, .75, STUMP_Z), 26, { v: 4, c: ['#ff3d3d', '#ffd34d'], d: .5 }) }
       const dl = (d.pr.at ? d.pr.at.t : .9) + this.win + this.lag, heard = !this.online || this.hb || rep || this.ft > 25; if (this.ft > dl && heard && !(P && P.ok)) { if (this.online && this.hb && !this.swung) this.online.send('os', { k: this.pl.k, none: true }); if (!d.passed && !this.broke) { d.passed = true; this.bp.z = zv; this.bv.z = Math.max(this.bv.z, 9) } if (d.wide) { this.keep(); this.ballResult({ runs: 1, wide: true, text: 'WIDE', sub: 'One run, bowl it again' }); return } if (this.broke) { this.ballResult({ out: 'bowled', text: 'BOWLED!', sub: 'Danda ud gaya! Stumps gone' }); return } if (this.bp.z > 2.4) { this.keep(); if (this.hb && this.batZ < -.5 && R() < .8) { this.keeper.play('catch', { at: V(.02, .82, 1.3) }); this.later(.3, () => { this.st1.hit(.05, .7); this.ev('stumps', {}); this.rec.mark('stumps', V(0, .75, STUMP_Z)) }); this.ballResult({ out: 'stumped', text: 'STUMPED!', sub: 'You left the crease and missed' }); return } this.ballResult({ runs: 0, text: this.hb ? this.swung ? 'MISSED' : 'LEFT IT' : 'DOT BALL', sub: this.hb && this.swung ? (P && P.dt < 0 ? 'Too early' : 'Too late') : '' }); return } }
       if (this.ft > (this.online ? 28 : 4)) { this.ballResult({ runs: 0, text: 'DOT BALL', sub: '' }); return }
@@ -253,7 +255,7 @@ export class Match {
   act(dt) {
     const S = this.state, bp = this.ball.visible && this.bp && (S === 'flight' || S === 'play') ? this.ball.position : this.bowler.head(tb), s = this.striker, n = this.non, w = this.bowler; for (const p of this.all) p.look.lerp(p === w && S !== 'play' ? tv.set(-.2, 1, 0) : bp, 1 - Math.exp(-dt * 9));
     // batter
-    if (S === 'wait' || S === 'aim' || S === 'runup' || S === 'flight' || (S === 'play' && this.sw && this.sw.t < .42)) { if (S !== 'play') { const tx = -.42 + this.batX, tz = .05 + this.batZ, d = Math.hypot(tx - s.x, tz - s.z), k = d > 1e-4 ? Math.min(1, 2.6 * dt / d, 12 * dt) : 0; s.x += (tx - s.x) * k; s.z += (tz - s.z) * k } if (this.sw) this.sw.t += dt; else if (this.air > 0) { this.air -= dt; if (s.p.sw) s.p.sw.t += dt; if (this.air <= 0) s.play('bat', { lift: 0 }) } else { s.p.hand = this.handAt(dt); s.set('bat', { lift: S === 'runup' ? clamp((this.tau + .7) * 2, 0, 1) : S === 'flight' ? 1 : 0 }); s.p.sw = null } } else if (S === 'result' && s.act === 'bat' && this.sw) this.sw.t += dt;
+    if (S === 'wait' || S === 'aim' || S === 'runup' || S === 'flight' || (S === 'play' && this.sw && this.sw.t < .42)) { s.p.hand = this.handAt(dt); if (S !== 'play') { const tx = -.42 + this.batX, tz = .05 + this.batZ, d = Math.hypot(tx - s.x, tz - s.z), k = d > 1e-4 ? Math.min(1, 2.6 * dt / d, 12 * dt) : 0; s.x += (tx - s.x) * k; s.z += (tz - s.z) * k } if (this.sw) this.sw.t += dt; else if (this.air > 0) { this.air -= dt; if (s.p.sw) s.p.sw.t += dt; if (this.air <= 0) s.play('bat', { lift: 0 }) } else { s.set('bat', { lift: S === 'runup' ? clamp((this.tau + .7) * 2, 0, 1) : S === 'flight' ? 1 : 0 }); s.p.sw = null } } else if (S === 'result' && s.act === 'bat' && this.sw) this.sw.t += dt;
     this.running(dt);
     // bowler
     if (S === 'runup' || S === 'flight') { const t = this.tau; w.z = t < 0 ? -17.75 + 4.4 * t * (t < -1 ? 1 : 1) : -17.75 + 1.5 * (1 - Math.exp(-t * 2.6)); w.x = lerp(.62, .56, clamp(t + 1, 0, 1)); w.yaw = 0; if (t < 1.1) { w.set('bowl', { tau: t, v: 4.4 }); w.p.tau = t } else w.set('field') } else if (S === 'wait' || S === 'aim') w.set('stand');
@@ -279,7 +281,7 @@ export class Match {
     if (bat && !r.out && runs) this.bench.forEach(b => { if (!big) b.play('sit', { clap: 1 }) }); this.sw && (this.swEnd = this.sw); this.board(r.text); this.ev('ball', { bat, score: this.inRuns, wkts: this.inWkts, balls: this.inBalls, total: this.L.balls, target: this.target, over: this.over.slice(-6), ...r });
   }
   after() {
-    this.delivery = null; this.sw = null; this.pend = null; this.swung = false; this.timers = null; this.diving = false; this.again = 0; const L = this.L, r = this.last, tgt = this.target, chased = tgt && this.inRuns >= tgt, end = this.inBalls >= L.balls || this.inWkts >= L.wkts || chased;
+    this.delivery = null; this.sw = null; this.pend = null; this.live = null; this.lateOs = false; this.swung = false; this.timers = null; this.diving = false; this.again = 0; const L = this.L, r = this.last, tgt = this.target, chased = tgt && this.inRuns >= tgt, end = this.inBalls >= L.balls || this.inWkts >= L.wkts || chased;
     if (this.rec.wants(r)) { this.rec.play(r, () => this.next(end)); return } this.next(end);
   }
   next(end) {
