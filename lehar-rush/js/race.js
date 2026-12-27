@@ -1,9 +1,9 @@
 // The race: how a jet ski moves on water, gates, ramps, pearls, dolphins, the giant wave, rivals, order, missions.
 // No pictures here, so a whole race can be run in a moment for testing and balance.
-import { swell } from './ocean.js?v=2';
-import { RACERS } from './levels.js?v=2';
-import { rng } from './geo.js?v=2';
-import { Rescue } from './rescue.js?v=2';
+import { swell } from './ocean.js?v=3';
+import { RACERS } from './levels.js?v=3';
+import { rng } from './geo.js?v=3';
+import { Rescue } from './rescue.js?v=3';
 export const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
 export const RAMP = { len: 11, w: 7.4, h: 2.3 }, GATE = 4.6, G0 = 13, VMAX = 25, TRICKS = { flip: 'Backflip', rollL: 'Barrel roll', rollR: 'Barrel roll', spin: 'Full spin', super: 'Superman' };
