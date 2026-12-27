@@ -12,10 +12,12 @@ Box cricket at 2 am. Night Shift, a team of office workers, plays on the roof of
 - You decide the runs. If the throw beats you to the crease, somebody is run out. Leave the crease and miss, and you are stumped.
 - The first ball of every over is a magic ball: runs count double, and a wicket also costs 5 runs.
 - After a wicket the batting side chooses who comes in. Each player is good at one thing (`TRAIT` and `SKILL` in `js/levels.js`).
+- You also choose who bowls each over: Pace, Swing, Spin, Accurate or Disguise (`BOWL` and `BSKILL` in `js/levels.js`). Nobody bowls two in a row.
+- **My player**: make your own player on the home screen (8 faces, skin, hair, shirt, name, number, words, batting and bowling skill). They open the batting for Night Shift and Sameer sits out. Saved on the device only (`js/me.js`).
 - Some close catches turn into an argument. Check a phone video, shout them down, or bowl it again.
 
 ## Ways to play
-- **Touch**: pick Ground or Lofted, swipe where you want to hit as the ball arrives. The round pad moves the batter left, right, to the front foot and the back foot. RUN and BACK run between the wickets. To bowl, drag the ring and hold the button: the meter runs from spin to fast and back until you let go. Turn the phone sideways for the wide view (Android turns by itself).
+- **Touch**: pick Ground or Lofted, swipe where you want to hit as the ball arrives. Slide a finger before the ball comes, or press ◀ ▶, to move the batter; the feet pick front or back by themselves. RUN and BACK run between the wickets. To bowl, drag the ring and hold the button: the meter runs from spin to fast and back until you let go. Phones are played upright: Android is held there, an iPhone is asked to turn back.
 - **Keys**: arrows pick direction and height, W A S D move the batter, Space swings, Shift + Space hits big, R runs, B turns back. Bowling: arrows move the ring, hold Space and let go.
 - **Tilt** (phones, on/off during play): lean the phone to move the batter, tip it for front and back foot, swipe or tap to hit. When bowling, tilt moves the ring.
 - **Phone as the bat**: open the game on a laptop or TV and scan the square. Swing left, straight or right and the ball goes that way; swing upwards to loft it. A backlift is not taken for a shot. The phone buzzes when bat meets ball. Nothing plays by itself. When bowling, drag the ring and swing your arm over.
@@ -36,7 +38,7 @@ Static files, no build step. Three.js for drawing.
 - `js/replay.js` records each ball and shows sixes, fours and wickets again in slow motion.
 - `js/main.js` screens and controls. `js/pad.js` the phone bat. `js/motion.js` reads a swing: which way the tip of the phone travels at its fastest moment, compared with the way the player faces. `js/webcam.js` camera (`vendor/pose_landmarker_full.task` is Google's MediaPipe body model, Apache 2.0; slow computers fall back to the small one). `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback. `js/audio.js` one-off sounds, `js/commentary.js` the lines the commentator says; there is no background noise.
 - Online, the bowler's device decides the delivery and the batter's device decides the result, so both screens always agree.
-- `tools/people.py` builds the 12 players, `tools/pack.py` shrinks them. Only needed to change people.
+- `tools/people.py` builds the 12 players and the 8 faces for My player, `tools/pack.py` shrinks them. Only needed to change people.
 
 Test hooks: `?level=N`, `?go`, `?all=1`, `?auto=.8`, `?place=rain`, `?q=0..2`, `?stop` with `__bb.step(n)`, `?peer=127.0.0.1:9000`.
 

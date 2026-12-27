@@ -11,6 +11,11 @@ export const TRAIT = {
   power: ['💪 Power', 'Hits it harder', { pw: 1.13 }], timing: ['🎯 Timing', 'Bigger green zone', { win: 1.22 }], speed: ['⚡ Speed', 'Runs faster', { leg: .84 }], reach: ['🦾 Reach', 'Gets to wide balls', { reach: .22 }], josh: ['🔥 Josh', 'Fills Josh faster', { josh: 1.6 }],
 };
 export const SKILL = { zoya: 'josh', kavya: 'timing', reddy: 'power', bunny: 'speed', sameer: 'reach', karan: 'josh', vani: 'timing', sultan: 'power', tenzin: 'speed', deepu: 'reach' };
+// what each of them is good at with the ball: sp speed, sw swing, tn turn, sc how far it strays from the ring, f how hard it is to read
+export const BOWL = {
+  fast: ['⚡ Pace', 'Faster balls', { sp: 1.09 }], swing: ['🌀 Swing', 'Bends more in the air', { sw: 1.55 }], spin: ['🌪️ Spin', 'Turns more off the turf', { tn: 1.5 }], tight: ['🎯 Accurate', 'Lands right on the ring', { sc: .4 }], sly: ['🎭 Disguise', 'Harder to read', { f: .16 }],
+};
+export const BSKILL = { zoya: 'swing', kavya: 'spin', reddy: 'tight', bunny: 'fast', sameer: 'sly', karan: 'fast', vani: 'swing', sultan: 'fast', tenzin: 'tight', deepu: 'spin' };
 export const US = ['zoya', 'kavya', 'reddy', 'bunny', 'sameer'];
 export const TEAMS = {
   night: { name: 'Night Shift', short: 'NIGHT SHIFT', col: '#d6ff3d', kit: K('#3a25c8', '#7a4dff', '#d6ff3d', 'fade', '#1d1745') },

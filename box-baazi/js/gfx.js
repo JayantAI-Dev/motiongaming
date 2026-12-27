@@ -1,6 +1,6 @@
 // Renderer and the final picture: wet-turf mirror (rain only), bloom, tone curve, grade.
 import * as THREE from 'three';
-import { tidy } from './effects.js?v=9';
+import { tidy } from './effects.js?v=10';
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
 const FS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const P = (u, f) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: FS, fragmentShader: 'varying vec2 vUv;' + f, depthTest: false, depthWrite: false });

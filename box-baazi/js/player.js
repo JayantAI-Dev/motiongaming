@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../vendor/jsm/utils/SkeletonUtils.js';
-import { kitMaterial } from './kit.js?v=9';
-import { makeBat } from './props.js?v=9';
+import { kitMaterial } from './kit.js?v=10';
+import { makeBat } from './props.js?v=10';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = {}, base = new URL('../', import.meta.url).href;
-export function loadModel(n) { return cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=9').then(g => { cache[n].v = g; return g }).catch(e => { delete cache[n]; throw e }) }
+export function loadModel(n) { return cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=10').then(g => { cache[n].v = g; return g }).catch(e => { delete cache[n]; throw e }) }
 export const model = n => cache[n] && cache[n].v;
 
 const mX = V(), mY = V(), mZ = V(), mM = new THREE.Matrix4();
@@ -28,11 +28,11 @@ export const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'eyeL', 'eyeR', 
 
 export class Player {
   constructor(name, kit) {
-    const gltf = model(name), sc = this.obj = skClone(gltf.scene); this.name = name; this.root = new THREE.Group(); this.root.add(sc); const B = this.B = {}, R = this.rest = {}; this.faces = [];
+    const gltf = model(kit && kit.look ? kit.look.model : name), sc = this.obj = skClone(gltf.scene); this.name = name; this.root = new THREE.Group(); this.root.add(sc); const B = this.B = {}, R = this.rest = {}; this.faces = [];
     sc.traverse(o => { if (o.isBone) { B[o.name] = o; R[o.name] = o.position.clone() } });
     this.L = {}; for (const s of 'LR') this.L[s] = { ua: R['fore' + s].length(), fa: R['hand' + s].length(), th: R['shin' + s].length(), sh: R['foot' + s].length(), ud: R['fore' + s].clone().normalize(), fd: R['hand' + s].clone().normalize(), td: R['shin' + s].clone().normalize(), sd: R['foot' + s].clone().normalize() };
     this.hipY = R.hips.y; this.footY = this.hipY + R.thighL.y + R.shinL.y + R.footL.y; this.ftX = Math.abs(R.thighL.x); this.shY = this.hipY + R.spine.y + R.chest.y + R.claL.y + R.armL.y; this.shX = Math.abs(R.claL.x + R.armL.x); this.arm = this.L.L.ua + this.L.L.fa; this.k = this.shY / 1.40; this.height = this.shY * 1.22;
-    sc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; if (o.material.name === 'cloth' && kit) o.material = kitMaterial(o.material, kit, { hip: this.hipY, sh: this.shY }); else tune(o); if (o.morphTargetInfluences) this.faces.push(o) } });
+    sc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; if (o.material.name === 'cloth' && kit) o.material = kitMaterial(o.material, kit, { hip: this.hipY, sh: this.shY }); else { if (kit && kit.look) dye(o, kit.look); tune(o) } if (o.morphTargetInfluences) this.faces.push(o) } });
     const ud = gltf.scene.userData, hs = 1 + (ud.palm[2] / .0423 - 1) * .6, kn = V(...ud.knuckle).normalize(), al = V(...ud.along); al.addScaledVector(kn, -al.dot(kn)).normalize(); const pn = V().crossVectors(kn, al), fc = V().addScaledVector(kn, FIST[0] * hs).addScaledVector(al, FIST[1] * hs).addScaledVector(pn, FIST[2] * hs); this.fist = {}; for (const s of 'LR') { const g = s === 'R' ? 1 : -1, m = v => { v = v.clone(); v.x *= g; return v }; this.fist[s] = { c: m(fc), q: frame(m(kn), m(al), Q()).invert() } }
     this.P = emptyPose(); this.S = emptyPose(); this.bw = 0; this.bd = .2; this.t = Math.random() * 9; this.blink = 1; this.x = 0; this.z = 0; this.yaw = 0; this.act = 'stand'; this.at = 0; this.p = {}; this.ex = [0, 0, 0, 0]; this.look = V(0, 1.2, 0); this.ph = Math.random(); this.v = 0; this.bat = null; this.fst = {}; this.fresh = true; this.seed = Math.random() * 6.28;
   }
@@ -200,6 +200,8 @@ const V001 = V(0, 0, 1), RP = { L: V(.35, -.3, -1).normalize(), R: V(-.35, -.3, 
 const g0 = V(), g1 = V(), g2 = V(), g3 = V(), gq = Q(), gf = Q(), gl = Q(), gt = Q();
 const v0 = V(), v1 = V(), v2 = V(), v3 = V(), t3 = V(), t4 = V(), t5 = V(), t6 = V(), t7 = V(), t8 = V(), t9 = V(), q1 = Q(), q2 = Q(), q4 = Q(), q5 = Q(), pq = Q(), qa = Q(), qb = Q();
 function aim(d0, d1, p0, p1, out) { frame(d0, t9.copy(p0).addScaledVector(d0, -p0.dot(d0)), qa); frame(d1, t9.copy(p1).addScaledVector(d1, -p1.dot(d1)), qb); return out.copy(qb).multiply(qa.invert()) }
+// a player made by the player: their own skin and hair colour on a material of their own
+function dye(o, l) { const n = o.material.name; if (n !== 'skin' && n !== 'hair' && n !== 'eyebrows') return; const m = o.material = o.material.clone(); m.userData = {}; m.color.setRGB(...(n === 'skin' ? l.skin : l.hair)) }
 function tune(o) {
   const m = o.material; if (m.userData.done) return; m.userData.done = 1; const n = m.name; if (m.map) m.map.anisotropy = 4;
   if (n === 'skin') { m.roughness = .56; skinShade(m) } else if (n === 'hair') { m.roughness = .5; m.alphaTest = .42; m.side = THREE.DoubleSide; m.alphaToCoverage = true } else if (n === 'eyebrows' || n === 'eyelashes') { m.alphaTest = .3; m.alphaToCoverage = true; o.castShadow = false } else if (n === 'eyes') { m.roughness = .06; m.envMapIntensity = 1.6; o.castShadow = false }
