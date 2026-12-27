@@ -4,7 +4,7 @@ import { View, isTouch, PLAY, SIDE } from './view.js?v=1';
 import { loadModel } from './fighter.js?v=1';
 import { Duel, ANSWER, autopilot } from './game.js?v=1';
 import { createInput, readCut } from './input.js?v=1';
-import { audio } from './audio.js?v=1';
+import { audio } from './audio.js?v=2';
 import { buzz } from './motion.js?v=1';
 import { PLACES, PLACE_ORDER, FIGHTERS, LEVELS, TIPS, SWORDS, RAGE } from './levels.js?v=1';
 
