@@ -1,0 +1,193 @@
+// The four wings of Seth Daulatram's museum. One unit is one metre; x runs right, z runs down the screen (south, towards the viewer).
+// tools/build.py reads this file too (through node), so the picture and the rules can never disagree.
+// rooms: x0, z0, x1, z1. Anything that is not a room or a door is wall.
+// k = kind of thing; r = quarter turns (0 faces south). Heights decide what you can hide behind: see KINDS.
+
+export const KINDS = {
+  //            width depth height
+  plinth:      { w: 1.0, d: 1.0, h: .45, stand: 1 },     // an empty plinth: climb up and be a statue
+  dancer:      { w: 1.0, d: 1.0, h: 2.7 }, warrior: { w: 1.0, d: 1.0, h: 2.8 }, thinker: { w: 1.1, d: 1.1, h: 2.2 }, drummer: { w: 1.1, d: 1.1, h: 2.2 },
+  bust:        { w: .7, d: .7, h: 1.85 },
+  elephant:    { w: 3.4, d: 1.7, h: 3.1 }, horse: { w: 2.6, d: 1.1, h: 3.0 }, lion: { w: 2.2, d: 1.0, h: 1.9 },
+  column:      { w: .9, d: .9, h: 9, round: 1 },
+  vitrine:     { w: 1.4, d: .9, h: 1.05 },               // glass from 1.05 m up, so guards see over it, not through the base
+  longcase:    { w: 2.6, d: .9, h: 1.05 },
+  bench:       { w: 1.9, d: .65, h: .46 },
+  urn:         { w: .9, d: .9, h: 1.7, round: 1 },
+  palm:        { w: .8, d: .8, h: 1.5, round: 1 },
+  desk:        { w: 1.8, d: .85, h: 1.0 },
+  safe:        { w: 1.0, d: .85, h: 1.35 },
+  armour:      { w: .9, d: .9, h: 2.2 },
+  globe:       { w: 1.1, d: 1.1, h: 1.6, round: 1 },
+  shelf:       { w: 2.2, d: .55, h: 2.5 },
+  locker:      { w: 2.2, d: .6, h: 2.3 },
+  crate:       { w: 1.3, d: 1.1, h: 1.15 }, crates: { w: 1.5, d: 1.4, h: 2.3 },
+  screen:      { w: 2.0, d: .3, h: 2.1 },                // folding screen
+  dino:        { w: 11.6, d: 3.0, h: .35 },              // only the platform is solid; you can see through ribs
+  skull:       { w: 1.9, d: 1.3, h: 1.5 }, egg: { w: 1.0, d: 1.0, h: 1.3, round: 1 }, ammonite: { w: 1.6, d: .8, h: 1.9 },
+  orrery:      { w: 2.4, d: 2.4, h: 1.2, round: 1 },
+  throne:      { w: 1.7, d: 1.3, h: 2.4 },
+  pump:        { w: 2.4, d: 1.4, h: 1.7 }, console: { w: 2.4, d: .9, h: 1.05 },
+  bars:        { w: 2.0, d: .25, h: 1.6 },
+};
+const P = (k, x, z, r = 0, o) => ({ k, x, z, r, ...o });
+
+export const PLACES = {
+  // ---------------------------------------------------------------- sculpture wing: white marble, tall skylights, moonlight
+  moorti: {
+    name: 'The Hall of Stone', hindi: 'Moorti Mahal', size: [36, 28], wallH: 4.4, moon: [.52, -1, -.42],
+    rooms: [
+      { id: 'foyer', r: [1, 19, 12, 27], floor: 'marble', wall: 'cream', lamps: [[4, 23], [9, 23]], sky: [[5, 21, 8, 25]] },
+      { id: 'hall', r: [12.5, 10, 25, 27], floor: 'marble', wall: 'cream', lamps: [[16, 14], [21.5, 14], [16, 22.5], [21.5, 22.5]], sky: [[14, 12, 17, 18], [20.5, 12, 23.5, 18], [14, 20, 17, 25], [20.5, 20, 23.5, 25]] },
+      { id: 'west', r: [1, 10, 12, 18.5], floor: 'inlay', wall: 'terra', lamps: [[4, 14], [9, 14]], sky: [[4.5, 12, 8.5, 14.5]] },
+      { id: 'corr', r: [1, 6, 35, 9.5], floor: 'inlay', wall: 'cream', lamps: [[5, 7.8], [12, 7.8], [19, 7.8], [26, 7.8], [32.5, 7.8]], sky: [[8, 7, 10.5, 8.6], [22, 7, 24.5, 8.6]] },
+      { id: 'east', r: [25.5, 17, 35, 27], floor: 'inlay', wall: 'terra', lamps: [[28, 22], [32.5, 22]], sky: [[29, 19.5, 32, 23.5]] },
+      { id: 'guard', r: [25.5, 10, 35, 16.5], floor: 'wood', wall: 'cream', lamps: [[30, 13.2]], sky: [] },
+      { id: 'n1', r: [1, 1, 10, 5.5], floor: 'inlay', wall: 'terra', lamps: [[5.5, 3]], sky: [[3.5, 2, 6, 4.2]] },
+      { id: 'n2', r: [10.5, 1, 22, 5.5], floor: 'marble', wall: 'cream', lamps: [[13.5, 3], [19, 3]], sky: [[15, 2, 18, 4.2]] },
+      { id: 'n3', r: [22.5, 1, 35, 5.5], floor: 'wood', wall: 'terra', lamps: [[26, 3], [31.5, 3]], sky: [[30, 2, 32.5, 4]] },
+    ],
+    // x, z = middle; w = opening; a = 'x' if you walk through it left-right, 'z' if up-down
+    doors: [
+      { id: 'front', x: 5, z: 27.5, w: 2.4, a: 'z', out: 1 }, { id: 'side', x: 35.5, z: 25, w: 1.8, a: 'x', out: 1 },
+      { id: 'foy-hall', x: 12.25, z: 23, w: 2.4, a: 'x' }, { id: 'foy-west', x: 6, z: 18.75, w: 2, a: 'z' }, { id: 'west-hall', x: 12.25, z: 14, w: 2, a: 'x' },
+      { id: 'west-corr', x: 6, z: 9.75, w: 2, a: 'z' }, { id: 'hall-corr', x: 18.75, z: 9.75, w: 2.6, a: 'z' }, { id: 'hall-east', x: 25.25, z: 21, w: 2.2, a: 'x' },
+      { id: 'east-guard', x: 30, z: 16.75, w: 1.8, a: 'z' }, { id: 'guard-corr', x: 30, z: 9.75, w: 1.8, a: 'z' },
+      { id: 'n1', x: 5, z: 5.75, w: 1.8, a: 'z' }, { id: 'n2', x: 16.25, z: 5.75, w: 1.8, a: 'z' }, { id: 'n3', x: 28.5, z: 5.75, w: 1.8, a: 'z' },
+    ],
+    props: [
+      P('column', 14.4, 11.4), P('column', 23.1, 11.4), P('column', 14.4, 18.9), P('column', 23.1, 18.9), P('column', 14.4, 25.4), P('column', 23.1, 25.4),
+      P('elephant', 18.75, 18.9), P('dancer', 14.6, 15), P('warrior', 23, 15), P('plinth', 18.75, 13.4), P('plinth', 18.75, 24.2), P('drummer', 14.6, 22.2), P('thinker', 23, 22.6, 1), P('bench', 21, 25.9), P('bench', 16.6, 25.9),
+      P('bust', 1.8, 21, 1), P('bust', 1.8, 25, 1), P('urn', 11.2, 20), P('urn', 11.2, 26.2), P('desk', 8.6, 20, 0), P('palm', 1.8, 26.3), P('palm', 1.8, 19.8), P('plinth', 9.6, 24.6),
+      P('lion', 9, 12.2), P('dancer', 2, 11.2), P('horse', 3.4, 15.2, 1), P('plinth', 8.8, 16.4), P('bench', 6.6, 14.4), P('bust', 11.3, 11, 3), P('bust', 11.3, 17.4, 3), P('urn', 1.8, 17.7),
+      P('bust', 2.4, 6.7), P('urn', 8.6, 6.7), P('dancer', 12, 6.8), P('urn', 14, 6.7), P('bench', 20.8, 6.5), P('warrior', 24.4, 6.8), P('urn', 26.4, 6.7), P('bust', 33.6, 6.7), P('plinth', 21.6, 8.8), P('plinth', 11, 8.8), P('palm', 34.4, 8.9),
+      P('horse', 28.2, 19.4), P('thinker', 33.8, 19, 3), P('vitrine', 30, 22.6), P('vitrine', 33, 24.6), P('plinth', 27.4, 23.8), P('drummer', 26.5, 26.1), P('urn', 34.3, 21.6), P('bench', 30, 26.4),
+      P('desk', 33, 12.2, 3), P('shelf', 27, 10.4), P('shelf', 34.6, 15, 3), P('bench', 27, 15.9), P('locker', 25.9, 13, 1),
+      P('vitrine', 7.6, 3.4), P('vitrine', 2.6, 2.6, 1), P('bust', 9.3, 1.8), P('urn', 1.7, 4.8),
+      P('dancer', 12, 2), P('drummer', 20.6, 2), P('longcase', 16.25, 2.4), P('plinth', 12.6, 4.4), P('bench', 20, 4.9),
+      P('desk', 24.6, 2.6, 1), P('shelf', 27.4, 1.4), P('safe', 33.4, 1.6), P('shelf', 30.4, 1.4), P('urn', 34.3, 4.8), P('crates', 23.4, 4.6), P('screen', 30.8, 3.6),
+    ],
+    rugs: [[2, 7, 34, 8.6, 'runner'], [26.5, 11.4, 31.5, 14.8, 'rug'], [24, 2.2, 29, 4.8, 'rug']],
+    art: [[3.6, 19, 1.8, 1.3, 0], [9.6, 10, 2.2, 1.4, 1], [3.4, 10, 1.4, 1.8, 2], [15.6, 10, 1.6, 2, 3], [21.9, 10, 1.6, 2, 4], [28, 17, 1.8, 1.3, 5], [13.4, 6, 1.7, 1.3, 6], [22.6, 6, 1.7, 1.3, 7], [32.6, 17, 1.8, 1.3, 1], [14, 1, 1.8, 1.4, 5], [18.6, 1, 1.8, 1.4, 2], [6.6, 1, 2, 1.4, 6], [32.6, 10, 1.6, 1.2, 3]],
+  },
+  // ---------------------------------------------------------------- bones and stars: dark green walls, old wood that creaks
+  haddi: {
+    name: 'The House of Bones', hindi: 'Haddi Ghar', size: [38, 30], wallH: 5.0, moon: [-.5, -1, -.38],
+    rooms: [
+      { id: 'dino', r: [9, 11, 29, 23], floor: 'wood', wall: 'green', lamps: [[12, 14], [19, 13], [26, 14], [12, 20.5], [26, 20.5]], sky: [[11, 13, 17, 21], [21, 13, 27, 21]] },
+      { id: 'entry', r: [9, 23.5, 29, 29], floor: 'terrazzo', wall: 'green', lamps: [[13, 26.2], [19, 26.2], [25, 26.2]], sky: [[22, 25, 26, 27.4]] },
+      { id: 'west', r: [1, 16, 8.5, 29], floor: 'wood', wall: 'navy', lamps: [[4.7, 19], [4.7, 25]], sky: [[3, 20.6, 6.4, 23.6]] },
+      { id: 'lab', r: [1, 7, 8.5, 15.5], floor: 'terrazzo', wall: 'green', lamps: [[4.7, 11]], sky: [[2.5, 12, 5, 14.2]] },
+      { id: 'corr', r: [9, 7, 29, 10.5], floor: 'terrazzo', wall: 'green', lamps: [[12, 8.8], [19, 8.8], [26, 8.8]], sky: [[14, 8, 17, 9.6], [21, 8, 24, 9.6]] },
+      { id: 'n1', r: [1, 1, 12, 6.5], floor: 'wood', wall: 'navy', lamps: [[4, 3.6], [9, 3.6]], sky: [[6, 2.2, 8.6, 5]] },
+      { id: 'n2', r: [12.5, 1, 24, 6.5], floor: 'wood', wall: 'green', lamps: [[15.5, 3.6], [21, 3.6]], sky: [[17, 2, 20, 5]] },
+      { id: 'n3', r: [24.5, 1, 37, 6.5], floor: 'terrazzo', wall: 'navy', lamps: [[28, 3.6], [33.5, 3.6]], sky: [[29.5, 2.2, 32, 5]] },
+      { id: 'east', r: [29.5, 7, 37, 17], floor: 'wood', wall: 'navy', lamps: [[33.2, 10], [33.2, 14.5]], sky: [[32, 11, 35, 13.6]] },
+      { id: 'sea', r: [29.5, 17.5, 37, 29], floor: 'terrazzo', wall: 'navy', lamps: [[33.2, 20.5], [33.2, 26]], sky: [[31.6, 21.6, 35, 25]] },
+    ],
+    doors: [
+      { id: 'front', x: 19, z: 29.5, w: 2.4, a: 'z', out: 1 }, { id: 'side', x: .5, z: 27, w: 1.8, a: 'x', out: 1 }, { id: 'back', x: 37.5, z: 27, w: 1.8, a: 'x', out: 1 },
+      { id: 'entry-dino', x: 19, z: 23.25, w: 3, a: 'z' }, { id: 'entry-west', x: 8.75, z: 26, w: 2, a: 'x' }, { id: 'entry-sea', x: 29.25, z: 26, w: 2, a: 'x' }, { id: 'west-lab', x: 5, z: 15.75, w: 1.8, a: 'z' },
+      { id: 'lab-corr', x: 8.75, z: 8.75, w: 1.8, a: 'x' }, { id: 'dino-corr-w', x: 13, z: 10.75, w: 2, a: 'z' }, { id: 'dino-corr-e', x: 25, z: 10.75, w: 2, a: 'z' }, { id: 'corr-east', x: 29.25, z: 8.75, w: 1.8, a: 'x' },
+      { id: 'east-sea', x: 33, z: 17.25, w: 2, a: 'z' }, { id: 'dino-west', x: 8.75, z: 19, w: 2, a: 'x' }, { id: 'dino-sea', x: 29.25, z: 20, w: 2, a: 'x' }, { id: 'lab-n1', x: 4, z: 6.75, w: 1.8, a: 'z' }, { id: 'corr-n2', x: 18.2, z: 6.75, w: 2, a: 'z' },
+      { id: 'east-n3', x: 33, z: 6.75, w: 1.8, a: 'z' }, { id: 'n1-n2', x: 12.25, z: 3.8, w: 1.6, a: 'x' }, { id: 'n2-n3', x: 24.25, z: 3.8, w: 1.6, a: 'x' },
+    ],
+    props: [
+      P('dino', 19, 16.8), P('skull', 10.6, 12.4), P('ammonite', 27.6, 12, 0), P('column', 10.2, 21.8), P('column', 27.8, 21.8), P('column', 10.2, 15), P('column', 27.8, 15), P('bench', 15, 21.4), P('bench', 23, 21.4), P('plinth', 12.4, 21.8), P('plinth', 25.4, 21.6), P('longcase', 19, 12.2), P('vitrine', 16, 12.2), P('vitrine', 22, 12.2),
+      P('desk', 22.4, 24.6), P('globe', 11, 25), P('globe', 27.4, 27.6), P('palm', 9.8, 28.2), P('palm', 28.2, 24.3), P('bench', 14, 28.4), P('bench', 24.4, 28.4), P('plinth', 16, 25.2), P('urn', 13.6, 24.2),
+      P('shelf', 1.5, 18.4, 1), P('shelf', 1.5, 21.6, 1), P('ammonite', 7.6, 17, 3), P('vitrine', 4.8, 19.4), P('vitrine', 4.8, 24.8), P('longcase', 2, 24.6, 1), P('plinth', 7.5, 22.6), P('skull', 6.6, 27.9), P('screen', 4.2, 22.2),
+      P('desk', 2.4, 9.2, 1), P('shelf', 7, 7.4), P('orrery', 5.2, 11.8), P('locker', 1.4, 13, 1), P('plinth', 7.6, 14.6), P('crate', 7.7, 11.2),
+      P('urn', 10, 7.7), P('longcase', 15.2, 7.6), P('longcase', 22.4, 7.6), P('plinth', 19, 9.9), P('bust', 28.2, 7.7), P('plinth', 11, 9.9),
+      P('shelf', 3, 1.4), P('shelf', 6, 1.4), P('shelf', 9, 1.4), P('desk', 9.6, 4.2, 0), P('globe', 1.8, 5.4), P('orrery', 5.8, 4), P('crates', 11.1, 1.9),
+      P('longcase', 15, 3.4), P('longcase', 21.4, 3.4), P('safe', 18.2, 1.6), P('bust', 13.4, 1.8), P('bust', 23.1, 1.8), P('screen', 18.2, 4.4), P('plinth', 14, 5.8), P('urn', 23.2, 5.8),
+      P('egg', 30.8, 3.4), P('vitrine', 27.4, 3), P('vitrine', 34.6, 3), P('plinth', 27, 5.4), P('ammonite', 36, 1.9), P('longcase', 30.8, 1.6), P('urn', 36.2, 5.8), P('crate', 25.4, 1.7),
+      P('orrery', 33.3, 11.8), P('shelf', 36.6, 9.4, 3), P('shelf', 36.6, 14.4, 3), P('vitrine', 30.6, 10.4, 1), P('plinth', 30.5, 14.6), P('bench', 34.6, 16.3), P('globe', 30.6, 7.9),
+      P('skull', 33.3, 20.4), P('longcase', 36.2, 21, 3), P('longcase', 30.4, 23, 1), P('plinth', 35.8, 24.6), P('ammonite', 33.3, 24.2), P('palm', 30.3, 18.3), P('crate', 30.4, 28), P('bench', 33.6, 28.4),
+    ],
+    rugs: [[9.6, 8, 28.4, 9.4, 'runner'], [17.6, 22, 20.4, 28, 'runner2'], [2, 2.4, 11, 5.6, 'rug'], [2.2, 17.4, 3.4, 28, 'runner2']],
+    art: [[11, 23.5, 2.2, 1.4, 6], [25.4, 23.5, 2.2, 1.4, 1], [16, 7, 2, 1.2, 0], [22.6, 7, 2, 1.2, 5], [15.8, 11, 2.4, 1.6, 4], [22, 11, 2.4, 1.6, 7], [35.4, 7, 1.4, 1.8, 2], [31.2, 17.5, 1.8, 1.3, 6], [3, 16, 1.7, 1.3, 3], [15.8, 1, 2, 1.4, 0], [20.8, 1, 2, 1.4, 6], [28, 1, 2.2, 1.4, 5], [33.4, 1, 2.2, 1.4, 1]],
+  },
+  // ---------------------------------------------------------------- the mirror palace: a pool under the open sky, red and gold rooms, armour
+  sheesh: {
+    name: 'The Mirror Palace', hindi: 'Sheesh Mahal', size: [38, 32], wallH: 4.4, moon: [.46, -1, -.5],
+    rooms: [
+      { id: 'court', r: [12, 10, 26, 22], floor: 'inlay', wall: 'rose', lamps: [[13.2, 11.2], [24.8, 11.2], [13.2, 20.8], [24.8, 20.8]], sky: [[12.6, 10.6, 25.4, 21.4]], open: 1 },
+      { id: 'south', r: [6, 22.5, 32, 26], floor: 'marble', wall: 'red', lamps: [[9, 24.2], [16, 24.2], [22, 24.2], [29, 24.2]], sky: [] },
+      { id: 'north', r: [6, 6, 32, 9.5], floor: 'marble', wall: 'red', lamps: [[9, 7.8], [16, 7.8], [22, 7.8], [29, 7.8]], sky: [[17.6, 7, 20.4, 8.6]] },
+      { id: 'west', r: [6, 10, 11.5, 22], floor: 'wood', wall: 'mirror', lamps: [[8.7, 12.5], [8.7, 19.5]], sky: [[7.4, 14.4, 10, 17.4]] },
+      { id: 'east', r: [26.5, 10, 32, 22], floor: 'wood', wall: 'mirror', lamps: [[29.2, 12.5], [29.2, 19.5]], sky: [[28, 14.4, 30.6, 17.4]] },
+      { id: 'sw', r: [1, 26.5, 12, 31], floor: 'marble', wall: 'rose', lamps: [[4, 28.8], [9, 28.8]], sky: [[5, 27.6, 7.6, 30]] },
+      { id: 'armoury', r: [12.5, 26.5, 26, 31], floor: 'inlay', wall: 'red', lamps: [[15.5, 28.8], [23, 28.8]], sky: [[17.6, 27.4, 20.8, 30]] },
+      { id: 'se', r: [26.5, 26.5, 37, 31], floor: 'marble', wall: 'rose', lamps: [[29, 28.8], [34.5, 28.8]], sky: [[31, 27.6, 33.4, 30]] },
+      { id: 'nw', r: [1, 1, 12, 5.5], floor: 'wood', wall: 'red', lamps: [[4, 3.2], [9, 3.2]], sky: [[5.6, 2, 8, 4.4]] },
+      { id: 'throne', r: [12.5, 1, 25.5, 5.5], floor: 'inlay', wall: 'mirror', lamps: [[15.5, 3.2], [22.5, 3.2]], sky: [[17.6, 2, 20.4, 4.4]] },
+      { id: 'ne', r: [26, 1, 37, 5.5], floor: 'wood', wall: 'rose', lamps: [[29, 3.2], [34, 3.2]], sky: [[32, 2, 34.4, 4.4]] },
+      { id: 'wn', r: [1, 6, 5.5, 16], floor: 'marble', wall: 'rose', lamps: [[3.2, 9], [3.2, 13]], sky: [[2.2, 10.2, 4.4, 12.4]] },
+      { id: 'ws', r: [1, 16.5, 5.5, 26], floor: 'wood', wall: 'red', lamps: [[3.2, 19], [3.2, 23.5]], sky: [] },
+      { id: 'en', r: [32.5, 6, 37, 16], floor: 'marble', wall: 'red', lamps: [[34.8, 9], [34.8, 13]], sky: [] },
+      { id: 'es', r: [32.5, 16.5, 37, 26], floor: 'wood', wall: 'rose', lamps: [[34.8, 19], [34.8, 23.5]], sky: [[33.6, 20, 36, 22.4]] },
+    ],
+    doors: [
+      { id: 'front', x: 4, z: 31.5, w: 2.4, a: 'z', out: 1 }, { id: 'side', x: 37.5, z: 29, w: 1.8, a: 'x', out: 1 }, { id: 'tower', x: 3.2, z: .5, w: 1.8, a: 'z', out: 1 },
+      { id: 'sw-south', x: 9, z: 26.25, w: 2, a: 'z' }, { id: 'arm-south', x: 19, z: 26.25, w: 2.4, a: 'z' }, { id: 'se-south', x: 29, z: 26.25, w: 2, a: 'z' }, { id: 'sw-arm', x: 12.25, z: 29, w: 1.8, a: 'x' }, { id: 'arm-se', x: 26.25, z: 29, w: 1.8, a: 'x' },
+      { id: 'court-s', x: 19, z: 22.25, w: 3, a: 'z' }, { id: 'court-n', x: 19, z: 9.75, w: 3, a: 'z' }, { id: 'court-w', x: 11.75, z: 16, w: 2.4, a: 'x' }, { id: 'court-e', x: 26.25, z: 16, w: 2.4, a: 'x' },
+      { id: 'west-s', x: 8.75, z: 22.25, w: 2, a: 'z' }, { id: 'west-n', x: 8.75, z: 9.75, w: 2, a: 'z' }, { id: 'east-s', x: 29.25, z: 22.25, w: 2, a: 'z' }, { id: 'east-n', x: 29.25, z: 9.75, w: 2, a: 'z' },
+      { id: 'nw', x: 9, z: 5.75, w: 1.8, a: 'z' }, { id: 'throne', x: 19, z: 5.75, w: 2.4, a: 'z' }, { id: 'ne', x: 29, z: 5.75, w: 1.8, a: 'z' }, { id: 'wn', x: 5.75, z: 13, w: 1.8, a: 'x' }, { id: 'ws', x: 5.75, z: 20, w: 1.8, a: 'x' }, { id: 'en', x: 32.25, z: 13, w: 1.8, a: 'x' }, { id: 'es', x: 32.25, z: 20, w: 1.8, a: 'x' },
+      { id: 'wn-ws', x: 3.2, z: 16.25, w: 1.6, a: 'z' }, { id: 'en-es', x: 34.8, z: 16.25, w: 1.6, a: 'z' }, { id: 'nw-wn', x: 3.2, z: 5.75, w: 1.6, a: 'z' },
+    ],
+    pool: [15, 13, 23, 19],
+    props: [
+      P('column', 13.4, 12.6), P('column', 24.6, 12.6), P('column', 13.4, 19.4), P('column', 24.6, 19.4), P('urn', 16.4, 11.4), P('urn', 21.6, 11.4), P('urn', 16.4, 20.6), P('urn', 21.6, 20.6), P('plinth', 13.4, 14.4), P('plinth', 24.6, 17.8), P('palm', 12.7, 21.4), P('palm', 25.3, 10.7),
+      P('armour', 7.2, 23.1), P('armour', 11.4, 23.1), P('armour', 14.4, 23.1), P('armour', 23.6, 23.1), P('armour', 26.6, 23.1), P('plinth', 13, 25.3), P('plinth', 25, 25.3), P('bench', 16, 25.6), P('urn', 31.3, 25.3), P('urn', 6.7, 25.3),
+      P('armour', 7, 6.7), P('armour', 11.6, 6.7), P('armour', 14.6, 6.7), P('armour', 23.4, 6.7), P('armour', 26.4, 6.7), P('plinth', 13, 8.8), P('plinth', 24.6, 8.8), P('urn', 31.3, 6.8), P('bench', 21.6, 9.1), P('bench', 16, 9.1),
+      P('vitrine', 8.7, 13), P('vitrine', 8.7, 18.6), P('screen', 7.4, 15.8), P('bust', 6.7, 10.8), P('bust', 10.8, 21.2), P('plinth', 10.7, 11), P('urn', 6.7, 21.3),
+      P('vitrine', 29.2, 13), P('vitrine', 29.2, 18.6), P('screen', 30.6, 15.8), P('bust', 31.3, 10.8), P('plinth', 27.3, 11), P('urn', 31.3, 21.3), P('bust', 27.2, 21.2),
+      P('bust', 1.8, 27.4), P('urn', 1.8, 30.2), P('desk', 6.8, 27.4), P('palm', 11.2, 27.2), P('plinth', 8, 30.1), P('bench', 10.6, 30.4),
+      P('armour', 13.6, 27.4), P('armour', 16.2, 27.2), P('armour', 21.8, 27.2), P('armour', 24.8, 27.4), P('horse', 19, 28.9), P('longcase', 15.4, 30.1), P('longcase', 22.8, 30.1), P('plinth', 25.2, 30.2),
+      P('vitrine', 31.6, 28.4), P('vitrine', 34.6, 28), P('bust', 36.2, 27.4), P('urn', 27.4, 30.3), P('plinth', 30, 30.2), P('screen', 33.4, 30),
+      P('shelf', 6.4, 1.4), P('shelf', 11, 1.4), P('desk', 6.6, 3.6), P('globe', 1.8, 4.6), P('bench', 11, 4.9), P('urn', 1.8, 1.8),
+      P('throne', 19, 1.9), P('lion', 16.2, 2.6, 0), P('lion', 21.8, 2.6, 2), P('armour', 13.3, 1.8), P('armour', 24.7, 1.8), P('plinth', 14.2, 4.6), P('plinth', 23.8, 4.6),
+      P('safe', 35.8, 1.6), P('shelf', 28.8, 1.4), P('desk', 32, 3.4), P('screen', 34.4, 3.6, 1), P('crates', 26.9, 4.5), P('urn', 36.2, 4.8),
+      P('dancer', 1.8, 7), P('vitrine', 3.2, 11.4), P('plinth', 1.8, 14.8), P('bust', 4.8, 15.2), P('bench', 1.6, 10, 1),
+      P('desk', 2.2, 18.2, 1), P('locker', 1.4, 21.4, 1), P('shelf', 3, 25.6, 2), P('bench', 4.9, 23.4, 1), P('crate', 1.8, 24),
+      P('vitrine', 34.8, 11), P('armour', 36.3, 7), P('armour', 36.3, 14.9), P('plinth', 33.3, 7), P('bench', 36.5, 10.4, 1),
+      P('safe', 36.3, 24.9, 3), P('screen', 34.6, 23.4), P('locker', 36.6, 18.6, 3), P('desk', 33.4, 18, 1), P('urn', 33.2, 25.3),
+    ],
+    rugs: [[6.6, 23.6, 31.4, 25, 'runner'], [6.6, 7.1, 31.4, 8.5, 'runner'], [2.4, 2, 10.4, 4.8, 'rug'], [14.6, 1.8, 23.4, 5, 'rug'], [27.4, 2.2, 34.6, 4.8, 'rug'], [2, 17.4, 4.8, 23, 'rug']],
+    art: [[9.3, 22.5, 1.4, 1.7, 2], [28.4, 22.5, 1.4, 1.7, 5], [9.3, 6, 1.6, 1.3, 4], [28.9, 6, 1.6, 1.3, 7], [4, 26.5, 1.6, 1.2, 0], [31.4, 26.5, 1.6, 1.2, 6], [3.4, 1, 1.6, 1.2, 1], [8.7, 1, 1.6, 1.2, 3], [31.8, 1, 1.8, 1.3, 2], [19, 26.5, 1.8, 1.3, 4], [3.2, 6, 1.4, 1.2, 5]],
+  },
+  // ---------------------------------------------------------------- under the museum: steel, concrete, cold light, and the big door
+  tijori: {
+    name: 'The Strongroom', hindi: 'Tijori', size: [34, 30], wallH: 4.0, moon: [.3, -1, -.4],
+    rooms: [
+      { id: 'lobby', r: [1, 22, 10, 29], floor: 'steel', wall: 'steel', lamps: [[3.4, 25.5], [7.6, 25.5]], sky: [[4.4, 24, 6.6, 27]] },
+      { id: 'control', r: [1, 12, 10, 21.5], floor: 'concrete', wall: 'steel', lamps: [[3.4, 16.7], [7.6, 16.7]], sky: [] },
+      { id: 'main', r: [10.5, 12, 14, 29], floor: 'concrete', wall: 'steel', lamps: [[12.2, 14.5], [12.2, 20.5], [12.2, 26.5]], sky: [[11.4, 16.4, 13, 18.6], [11.4, 22.4, 13, 24.6]] },
+      { id: 'boxes', r: [14.5, 19, 27, 29], floor: 'steel', wall: 'steel', lamps: [[17.5, 24], [24, 24]], sky: [[19.4, 21.4, 22.2, 26]] },
+      { id: 'laser', r: [14.5, 12, 33, 18.5], floor: 'concrete', wall: 'steel', lamps: [[17.5, 15.2], [23.5, 15.2], [30, 15.2]], sky: [[20, 13.6, 22.6, 17], [26, 13.6, 28.6, 17]] },
+      { id: 'archive', r: [27.5, 19, 33, 29], floor: 'concrete', wall: 'steel', lamps: [[30.2, 21.5], [30.2, 26.5]], sky: [] },
+      { id: 'pumps', r: [1, 1, 11.5, 11.5], floor: 'concrete', wall: 'steel', lamps: [[4, 4], [8.6, 8.6]], sky: [[4.6, 5, 7.6, 8]] },
+      { id: 'ante', r: [12, 1, 24, 11.5], floor: 'steel', wall: 'steel', lamps: [[15, 8.6], [21, 8.6]], sky: [[16.4, 6.6, 19.6, 10]] },
+      { id: 'vault', r: [24.5, 1, 33, 11.5], floor: 'marble', wall: 'boxes', lamps: [[28.8, 4], [28.8, 8.4]], sky: [] },
+    ],
+    doors: [
+      { id: 'lift', x: 5.5, z: 29.5, w: 2.4, a: 'z', out: 1 }, { id: 'drain', x: .5, z: 9.6, w: 1.6, a: 'x', out: 1 }, { id: 'ramp', x: 30.2, z: 29.5, w: 2.2, a: 'z', out: 1 },
+      { id: 'lobby-main', x: 10.25, z: 25.5, w: 2, a: 'x' }, { id: 'control-main', x: 10.25, z: 16.5, w: 1.8, a: 'x' }, { id: 'lobby-control', x: 3.4, z: 21.75, w: 1.8, a: 'z' }, { id: 'main-boxes', x: 14.25, z: 24, w: 2, a: 'x' }, { id: 'main-laser', x: 14.25, z: 15.2, w: 2.4, a: 'x' },
+      { id: 'boxes-arch', x: 27.25, z: 26, w: 1.8, a: 'x' }, { id: 'laser-arch', x: 30.4, z: 18.75, w: 1.8, a: 'z' }, { id: 'boxes-laser', x: 18, z: 18.75, w: 1.8, a: 'z' }, { id: 'main-ante', x: 13, z: 11.75, w: 1.6, a: 'z' }, { id: 'laser-ante', x: 22, z: 11.75, w: 1.8, a: 'z' },
+      { id: 'pumps-ante', x: 11.75, z: 4, w: 1.6, a: 'x' }, { id: 'pumps-control', x: 6, z: 11.75, w: 1.6, a: 'z' }, { id: 'vault', x: 24.25, z: 6, w: 2.6, a: 'x', vault: 1 },
+    ],
+    props: [
+      P('desk', 8, 23.4), P('bench', 2, 25, 1), P('crate', 9.2, 28.2), P('locker', 6.4, 22.4), P('plinth', 2, 28.2),
+      P('console', 3, 13), P('console', 3, 15), P('locker', 1.4, 17.4, 1), P('desk', 7.4, 19.8), P('crates', 9.1, 13), P('plinth', 8.6, 15), P('crate', 2, 20.6),
+      P('crate', 11.2, 12.9), P('crate', 11.2, 19.4), P('plinth', 13.4, 21.2), P('crates', 11.4, 28.1), P('crate', 13.2, 27.6),
+      P('locker', 16.4, 20.8), P('locker', 19, 20.8), P('locker', 24, 20.8), P('locker', 16.4, 23.4), P('locker', 21.6, 23.4), P('locker', 24.2, 23.4), P('locker', 17, 26.2), P('locker', 19.6, 26.2), P('locker', 24.6, 26.2), P('bench', 16, 28.4), P('safe', 26.2, 28.2, 3), P('plinth', 21.8, 27.9),
+      P('crate', 16, 12.8), P('crate', 24.8, 17.6), P('crates', 32.1, 12.9), P('crate', 20.4, 12.8), P('bars', 27, 14.4, 1), P('plinth', 32.2, 17.6), P('crate', 28, 12.8),
+      P('shelf', 28, 21, 1), P('shelf', 28, 23.6, 1), P('shelf', 32.6, 21, 3), P('shelf', 32.6, 23.6, 3), P('shelf', 30.4, 24.6), P('desk', 31.6, 28, 0), P('crate', 28.4, 28.2), P('plinth', 32.2, 26),
+      P('pump', 3, 3), P('pump', 7, 3), P('pump', 3, 8.4), P('crates', 10.4, 1.9), P('crate', 9.8, 6), P('crate', 1.9, 5.8), P('pump', 9, 10.4), P('locker', 1.4, 11, 1),
+      P('longcase', 15.4, 2.2), P('longcase', 20, 2.2), P('vitrine', 18, 5), P('plinth', 14.8, 5.8), P('plinth', 22.8, 9.8), P('crate', 13.2, 9), P('bench', 18, 11), P('column', 16, 8.2), P('column', 20.4, 8.2),
+      P('vitrine', 28.8, 6), P('safe', 28.8, 1.6), P('longcase', 26.2, 2.2), P('longcase', 31.6, 2.2), P('longcase', 32.3, 6, 3), P('longcase', 28.8, 10.6, 2), P('crates', 32, 10.4),
+    ],
+    rugs: [],
+    art: [],
+  },
+};
