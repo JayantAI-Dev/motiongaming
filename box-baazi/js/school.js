@@ -1,7 +1,7 @@
 // The camera school: short films of every move, then practice with a coach for as many balls as the player wants.
 // The match itself is the usual one with L.practice set: easy balls, no overs, no wickets, no cards.
-import { LESSONS } from './commentary.js?v=11';
-import { shotName } from './motion.js?v=11';
+import { LESSONS } from './commentary.js?v=12';
+import { shotName } from './motion.js?v=12';
 const $ = id => document.getElementById(id), IDS = { bat: Object.keys(LESSONS).filter(k => LESSONS[k].of === 'bat'), bowl: Object.keys(LESSONS).filter(k => LESSONS[k].of === 'bowl') }, side = a => a < -.3 ? 'leg' : a > .3 ? 'off' : 'straight';
 
 // What to try, in order. ok(x) says whether a ball (or a movement of the ring) counts. The last one never ends.
@@ -24,15 +24,17 @@ const DRILLS = {
 
 // g: what main.js lends us
 export function makeSchool(g) {
-  const { audio, show } = g; let of = 'bat', at = 0, back = null, was = null, P = null, lineT = 0, hintT = 0; const film = (v, k) => { const s = `vid/${k}.mp4`; if (v.getAttribute('src') !== s) { v.setAttribute('src', s); v.load() } const p = v.play(); if (p) p.catch(() => { }) };
+  const { audio, show } = g; let of = 'bat', at = 0, away = false, back = null, was = null, P = null, lineT = 0, hintT = 0; const film = (v, k) => { const s = `vid/${k}.mp4`; if (v.getAttribute('src') !== s) { v.setAttribute('src', s); v.load() } const p = v.play(); if (p) p.catch(() => { }) };
 
   // ---------------- the films
   function lesson(i, talk = true) {
     const l = IDS[of]; at = Math.max(0, Math.min(l.length - 1, i)); const k = l[at], L = LESSONS[k]; film($('sV'), k); $('sL').textContent = `${of === 'bat' ? 'Batting' : 'Bowling'}, move ${at + 1} of ${l.length}`; $('sT').textContent = L.t; $('sS').innerHTML = L.s.map(x => `<li>${x}</li>`).join(''); $('sD').innerHTML = l.map((_, j) => `<button aria-label="Move ${j + 1}" class="${j === at ? 'on' : ''}"></button>`).join(''); $('sD').querySelectorAll('button').forEach((b, j) => b.onclick = () => { audio.click(); lesson(j) });
-    document.querySelectorAll('#sG2 button').forEach(b => b.classList.toggle('on', b.dataset.g === of)); $('sB').disabled = !at; $('sN').style.display = at < l.length - 1 ? '' : 'none'; $('sG').textContent = of === 'bat' ? 'Practise batting' : 'Practise bowling'; $('sG').classList.toggle('g', at < l.length - 1); if (talk) audio.teach(k);
+    document.querySelectorAll('#sG2 button').forEach(b => b.classList.toggle('on', b.dataset.g === of)); $('sB').disabled = !at; $('sN').style.display = at < l.length - 1 ? '' : 'none'; $('sG').textContent = of === 'bat' ? 'Practise batting' : 'Practise bowling'; $('sG').classList.toggle('g', at < l.length - 1); if (talk && !away) audio.teach(k);
   }
   function open(group = 'bat', from = null, i = 0) { audio.init(); audio.loadTeach(); if (from !== null) back = from; of = group; show('sch'); lesson(i) }
   function close() { $('sV').pause(); audio.quiet(); const b = back; back = null; b ? b() : g.home() }
+  // a phone held the wrong way: the film and the voice wait for it
+  function turned(v) { away = v; if (v) { $('sV').pause(); audio.quiet() } else { $('sV').currentTime = 0; lesson(at) } }
   $('sX').onclick = () => { audio.click(); close() }; $('sB').onclick = () => { audio.click(); lesson(at - 1) }; $('sN').onclick = () => { audio.click(); lesson(at + 1) }; $('sR').onclick = $('sV').onclick = () => { $('sV').currentTime = 0; lesson(at) }; document.querySelectorAll('#sG2 button').forEach(b => b.onclick = () => { audio.click(); of = b.dataset.g; lesson(0) }); $('sG').onclick = () => { audio.click(); $('sV').pause(); practise(of, 0, IDS[of][at]) };
 
   // ---------------- practice
@@ -67,7 +69,7 @@ export function makeSchool(g) {
   function tick(dt, cam) {
     if (!P) return; const M = g.M(), on = cam && cam.st.on; if (P.wait && (P.wait -= dt) <= 0) { P.wait = 0; drill(P.i + 1) } if (lineT > 0) lineT -= dt; hintT -= dt; const free = lineT <= 0;
     if (P.of === 'bat') {
-      const see = on && cam.handsAt; if (M.state === 'flight' && !M.swung && !see) P.lost = true; if (M.state === 'wait') { if (!see) { M.wait = Math.max(M.wait, .9); if (free && hintT <= 0) { hintT = .5; say(on ? 'Show both hands. The next ball waits for you.' : 'Starting the camera. The first ball waits for you.', undefined, .4) } } else if (free && hintT <= 0) { hintT = .5; say('Hands seen ✓ Get ready.', undefined, .4) } }
+      const see = on && cam.handsAt; if (M.state === 'flight' && !M.swung && !see) P.lost = true; if (M.state === 'wait') { if (!see) { M.wait = Math.max(M.wait, .9); if (free && hintT <= 0) { hintT = .5; say(on ? 'Step back and show both hands. The next ball waits for you.' : 'Starting the camera. The first ball waits for you.', undefined, .4) } } else if (free && hintT <= 0) { hintT = .5; say('Hands seen ✓ Get ready.', undefined, .4) } }
     } else if (M.state === 'aim') {
       const a = on && cam.arms, d = D(); if (!P.wait && d.spots && M.bandAt() === d.spots[P.n] && a && a.point && cam.point) { P.keep = (P.keep || 0) + dt; if (P.keep > .35) { P.keep = 0; point() } } else P.keep = 0; if (!P.wait && d.k === 'lock' && a && a.lock) { say('Locked. The ring stays, even when your hand moves.', true); point() }
       if (lineT <= 0 && hintT <= 0) { hintT = .4; say(!on ? 'Starting the camera.' : a.lock ? 'Locked ✓ Swing the other arm over your head.' : cam.point ? 'Hand seen ✓ Close your fist to lock the ring.' : 'Hold up one open hand, and keep the other one down.', undefined, .35) }
@@ -76,5 +78,6 @@ export function makeSchool(g) {
   function leave() { if (!P) return false; const o = P.of; P = null; document.body.classList.remove('prac'); $('coV').pause(); audio.quiet(); const w = was; was = null; g.setCtl(w); open(o, null, 0); return true }
   function noCam() { if (!P) return; leave(); audio.quiet(); g.toast('Practice needs the camera. Allow it in the browser, then press Practise again.', 5000) }
   $('coN').onclick = () => { audio.click(); P.wait = 0; drill(P.i + 1) }; $('coP').onclick = () => { audio.click(); P.pace = P.pace ? 0 : 1; g.M().L.pace = P.pace ? .7 : 0; ui() }; $('coW').onclick = () => { audio.click(); practise(P.of === 'bat' ? 'bowl' : 'bat', P.pace) }; $('coX').onclick = () => { audio.click(); g.quit() }; $('coV').onclick = () => { film($('coV'), D().k); audio.teach(D().k) };
-  return { open, practise, ev, swung, bowled, tick, leave, noCam, get on() { return !!P }, get P() { return P }, get big() { return P && P.big } };
+  $('coach').addEventListener('click', e => { if (!e.target.closest('button,video')) $('coach').classList.toggle('open') });
+  return { open, close, turned, practise, ev, swung, bowled, tick, leave, noCam, get on() { return !!P }, get P() { return P }, get big() { return P && P.big } };
 }
