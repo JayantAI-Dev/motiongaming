@@ -1,6 +1,6 @@
 // Clouds you can fly through: pictures of real 3D smoke that know where the sun is, kept in order from far to near.
 import * as THREE from 'three';
-import { base, VER, AIR, FOG_FN } from './gfx.js?v=1';
+import { base, VER, AIR, FOG_FN } from './gfx.js?v=2';
 const CELL = 9000;
 export async function cloudPic() { const t = await new THREE.TextureLoader().loadAsync(`${base}img/clouds.webp?v=${VER}`); t.anisotropy = 4; return t }
 export class Clouds {
