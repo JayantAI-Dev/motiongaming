@@ -1,0 +1,82 @@
+// The lifeguard missions on screen: tourists in the water and on the back seat, rafts, nets, runaway boats, sharks, the ferry, and the signs above them.
+import * as THREE from 'three';
+import { mat, AIR } from './gfx.js?v=2';
+import { shape, merge, cyl, cone, ball, box, rod, paint } from './geo.js?v=2';
+import { propMat, hull } from './world.js?v=2';
+import { makeCrowd } from './crowd.js?v=2';
+import { Craft } from './craft.js?v=2';
+import { SEATS } from './rescue.js?v=2';
+const R = Math.random, cl = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), NONE = new THREE.Matrix4().makeScale(0, 0, 0), M = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(s, s, s));
+const SHIRT = ['#ff5a3c', '#ffd23a', '#2fd0c8', '#ff7ab0', '#8ad84a', '#5a8cff', '#ff9a2a', '#f4f4f0'], PANTS = ['#1d3f8a', '#e8453a', '#0f7d74', '#5a2a86', '#f0b020'];
+function raftGeo() {   // a red and white floating deck with a striped roof and a flag
+  const g = [box(6.4, .5, 5.2, 0, .12, 0, '#f4f7f7'), box(6.7, .26, 5.5, 0, .1, 0, '#d8230f'), box(6.0, .06, 4.8, 0, .40, 0, '#e2c08c')]; for (let i = 0; i < 9; i++) g.push(box(.05, .07, 4.8, -2.7 + i * .675, .41, 0, '#b98a55'));
+  for (const x of [-2.6, 2.6]) for (const z of [-2, 2]) g.push(cyl(.07, .07, 2.5, 8, x, 1.65, z, '#ffffff')); for (let i = 0; i < 8; i++) for (const s of [-1, 1]) g.push(box(.72, .07, 2.5, -2.52 + i * .72, 3.12, s * 1.15, i % 2 ? '#ffffff' : '#e63a14', 1, 0, s * .30));
+  g.push(cyl(.05, .05, 2.6, 6, 0, 4.4, 0, '#eeeeee'), box(1.3, .8, .04, .68, 5.2, 0, '#18b06a', 1.25), box(.6, .16, .06, .68, 5.2, 0, '#ffffff', 1.3), box(.16, .6, .06, .68, 5.2, 0, '#ffffff', 1.3)); for (const s of [-1, 1]) g.push(paint(new THREE.TorusGeometry(.42, .13, 8, 18).translate(s * 1.5, 1.2, 2.66), '#ff6a13')); return merge(g);
+}
+function netGeo() { const g = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283; g.push(ball(.27, 10, Math.cos(a) * 2.7, .1, Math.sin(a) * 2.7, i % 2 ? '#ff6a13' : '#ffd23a')) } for (let i = -4; i <= 4; i++) { const w = Math.sqrt(7.3 - (i * .6) ** 2); g.push(rod([i * .6, .16, -w], [i * .6, .16, w], .028, '#e9e2c8', 4), rod([-w, .16, i * .6], [w, .16, i * .6], .028, '#e9e2c8', 4)) } return merge(g) }
+// a small rental motorboat: open in the middle, so its crew stands inside
+function boatGeo() {
+  const L = 5.6, W = 2.3, n = 14, sec = i => { const u = i / n, z = (u - .5) * L, w = W / 2 * (1 - Math.max(0, (u - .45) / .55) ** 2.4 * .97), t = .72 + .38 * ss(.45, 1, u); return { z, w, t, b: -.35 + .55 * ss(.7, 1, u) } }, tri = [], col = [], q = (a, b, c, d, k) => { tri.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) col.push(k) }, K = c => { const x = new THREE.Color(c); return [x.r, x.g, x.b, 1] }, Y = K('#ffb60a'), H = K('#ffffff'), I = K('#d9e4e6'), D = K('#b98a55');
+  for (let i = 0; i < n; i++) { const a = sec(i), b = sec(i + 1); for (const s of [-1, 1]) { const f = (p, x, y) => [s * x, y, p.z], m = p => p.t - .22; q(f(a, a.w * .55, a.b), f(b, b.w * .55, b.b), f(b, b.w, m(b)), f(a, a.w, m(a)), Y); q(f(a, a.w, m(a)), f(b, b.w, m(b)), f(b, b.w * 1.05, b.t), f(a, a.w * 1.05, a.t), H); q(f(a, a.w * 1.05, a.t), f(b, b.w * 1.05, b.t), f(b, b.w * .86, b.t), f(a, a.w * .86, a.t), H); q(f(a, a.w * .86, a.t), f(b, b.w * .86, b.t), f(b, b.w * .8, .3), f(a, a.w * .8, .3), I); q(f(a, 0, .3), f(b, 0, .3), f(b, b.w * .8, .3), f(a, a.w * .8, .3), D); q(f(a, 0, a.b), f(b, 0, b.b), f(b, b.w * .55, b.b), f(a, a.w * .55, a.b), Y) } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col.flat(), 4)); g.computeVertexNormals(); return merge([g, box(W * .98, .9, .12, 0, .22, -L / 2, '#ffb60a'), box(1.7, .1, .5, 0, .72, -1.7, '#e63a14'), box(1.5, .55, .1, 0, 1.25, 1.15, '#8fdcea', 1, 0, -.35), box(1.6, .5, .4, 0, .72, 1.1, '#f4f7f7'), box(.5, .85, .45, 0, .75, -3.0, '#1b2126'), box(.56, .24, .52, 0, 1.25, -3.0, '#e63a14')]);
+}
+const ferryGeo = () => merge([...hull(15, 4.8, '#f7f7f2', '#1f6fae'), box(3.6, 1.9, 8, 0, 2.1, -.8, '#fff8ea'), box(3.64, .7, 7.2, 0, 2.4, -.8, '#22323c'), box(4.1, .16, 8.8, 0, 3.12, -.8, '#e8623f'), box(2.1, 1.3, 2.2, 0, 3.8, 1.2, '#fff8ea'), box(2.14, .55, 1.9, 0, 4.0, 1.3, '#22323c'), cyl(.42, .5, 1.5, 14, 0, 3.9, -2.8, '#e8623f'), cyl(.43, .43, .3, 14, 0, 4.4, -2.8, '#1b2126')]);
+const finGeo = () => { const q = new THREE.BufferGeometry(), A = [0, 0, .55], B = [0, 0, -.55], T = [0, 1.05, -.62], L = [.09, .1, 0], N = [-.09, .1, 0]; q.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...T, ...L, ...L, ...T, ...B, ...T, ...A, ...N, ...T, ...N, ...B], 3)); q.computeVertexNormals(); return paint(q, '#39434c') };
+// a round sign above everyone: the ring is the time left, the picture says what it is; it shows through waves
+const SIGN = { swim: 0, raft: 1, shark: 2, net: 3, boat: 4 };
+const signMat = () => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { px: AIR.PX, uT: AIR.uT }, vertexShader: 'attribute vec4 inf; varying vec4 v; uniform float px; void main(){ v = inf; vec4 m = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m; gl_PointSize = inf.w * clamp(px * 2.0 / max(-m.z, .1), px * .058, px * .105); }',
+  fragmentShader: `varying vec4 v; uniform float uT; float bx(vec2 p, vec2 b){ vec2 d = abs(p) - b; return max(d.x, d.y); }
+void main(){ vec2 p = (gl_PointCoord - .5) * 2.; p.y = -p.y; float r = length(p), k = v.x, f = v.y, w = fwidth(r) * 1.2; if (r > 1. || v.w < .01) discard; float an = atan(p.x, p.y) / 6.2832; an = fract(an + 1.);
+  vec3 warn = f > .5 ? vec3(.10, .80, .40) : f > .25 ? vec3(1., .66, .05) : vec3(1., .10, .04) * (.75 + .25 * sin(uT * 12.)); if (k > .5 && k < 1.5) warn = vec3(.08, .72, .36); if (k > 1.5 && k < 2.5) warn = vec3(.95, .08, .04);
+  vec3 c = mix(vec3(.012, .06, .09), warn, step(an, f)); c = mix(k > .5 && k < 2.5 ? warn : vec3(.95), c, smoothstep(.70 - w, .70 + w, r)); vec3 ink = k > .5 && k < 2.5 ? vec3(1.) : vec3(.012, .10, .15); float d;
+  if (k < .5) d = min(length(p - vec2(0., .10)) - .17, min(max(length((p - vec2(0., -.42)) * vec2(.8, 1.)) - .32, -p.y - .44), min(bx(mat2(.88, .47, -.47, .88) * (p - vec2(.33, .22)), vec2(.065, .25)), bx(mat2(.88, -.47, .47, .88) * (p - vec2(-.33, .22)), vec2(.065, .25)))));
+  else if (k < 1.5) d = min(bx(p - vec2(0., .2), vec2(.13, .28)), max(p.y - .02, (abs(p.x) - (p.y + .52)) * .7));
+  else if (k < 2.5) d = min(max(bx(p - vec2(0., .16), vec2(.13 + p.y * .06, .34)), -9.), length(p - vec2(0., -.40)) - .13);
+  else if (k < 3.5) { vec2 q = abs(mod(p + .15, .30) - .15); d = max(min(q.x, q.y) - .045, r - .60); }
+  else d = min(max(bx(p - vec2(0., -.22), vec2(.50 + p.y * .35, .15)), -9.), min(bx(p - vec2(-.05, .18), vec2(.045, .30)), max(max(p.x - .42, -p.x + .03), max(-p.y - .02, p.y - .44 + p.x * 1.05))));
+  c = mix(ink, c, smoothstep(-.02, .03, d)); gl_FragColor = vec4(c, smoothstep(1., 1. - w * 2., r) * v.z); }` });
+
+export class Rescue3D {
+  constructor(show) {
+    this.o = show; this.job = show.race.job; const root = this.root = new THREE.Group(), J = this.job; show.root.add(root); this.t = 0; const pm = propMat({ side: THREE.DoubleSide });
+    const ins = (g, n, cast = true) => { const o = new THREE.InstancedMesh(g, pm, n); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; for (let i = 0; i < n; i++) o.setMatrixAt(i, NONE); root.add(o); return o };
+    this.raft = ins(raftGeo(), J.rafts.length); this.nN = J.open + 1; this.net = ins(netGeo(), this.nN, false); this.boat = ins(boatGeo(), this.nN); this.fin = ins(finGeo(), this.nN); if (J.ferry) this.ferry = ins(ferryGeo(), 1);
+    const N = this.N = 26, g = new THREE.BufferGeometry(); this.sp = new THREE.BufferAttribute(new Float32Array(N * 3), 3); this.si = new THREE.BufferAttribute(new Float32Array(N * 4), 4); g.setAttribute('position', this.sp); g.setAttribute('inf', this.si); const s = new THREE.Points(g, signMat()); s.frustumCulled = false; s.renderOrder = 20; s.layers.set(1); root.add(s); this.fx = []; this.ready = Promise.all([this.people(), this.dol(), this.seat()]).catch(e => console.warn('rescue', e));
+  }
+  // two casts: women and men; each has room for swimmers, boat crews and the people waiting on the rafts
+  async people() {
+    const J = this.job, nS = J.open + 1 + (J.race.L.ferry || 0), nR = J.rafts.length * 2, n = nS + this.nN * 2 + nR; this.nS = nS; const mk = async (name, lod, o) => { const c = await makeCrowd(name, lod, Array.from({ length: n }, (_, i) => ({ m: NONE, clip: i < nS + this.nN * 2 ? 'cheer' : i % 2 ? 'clap' : 'stand', phase: R(), tone: .85 + R() * .4, c1: SHIRT[(i * 3 + o) % SHIRT.length], c2: PANTS[(i * 2 + o) % PANTS.length], rate: .9 + R() * .4 }))); if (this.o.dead) return null; this.root.add(c); return c };
+    this.ppl = await Promise.all([mk('woman', 0, 0), mk('man', 1, 3)]);
+  }
+  async dol() { const n = this.nN + 3, g = await shape('dolphin'); if (this.o.dead) return; const mk = c => { const m = new THREE.InstancedMesh(g, propPlain(c), n); m.castShadow = true; m.frustumCulled = false; for (let i = 0; i < n; i++) m.setMatrixAt(i, NONE); this.root.add(m); return m }; this.dm = mk(0); this.sm = mk(1) }
+  // the back seat: the same rider model without a ski; the arms reach the driver's waist
+  async seat() { const S = [[['#ff5a3c', '#ffd23a', '#ff8a1c', '#f4f4f0']], [['#2fb8c8', '#ff7ab0', '#ff8a1c', '#ffd23a']]]; this.pas = []; const main = this.o.crafts[this.job.race.me[0].i]; for (let i = 0; i < SEATS; i++) { const c = await Craft.make({ ski: ['#fff', '#fff', '#fff', '#fff'], suit: S[i][0], name: '', lod: 1 }); if (this.o.dead) { c.free(); return } c.ski.visible = false; c.root.position.set(0, .03 + i * .02, -.50 - i * .47); c.root.visible = false; main.body.add(c.root); this.pas.push(c) } }
+  sign(i, x, y, z, k, f, a, w = 1) { this.sp.setXYZ(i, x, y, z); this.si.setXYZW(i, k, f, a, w) }
+  // a short leap out of the water when a dolphin is free
+  leap(t) { this.fx.push({ x: t.x, z: t.z, h: t.h, t: 0 }) }
+  update(dt, lead) {
+    const { job: J, o } = this, T = AIR.uT.value; this.t += dt; const sea = (x, z) => o.sea(x, z), live = J.live, P = this.ppl; let n = 0; const add = (...a) => { if (n < this.N) this.sign(n++, ...a) };
+    J.rafts.forEach((f, i) => { const y = sea(f.x, f.z) * .8, rz = Math.sin(T * .9 + i) * .03; f.y = y; this.raft.setMatrixAt(i, M(f.x, y, f.z, f.h, 1, 0, rz)) }); this.raft.instanceMatrix.needsUpdate = true;
+    if (P && P[0] && P[1]) {
+      const nS = this.nS, nB = this.nN * 2; for (const c of P) { c.userData.u.phase.value = T * 1.15; for (let i = 0; i < nS + nB; i++) c.setMatrixAt(i, NONE) } let a = 0, b = 0;
+      for (const t of live) { if (t.k === 'swim' && a < nS) { const c = P[t.id % 2], low = ss(.45, 0, t.air / t.T), bob = Math.sin(T * 2.6 + t.id * 2) * .09, y = sea(t.x, t.z) - 1.08 - low * .26 + bob, face = Math.atan2(lead.x - t.x, lead.z - t.z); c.setMatrixAt(a++, M(t.x, y, t.z, face, 1, Math.sin(T * 1.7 + t.id) * .08, Math.sin(T * 2.1 + t.id) * .1)); if (R() < dt * (5 + low * 9) && Math.hypot(lead.x - t.x, lead.z - t.z) < 90) { const q = R() * 6.28; o.fx.drop(t.x + Math.cos(q) * .5, y + 1.2, t.z + Math.sin(q) * .5, Math.cos(q) * 1.4, 1.6 + R() * 1.8, Math.sin(q) * 1.4, .06, .6) } } if (t.k === 'boat') t.pb = b++ }
+      for (const t of live) if (t.k === 'boat' && t.pb < this.nN) { const y = sea(t.x, t.z) + .22, s = Math.sin(t.h), c = Math.cos(t.h); P[0].setMatrixAt(nS + t.pb * 2, M(t.x + s * .3 - c * .4, y, t.z + c * .3 + s * .4, t.h + 2.4, .95)); P[1].setMatrixAt(nS + t.pb * 2 + 1, M(t.x - s * .9 + c * .35, y, t.z - c * .9 - s * .35, t.h + 3.6, 1)) }
+      J.rafts.forEach((f, i) => { const s = Math.sin(f.h), c = Math.cos(f.h), at = (x, z) => [f.x + z * s + x * c, f.y + .42, f.z + z * c - x * s]; for (let k = 0; k < 4; k++) { const on = k === 0 || f.n >= k, q = at([-2.2, 1.9, .3, -.6][k], [1.2, -1, 1.1, -1.2][k]); P[(k + 1) % 2].setMatrixAt(nS + nB + i * 2 + (k >> 1), on ? M(...q, Math.atan2(lead.x - q[0], lead.z - q[2])) : NONE) } }); for (const c of P) c.instanceMatrix.needsUpdate = true;
+    }
+    let a = 0, b = 0, f = 0; const clear = (m, k) => { for (; k < m.count; k++) m.setMatrixAt(k, NONE); m.instanceMatrix.needsUpdate = true };
+    for (const t of live) {
+      const y = sea(t.x, t.z), fr = cl(t.air / t.T, 0, 1); if (t.k === 'net' && a < this.nN) { this.net.setMatrixAt(a, M(t.x, y, t.z, t.h, 1 - .35 * Math.min(1, t.work), Math.sin(T * 1.3) * .05, Math.sin(T + 2) * .05)); if (this.dm) this.dm.setMatrixAt(a, M(t.x, y - .12 + Math.sin(T * 3 + t.id) * .12, t.z, t.h + Math.sin(T * 2.2) * .5, 1.05, Math.sin(T * 5) * .22, Math.sin(T * 3.1) * .3)); a++; if (R() < dt * 6) o.fx.drop(t.x + (R() - .5) * 2, y + .2, t.z + (R() - .5) * 2, (R() - .5) * 2, 2 + R() * 2, (R() - .5) * 2, .06, .6) }
+      if (t.k === 'boat' && b < this.nN) { this.boat.setMatrixAt(b++, M(t.x, y - .1, t.z, t.h, 1, -.09 + Math.sin(T * 5) * .02, Math.sin(T * 1.9) * .06)); const s = Math.sin(t.h), c = Math.cos(t.h); if (R() < dt * 40) o.fx.mist(t.x - s * 3, y + .2, t.z - c * 3, s * 5 + (R() - .5) * 2, 1.5 + R() * 2, c * 5 + (R() - .5) * 2, .7 + R() * .8, .7, .4) }
+      const q = t.shark; if (q && q.x != null && q.gone < 2.2 && f < this.nN) { const k = q.gone || 0, h = q.h + (k ? Math.PI * ss(0, .5, k) : 0), g = k * 9, x = q.x + Math.sin(h) * g, z = q.z + Math.cos(h) * g, w = sea(x, z) - k * .7; this.fin.setMatrixAt(f, M(x, w - .12, z, h, 1.15, 0, Math.sin(T * 4) * .08)); if (this.sm) this.sm.setMatrixAt(f, M(x, w - .72, z, h + Math.sin(T * 5) * .08, 1.75)); f++; if (!k) add(x, w + 3.0, z, SIGN.shark, 1, .95, .85); if (R() < dt * 9) o.fx.drop(x, w + .5, z, (R() - .5) * 2, 1 + R(), (R() - .5) * 2, .05, .5) }
+      add(t.x, y + (t.k === 'boat' ? 4.2 : 3.0), t.z, SIGN[t.k], t.k === 'swim' ? fr : t.work > .02 ? 1 - t.work * .99 : fr, 1);
+    }
+    clear(this.net, a); clear(this.boat, b); clear(this.fin, f); if (this.sm) clear(this.sm, f);
+    for (const q of this.fx) { q.t += dt; const u = q.t % 1.1 / 1.1, z = q.z + Math.cos(q.h) * q.t * 6, x = q.x + Math.sin(q.h) * q.t * 6; if (this.dm && a < this.dm.count) this.dm.setMatrixAt(a++, M(x, sea(x, z) + Math.sin(u * 3.14) * 2.6 - .5, z, q.h, 1.15, -Math.cos(u * 3.14) * .9)); if (!q.s && u > .05) { q.s = 1; o.fx.splash(q.x, .1, q.z, .3) } } this.fx = this.fx.filter(q => q.t < 3.2); if (this.dm) clear(this.dm, a);
+    const F = J.ferry; if (F) { const k = F.sink, y = sea(F.x, F.z) * .4 - .4 - 5.6 * ss(.1, 1, k); this.ferry.setMatrixAt(0, M(F.x, y, F.z, F.h, 1, .10 + .42 * ss(0, .8, k), .16 + .2 * k)); this.ferry.instanceMatrix.needsUpdate = true; if (k < .97 && R() < dt * 8) o.fx.mist(F.x + (R() - .5) * 5, y + 5, F.z + (R() - .5) * 5, .6, 2.2, .4, 1.6 + R(), 2.4, .22, -.4) }
+    const g = J.goal(lead); for (const r of J.rafts) { if (!lead.load && g !== r) continue; if (Math.abs(J.C.wrapD(r.s - lead.s)) < 330) add(r.x, r.y + 7.4, r.z, SIGN.raft, 1, 1, g === r ? 1.15 : .8) } for (let i = n; i < this.N; i++) this.sign(i, 0, -99, 0, 0, 0, 0, 0); this.sp.needsUpdate = this.si.needsUpdate = true;
+    if (this.pas) this.pas.forEach((c, i) => { const on = (lead.load || 0) > i; if (on && !c.root.visible) c.t = 0; c.root.visible = on; if (on) c.pose(dt, { lean: cl(lead.w * .8, -1, 1), stand: 0, acc: cl(lead.acc, -60, 60), up: i === (lead.load - 1) && lead.spd < 9 ? 1 : 0, bar: 0 }) });
+  }
+  free() { if (this.pas) for (const c of this.pas) c.free(); if (this.ppl) for (const c of this.ppl) if (c) c.userData.free() }
+}
+const propPlain = dark => mat(new THREE.MeshStandardMaterial({ roughness: .22, envMapIntensity: 1.2 }), s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ck; varying vec4 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = ck;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vK;').replace('#include <color_fragment>', dark ? 'diffuseColor.rgb = mix(vec3(.05, .07, .085), vec3(.55, .60, .62), smoothstep(.35, .7, vK.g));' : 'diffuseColor.rgb = mix(vec3(.055, .085, .12), vec3(.62, .66, .70), smoothstep(.35, .7, vK.g));') }, 'pl' + dark);

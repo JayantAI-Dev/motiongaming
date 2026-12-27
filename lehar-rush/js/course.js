@@ -1,6 +1,6 @@
 // The line of the course and the ground around it: a loop through the points, shores at the given distances, sea floor, hills.
 import * as THREE from 'three';
-import { rng } from './geo.js?v=1';
+import { rng } from './geo.js?v=2';
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 const h2 = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296 };
 export const noise = (x, y) => { const a = Math.floor(x), b = Math.floor(y); x -= a; y -= b; x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y); return (h2(a, b) * (1 - x) + h2(a + 1, b) * x) * (1 - y) + (h2(a, b + 1) * (1 - x) + h2(a + 1, b + 1) * x) * y };

@@ -2,8 +2,8 @@
 // loop in time (a block of frames the graphics card blends between). On top of that: ripples, a live wave and foam
 // simulation around the skis, a mirror of the world, clear water over the reef, and the giant curling wave.
 import * as THREE from 'three';
-import { AIR, FOG_FN, SKY_FN, mat } from './gfx.js?v=1';
-import { rng } from './geo.js?v=1';
+import { AIR, FOG_FN, SKY_FN, mat } from './gfx.js?v=2';
+import { rng } from './geo.js?v=2';
 
 // ---------------------------------------------------------------- the spectrum, baked
 function fft(re, im, N) {   // 2D inverse, in place

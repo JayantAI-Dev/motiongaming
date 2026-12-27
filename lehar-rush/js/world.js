@@ -1,10 +1,10 @@
 // Everything that stands still (or nearly): shores, sea stacks, jungle, the harbour town, waterfalls, balloons, reef, crowd.
 import * as THREE from 'three';
-import { mat, tex, AIR, base, VER } from './gfx.js?v=1';
-import { shape, rng, merge, box, cyl, cone, ball, rod, paint, mtx, inst } from './geo.js?v=1';
-import { Course, fbm, noise } from './course.js?v=1';
-import { Barrel } from './ocean.js?v=1';
-import { makeCrowd } from './crowd.js?v=1';
+import { mat, tex, AIR, base, VER } from './gfx.js?v=2';
+import { shape, rng, merge, box, cyl, cone, ball, rod, paint, mtx, inst } from './geo.js?v=2';
+import { Course, fbm, noise } from './course.js?v=2';
+import { Barrel } from './ocean.js?v=2';
+import { makeCrowd } from './crowd.js?v=2';
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 let T = null;   // textures shared by every place
 async function textures() {
@@ -31,6 +31,7 @@ const leafMat = (map, sway) => { const m = mat(new THREE.MeshStandardMaterial({ 
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sunC;').replace('#include <opaque_fragment>', 'float bk = pow(max(dot(-normalize(vViewPosition), fogSunV), 0.), 3.); outgoingLight += diffuseColor.rgb * sunC * bk * .30;\n#include <opaque_fragment>').replace('#include <fog_pars_fragment>', '').replace('#include <common>\nuniform vec3 sunC;', '#include <common>\n#include <fog_pars_fragment>\nuniform vec3 sunC;');
 }, 'leaf' + sway); return m };
 // painted things: colour per corner; .a over 1 glows
+export const hull = (l, w, c, c2) => { const g = new THREE.BoxGeometry(w, 1.6, l, 4, 2, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) / l * 2, y = p.getY(i); const k = 1 - Math.abs(z) ** 2.6 * .92; p.setX(i, p.getX(i) * k * (y < 0 ? .55 : 1)); p.setY(i, y + Math.abs(z) ** 2.4 * (z > 0 ? 1.3 : .7) + .5) } g.computeVertexNormals(); return [paint(g, c), box(w * .86, .1, l * .8, 0, 1.0, 0, '#b98a55'), box(w * 1.01, .22, l * .5, 0, 1.05, 0, c2)] };
 export const propMat = (o = {}) => mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, ...o }), s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if (vColor.a > 1.01) outgoingLight = vColor.rgb * (vColor.a - 1.) * 3.;\n#include <opaque_fragment>').replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb;') }, 'prop' + (o.side || ''), true);
 
 // ---------------------------------------------------------------- only draw what the camera can see, near things in detail
@@ -119,7 +120,7 @@ export class World {
     Promise.all([shape('stack1'), shape('stack2')]).then(st => { P.falls.forEach(([f, sd, h], i) => { const s = f * C.len, l = []; for (const o of [-1, 0, 1]) { const [x, z] = at(s + o * 11, sd * (C.val(sd > 0 ? C.mR : C.mL, s) + (o ? 9 : 16))); l.push(mtx(x, -2, z, i * 2 + o, .85, (h + 6 + Math.abs(o) * 5) / 34 * (i % 2 ? 1 : .62))) } const im = inst(st[i % 2], this.rm, l, { cast: true }); im.frustumCulled = false; this.add(im) }) });
   }
   boats() {   // dhows with one big sail, fishing boats, a white yacht
-    const { P, C, R } = this, hull = (l, w, c, c2) => { const g = new THREE.BoxGeometry(w, 1.6, l, 4, 2, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) / l * 2, y = p.getY(i); const k = 1 - Math.abs(z) ** 2.6 * .92; p.setX(i, p.getX(i) * k * (y < 0 ? .55 : 1)); p.setY(i, y + Math.abs(z) ** 2.4 * (z > 0 ? 1.3 : .7) + .5) } g.computeVertexNormals(); return [paint(g, c), box(w * .86, .1, l * .8, 0, 1.0, 0, '#b98a55'), box(w * 1.01, .22, l * .5, 0, 1.05, 0, c2)] };
+    const { P, C, R } = this;
     const sail = (h, w, c, z) => { const g = new THREE.PlaneGeometry(1, 1, 8, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) + .5, v = p.getY(i) + .5; p.setXYZ(i, Math.sin(u * 3.1) * Math.sin(v * 2.6 + .3) * w * .20, 1.8 + v * h, z - u * w * (1 - v * .97) + v * w * .2) } g.computeVertexNormals(); return paint(g, c) };
     const A = ['#fff4de', '#e8623f', '#f6c04a'].map(c => merge([...hull(11, 3.2, '#7a4526', '#2f86b8'), rod([0, .8, 1], [0, 13, .4], .13, '#6a4a2c'), rod([0, 2.2, 5.2], [0, 14, -1.6], .10, '#6a4a2c'), sail(11, 8.5, c, 4.6), sail(5.5, 3.6, '#fff4de', 7.0)])), F = ['#e2453a', '#2f86c8'].map(c => merge([...hull(8, 2.7, c, '#fff'), box(1.7, 1.7, 2.2, 0, 2.0, -1.4, '#fff8ea'), box(2.0, .16, 2.7, 0, 2.95, -1.4, c), box(1.72, .6, 1.4, 0, 2.3, -1.2, '#27333a'), rod([0, 1, 1.4], [0, 5, 1.2], .06, '#ddd')])), Y = merge([...hull(26, 6, '#ffffff', '#1f3c66'), box(4.6, 1.8, 13, 0, 2.2, -2, '#fdfdfd'), box(4.64, .8, 12, 0, 2.4, -1.8, '#1b2a38'), box(3.6, 1.5, 7, 0, 3.9, -2.6, '#fdfdfd'), box(3.64, .7, 6.4, 0, 4.0, -2.4, '#1b2a38'), rod([0, 4.6, -3], [0, 8, -4], .1, '#fff')]);
     const m = propMat({ side: THREE.DoubleSide }), G = [...A, ...F, Y], L = G.map(() => []); let n = 0; for (let i = 0; i < 900 && n < 20; i++) { const a = R() * 6.28, r = 90 + R() * 380, x = C.cx + Math.cos(a) * r, z = C.cz + Math.sin(a) * r; if (C.y(x, z) > -2.6) continue; const q = C.near(x, z); if (Math.abs(q.d) < 40 || this.herds.some(h => h.list.some && h.list.length < 60 && h.list.some(l => l.r > 8 && Math.hypot(l.x - x, l.z - z) < l.r * .6 + 9))) continue; const k = n < 2 ? 5 : n % 5; L[k].push({ m: mtx(x, 0, z, R() * 6.28, k > 2 && k < 5 ? 1 : 1.25), r: 18 }); n++ } if (P.town) for (let i = 0; i < 6; i++) { const s = P.town[0] + 8 + i * 13 + (i > 2 ? 95 : 0), [x, z] = C.at(s, -(C.val(C.mL, s) - 1.5)); L[3 + i % 2].push({ m: mtx(x, 0, z, C.head(s) + (i % 2) * Math.PI, 1), r: 8 }) } const hs = L.map((l, i) => l.length && this.herd([G[i]], m, l, { cast: true })).filter(Boolean); const e = new THREE.Euler(), qn = new THREE.Quaternion(), all = L.flat(); for (const l of all) { l.p = V(l.m.elements[12], 0, l.m.elements[14]); l.ry = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().extractRotation(l.m), 'YXZ').y; l.sc = V(1, 1, 1).setScalar(Math.hypot(l.m.elements[0], l.m.elements[2])) } this.tick.push(t => { for (const l of all) { l.p.y = Math.sin(t * .9 + l.p.x) * .16; l.m.compose(l.p, qn.setFromEuler(e.set(Math.sin(t * .7 + l.p.z) * .025, l.ry, Math.sin(t * .8 + l.p.x) * .05, 'YXZ')), l.sc) } });

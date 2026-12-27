@@ -1,8 +1,8 @@
 // A jet ski and its rider. The paint is worked out from the shape itself, so any colours fit; the rider is moved with
 // inverse kinematics: hands stay on the bar, feet stay in the wells, and the body answers every bump.
 import * as THREE from 'three';
-import { mat, AIR } from './gfx.js?v=1';
-import { shape } from './geo.js?v=1';
+import { mat, AIR } from './gfx.js?v=2';
+import { shape } from './geo.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), cl = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) };
 const label = t => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.font = 'italic 800 92px Bungee, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(t.toUpperCase(), 256, 70, 490); const q = new THREE.CanvasTexture(c); q.anisotropy = 4; return q };
 const PAINT = `uniform vec3 c0, c1, c2, c3; varying vec3 oP; varying vec4 vK; float bandE(float a, float w){ return smoothstep(w + .008, w - .008, abs(a)); }`;
