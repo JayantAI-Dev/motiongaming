@@ -19,10 +19,10 @@ Buoy gates, tricks, rival wakes and the inside of the giant wave fill the turbo.
 
 Eight rescue missions, two in each place, sit beside the races on the story map (`PATROLS` in `js/levels.js`, ids 101 to 108). The first is open from the start, the others open as you win races.
 
-- **Swimmers**: slow down next to them, they climb on (two fit), then bring them to a raft. The ring on a sign shows how long someone can hold on. The arrow points to who to help next.
+- **Swimmers**: stop close by. They swim to the stern, pull themselves up and sit down in a life vest (two fit). Ride off too soon and they slip back in. At a raft the ski is drawn alongside and they step off one at a time. The ring on a sign shows how long someone can hold on. The arrow points to who to help next.
 - **Nets**: stay beside one until the dolphin is free. **Runaway boats**: ride alongside until you can pull the key. **Sharks**: ride straight at the fin. **Ferry**: she sinks, with six people around her.
 - The engine eases off by itself near someone who needs help, so every way of steering can stop. The turbo overrides it.
-- Nobody drowns: the lifeguard boat takes whoever you miss, and more than two (`miss`) ends the mission.
+- Nobody drowns: the longer someone waits the lower and more tired they swim, then the lifeguards' orange boat races in for them, and more than two (`miss`) ends the mission.
 
 Stars: finish, do the mission, finish within `par`. `hold` in a mission stretches the waiting times.
 
@@ -44,11 +44,11 @@ Three quality steps (`?q=0..2`) are picked at the start, and the resolution then
 
 ## Files
 
-`js/race.js` rules, physics and rivals (no pictures) · `js/levels.js` places, races and lifeguard missions · `js/rescue.js` rescue rules (no pictures) · `js/rescue3d.js` swimmers, rafts, nets, sharks, ferry · `js/course.js` track shape · `js/world.js` islands, town, crowd · `js/show.js` skis, cameras, spray · `js/main.js` screens and loop · `js/pad.js`, `js/net.js`, `js/relay.js` phone controller · `js/webcam.js`, `js/motion.js` body and tilt · `js/audio.js` sounds, all made in code.
+`js/race.js` rules, physics and rivals (no pictures) · `js/levels.js` places, races and lifeguard missions · `js/rescue.js` rescue rules (no pictures) · `js/rescue3d.js` rafts, boats, nets, sharks, ferry and what everyone does · `js/people.js` the tourists: poses worked out live, hands and feet reach for real targets · `js/course.js` track shape · `js/world.js` islands, town, crowd · `js/show.js` skis, cameras, spray · `js/main.js` screens and loop · `js/pad.js`, `js/net.js`, `js/relay.js` phone controller · `js/webcam.js`, `js/motion.js` body and tilt · `js/audio.js` sounds, all made in code.
 
-Every module import carries `?v=2`; raise it everywhere when a file changes.
+Every module import carries `?v=3`; raise it everywhere when a file changes.
 
-`tools/skies.py`, `textures.py`, `shapes.py`, `faces.py` remake the pictures and shapes. `faces.py` needs Blender's `bpy` and the MakeHuman package.
+`tools/skies.py`, `textures.py`, `shapes.py`, `faces.py` remake the pictures and shapes. `faces.py` and `tourists.py` need Blender's `bpy` and the MakeHuman package.
 
 ## Test hooks
 
