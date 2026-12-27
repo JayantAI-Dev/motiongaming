@@ -14,10 +14,10 @@ export const SKILL = { zoya: 'josh', kavya: 'timing', reddy: 'power', bunny: 'sp
 export const US = ['zoya', 'kavya', 'reddy', 'bunny', 'sameer'];
 export const TEAMS = {
   night: { name: 'Night Shift', short: 'NIGHT SHIFT', col: '#d6ff3d', kit: K('#3a25c8', '#7a4dff', '#d6ff3d', 'fade', '#1d1745') },
-  nets: { name: 'Practice', short: 'PRACTICE', col: '#ffb36b', cap: 'karan', skill: .2, kit: K('#f3f4f8', '#ff9a4d', '#ff7a1a', 'yoke', '#26303f') },
-  day: { name: 'Day Shift', short: 'DAY SHIFT', col: '#ffb36b', cap: 'karan', skill: .38, kit: K('#fff4e0', '#ff9a2e', '#d9480f', 'hoops', '#2a3348') },
+  nets: { name: 'Practice', short: 'PRACTICE', col: '#8fc8ff', cap: 'karan', skill: .2, kit: K('#eef2f8', '#3f97e8', '#1f5fc4', 'yoke', '#26303f') },
+  day: { name: 'Day Shift', short: 'DAY SHIFT', col: '#8fc8ff', cap: 'karan', skill: .38, kit: K('#eef2f8', '#3f97e8', '#1f4fb0', 'hoops', '#2a3348') },
   nine: { name: 'Platform Nine', short: 'PLATFORM 9', col: '#3de0ff', cap: 'vani', skill: .46, kit: K('#0b8fa3', '#0a5f7a', '#ffe14a', 'sash', '#0c2733') },
-  tower: { name: 'Tower C Tigers', short: 'TOWER C', col: '#ff9a4d', cap: 'deepu', skill: .5, kit: K('#ff7a1f', '#1d1a22', '#ffd9a0', 'zig', '#1d1a22') },
+  tower: { name: 'Tower C Tigers', short: 'TOWER C', col: '#ff9a4d', cap: 'deepu', skill: .5, kit: K('#2a2632', '#ff7a1f', '#ff9a3d', 'zig', '#38323f') },
   charge: { name: "Chopra's Chargers", short: 'CHARGERS', col: '#ff5f7a', cap: 'sultan', skill: .6, kit: K('#c0122f', '#4d0716', '#ffd34d', 'halves', '#190a10') },
 };
 export const PLACES = {

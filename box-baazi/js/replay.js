@@ -1,7 +1,7 @@
 // Slow motion replays. While a ball is live every body, the ball and the stumps are written down;
 // afterwards the same moment is shown again from the side, then from where the ball went.
 import * as THREE from 'three';
-import { BONES } from './player.js?v=8';
+import { BONES } from './player.js?v=9';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), NB = BONES.length, PP = 1 + 3 + NB * 4 + 7, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) };
 const GAP = 1 / 50, MAX = 700;
 
@@ -38,5 +38,5 @@ export class Replay {
     }
     if (!shots.length) { this.on = false; return done() } M.ev('replay', { on: true, r }); M.play(shots, () => { this.on = false; this.speed = 1; tr.clear(); M.ev('replay', { on: false }); done() });
   }
-  again(m) { const M = this.M; if (m.k === 'net') { M.W.netHit(m.p); M.bits.burst(m.p, 12, { v: 2.5, c: '#fff6c2', d: .35, s: .05 }) } else if (m.k === 'hit') M.bits.burst(m.p, 26, { v: 3.5, c: m.x ? ['#ff8a1f', '#ffd34d', '#ff3d3d'] : ['#fff6c2', '#d6ff3d'], s: .06, d: .35 }); else if (m.k === 'stumps' || m.k === 'runout') M.bits.burst(m.p, 22, { v: 3.5, c: ['#ff3d3d', '#ffd34d'], d: .5 }); M.ev('again', { k: m.k }) }
+  again(m) { const M = this.M; if (m.k === 'net') { M.W.netHit(m.p); M.bits.burst(m.p, 12, { v: 2.5, c: '#fff6c2', d: .35, s: .05 }) } else if (m.k === 'hit') M.flash(m.p, m.x), M.bits.burst(m.p, 26, { v: 3.5, c: m.x ? ['#ff8a1f', '#ffd34d', '#ff3d3d'] : ['#fff6c2', '#d6ff3d'], s: .06, d: .35 }); else if (m.k === 'stumps' || m.k === 'runout') M.bits.burst(m.p, 22, { v: 3.5, c: ['#ff3d3d', '#ffd34d'], d: .5 }); M.ev('again', { k: m.k }) }
 }

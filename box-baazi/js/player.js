@@ -2,14 +2,15 @@
 // Body space: +z is where the body faces, +x is its left. Each action fills in a pose; the solver bends the limbs to it.
 // The swing is keyed around the moment of contact and is given the ball's real position, so the bat meets the ball.
 import * as THREE from 'three';
+import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../vendor/jsm/utils/SkeletonUtils.js';
-import { kitMaterial } from './kit.js?v=8';
-import { makeBat } from './props.js?v=8';
+import { kitMaterial } from './kit.js?v=9';
+import { makeBat } from './props.js?v=9';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-const loader = new GLTFLoader(), cache = {}, base = new URL('../', import.meta.url).href;
-export function loadModel(n) { return cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=8').then(g => { cache[n].v = g; return g }).catch(e => { delete cache[n]; throw e }) }
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = {}, base = new URL('../', import.meta.url).href;
+export function loadModel(n) { return cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=9').then(g => { cache[n].v = g; return g }).catch(e => { delete cache[n]; throw e }) }
 export const model = n => cache[n] && cache[n].v;
 
 const mX = V(), mY = V(), mZ = V(), mM = new THREE.Matrix4();
@@ -48,7 +49,8 @@ export class Player {
   faceTo(x, z) { this.yaw = Math.atan2(x - this.x, z - this.z) }
   turnTo(yaw, k, dt) { let d = yaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * (1 - Math.exp(-k * dt)) }
   // walk or run towards a point; true once there
-  goTo(x, z, speed, dt, act) { const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz); if (d < .12) { this.v = 0; return true } const s = Math.min(speed * dt, d); this.x += dx / d * s; this.z += dz / d * s; this.turnTo(Math.atan2(dx, dz), 10, dt); this.v = speed; this.set(act || 'move'); return false }
+  goTo(x, z, speed, dt, act) { const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz); if (d < .12) { this.v = 0; return true } // a body has weight: it gathers speed, and loses some of it in a sharp turn
+    if (this.t - (this.gt ?? -9) > .12) this.gs = Math.min(1, speed); this.gt = this.t; const w = Math.atan2(dx, dz), c = Math.cos(w - (this.gw ?? w)); this.gw = w; if (c < .9) this.gs *= Math.max(.25, .5 + .5 * c); this.gs = Math.min(speed, this.gs + 15 * dt); const s = Math.min(this.gs * dt, d); this.x += dx / d * s; this.z += dz / d * s; this.turnTo(w, 10, dt); this.v = this.gs; this.set(act || 'move'); return false }
 
   // a body pose from a handful of numbers
   body(o) {
