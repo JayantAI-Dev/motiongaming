@@ -6,7 +6,7 @@ Jet dogfights where your phone is the flight stick. Somebody stole the monsoon. 
 
 ## How a fight works
 - The jet banks first and turns after, and pulls tighter when you pull up in a bank.
-- **Guns** heat the engine a little. Aim at the small gold ring ahead of the target, not at the target.
+- **Guns** never run out: hold SHOOT, Space or the left mouse button. On a phone the right side of the sky fires too. Aim at the small gold ring ahead of the target, not at the target.
 - **Missiles** need a lock: keep the target in the big circle until the box turns red.
 - **Roll** when the word ROLL appears. Late is best: a perfect dodge slows time and fills the wing gauge.
 - **Turn** flips the jet round. **Boost** and **brake** decide who sits behind whom.
@@ -26,7 +26,7 @@ Jet dogfights where your phone is the flight stick. Somebody stole the monsoon. 
 Static files, no build step. Three.js.
 - `js/fight.js` flight, weapons, enemy pilots, bosses. `js/levels.js` places, people, jets, missions (each mission is a small script).
 - `js/gfx.js` HDR drawing, sky, haze, colour. `js/land.js` 16 km of ground and sea from a height map, finer near the camera. `js/clouds.js` clouds lit by the sun. `js/fx.js` fire, smoke, sparks, trails, tracers. `js/craft.js` models and paint.
-- `js/main.js` screens, map, cameras, heads-up display. `js/audio.js` music and sounds, all made in code, with no looping noise. `js/input.js`, `js/motion.js`, `js/palm.js` controls. `js/pad.js` the phone stick. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback.
+- `js/main.js` screens, map, cameras, heads-up display. `js/audio.js` music and sounds, all made in code: a film score with drums, bass, strings and a horn, no looping noise and no plucked strings. `js/input.js`, `js/motion.js`, `js/palm.js` controls. `js/pad.js` the phone stick. `js/net.js`, `js/relay.js` PeerJS with an MQTT fallback.
 - `tools/` makes the assets: `land.py` (ground, rivers, baked sun), `skies.py`, `puffs.py` (clouds and explosions), `models.py` (jets and bosses, Blender through `pip install bpy`), `crew.py` (portraits). They only need to run again if you change those pictures or models.
 
 Test hooks: `?level=N` (0 is patrol), `?go`, `?all=1`, `?auto=1` (flies itself; `.35` flies like a beginner), `?stop` with `__gs.step(n)`, `?q=0..2`, `?peer=127.0.0.1:9000`. Bump the `?v=` numbers in the imports with every change.

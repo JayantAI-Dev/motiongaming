@@ -1,6 +1,6 @@
 // The ground, the sea and the storm's roof: one height picture, tiles that get finer near you, sunlight and colour baked ahead of time.
 import * as THREE from 'three';
-import { base, VER, AIR, FOG_FN, UNTM } from './gfx.js?v=1';
+import { base, VER, AIR, FOG_FN, UNTM } from './gfx.js?v=2';
 export const SIZE = 16384; const N = 1024, LO = -400, HI = 3600, Q = 32, LEAF = 512, LV = 6, RNG = 2.7;
 const pic = async (n, o = {}) => { const t = await new THREE.TextureLoader().loadAsync(`${base}img/${n}.webp?v=${VER}`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; Object.assign(t, o); return t };
 let noiseT = null; export function noise() {   // tiling grain: r soft clumps, g grit, b ripples
