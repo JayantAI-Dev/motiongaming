@@ -1,0 +1,6 @@
+// Proves that every night can be finished without being seen, then plays the plan through the real rules.
+//   node tools/check.mjs [level ...]      -v prints where the plan fails
+import { PLACES } from '../js/places.js'; import { LEVELS } from '../js/levels.js'; import { loadLux } from './lux.mjs'; import { solve, play } from '../js/bot.js';
+const want = process.argv.slice(2).map(Number).filter(Boolean); let bad = 0;
+for (const L of LEVELS) { if (want.length && !want.includes(L.id)) continue; const P = PLACES[L.place], lux = loadLux(L.place), t0 = Date.now(), plan = solve(P, L, lux); if (!plan.ok) { bad++; console.log(`${L.id} ${L.name}: NO PLAN, stuck at ${plan.at}`); continue } const r = play(P, L, plan, lux); if (r.state !== 'won' || r.spots) bad++; console.log(`${L.id} ${L.name}: plan ${plan.t.toFixed(0)} s, played ${r.state} in ${r.t.toFixed(0)} s, seen ${r.spots}, top suspicion ${r.top.toFixed(2)}  (${Date.now() - t0} ms)`); if (process.env.V && (r.state !== 'won' || r.spots)) console.log('  at', r.b.i, 'of', r.b.legs.length, 'me', r.h.me.x.toFixed(2), r.h.me.z.toFixed(2), 'leg', r.b.legs[r.b.i]?.q.x, r.b.legs[r.b.i]?.q.z, JSON.stringify(r.b.legs[r.b.i]?.way?.at(-1)), 'task', r.h.ti, 'first', r.first) }
+process.exit(bad ? 1 : 0);
