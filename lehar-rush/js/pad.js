@@ -1,0 +1,18 @@
+// The phone as the handlebar for the big screen: hold it sideways, turn it to steer, right thumb for turbo, left thumb for the brake, flick it for a trick.
+import { join } from './net.js?v=1';
+import { askMotion, leanSensor, flickSensor, buzz } from './motion.js?v=1';
+const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+export async function startPad(code, name, onFail) {
+  const scr = $('pad'), S = t => { $('pdS').textContent = t }, N = t => { $('pdN').textContent = t }; scr.className = 'scr on wait'; N('Finding the race'); S('Code ' + code); $('pdOn').style.display = 'none';
+  let net; try { net = await join(code) } catch (e) { return onFail(e.code || 'could not connect') } net.presence({ role: 'ski', name });
+  let lean = 0, tilt = localStorage.getItem('lr-pad-tilt') !== '0', t = 0, b = 0, hold = 0, last = '', lt = 0, armed = false;
+  const send = f => { const s = hold || (tilt ? Math.sign(lean) * cl((Math.abs(lean) - 2.5) / 30, 0, 1) : 0), m = { s: +s.toFixed(2), t, b }, k = JSON.stringify(m), n = now(); if (f || k !== last && n - lt > 30 || n - lt > 700) { last = k; lt = n; net.emit('i', m) } $('pdBar').style.transform = `rotate(${(s * 32).toFixed(1)}deg)` }; setInterval(send, 33);
+  const trick = () => { net.emit('k', {}); buzz(25); scr.classList.add('tk'); setTimeout(() => scr.classList.remove('tk'), 180) };
+  net.on('you', d => { scr.style.setProperty('--me', d.c); N(d.n) }); net.on('idle', d => { scr.classList.remove('live'); if (d.t) N(d.t); S(d.s || '') }); net.on('go', () => { scr.classList.add('live'); S(''); buzz(60) }); net.on('bz', d => buzz(cl(d.v | 0, 5, 300))); net.on('hud', d => { $('pdT').style.setProperty('--f', d.t + '%'); $('pdP').textContent = d.p || '' }); net.onLost = () => { scr.className = 'scr on wait'; N('Lost the race'); S('Reload this page to join again.') };
+  const label = () => { $('pdTilt').textContent = 'Tilt: ' + (tilt ? 'on' : 'off'); scr.classList.toggle('thumb', !tilt) };
+  const on = ok => { armed = true; if (!ok) tilt = false; $('pdOn').style.display = 'none'; scr.className = 'scr on'; label(); S(ok ? 'Hold the phone sideways like a handlebar.' : 'Motion is blocked, so steer with the slider.'); net.emit('ready', {}); buzz(30); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }) } catch (e) { } leanSensor(v => { lean = v }, true); flickSensor(() => { if (armed) trick() }) };
+  N('One tap first'); S('Your phone needs permission to feel you steer.'); $('pdOn').style.display = ''; $('pdOn').onclick = async () => on(await askMotion());
+  const press = (id, f, g) => { const e = $(id); e.onpointerdown = v => { v.preventDefault(); try { e.setPointerCapture(v.pointerId) } catch (x) { } e.classList.add('dn'); f(v); send(true) }; e.onpointerup = e.onpointercancel = () => { e.classList.remove('dn'); g && g(); send(true) } };
+  press('pdT', () => { t = 1; buzz(20) }, () => { t = 0 }); press('pdB', () => { b = 1 }, () => { b = 0 }); press('pdK', trick); const sl = $('pdSl'), mv = e => { const r = sl.getBoundingClientRect(), port = innerHeight > innerWidth; const v = port ? (e.clientY - r.top) / r.height * 2 - 1 : (e.clientX - r.left) / r.width * 2 - 1; hold = cl(v * 1.15, -1, 1); sl.firstElementChild.style.setProperty('--x', hold) }; sl.onpointerdown = e => { sl.setPointerCapture(e.pointerId); mv(e) }; sl.onpointermove = e => { if (e.buttons || e.pointerType === 'touch') mv(e) }; sl.onpointerup = sl.onpointercancel = () => { hold = 0; sl.firstElementChild.style.setProperty('--x', 0) };
+  $('pdTilt').onclick = () => { tilt = !tilt; localStorage.setItem('lr-pad-tilt', tilt ? '1' : '0'); label(); buzz(15) }; return { net, on, trick };
+}
