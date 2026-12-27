@@ -2,7 +2,7 @@
 
 Tilt to pour, shake to mix. Tara (17) takes over her aunt Shanta Maushi's chai stall while her aunt's arm is in plaster, and has to keep up with the whole street, a train platform, a wet hill road and the great Chai Mela, where Mr. Sethi's QuikCup machine is waiting. 12 shifts in 4 places.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/chai-rush/
+**Play:** https://www.codewish.in/chai-rush/
 
 ## How it plays
 Customers walk up and order. Pour each glass up to its own line and stop: the ring turns green when you should. Bars above their heads show how long they will wait; three angry people close the stall.

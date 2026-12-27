@@ -2,7 +2,7 @@
 
 Table tennis with real spin. Mishti (14) plays for Mitali Sangha, an old club in Shyambazar, Kolkata. A builder wants to pull it down; if she wins the City Cup, it stays. 12 matches in 4 places, up to a robot that has never lost a rally.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/smash-adda/
+**Play:** https://www.codewish.in/smash-adda/
 
 ## Ways to play
 - **Touch**: Mishti runs to the ball by herself. Swipe anywhere just as the ball reaches the paddle; the swipe sets aim, power and spin. Early goes wide, late goes in the net, no swipe is a miss, and the timing window shrinks level by level. A tap is a soft shot.

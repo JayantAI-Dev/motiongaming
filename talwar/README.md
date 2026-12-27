@@ -3,7 +3,7 @@
 Sword duels in the forts of a made-up kingdom, Suryagarh. Tara, the royal sword-maker's daughter, must win twelve duels
 to become Keeper of the Suraj Talwar before Senapati Rudra takes it. No blood: a beaten rival loses their sword and kneels.
 
-Live: https://jayantai-dev.github.io/motiongaming/talwar/
+Live: https://www.codewish.in/talwar/
 
 ## How it plays
 - **Meet the blade**: a cut comes from one side; swipe towards that side just as the blade flashes. A perfect meeting throws the rival off balance.

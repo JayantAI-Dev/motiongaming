@@ -1,0 +1,27 @@
+# Settings for www.codewish.in (Hostinger). GitHub Pages ignores this file.
+Options -Indexes
+AddType application/wasm .wasm
+AddType text/javascript .js .mjs
+AddType application/manifest+json .webmanifest
+AddType model/gltf-binary .glb
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^\.git - [F,L]
+# Camera and motion sensors need https, and progress is saved per address, so everyone goes to https://www.
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteCond %{HTTP_HOST} ^(www\.)?codewish\.in$ [NC]
+RewriteCond %{HTTPS} off [OR]
+RewriteCond %{HTTP_HOST} ^codewish\.in$ [NC]
+RewriteRule ^ https://www.codewish.in%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+# Game updates show at once: browsers check code every time, and pictures and sounds hourly.
+<IfModule mod_headers.c>
+<FilesMatch "\.(html|js|mjs|css|json|webmanifest)$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+<FilesMatch "\.(webp|jpg|png|svg|glb|bin|hdr|mp3|woff2|ttf|wasm|task|tflite)$">
+Header set Cache-Control "public, max-age=3600"
+</FilesMatch>
+</IfModule>

@@ -2,7 +2,7 @@
 
 Ten-pin bowling after midnight. Juhi mops the floor at Appu's little alley, Strike Lane. The first time she plays, a ball ends up in Roy's trophy car. The deal: win the Midnight League, or polish his shoes for a year. 12 nights in 4 alleys, from Appu's place to the live final at Roy Arena.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/strike-lane/
+**Play:** https://www.codewish.in/strike-lane/
 
 ## Ways to play
 - **Touch**: pull the ball down to swing back (she walks and swings with your finger), then flick up. Flick speed is ball speed, the slant is the aim, a curl at the end is hook. Slide sideways first to move her.

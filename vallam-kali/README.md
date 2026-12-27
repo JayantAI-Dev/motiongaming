@@ -2,7 +2,7 @@
 
 A Kerala snake boat race. Ammu (15) stands at the stern of Ponnan, an old village boat that Varkey wants to buy for his resort. Her grandfather, Appooppan, coaches her through twelve races in four waters: the village canal at dawn, the monsoon paddies, a temple night with a thousand lamps, and the Golden Oar final on the great lake.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/vallam-kali/
+**Play:** https://www.codewish.in/vallam-kali/
 
 ## How a race works
 - A ring closes on the oar with every drum beat. Row at the moment it closes. Perfect strokes drive the boat; early strokes clash; the drum gets quicker towards the finish.

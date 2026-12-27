@@ -2,7 +2,7 @@
 
 A brain-training fair. Mind Mela stands on the white salt desert of Kutch for one full-moon night, as long as somebody remembers it. Tara's Naani, who ran it for forty years, is starting to forget, and a masked man called Bhool is taking the memories that are left. Win at the stalls, light twelve lamps, and find out who he is.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/mind-mela/
+**Play:** https://www.codewish.in/mind-mela/
 
 ## The stalls
 | Stall | Trains | What you do |

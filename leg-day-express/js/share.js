@@ -1,5 +1,5 @@
 // A picture card of today's steps that can be shared to WhatsApp and other apps.
-const URL_ = 'https://jayantai-dev.github.io/motiongaming/leg-day-express/';
+const URL_ = 'https://www.codewish.in/leg-day-express/';
 const fmt = n => Math.round(n).toLocaleString('en-IN');
 
 export function drawCard(d) {
