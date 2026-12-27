@@ -1,6 +1,6 @@
 // The fire: a grid of ground cells that catch, burn and go cold. No pictures here.
 // Dry grass catches fast and is gone in seconds, a tree burns for half a minute. Heat moves to the neighbours, faster down the wind and up a slope, slower into wet ground. Strong wind also throws sparks far ahead.
-import { PLAY } from './shared.js?v=1';
+import { PLAY } from './shared.js?v=2';
 const GRASS = 6; // how much easier dry grass catches than its small flames suggest
 export const GN = 160, CELL = PLAY / GN, HALF = PLAY / 2; const NB = [];
 for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) { const d = Math.hypot(i, j); NB.push([i, j, i / d, j / d, d > 1 ? .62 : 1]) }

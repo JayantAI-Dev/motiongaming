@@ -1,10 +1,10 @@
 // One mission: the fire, the helicopter, everyone who needs help, and how it ends. Screens and sound live elsewhere.
 import * as THREE from 'three';
-import { base, VER } from './gfx.js?v=1';
-import { FIRE } from './shared.js?v=1';
-import { Fire, GN, CELL } from './fire.js?v=1';
-import { Heli, ROPE, CRUISE } from './heli.js?v=1';
-import { load, build } from './craft.js?v=1';
+import { base, VER } from './gfx.js?v=2';
+import { FIRE } from './shared.js?v=2';
+import { Fire, GN, CELL } from './fire.js?v=2';
+import { Heli, ROPE, CRUISE } from './heli.js?v=2';
+import { load, build } from './craft.js?v=2';
 const V3 = THREE.Vector3, cl = (v, a, b) => Math.max(a, Math.min(b, v)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647; let SITES = null; export const sites = async () => SITES || (SITES = await (await fetch(`${base}img/sites.json?v=${VER}`)).json());
 const HOMES = { neelam: ['house', 'cottage', ['stone', 'white', 'blue', 'pink']], hathi: ['hut', 'hut', ['mud', 'mud2', 'red']], lal: ['hut', 'cottage', ['red', 'mud', 'pink']], kaali: ['house', 'cottage', ['stone', 'white', 'blue', 'pink']] };

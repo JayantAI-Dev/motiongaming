@@ -1,7 +1,7 @@
 // Aircraft and machines: loads the baked models, paints them, and lights them with sky, sun and baked shade.
 import * as THREE from 'three';
-import { base, mat, VER } from './gfx.js?v=1';
-import { noise, FIRE, FIRE_FN } from './shared.js?v=1';
+import { base, mat, VER } from './gfx.js?v=2';
+import { noise, FIRE, FIRE_FN } from './shared.js?v=2';
 const cache = {}, C = h => new THREE.Color(h);
 export async function load(n) {
   if (cache[n]) return cache[n]; return cache[n] = (async () => {

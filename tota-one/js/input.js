@@ -1,5 +1,5 @@
 // Fingers, keys and tilt on the device that shows the forest.
-import { askMotion, stickSensor } from './motion.js?v=1';
+import { askMotion, stickSensor } from './motion.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), $ = id => document.getElementById(id);
 export function createInput(el, o) {   // o.live(): is the helicopter ours right now
   const s = { keys: {}, low: 0, drop: 0, tilt: null, drag: null }, btn = new Map(), knob = $('stk');

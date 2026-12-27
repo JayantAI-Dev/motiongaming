@@ -1,6 +1,6 @@
 // The phone as the stick of a helicopter on a bigger screen. The first phone flies; a second one is the crew chief, who works the water.
-import { join } from './net.js?v=1';
-import { askMotion, stickSensor, buzz } from './motion.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, stickSensor, buzz } from './motion.js?v=2';
 const $ = id => document.getElementById(id);
 export async function startPad(code, name, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }; scr.className = 'scr on wait'; $('pdN').textContent = 'Finding the helicopter'; S(''); let net; try { net = await join(code) } catch (e) { return onFail(e.code || 'could not connect') }
