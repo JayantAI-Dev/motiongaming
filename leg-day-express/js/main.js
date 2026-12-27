@@ -1,24 +1,24 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import * as WX from './weather.js?v=48';
+import * as WX from './weather.js?v=49';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TOON, StylizeShader, paperOverlay } from './toon.js?v=48';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=48';
-import { createRunner, OUTFITS } from './runner.js?v=48';
-import { loadFigures } from './figure.js?v=48';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=48';
-import { createMotion, motionPossible } from './motion.js?v=48';
-import { createCamera, loadTracker } from './camera.js?v=48';
-import { shareCard } from './share.js?v=48';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=48';
-import { createAudio } from './audio.js?v=48';
-import { createDuo } from './duo.js?v=48';
-import * as net from './net.js?v=48';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=48';
+import { TOON, StylizeShader, paperOverlay } from './toon.js?v=49';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=49';
+import { createRunner, OUTFITS } from './runner.js?v=49';
+import { loadFigures } from './figure.js?v=49';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=49';
+import { createMotion, motionPossible } from './motion.js?v=49';
+import { createCamera, loadTracker } from './camera.js?v=49';
+import { shareCard } from './share.js?v=49';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=49';
+import { createAudio } from './audio.js?v=49';
+import { createDuo } from './duo.js?v=49';
+import * as net from './net.js?v=49';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=49';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -906,7 +906,7 @@ function startGame() {
   // ---------- frame loop
   const clock = new THREE.Clock();
   let t = 0, lastD = -1, nudgeT = 0, fpsAcc = 0, fpsN = 0, prT = 0;
-  const camLook = new THREE.Vector3(); let camOff = 0;
+  const camLook = new THREE.Vector3(); let camOff = 0, camDip = 0; const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const h = { coins: $('hCoins'), score: $('hScore'), time: $('hTime'), hearts: $('hearts'), steps: $('hSteps'), spm: $('hSpm'), pace: $('hPace'), fill: $('todayFill'), todayN: $('hTodayN'), starsN: $('hStarsN'), nudge: $('nudge'), powers: $('powers'), district: $('district'), dot: $('senseDot'), stxt: $('senseTxt'), goal: $('goalTxt'), gfill: $('goalFill'), gbus: $('goalBus'), energy: $('energy'), efill: $('eFill'), epct: $('ePct'), etxt: $('eTxt') };
   let hudT = 0;
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -1020,7 +1020,12 @@ function startGame() {
     R.x += (LANES[R.lane] - R.x) * Math.min(1, dt * 13);
     if (Math.abs(LANES[R.lane] - R.x) < 0.12) R.moving = false;
     if (R.queued && R.crashT <= 0.35 && state === 'run') { const k = R.queued; R.queued = null; act(k) }
-    if (R.air) { R.vy -= (R.duckT > 0 ? 46 : R.vy > 0 ? 19 : 22) * dt; R.y += R.vy * dt; if (R.y <= 0) { R.y = 0; R.air = false; R.vy = 0 } }
+    if (R.air) { R.vy -= (R.duckT > 0 ? 46 : R.vy > 0 ? 19 : 22) * dt; R.y += R.vy * dt; if (R.y <= 0) {
+      // touchdown: the legs soak it up (knees dip, camera follows a little), a little dust where the feet hit
+      const imp = Math.min(1, -R.vy / 12); R.land = Math.max(R.land || 0, imp); if (!RM) camDip += imp * 0.16;
+      if (imp > 0.4) puff(R.x, 0.05, -R.dist + 0.1, Math.round(2 + imp * 3));
+      R.y = 0; R.air = false; R.vy = 0 } }
+    R.land = Math.max(0, (R.land || 0) - dt * 3.2);
     R.duckT = Math.max(0, R.duckT - dt);
     R.inv = Math.max(0, R.inv - dt);
     for (const k in R.pw) R.pw[k] = Math.max(0, R.pw[k] - (running ? dt : 0));
@@ -1062,7 +1067,7 @@ function startGame() {
     runner.shield.material.opacity = 0.14 + Math.sin(t * 6) * 0.05;
     const running_ = state === 'run';
     const rc = mode === 'screen' && remoteCam && performance.now() - remoteCam.t < 800 ? remoteCam : null;
-    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: state === 'run' ? (mode === 'cam' ? cam.arms() : rc ? rc.arms : null) : null, tilt: state === 'run' ? Math.max(-0.5, Math.min(0.5, mode === 'cam' ? cam.tilt() : rc ? rc.tilt : 0)) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.backT > 0 ? 2.2 : R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
+    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: state === 'run' ? (mode === 'cam' ? cam.arms() : rc ? rc.arms : null) : null, tilt: state === 'run' ? Math.max(-0.5, Math.min(0.5, mode === 'cam' ? cam.tilt() : rc ? rc.tilt : 0)) : 0, land: R.land || 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.backT > 0 ? 2.2 : R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
     duoTick(dt);
     // pedestrians
@@ -1076,6 +1081,7 @@ function startGame() {
     // camera
     const pt = portrait();
     R.shake = Math.max(0, R.shake - dt);
+    camDip *= Math.exp(-dt * 7);
     const sh = R.shake * 0.3;
     if (qs.has('look')) {
       camera.position.set(R.x + 1.7, 1.25, -R.dist - 2.2); camLook.set(R.x, 1.0, -R.dist);
@@ -1084,7 +1090,7 @@ function startGame() {
       camera.position.set((pt ? 2.2 : 3.2) + Math.sin(a) * 0.6, pt ? 1.7 : 2.0, -R.dist + (pt ? 4.2 : 5.5));
       camLook.set(-0.3, pt ? 1.5 : 1.25, -R.dist - 4);
     } else {
-      camOff += ((R.crashT > 0 ? 1 : 0) - camOff) * Math.min(1, dt * 4); const cx = R.x * 0.6, cy = (pt ? 2.75 : 2.85) + R.y * 0.35 + camOff * 0.9, cz = -R.dist + (pt ? 4.9 : 6.0) + camOff * 1.3;
+      camOff += ((R.crashT > 0 ? 1 : 0) - camOff) * Math.min(1, dt * 4); const cx = R.x * 0.6, cy = (pt ? 2.75 : 2.85) + R.y * 0.35 + camOff * 0.9 - camDip, cz = -R.dist + (pt ? 4.9 : 6.0) + camOff * 1.3;
       camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 7); camera.position.y += (cy - camera.position.y) * Math.min(1, dt * 6); camera.position.z = cz;
       camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
       camLook.set(R.x * 0.7, (pt ? 1.25 : 1.15) + R.y * 0.3, -R.dist - (pt ? 8 : 10));

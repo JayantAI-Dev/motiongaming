@@ -1,9 +1,9 @@
 // The runner: a jointed athlete with shaped (lathe-turned) limbs, cloth and skin materials,
 // and run, walk, jump, duck, stumble and fall poses. Built facing -z; the camera sits behind (+z).
 import * as THREE from 'three';
-import { soft } from './tex.js?v=48';
-import { toon } from './toon.js?v=48';
-import { figuresReady, makeFigure } from './figure.js?v=48';
+import { soft } from './tex.js?v=49';
+import { toon } from './toon.js?v=49';
+import { figuresReady, makeFigure } from './figure.js?v=49';
 
 export const OUTFITS = [
   { id: 'mint', name: 'Mint', shirt: '#22b07d', shorts: '#1f2a3a', band: '#f2f2f2', sole: '#22b07d', shoe: '#f4f4f2' },
@@ -154,14 +154,47 @@ export function createRunner(Q, opts = {}) {
 
   const lerp = (a, b, t) => a + (b - a) * t;
   let ph = Math.random() * 6, duckW = 0, airW = 0, fallW = 0, flash = 0;
+  // v49 gait: planted feet. Each foot is placed on the road by two-bone IK: in stance it stays put while the
+  // body passes over it (moving back at exactly the run speed), in swing it comes through with the heel folded up.
+  // The hips ride on the stance leg, then fly a short ballistic arc between steps.
+  const LA = G.L.knee.position.length(), LB = G.L.ankle.position.length(), H0 = LA + LB, RR = H0 * 0.996;
+  const legIK = (x, y) => { // target relative to the hip: x forward, y up (negative). returns [hip, knee] rotations
+    const d = Math.min(LA + LB - 1e-4, Math.max(Math.abs(LA - LB) + 1e-4, Math.hypot(x, y)));
+    const kb = Math.PI - Math.acos(Math.max(-1, Math.min(1, (LA * LA + LB * LB - d * d) / (2 * LA * LB))));
+    const al = Math.acos(Math.max(-1, Math.min(1, (LA * LA + d * d - LB * LB) / (2 * LA * d))));
+    return [Math.atan2(x, -y) + al, -kb];
+  };
+  const hipOn = x => -(H0 - Math.sqrt(Math.max(0, RR * RR - x * x))); // hip drop when the planted foot is x ahead/behind
+  let gaitY = 0;
   const armW = { L: 0, R: 0 }, armA = { L: 0, R: 0 };
   let tiredW = 0, kneesW = 0, drinkW = 0, restW = 0;
   function pose(o) {
     // o: {speed, y, air, duck, dt, lean (-1..1), stumble (0..1), fall (0..1), fallDir (-1 back, 1 forward)}
     const dt = o.dt;
     const run = Math.min(1, Math.max(0, (o.speed - 2.5) / 6)), walk = Math.min(1, o.speed / 2.5);
-    const cad = o.speed < 0.2 ? 0 : (o.speed < 5 ? 0.85 + o.speed * 0.16 : 1.45 + (o.speed - 5) * 0.035); // strides (L+R) per second
+    // strides (L+R) per second: about 160 steps/min jogging, 200+ when sprinting
+    const cad = o.speed < 0.2 ? 0 : (o.speed < 5 ? 0.85 + o.speed * 0.16 : 1.65 + (o.speed - 5) * 0.075);
     ph += dt * cad * Math.PI * 2;
+    // stance: how long a foot is on the road, and how far the body travels over it (capped by leg reach)
+    const v = Math.max(0, o.speed), cy = cad > 0 ? 1 / cad : 1;
+    let beta = lerp(0.62, Math.max(0.2, 0.36 - 0.02 * v), run);
+    let S = v * beta * cy; const Smax = 0.5 * H0 + 0.3 * (1 - run);
+    if (S > Smax) { S = Smax; beta = v > 0 ? S * cad / v : beta }
+    const xf = 0.42 * S, xb = 0.58 * S, lift = lerp(0.1, 0.38, run) * Math.min(1, v / 1.2);
+    const FT = {};
+    let hipY = 0, inSt = false;
+    for (const [k, off] of [['L', 0], ['R', 0.5]]) {
+      const u = ((ph / (Math.PI * 2) + off) % 1 + 1) % 1;
+      if (u < beta) { const x = xf - (u / beta) * S; FT[k] = { st: true, x, u }; const c = hipOn(x) - 0.035 * run * Math.sin(Math.PI * u / beta); hipY = inSt ? Math.min(hipY, c) : c; inSt = true }
+      else { const w = (u - beta) / (1 - beta), e = Math.pow(w, 1.2), sm = e * e * (3 - 2 * e); FT[k] = { st: false, x: -xb + (xf + xb) * sm, w } }
+    }
+    if (!inSt) { // flight between steps: rise and fall
+      const uh = ((ph / (Math.PI * 2)) % 0.5 + 0.5) % 0.5, t = Math.max(0, Math.min(1, (uh - beta) / Math.max(1e-3, 0.5 - beta)));
+      const tf = (0.5 - beta) * cy, h = Math.min(0.045, 9.8 * tf * tf / 8);
+      hipY = lerp(hipOn(xb), hipOn(xf), t) + 4 * h * t * (1 - t);
+    }
+    const landW = (o.land || 0) * (1 - airW);
+    gaitY = hipY - 0.13 * landW * landW; // landing: the knees bend to soak up the drop
     airW = lerp(airW, o.air ? 1 : 0, 1 - Math.exp(-dt * 14));
     duckW = lerp(duckW, o.duck ? 1 : 0, 1 - Math.exp(-dt * 16));
     fallW = lerp(fallW, o.fall || 0, 1 - Math.exp(-dt * 12));
@@ -173,12 +206,12 @@ export function createRunner(Q, opts = {}) {
     const now = performance.now() / 1000, breath = Math.sin(now * (2.2 + 3.5 * Math.max(tiredW, kneesW)));
     for (const [k, sg] of [['L', 1], ['R', -1]]) {
       const p = ph + (sg > 0 ? 0 : Math.PI);
-      const s = Math.sin(p), c = Math.cos(p);
-      // hip: forward swing positive; runners reach further forward than back
-      let hip = (s * (0.38 + 0.42 * run) + 0.12 * run) * amp;
-      // knee folds most while the leg swings forward, nearly straight under the body
-      let knee = -(0.08 + Math.pow(Math.max(0, c), 1.4) * (0.55 + 1.35 * run) + 0.12 * run) * amp;
-      let ank = (0.25 * Math.max(0, c) - 0.35 * Math.max(0, -s) * run) * amp;
+      // planted-foot IK (see legIK): stance feet stay on the road, swing feet fold up and come through
+      const ft = FT[k], fy = -(H0 + gaitY) + (ft.st ? 0 : lift * Math.pow(Math.sin(Math.PI * Math.pow(ft.w, 0.7)), 1.2));
+      let [hip, knee] = legIK(ft.x, fy);
+      let ank = ft.st ? -(hip + knee) : -(hip + knee) * 0.5 + 0.25 * Math.sin(Math.PI * ft.w) * run;
+      hip *= amp; knee *= amp; ank *= amp;
+      const s = S > 1e-3 ? Math.max(-1, Math.min(1, (ft.x + xb) / (xf + xb) * 2 - 1)) : Math.sin(p);
       hip = lerp(hip, sg > 0 ? 1.15 : 0.3, airW); knee = lerp(knee, sg > 0 ? -1.7 : -1.2, airW); ank = lerp(ank, -0.3, airW);
       hip = lerp(hip, 1.3 + s * 0.2, duckW); knee = lerp(knee, -2.1, duckW); ank = lerp(ank, 0.65, duckW);
       hip = lerp(hip, 0.25 + sg * 0.2, fallW); knee = lerp(knee, -0.3 - (sg > 0 ? 0.6 : 0), fallW); ank = lerp(ank, 0.2, fallW);
@@ -221,11 +254,11 @@ export function createRunner(Q, opts = {}) {
       }
     }
     // body bob: highest in the flight phase, twice per stride
-    const bob = Math.pow(Math.abs(Math.sin(ph)), 1.5) * 0.065 * amp * (0.4 + 0.6 * run);
+    const bob = gaitY * amp * (1 - airW) * (1 - duckW);
     body.position.y = bob + lerp(0, -0.5, duckW) + Math.sin(performance.now() / 650) * 0.005 * (1 - walk) - kneesW * 0.1 + breath * 0.006 * restW;
     pelvis.rotation.y = -Math.sin(ph) * 0.12 * amp; pelvis.rotation.z = Math.cos(ph * 2) * 0.03 * amp;
     torso.rotation.y = Math.sin(ph) * 0.2 * amp;
-    torso.rotation.x = -0.05 - 0.17 * run * (1 - fallW) + lerp(0, -0.6, duckW) - airW * 0.15 + (o.stumble || 0) * Math.sin(performance.now() / 70) * 0.18
+    torso.rotation.x = -0.05 - 0.17 * run * (1 - fallW) - 0.18 * landW + lerp(0, -0.6, duckW) - airW * 0.15 + (o.stumble || 0) * Math.sin(performance.now() / 70) * 0.18
       - 0.16 * tiredW * (1 - restW) + breath * 0.03 * Math.max(tiredW, restW) - kneesW * 0.85 + drinkW * 0.06;
     headJ.rotation.y = -Math.sin(ph) * 0.14 * amp; headJ.rotation.x = 0.06 + 0.15 * run + duckW * 0.5 - fallW * 0.3 + 0.16 * tiredW * (1 - restW) - kneesW * 0.35 - drinkW * (0.2 + 0.2 * (0.5 + 0.5 * Math.sin(now * 1.3)));
     // falling: tip the whole body over the feet (backward after a crash, forward after a trip)
