@@ -1,5 +1,5 @@
 // What Billi's hands do: turning a safe dial and pouring sand on a scale. No pictures here.
-import { cl } from './grid.js?v=2';
+import { cl } from './grid.js?v=3';
 // how far past a deep click the dial may slide (numbers, 3.6 degrees each) before it is lost
 const SLIP = 5.5;
 export class Dial {

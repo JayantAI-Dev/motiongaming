@@ -1,5 +1,5 @@
 // The rules of one night, without any pictures: Billi, guards that see, hear, remember and forget, cameras, beams, light.
-import { Grid, C, cl, damp, wrap, NOISE } from './grid.js?v=2';
+import { Grid, C, cl, damp, wrap, NOISE } from './grid.js?v=3';
 const H2 = Math.hypot, TAU = Math.PI * 2;
 export const SNEAK = 1.95, RUN = 4.3, TORCH = .44, TORCH_R = 8.5, WIDE = 1.2;
 export class Heist {
