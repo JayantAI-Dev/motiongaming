@@ -4,7 +4,7 @@ import sys, numpy as np
 from mesh import Mesh, write, rng
 from props import P as HP, W, B, IR, ST, WH, RD, GR, DK, leg, panels, soft, shade, pframe, wheel
 pi = np.pi; NV = '#26384a'; OR = '#b8501c'; YL = '#c89a28'; CR = '#c8bca0'; RU = '#7a4a30'; MI = '#8fa89a'; GL = '#4a5a56'
-S = {k: {} for k in ('ship', 'ward', 'train', 'mine', 'haveli')}
+S = {k: {} for k in ('ship', 'ward', 'train', 'mine', 'haveli', 'park')}
 def prop(*sets):
     def f(q):
         for s in sets: S[s][q.__name__] = q
@@ -15,7 +15,7 @@ def ring(m, R, r, c, x=0, y=0, z=0, ax='z', mat='metal', n=33, k=8):
     t = np.linspace(0, 2 * pi, n); a, b, o = np.cos(t) * R, np.sin(t) * R, 0 * t; q = dict(z=(a, b, o), y=(a, o, b), x=(o, a, b))[ax]; return m.tube(mat, np.stack(q, 1) + [x, y, z], r, c, k)
 def rivets(m, x0, x1, y, z, n, c=IR): [m.lathe('metal', [(.014, 0), (.011, .008), (0, .010)], x, y, z, c, 6, rx=pi / 2) for x in np.linspace(x0, x1, n)]
 # ------------------------------------------------ doors: hinge at x = 0, 0.98 wide
-@prop('ship', 'mine')
+@prop('ship', 'mine', 'park')
 def door_steel():
     m = Mesh(); m.box('metal', .98, 2.1, .05, .49, 0, 0, '#6a7a72', .02)
     for s in (-1, 1):
@@ -155,8 +155,6 @@ def winch():
     m = Mesh(); m.box('metal', .9, .08, .6, 0, 0, .35, IR); [m.box('metal', .06, .75, .4, s * .38, .08, .35, '#5a6a62', .02) for s in (-1, 1)]; m.lathe('metal', [(.2, 0), (.2, .02), (.1, .04), (.1, .64), (.2, .66), (.2, .68)], -.34, .55, .35, IR, 24, rz=-pi / 2); t = np.linspace(0, 20 * pi, 200); m.tube('metal', np.stack([-.28 + t / (20 * pi) * .56, .55 + np.cos(t) * .118, .35 + np.sin(t) * .118], 1), .016, '#6a6258', 6); m.lathe('metal', [(.22, 0), (.22, .04), (0, .05)], .42, .55, .35, YL, 26, rz=-pi / 2); m.box('metal', .3, .4, .16, -.1, .08, .74, '#38423e', .02); m.box('metal', .04, .22, .04, -.1, .45, .78, '#a8201c', .01); return m
 @prop('ship')
 def logbook(): m = Mesh(); m.box('cloth', .34, .04, .25, 0, 0, 0, '#22344a', .006); [m.grid('enamel', lambda u, v: np.stack([s * u * .16, .042 + .02 * np.sin(np.clip(u * 1.15, 0, 1) * pi) ** .6, (v - .5) * .23], -1), 10, 2, '#d8c8a0', flip=s > 0) for s in (-1, 1)]; [m.box('enamel', .11, .001, .003, s * .08, .064, -.09 + j * .021, '#2a2030', .0004) for j in range(9) for s in (-1, 1)]; return m
-@prop('ship')
-def crank(): m = Mesh(); m.tube('metal', [(0, .02, -.14), (0, .02, .1), (.0, .1, .13), (0, .12, .13), (.12, .12, .13)], .013, ST, 8); m.lathe(W, [(.018, 0), (.022, .05), (.018, .1), (0, .102)], .12, .12, .13, RD, 12, rz=-pi / 2); return m
 @prop('ship')
 def buoywall(): return S['ship']['lifebuoy']()
 # ------------------------------------------------ hospital
@@ -362,10 +360,94 @@ def garland():
     return m
 @prop('haveli')
 def rug(): m = Mesh(); m.box('cloth', 2.6, .012, 1.7, 0, 0, 0, '#5a1a1c', .004); [m.box('cloth', 2.6 - k, .0135 + k * .001, 1.7 - k, 0, 0, 0, c, .004) for k, c in ((.16, '#a88438'), (.24, '#38141a'), (.7, '#a88438'), (.76, '#5a1a1c'))]; return m
+# ------------------------------------------------ the car park
+def tyre(m, x, z, y=.31, r=.31, w=.19, c='#1c1c1c'):
+    k = Mesh(); k.lathe('cloth', [(r * .62, 0), (r * .94, .01), (r, .05), (r, w - .05), (r * .94, w - .01), (r * .62, w)], 0, -w / 2, 0, c, 26, rz=pi / 2); k.lathe('metal', [(r * .64, .02), (r * .58, .035), (r * .34, .03), (r * .30, .06), (0, .075)], w / 2 - .055, 0, 0, ST, 22, rz=-pi / 2); k.lathe('metal', [(r * .64, .02), (r * .58, .035), (r * .34, .03), (r * .30, .06), (0, .075)], -w / 2 + .055, 0, 0, ST, 22, rz=pi / 2); m.put(k, x, y, z)
+def auto(paint, box=5.0, L=4.1, hood=.90, roof=1.47, nose=.62, fin=0, cab=(-1.22, .72), plate=None):
+    """a saloon of the sixties, front at +z: a rounded shell, a cabin of dark glass, chrome"""
+    m = Mesh(); h = L / 2; e = lambda t, p: np.sign(t) * np.abs(t) ** p
+    def shell(u, v):
+        z = (v * 2 - 1) * h; q = np.clip((h - np.abs(z)) / .34, 0, 1); rd = np.sqrt(1 - (1 - q) ** 2); fr = z > 0; low = np.where(fr, nose, .60); top = low + (hood - low) * np.clip((h - np.abs(z)) / .95, 0, 1) ** .5; top = np.where(rd < 1, .34 + (top - .34) * (.35 + .65 * rd), top); w = (.70 + .09 * np.clip((h - np.abs(z)) / .7, 0, 1) ** .7) * (.72 + .28 * rd); a = pi * u; return np.stack([w * e(np.cos(a), 2 / box), .30 + (top - .30) * np.abs(np.sin(a)) ** (2 / box) , z], -1)
+    m.grid('enamel', shell, 30, 44, paint, (2.4, L), flip=False)
+    for s_ in (0, 1): z = (s_ * 2 - 1) * (h - .001); m.box('enamel', .96, .28, .03, 0, .31, z, paint, .01)
+    m.box('enamel', 1.36, .09, L - .5, 0, .24, 0, DK, .02)
+    z0, z1 = cab; zc, zl = (z0 + z1) / 2, (z1 - z0) / 2
+    def cabin(k, y0, y1, g):
+        def f(u, v): a = pi * u; q = (v - .5) * pi; t = e(np.sin(q), 2 / 7); y = y0 + (y1 - y0) * np.abs(np.sin(a)) ** .42; up = np.clip((y - .86) / (roof - .86), 0, 1); wr = np.abs(np.cos(q)) ** .34; z = zc + t * zl * (1 - .30 * up) - .10 * up; return np.stack([(.68 - .13 * up + g) * e(np.cos(a), .42) * wr, y, z], -1)
+        return f
+    m.grid('glass', cabin('g', .80, roof - .05, 0), 30, 34, '#11181a', (2, 2)); ro = cabin('r', .80, roof, .012)
+    m.grid('enamel', lambda u, v: ro(.245 + u * .51, v), 24, 30, paint, (1.2, 1.8))
+    for x in (-1, 1):
+        for zb, zt, r, k_ in ((z1 - .05, z1 - zl * .30 - .15, .032, .93), (zc + .02, zc - .06, .026, 1), (z0 + .07, z0 + zl * .30 - .04, .05, .93)): m.tube('enamel', [(x * .695 * k_, .86, zb), (x * .625 * k_, 1.18, zb + (zt - zb) * .52), (x * .555 * k_, roof - .07, zt)], r, paint, 8)
+        m.tube('metal', [(x * .79, .74, z) for z in np.linspace(-h + .55, h - .65, 6)], .009, ST, 6); m.tube('metal', [(x * .705, .875, z) for z in np.linspace(z0 + .05, z1 - .05, 6)], .012, ST, 6)
+        for z in (zc + .28, zc - .62): m.box('metal', .03, .022, .13, x * .795, .79, z, ST, .008)
+        for z in (z1 - .12, zc, z0 + .22): m.box('enamel', .006, .46, .008, x * .787, .36, z, DK, .001)
+        for z in (h - .86, -h + .84): k = Mesh(); k.lathe('enamel', [(0, 0), (.37, 0), (.375, .012), (0, .013)], 0, 0, 0, '#0c0c0c', 26, rz=-pi / 2); m.put(k if x > 0 else k.turn(pi), x * .776, .36, z); tyre(m, x * .70, z); ring(m, .375, .016, paint, x * .782, .36, z, 'x', 'enamel')
+        m.lathe('metal', [(.12, 0), (.125, .03), (.105, .045)], x * .53, nose + .02, h - .13, ST, 24, rx=pi / 2); m.lathe('enamel', [(.105, 0), (.09, .025), (0, .04)], x * .53, nose + .02, h - .09, '#e8e4d0', 24, rx=pi / 2); m.lathe('enamel', [(.035, 0), (.03, .02), (0, .03)], x * .53, nose - .19, h - .07, OR, 14, rx=pi / 2)
+        m.box('enamel', .09, .19 + fin, .05, x * .51, .50, -h + .05, '#7a1410', .02); m.box('metal', .11, .02, .06, x * .51, .49, -h + .05, ST, .005)
+        m.tube('metal', [(x * .70, .88, z1 - .10), (x * .80, .97, z1 - .12)], .008, ST, 6); m.box('metal', .13, .085, .03, x * .84, .95, z1 - .12, ST, .012)
+    for z, y in ((h + .05, .36), (-h - .05, .36)): m.tube('metal', [(-.76, y, z - np.sign(z) * .28), (-.72, y, z - np.sign(z) * .05), (-.4, y, z), (.4, y, z), (.72, y, z - np.sign(z) * .05), (.76, y, z - np.sign(z) * .28)], .045, ST, 10)
+    m.box('metal', .66, .19, .03, 0, nose - .11, h - .045, IR, .02); [m.box('metal', .62, .012, .02, 0, nose - .08 + i * .04, h - .02, ST, .003) for i in range(4)]; ring(m, .035, .008, B, 0, nose + .15, h - .22)
+    for z, r in ((h + .10, 0), (-h - .10, pi)): m.box('enamel', .46, .11, .012, 0, .31, z, plate or '#d8d0b8', .003); [m.box('enamel', .035, .06, .004, -.17 + i * .057, .335, z + np.sign(z) * .007, '#17150f' if not plate else '#1a1a1a', .001) for i in range(7) if i != 3]
+    for x in (-.24, .18): m.tube('metal', [(x, .90, z1 + .02), (x + .30, 1.05, z1 - .09)], .006, IR, 5)
+    return m
+@prop('park')
+def mycar(): return auto('#b0241c', plate='#e8c23a')
+@prop('park')
+def car0(): return auto('#b9b29a', 4.2, 4.25, .96, 1.55, .68, cab=(-1.30, .66))
+@prop('park')
+def car1(): return auto('#5d7a80', 6.5, 3.85, .87, 1.40, .60, .05, cab=(-1.12, .68))
+@prop('park')
+def car2(): return auto('#46543c', 4.2, 4.25, .96, 1.55, .68, cab=(-1.30, .66))
+@prop('park')
+def sheetcar():
+    from props import draped
+    return draped('car')
+@prop('park')
+def column():
+    m = Mesh(); m.box('enamel', .44, 2.9, .44, 0, 0, 0, '#a8a49a', .03)
+    for i in range(6): m.box('enamel', .452, .10, .452, 0, .12 + i * .2, 0, '#c8981e' if i % 2 else '#1c1b18', .03)
+    return m
+@prop('park')
+def bay():
+    """the painted lines of one parking place, open at +z"""
+    m = Mesh(); [m.box('enamel', .09, .005, 4.6, x, .001, 0, '#c9c6b8', .001) for x in (-1.35, 1.35)]; return m
+@prop('park')
+def flecha():
+    """an arrow painted on the floor, pointing to +z: this way out"""
+    m = Mesh(); m.box('enamel', .16, .005, 1.1, 0, .001, -.35, '#d8c890', .001); m.add('enamel', [(-.36, .006, .2), (.36, .006, .2), (0, .006, .95)], [(0, 1, 0)] * 3, [(0, 0), (.7, 0), (.35, .7)], [[0, 1, 2]], '#d8c890'); return m
+@prop('park')
+def grille():
+    """the rolling gate: bars one can see the night through. 4.2 wide, 2.75 high"""
+    m = Mesh()
+    for i in range(22): x = -2.1 + i * .2; m.tube('metal', [(x, .02, 0), (x, 2.75, 0)], .011, ST, 6)
+    for j in range(12): m.box('metal', 4.2, .022, .03, 0, .02 + j * .245, 0, IR, .005)
+    m.box('metal', 4.2, .09, .06, 0, 0, 0, '#c8981e', .01); m.box('metal', .3, .22, .09, 0, .75, .03, IR, .02); m.lathe('metal', [(.045, 0), (.045, .03), (0, .035)], 0, .86, .07, B, 16, rx=pi / 2); return m
+@prop('park')
+def gateframe(): m = Mesh(); [m.box('metal', .12, 3.0, .16, x, 0, 0, '#c8981e', .01) for x in (-2.14, 2.14)]; m.lathe('metal', [(.24, 0), (.24, 4.3), (0, 4.3)], 2.15, 3.02, 0, IR, 18, rz=pi / 2); return m
+@prop('park')
+def gateswitch():
+    m = Mesh(); m.box('metal', .42, .62, .16, 0, 0, .08, '#5a6660', .015); m.box('enamel', .34, .12, .01, 0, .46, .165, '#c8981e', .004); m.box('metal', .06, .24, .06, 0, .12, .18, IR, .01); m.lathe('enamel', [(.035, 0), (.035, .05), (0, .055)], 0, .34, .2, '#b01c14', 14, rx=pi / 2); m.lathe('glow', [(.02, 0), (0, .02)], .13, .1, .165, '#ff5030', 10, rx=pi / 2); m.tube('metal', [(.1, .62, .08), (.1, 1.6, .05)], .018, ST, 8); return m
+@prop('park')
+def tyres(): m = Mesh(); [m.lathe('cloth', [(.19, 0), (.29, .01), (.31, .05), (.31, .14), (.29, .18), (.19, .19)], .012 * (i % 3), i * .195, .01 * (i % 2), '#1e1e1e', 26) for i in range(4)]; return m
+@prop('park')
+def scooter():
+    m = Mesh(); tyre(m, 0, .62, .22, .22, .09); tyre(m, 0, -.52, .22, .22, .09); c = '#6f9a8c'
+    m.grid('enamel', lambda u, v: np.stack([np.cos(u * pi) * (.24 * np.sin(np.clip(v, .02, .98) * pi) ** .5), .30 + .42 * np.sin(u * pi) ** .7 * np.sin(np.clip(v, .05, .95) * pi) ** .35, -.92 + v * .85], -1), 16, 16, c, (1, 1), two=True); m.box('enamel', .30, .04, .5, 0, .26, .12, c, .015); m.box('enamel', .46, .56, .04, 0, .28, .40, c, .02, rx=-.18); m.tube('metal', [(0, .26, .62), (0, .62, .5), (0, .96, .40)], .028, ST, 10); m.tube('metal', [(-.30, 1.0, .34), (-.12, 1.0, .40), (.12, 1.0, .40), (.30, 1.0, .34)], .015, ST, 8); m.lathe('metal', [(.08, 0), (.075, .05), (.05, .09)], 0, .96, .42, c, 16, rx=pi / 2); m.lathe('enamel', [(.07, 0), (0, .02)], 0, .96, .505, '#e8e4d0', 16, rx=pi / 2); soft(m, .26, .09, .62, 0, .72, -.48, DK); return m
+@prop('park')
+def dash():
+    """seen from the driver's seat (right-hand drive, eye at the origin, front at -z)"""
+    m = Mesh(); m.grid('enamel', lambda u, v: np.stack([-1.05 + u * 1.5, -.30 - .13 * v ** 2, -.95 + v * .42], -1), 16, 8, '#5a120e', (1.5, .5), flip=True); m.box('enamel', 1.5, .22, .05, -.3, -.60, -.55, '#5a120e', .02); m.box('metal', 1.5, .012, .012, -.3, -.42, -.52, ST, .003)
+    for x in (-.06, .10): m.lathe('metal', [(.07, 0), (.07, .015), (.06, .02)], x, -.49, -.52, ST, 24, rx=pi / 2); m.lathe('glow', [(.058, 0), (0, .001)], x, -.49, -.508, '#6a4a20', 24, rx=pi / 2); m.box('enamel', .004, .045, .003, x + .012, -.49, -.504, '#b01c14', .001, rz=-.5)
+    k = Mesh(); ring(k, .19, .013, '#17130f', mat='enamel', n=41); [k.tube('metal', [(0, 0, -.03), (np.cos(a) * .19, np.sin(a) * .19, 0)], .007, ST, 6) for a in (pi / 2 * 3, pi * .12, pi * .88)]; k.lathe('metal', [(.04, 0), (.035, .02), (0, .025)], 0, 0, -.03, ST, 16, rx=pi / 2); k.turn(-.45, 'x'); m.put(k, 0, -.34, -.42)
+    for x0, x1 in ((.40, .33), (-1.08, -1.0)): m.tube('enamel', [(x0, -.34, -.92), ((x0 + x1) / 2, 0, -.80), (x1, .30, -.62)], .035, '#7a1814', 8)
+    m.tube('enamel', [(-1.02, .30, -.62), (.35, .30, -.62)], .04, '#7a1814', 8); m.box('metal', .24, .06, .02, -.32, .19, -.60, IR, .01)
+    m.grid('enamel', lambda u, v: np.stack([-1.0 + u * 1.32, -.42 - .16 * (v - .3) ** 2 - .1 * (u * 2 - 1) ** 4, -2.1 + v * 1.1], -1), 18, 10, '#b0241c', (1.4, 1), flip=True); return m
 # hiding places and shared things borrowed from the hotel
-BORROW = dict(ship='valve wheel crate table bucket chair fallen bed nightstand lamp wardrobe dresser shelf bulb worktop stove fusebox radiator sheet_table suitcase piano stool candelabra dtable sconce chandelier clock hooks plant keys fuse gramophone basin exitsign sheet_sofa sheet_arm sheet_figure phone pic2 pic4 pic5 pic6',
+BORROW = dict(ship='crank valve wheel crate table bucket chair fallen bed nightstand lamp wardrobe dresser shelf bulb worktop stove fusebox radiator sheet_table suitcase piano stool candelabra dtable sconce chandelier clock hooks plant keys fuse gramophone basin exitsign sheet_sofa sheet_arm sheet_figure phone pic2 pic4 pic5 pic6',
   ward='chair fallen basin bucket radiator shelf plant suitcase stool phone sheet_figure keys fuse nightstand curtain exitsign clock crate pic1 pic3 pic7',
   train='crank suitcase bucket crate stool worktop keys phone shelf bed nightstand lamp sconce curtain exitsign fusebox basin stove',
+  park='crate shelf bucket chair fallen stool worktop fusebox exitsign tube drum table keys phone keyrack clock coil radiator suitcase nightstand lamp sheet_figure bulb',
   mine='crate shelf bucket worktop bulb valve wheel fusebox chair fallen stool keys fuse hooks clock',
   haveli='bed chair fallen stool dresser wardrobe curtain rug plant suitcase crate shelf stove worktop bucket chandelier candelabra sheet_figure sheet_sofa sheet_table sheet_arm bangles musicbox pic0 pic1 pic2 pic3 pic4 pic5 pic6 pic7 trolley nightstand lamp keys')
 if __name__ == '__main__':

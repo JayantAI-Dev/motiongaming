@@ -2,12 +2,14 @@
 // Kabir, the voice of the night radio, tells the stories. In each one somebody else is on the telephone, the walkie-talkie or the loudspeaker.
 export const WHO = { n: 'Kabir, Raat FM', h: 'Mr Pinto', s: 'Vikram, on the radio', w: 'Loudspeaker', t: 'Announcement', m: 'Control room', v: 'A voice on the phone', r: 'Mr Pinto' };
 export const LINES = {
-  h_0: 'You are listening to Raat FM, and this is Kabir. Tonight\'s first caller was driving home through the hills. The road was gone. There was one light on the hill. A hotel.',
-  h_1: 'Good evening. This is Mister Pinto, the manager. Your room is three zero two. The front door is locked for the night. It is always locked for the night.',
-  h_2: 'Ah, the lights. You will need two fuses for the lift. Mind the bellboy. He only walks when nobody is looking. So keep your light on him.',
+  h_0: 'You are listening to Raat FM, and this is Kabir. Tonight\'s first caller was driving home through the hills. The road was gone. There was one light on the hill. A hotel. They left the car in the basement, and took a room on the third floor.',
+  h_1: 'Good evening, room three zero two. This is Mister Pinto, the manager. You are awake. That is a pity. Nobody checks out at night. The lift has stopped, and your car is safe with me, in the basement.',
+  h_2: 'The front door is locked for the night. It is always locked for the night. And mind the bellboy. He only walks when nobody is looking. So keep your light on him.',
   h_3: 'You should be in bed. The bride walks on this floor. When you hear anklets, put out your torch. She comes to light.',
   h_4: 'Room three one three has a fire stair. Nobody uses it. The last guest who tried is still on that stair.',
   h_5: 'You have not paid! Nobody leaves without paying!',
+  h_6: 'This is the wrong floor. The lift always stops at the kitchens. My cook is blind, you know. But he hears every step. So stand still when he is near.',
+  h_7: 'So, you found the car park. So many guests came by car. Not one of them ever drove away. Do you remember where you left yours?',
   h_9: 'Our caller reached the road at dawn and looked back. There was no hotel. It burned down in nineteen seventy nine. But there was a key in the coat pocket. Three zero two.',
   s_0: 'This one came in by radio, from a salvage boat in thick fog. The Samudra Rani vanished forty years ago, with ninety people on board. Last night she came back. Two divers went aboard.',
   s_1: 'This is Vikram. Our boat is gone, the rope was cut. She is taking on water. I am up on the bridge. Close the valves down there, then come to me.',

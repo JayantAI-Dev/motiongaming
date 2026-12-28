@@ -6,7 +6,7 @@ It has jump scares and flickering light. The first screen says so, and offers a 
 
 | | Story | Who walks there | Way out |
 |---|---|---|---|
-| 1 | Hotel Savera, a hill road | Babu, Roshni | Through the burning corridor to the lift |
+| 1 | Hotel Savera, a hill road | Roshni, Babu, the cook, Mr Pinto | Down from the third floor to the car park, find your car, drive out |
 | 2 | Samudra Rani, a ghost ship | The Captain | Lifeboat, before she sinks again |
 | 3 | Patient Thirteen, a closed hospital | Sister Agnes | Your own file, and the front doors |
 | 4 | The Last Train | The ticket examiner, the passengers | Pull the brake before the broken bridge |
@@ -14,9 +14,13 @@ It has jump scares and flickering light. The first screen says so, and offers a 
 | 6 | The Bride of Chandni, a desert haveli | The bride | The gate, without looking back |
 | 7 | Savera, the hotel again | Everybody from the hotel | Ring the dawn bell |
 
-A story has two or three parts, and the game goes on from the part you reached.
+A story has two to four parts, and the game goes on from the part you reached.
+
+The first story goes from top to bottom: room 302 on the third floor, the ground floor, the kitchens, the car park below.
 
 ## Playing
+
+The way to the next step is always shown: glowing arrows on the floor lead along the real route, round corners and through doors, and the marker points at the next corner with the distance on foot. Under the goal stand the step ("Step 2 of 5") and one line on how to do it. The floor arrows can be switched off in the settings.
 
 | | Walk | Aim | Torch | Wind it | Run |
 |---|---|---|---|---|---|
@@ -44,7 +48,7 @@ Stars: get out alive, find the note in every part, never be caught. Three candle
 
 With **Phone as torch** the callers ring the phone in your hand, and the whispers come out of it.
 
-Settings: gentle scares, calm movement (no bob, sway, shake or flicker), brighter picture, sound. Every sound that matters also shows as words with an arrow.
+Settings: gentle scares, calm movement (no bob, sway, shake or flicker), brighter picture, floor arrows, sound. Every sound that matters also shows as words with an arrow.
 
 ## How the picture is made
 
@@ -62,11 +66,11 @@ Three quality steps (`?q=0..2`) are picked at the start, and the resolution then
 
 ## Files
 
-`js/night.js` rules, ghosts, stages (no pictures) · `js/grid.js` walls, doors, paths, sight · `js/levels.js` places, stories, everybody's rule · `js/lines.js` everything that is said · `js/hotel.js` places on screen, windows · `js/gfx.js` light, dust, mirror, final picture · `js/show.js` camera, hand, scares, dawn · `js/ghosts.js` the ten · `js/audio.js` sound in space · `js/input.js`, `js/motion.js` controls · `js/pad.js`, `js/net.js`, `js/relay.js` phone as torch · `js/webcam.js` camera · `js/main.js` screens and loop
+`js/night.js` rules, ghosts, stages, `guide()` finds the way for the arrows (no pictures) · `js/grid.js` walls, doors, paths, sight · `js/levels.js` places, stories, everybody's rule · `js/lines.js` everything that is said · `js/hotel.js` places on screen, windows · `js/gfx.js` light, dust, mirror, final picture · `js/show.js` camera, hand, floor arrows, scares, the drive out, dawn · `js/ghosts.js` the ten · `js/audio.js` sound in space · `js/input.js`, `js/motion.js` controls · `js/pad.js`, `js/net.js`, `js/relay.js` phone as torch · `js/webcam.js` camera · `js/main.js` screens and loop
 
-Every module import carries `?v=2` and the pictures follow `VER`; raise both when a file changes.
+Every module import carries `?v=3` and the pictures follow `VER`; raise both when a file changes.
 
-`tools/`: `places.py --bake` (floors and light, needs `bpy`), `props.py`, `props2.py` (furniture for each place), `textures.py`, `ghosts.py`, `sounds.py`, `voice.py` remake the content. `node tools/sim.mjs [stories] [log]` lets a robot (`bot.mjs`) play the stories without pictures and reports wins, time and catches.
+`tools/`: `places.py --bake` (floors and light, needs `bpy`), `props.py`, `props2.py` (furniture for each place), `textures.py`, `ghosts.py`, `sounds.py`, `voice.py` remake the content. `node tools/sim.mjs [stories] [log]` lets a robot (`bot.mjs`) play the stories without pictures and reports wins, time and catches. `node tools/sim.mjs arrows` walks along the floor arrows only and checks that they reach every step of every story.
 
 ## Test hooks
 

@@ -349,6 +349,18 @@ def door():
         m.lathe('metal', [(.028, 0), (.026, .006), (.01, .012), (.01, .04), (.026, .05), (.03, .064), (.02, .078), (0, .082)], .9, .98, z * .022, B, 18, rx=z * pi / 2); m.box('metal', .045, .2, .004, .9, .87, z * .024, B, .002)
     for y in (.25, 1.05, 1.85): m.lathe('metal', [(0, 0), (.011, 0), (.011, .1), (0, .1)], 0, y, .025, B, 10)
     return m
+@prop
+def crank(): m = Mesh(); m.tube('metal', [(0, .02, -.14), (0, .02, .1), (.0, .1, .13), (0, .12, .13), (.12, .12, .13)], .013, ST, 8); m.lathe(W, [(.018, 0), (.022, .05), (.018, .1), (0, .102)], .12, .12, .13, RD, 12, rz=-pi / 2); return m
+@prop
+def stairs():
+    """the top of a fire stair: a railing round the well, steps that sink into the dark (the floor is flat, so they are painted darker and darker)"""
+    m = Mesh()
+    for i in range(8): v = int(118 * (1 - i / 8) ** 1.7) + 4; m.box('enamel', 1.06, .006, .27, 0, .002, .98 - i * .28, '#%02x%02x%02x' % (v, v, v), .001); m.box('metal', 1.06, .008, .03, 0, .003, 1.10 - i * .28, '#%02x%02x%02x' % ((min(255, v * 2 + 10),) * 3), .001)
+    for x in (-.6, .6):
+        m.tube('metal', [(x, .95, 1.15), (x, .95, -1.2)], .024, RD, 10); m.tube('metal', [(x, .5, 1.15), (x, .5, -1.2)], .012, IR, 8)
+        for z in np.linspace(1.15, -1.2, 6): m.tube('metal', [(x, 0, z), (x, .95, z)], .014, IR, 8)
+    m.tube('metal', [(-.6, .95, -1.2), (.6, .95, -1.2)], .024, RD, 10)
+    return m
 # ---- dust sheets: real cloth, dropped over the furniture
 def draped(kind):
     import bpy
@@ -358,6 +370,7 @@ def draped(kind):
     if kind == 'sofa': b(1.9, .42, .85, 0, 0, 0); b(1.9, .9, .25, 0, 0, -.32); b(.24, .64, .85, -.86, 0, 0); b(.24, .64, .85, .86, 0, 0); size, top = (3.5, 2.9), 1.0
     elif kind == 'arm': b(.85, .42, .8, 0, 0, 0); b(.8, 1.02, .22, 0, 0, -.3); b(.2, .64, .78, -.36, 0, 0); b(.2, .64, .78, .36, 0, 0); size, top = (2.5, 2.7), 1.1
     elif kind == 'table': b(1.1, .75, 1.1, 0, 0, 0); b(.25, .3, .25, .2, .75, .1); size, top = (2.5, 2.5), 1.15
+    elif kind == 'car': b(1.56, .82, 4.0, 0, 0, 0); b(1.24, 1.44, 1.7, 0, 0, -.25); size, top = (3.9, 5.6), 1.5
     else:   # a shape under a sheet that could be a person: head and shoulders
         b(.46, 1.42, .28, 0, 0, 0); b(.2, .1, .2, 0, 1.42, 0); size, top = (2.9, 2.9), 1.78
     me = bpy.data.meshes.new('o'); me.from_pydata(V, [], F); o = bpy.data.objects.new('o', me); sc.collection.objects.link(o)

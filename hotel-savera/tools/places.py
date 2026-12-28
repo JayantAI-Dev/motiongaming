@@ -21,13 +21,13 @@ P['lobby'] = dict(
   start=(6, 3.2, 3.14))
 P['guest'] = dict(
   rooms=dict(south=R(2, 8, 26, 10.2, 2.9, 'carpet', 'red'), north=R(2, 0, 26, 2.2, 2.9, 'carpet', 'red'), west=R(2, 2.2, 4.2, 8, 2.9, 'carpet', 'red'), east=R(23.8, 2.2, 26, 8, 2.9, 'carpet', 'red'), lift=R(-.2, 8.1, 2, 10.1, 2.5, 'plank', 'panel', 2.4),
-    r301=R(2, 10.2, 8, 15, 2.9, 'plank', 'green'), r302=R(8, 10.2, 14, 15, 2.9, 'plank', 'rose'), r303=R(14, 10.2, 20, 15, 2.9, 'plank', 'green'), r313=R(20, 10.2, 26, 15, 2.9, 'plank', 'red'), r305=R(4.2, 2.2, 10, 8, 2.9, 'plank', 'rose'), linen=R(10, 2.2, 13.5, 8, 2.9, 'plank', 'plaster', 0), r306=R(13.5, 2.2, 19, 8, 2.9, 'plank', 'green'), bath=R(19, 2.2, 23.8, 8, 2.9, 'tilef', 'tile', 1.6)),
-  doors=[(2, 9.1, 'z', 'a'), (3.1, 8, 'x', 'a2'), (3.1, 2.2, 'x', 'a2'), (24.9, 8, 'x', 'a2'), (24.9, 2.2, 'x', 'a2'), (5, 10.2, 'x', 'd'), (11, 10.2, 'x', 'd'), (17, 10.2, 'x', 'd'), (23, 10.2, 'x', 'd'), (7, 8, 'x', 'd'), (11.8, 8, 'x', 'd'), (11.8, 2.2, 'x', 'd'), (16, 2.2, 'x', 'd'), (21.5, 8, 'x', 'd'), (21.5, 2.2, 'x', 'd')],
+    r301=R(2, 10.2, 8, 15, 2.9, 'plank', 'green'), r302=R(8, 10.2, 14, 15, 2.9, 'plank', 'rose'), r303=R(14, 10.2, 20, 15, 2.9, 'plank', 'green'), r313=R(20, 10.2, 26, 15, 2.9, 'plank', 'red'), stair=R(26, 11.6, 30, 15, 2.9, 'concrete', 'brick', 0), r305=R(4.2, 2.2, 10, 8, 2.9, 'plank', 'rose'), linen=R(10, 2.2, 13.5, 8, 2.9, 'plank', 'plaster', 0), r306=R(13.5, 2.2, 19, 8, 2.9, 'plank', 'green'), bath=R(19, 2.2, 23.8, 8, 2.9, 'tilef', 'tile', 1.6)),
+  doors=[(2, 9.1, 'z', 'a'), (3.1, 8, 'x', 'a2'), (3.1, 2.2, 'x', 'a2'), (24.9, 8, 'x', 'a2'), (24.9, 2.2, 'x', 'a2'), (5, 10.2, 'x', 'd'), (11, 10.2, 'x', 'd'), (17, 10.2, 'x', 'd'), (23, 10.2, 'x', 'd'), (26, 13.3, 'z', 'd'), (7, 8, 'x', 'd'), (11.8, 8, 'x', 'd'), (11.8, 2.2, 'x', 'd'), (16, 2.2, 'x', 'd'), (21.5, 8, 'x', 'd'), (21.5, 2.2, 'x', 'd')],
   windows=[(5, 0, 'n'), (9.5, 0, 'n'), (14, 0, 'n'), (18.5, 0, 'n'), (23, 0, 'n'), (26, 9.1, 'e'), (6.6, 15, 's'), (12.6, 15, 's'), (18.6, 15, 's'), (24.6, 15, 's')], win=(1.2, .7, 2.5), turn=.45,
-  lamps=[(8.8, 1.86, 9.95, 9, 'sconceS'), (20, 1.86, 8.25, 9, 'sconce'), (1, 2.42, 9.1, 6, 'none'), (21.5, 2.75, 5, 8, 'bulb')],
-  props=[('trolley', 13.4, 9.7, 1.571), ('nightstand', 8, .1, 0), ('plant', 25.5, .6, 0), ('plant', 2.5, .5, 0), ('sheet_table', 25.4, 5, .3), ('chair', 2.35, 5, 1.571), ('suitcase', 19.3, 9.8, .1), ('radiator', 11.6, .05, 0), ('radiator', 21, .05, 0),
+  lamps=[(8.8, 1.86, 9.95, 9, 'sconceS'), (20, 1.86, 8.25, 9, 'sconce'), (1, 2.42, 9.1, 6, 'none'), (21.5, 2.75, 5, 8, 'bulb'), (27.2, 2.75, 12.4, 9, 'bulb')],
+  props=[('phone', 8.3, 11.33, 1.571, .58), ('stairs', 28.5, 13.3, -1.571), ('bulb', 27.2, 12.4, 0, 2.9), ('exitsign', 26 - HT, 13.3, -1.571, 2.3), ('exitsign', 23, 10.2 - HT, 3.142, 2.3), ('bucket', 26.5, 14.6, 0), ('trolley', 13.4, 9.7, 1.571), ('nightstand', 8, .1, 0), ('plant', 25.5, .6, 0), ('plant', 2.5, .5, 0), ('sheet_table', 25.4, 5, .3), ('chair', 2.35, 5, 1.571), ('suitcase', 19.3, 9.8, .1), ('radiator', 11.6, .05, 0), ('radiator', 21, .05, 0),
     ('bulb', 21.5, 5, 0, 2.9), ('bath', 19.8, 5.0, 0), ('basin', 23.7, 4.2, -1.571), ('basin', 23.7, 5.5, -1.571), ('bucket', 22.9, 7.4, 0), ('shelf', 10.12, 5, 1.571), ('shelf', 13.38, 5, -1.571), ('shelf', 13.38, 3.4, -1.571), ('crate', 10.6, 6.9, .1), ('sheet_figure', 13, 6.9, -2.0)] +
-    [p for (x0, z0, sx, hd) in ((2, 10.2, 1, 0), (8, 10.2, 1, 0), (14, 10.2, 1, 0), (20, 10.2, 1, 0)) for p in (('bed', x0 + .1, z0 + 2.5, 1.571), ('nightstand', x0 + .1, z0 + 1.25, 1.571), ('lamp', x0 + .3, z0 + 1.25, 0, .58), ('wardrobe', x0 + 5.88, z0 + 1.2, -1.571), ('dresser', x0 + 1.6, z0 + 4.7, 3.142), ('curtain', x0 + 4.6, z0 + 4.78, 3.142, .2), ('chair', x0 + 4.9, z0 + 3.2, -.9 - x0 * .3))] +
+    [p for (x0, z0, sx, hd) in ((2, 10.2, 1, 0), (8, 10.2, 1, 0), (14, 10.2, 1, 0), (20, 10.2, 1, 0)) for p in (('bed', x0 + .1, z0 + 2.5, 1.571), ('nightstand', x0 + .1, z0 + 1.25, 1.571), ('lamp', x0 + (.22 if x0 == 8 else .3), z0 + 1.25 + (.16 if x0 == 8 else 0), 0, .58), ('wardrobe', x0 + 5.88, z0 + 1.2, -1.571), ('dresser', x0 + 1.6, z0 + 4.7, 3.142), ('curtain', x0 + 4.6, z0 + 4.78, 3.142, .2), ('chair', x0 + 4.9 - 1.1 * (x0 == 20), z0 + 3.2 + .9 * (x0 == 20), -.9 - x0 * .3))] +
     [('bed', 4.3, 5.2, 1.571), ('nightstand', 4.3, 3.9, 1.571), ('lamp', 4.5, 3.9, 0, .58), ('wardrobe', 9.9, 4, -1.571), ('dresser', 6.5, 2.3, 0), ('sheet_arm', 8.8, 6.9, 2.6), ('bed', 18.9, 5.4, -1.571), ('nightstand', 18.9, 6.8, -1.571), ('lamp', 18.7, 6.8, 0, .58), ('wardrobe', 13.62, 4, 1.571), ('dresser', 15.5, 7.9, 3.142), ('fallen', 16.2, 5.2, 1)] +
     [(f'pic{i % 8}', x, z, r, 1.3) for i, (x, z, r) in enumerate(((9, 8 + HT, 0), (14.6, 8 + HT, 0), (18.6, 8 + HT, 0), (13.6, 10.2 - HT, 3.142), (20.6, 10.2 - HT, 3.142), (4.2 - HT, 5, -1.571), (23.8 + HT, 6, 1.571), (7, 2.2 - HT, 3.142)))] + [('sconce', x, 10.2 - HT, 3.142, 1.75) for x in (8.8, 14.6, 19.0)] + [('sconce', x, 8 + HT, 0, 1.75) for x in (9.9, 20)] + [('sconce', x, 2.2 - HT, 3.142, 1.75) for x in (9, 18.6)] + [('exitsign', 2 + HT, 9.1, 1.571, 2.4)],
   start=(3.2, 9.1, 4.71), runner=[])
@@ -135,8 +135,24 @@ P['haveli'] = dict(set='haveli', win=(1.0, .75, 2.35), turn=.45, start=(14, 26.4
      ('dhol', 1.4, 7.6, .4), ('dhol', 2.6, 9.4, -1.0), ('rug', 1.8, 8.6, .1), ('rug', 1.2, 11.2, .1), ('sheet_sofa', 1.4, 12.4, 3.142), ('candelabra', -1.4, 9, 0, .56), ('nightstand', -1.86, 9.0, 1.571), ('fallen', 3.6, 6.2, .8), ('sheet_figure', 3.9, 11.6, -2.4), ('chandelier', 1.6, 9, 0, 3.4),
      ('chest', 14, .14, 0), ('diya', 13.6, .5, 0, .64), ('diya', 14.4, .5, 0, .64), ('candelabra', 14, .4, 0, .64), ('matka', 17.2, .6, 0), ('rug', 14, 2.2, 0), ('plant', 10.6, .6, 0), ('pillar', 11, 4.4, 0), ('pillar', 17, 4.4, 0),
      ('chest', 29.8, 21.4, -1.571), ('trolley', 25.2, 24.2, .3), ('crate', 23.6, 21.0, .1), ('crate', 23.6, 21.0, .4, .54), ('shelf', 27.6, 24.86, 3.142), ('sheet_table', 27.4, 22.4, .4), ('suitcase', 28.8, 24.2, 1), ('charpai', 5.7, 10.2, 0), ('sheet_figure', 18.7, 13.9, -1.9), ('chest', 5.14, 14.6, 1.571), ('sheet_sofa', 20.4, 5.7, 0)] + [('pic0', 10.6, 5.08, 0, 1.4), ('pic1', 17.6, 5.08, 0, 1.4), ('pic2', 10.4, 22.92, 3.142, 1.4), ('pic3', 17.6, 22.92, 3.142, 1.4), ('pic4', 5.08, 12.0, 1.571, 1.4), ('pic5', 22.92, 11.4, -1.571, 1.4), ('pic6', 4.92, 7.0, -1.571, 1.4), ('pic7', 23.08, 8.6, 1.571, 1.4)])
+NB, IB, SB = (3.5, 6.25, 9, 11.75, 14.5, 17.25, 20, 22.75, 31), (5.25, 8, 10.75, 13.5, 16.25, 19, 21.75, 24.5, 27.25), (3.6, 6.4, 9.1, 14.9, 17.7, 20.4, 23.2, 26, 28.8, 31.5)      # the parking places: along the north wall, in the middle, along the south wall
+P['park'] = dict(set='park', win=(1.7, 2.1, 2.6), wins={(44, 6.7): (3.9, .01, 2.7)}, glaze='b', turn=.35, start=(-1.8, 10.5, 4.71),
+  rooms=dict(hall=R(0, 0, 34, 22, 2.9, 'concrete', 'plaster', 0), stair=R(-3.6, 8, 0, 13, 2.7, 'concrete', 'brick', 0), guard=R(24, -5, 30, 0, 2.7, 'lino', 'mint', 1.3), store=R(8, 22, 16, 27, 2.7, 'concrete', 'brick', 0), ramp=R(34, 4.4, 44, 9, 3.3, 'concrete', 'brick', 0)),
+  doors=[(0, 10.5, 'z', 'd'), (27, 0, 'x', 'd'), (12, 22, 'x', 'd'), (34, 6.7, 'z', 'a4')],
+  windows=[(6.2, 0, 'n'), (13.1, 0, 'n'), (20, 0, 'n'), (44, 6.7, 'e'), (26, -5, 'n')],
+  lamps=[(8, 2.76, 6.9, 17, 'tube'), (24.5, 2.76, 6.9, 17, 'tube'), (13, 2.76, 15.3, 17, 'tube'), (29.5, 2.76, 15.3, 17, 'tube'), (27, 2.56, -2.6, 9, 'tube'), (-1.8, 2.5, 10.5, 7, 'bulb'), (12, 2.5, 24.5, 6, 'bulb'), (37.5, 2.9, 6.7, 9, 'none')],
+  props=[('tube', 8, 6.9, 0, 2.9), ('tube', 24.5, 6.9, 0, 2.9), ('tube', 13, 15.3, 0, 2.9), ('tube', 29.5, 15.3, 0, 2.9), ('tube', 27, -2.6, 0, 2.7), ('bulb', -1.8, 10.5, 0, 2.7), ('bulb', 12, 24.5, 0, 2.7)] +
+    [('bay', x, 2.45, 0) for x in NB] + [('bay', x, 11, 3.142) for x in IB] + [('bay', x, 19.55, 3.142) for x in SB] + [('flecha', x, 6.7, 1.571) for x in (4, 13, 22, 31, 38.5)] + [('flecha', x, 15.3, 1.571) for x in (6, 15, 24)] + [('flecha', 32, 12, 3.142)] +
+    [('column', x, z, 0) for x in (6.6, 12.1, 17.6, 23.1, 28.7) for z in (8.5, 13.5)] +
+    [('car0', 3.5, 2.5, .04), ('sheetcar', 9, 2.5, 0), ('car1', 11.75, 2.4, -.05), ('car2', 17.25, 2.5, 3.142), ('scooter', 20.5, 1.6, .3), ('scooter', 19.4, 1.5, .1), ('car0', 22.75, 2.4, 0), ('crate', 31.4, .7, .1), ('crate', 30.4, .8, .3), ('crate', 31.2, .7, .5, .54), ('tyres', 32.8, .7, 0), ('tyres', 33.3, 1.5, 0),
+     ('car2', 8, 11, 3.10), ('car1', 13.5, 11.1, .05), ('sheetcar', 19, 11, 3.142), ('car0', 24.5, 10.9, 3.18), ('car1', 6.4, 19.5, 3.142), ('car2', 14.9, 19.5, 3.09), ('car0', 20.4, 19.5, 3.142), ('mycar', 26, 19.5, 3.142), ('car1', 31.5, 19.4, 0), ('sheet_figure', 9.3, 20.4, .3), ('sheet_figure', 23.1, 20.9, 0), ('sheet_figure', 16.2, 10.4, 1.9),
+     ('drum', 3.2, 21.2, 0), ('drum', 3.9, 21.4, 1), ('bucket', 10.4, 21.2, 0), ('fallen', 28.6, 20.6, .6), ('coil', 29.0, 21.0, 0), ('radiator', -3.5, 11.6, 1.571), ('crate', -3.0, 8.6, .2), ('bucket', -.6, 8.6, 0), ('exitsign', 33.9, 6.7, -1.571, 2.42), ('exitsign', HT, 10.5, 1.571, 2.3),
+     ('gateframe', 43.72, 6.7, -1.571), ('grille', 43.75, 6.7, -1.571), ('tyres', 35.2, 8.4, 0), ('drum', 35.4, 5.0, 0),
+     ('gateswitch', 29.92, -2.5, -1.571, .8), ('worktop', 26, -4.4, 0), ('chair', 26, -3.3, 3.0), ('keyrack', 28.6, -5 + HT, 0), ('phone', 25.4, -4.4, .3, .91), ('shelf', 24.2, -1.8, 1.571), ('nightstand', 29.8, -4.2, -1.571), ('clock', 24.12, -3.6, 1.571),
+     ('shelf', 9, 26.85, 3.142), ('shelf', 11.2, 26.85, 3.142), ('shelf', 15.85, 25, -1.571), ('tyres', 8.6, 23, 0), ('tyres', 9.2, 22.5, 0), ('crate', 14.8, 26.3, .1), ('crate', 14.8, 26.3, .5, .54), ('worktop', 14.2, 22.7, 3.142), ('drum', 8.5, 25.2, 0), ('fusebox', 13.4, 26.92, 3.142)])
 TEX = dict(hull=2.4, deck=1.6, lino=2.0, mint=2.4, dado=2.4, panelt=1.2, rubber=2.0, rock=3.2, dirt=2.6, stone=3.4, fresco=3.4, marble=3.0, checker=2.4, plank=1.6, parquet=1.8, concrete=3.0, carpet=1.6, tilef=1.2, green=2.3, rose=2.3, red=2.3, blue=2.3, plaster=2.6, brick=2.6, tile=1.2, panel=1.2, wood=1.2)
 DW, DH = 1.0, 2.14
+AW = dict(a=1.5, a2=1.9, a4=4.0)      # how wide the open arches are
 # how the openings are framed, by wall: material, colour, thickness
 FRAME = dict(hull=('metal', '#52625a'), panelt=('metal', '#8d9296'), brick=('metal', '#4a544c'), tile=('metal', '#4a544c'), mint=('enamel', '#8f9a88'), rock=('wood', '#a08a70'), stone=('cloth', '#b08a68'), fresco=('cloth', '#b08a68'))
 def bump(p):
@@ -201,7 +217,7 @@ def build(name, size=2048):
             op = []; 
             for x, z, k, kind in D['doors']:
                 q, t = (z, x) if k == 'x' else (x, z)
-                if k == ax and abs(q - at) < .01 and a < t < b: wd = dict(a=1.5, a2=1.9).get(kind, DW); op.append((t - wd / 2, t + wd / 2, 0, 2.35 if kind[0] == 'a' else DH, kind))
+                if k == ax and abs(q - at) < .01 and a < t < b: wd = AW.get(kind, DW); op.append((t - wd / 2, t + wd / 2, 0, 2.35 if kind[0] == 'a' else DH, kind))
             for x, z, s in D['windows']:
                 q, t = (z, x) if s in 'ns' else (x, z)
                 if s == side and abs(q - at) < .01 and a < t < b: ww, y0, y1 = D.get('wins', {}).get((x, z), D['win']); op.append((t - ww / 2, t + ww / 2, y0, y1, 'w'))
@@ -290,12 +306,12 @@ def nav(D, props, step=.125):
     for i, r in enumerate(D['rooms'].values()): a = r['b']; k = (X > a[0] + HT) & (X < a[2] - HT) & (Z > a[1] + HT) & (Z < a[3] - HT); free |= k; room[k] = i + 1
     for x, z, ax, kind in D['doors']:
         if kind == 'D': continue
-        w = dict(a=1.5, a2=1.9).get(kind, DW) / 2; k = (np.abs((X if ax == 'x' else Z) - (x if ax == 'x' else z)) < w) & (np.abs((Z if ax == 'x' else X) - (z if ax == 'x' else x)) <= HT + step); free |= k
+        w = AW.get(kind, DW) / 2; k = (np.abs((X if ax == 'x' else Z) - (x if ax == 'x' else z)) < w) & (np.abs((Z if ax == 'x' else X) - (z if ax == 'x' else x)) <= HT + step); free |= k
     walls = ~free; solid = walls.copy(); foot = {}; sh = D.get('shrink', 0)
     for c in props:
         V = c['V']; k = V[(V[:, 1] < 1.7) & (V[:, 1] > .02)]
         if len(k): mn, mx = k[:, [0, 2]].min(0), k[:, [0, 2]].max(0); f = foot.get(c['n']); foot[c['n']] = (np.minimum(mn, f[0]), np.maximum(mx, f[1])) if f else (mn, mx)
-    skip = ('chandelier', 'bulb', 'hooks', 'rope', 'sconce', 'exitsign', 'curtain', 'keyrack', 'bucket', 'lamp', 'bell', 'phone', 'candelabra', 'gramophone', 'garland', 'hanglamp', 'lantern', 'tube', 'bulkhead', 'oplamp', 'lifebuoy', 'coil', 'rug', 'rails', 'rack', 'lightbox', 'helmets', 'bellpull', 'coat', 'ladder', 'fusebox', 'valve', 'timber', 'lifeboat')
+    skip = ('bay', 'flecha', 'gateswitch', 'gateframe', 'chandelier', 'bulb', 'hooks', 'rope', 'sconce', 'exitsign', 'curtain', 'keyrack', 'bucket', 'lamp', 'bell', 'phone', 'candelabra', 'gramophone', 'garland', 'hanglamp', 'lantern', 'tube', 'bulkhead', 'oplamp', 'lifebuoy', 'coil', 'rug', 'rails', 'rack', 'lightbox', 'helmets', 'bellpull', 'coat', 'ladder', 'fusebox', 'valve', 'timber', 'lifeboat')
     for p in D['props']:
         n, x, z, ry = p[:4]; y = p[4] if len(p) > 4 else 0
         if n in skip or n.startswith('pic') or y > .1: continue

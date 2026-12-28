@@ -1,7 +1,7 @@
 // Renderer. The torch is a real shadow-casting lamp; everything else that glows (moon, lamps, dawn) was path traced ahead (tools/places.py)
 // and is mixed live. Then: mirrored floors, light marched through dusty air, bloom, grain.
 import * as THREE from 'three';
-export const VER = '2', base = new URL('../', import.meta.url).href;
+export const VER = '3', base = new URL('../', import.meta.url).href;
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
 const V3 = THREE.Vector3, col = c => new THREE.Color(c);
 // shared by every surface
