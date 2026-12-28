@@ -5,7 +5,7 @@ export const PLACES = {
   guest: { name: 'Hotel Savera, third floor', moon: '#8fa8dc', moonK: 1.25, lampK: 1.05, fog: .032, ghost: 'roshni', surf: 'st_wood', cam: [2.4, 9.1, -1.57, -.03, 1.35], load: 'Waiting for the lift' },
   cellar: { name: 'Hotel Savera, below stairs', moon: '#8ab8b8', moonK: 1.8, lampK: 1.9, fog: .033, ghost: 'cook', surf: 'st_water', air: 'wet', cam: [1.6, 6.4, -1.3, -.05, 1.5], load: 'Going down to the cellar' },
   ball: { name: 'Hotel Savera, the ballroom', moon: '#8aa0e0', moonK: 1.5, lampK: 1.6, fog: .02, ghost: 'pinto', surf: 'st_wood', cam: [10.6, 3, 3.3, .02, 1.4], load: 'Climbing to the ballroom' },
-  hold: { name: 'Samudra Rani, below the waterline', moon: '#6fa8a4', moonK: 2.2, lampK: 1.7, fog: .036, surf: 'st_water', air: 'ship', view: 4, sway: .5, cam: [1.4, 10.2, -1.05, .02, 1.5], load: 'Climbing down into the wreck' },
+  hold: { name: 'Samudra Rani, below the waterline', moon: '#6fa8a4', moonK: 3.6, lampK: 2.6, fog: .03, darkK: .42, surf: 'st_water', air: 'ship', view: 4, sway: .5, cam: [1.4, 10.2, -1.05, .02, 1.5], load: 'Climbing down into the wreck' },
   ship: { name: 'Samudra Rani, upper deck', moon: '#8fb0c8', moonK: 1.15, lampK: 1.4, fog: .028, surf: 'st_metal', air: 'ship', view: 1, sway: 1, cam: [2.2, 2.4, -1.57, 0, 1.45], load: 'Climbing the ladder' },
   ward: { name: 'Shanti Hospital', moon: '#90b4c0', moonK: 1.4, lampK: 1.25, lamp: '#d8e4b0', fog: .026, surf: 'st_hard', air: 'ward', cam: [1.2, 9.2, -1.57, -.03, 1.3], load: 'Waking up' },
   train: { name: 'The last train', moon: '#8ea6d8', moonK: 1.5, lampK: 1.2, lamp: '#e8dca0', fog: .022, surf: 'st_metal', air: 'train', view: 2, sway: .6, cam: [20.6, 1.6, -1.57, -.03, 1.35], load: 'Falling asleep on the train' },
@@ -26,22 +26,22 @@ export const GHOSTS = {
   churail: { name: 'The bride of Chandni', job: 'always behind you', kind: 'behind', rule: 'She calls from behind. Whatever she says, do not turn around.', short: 'Do not turn around' },
 };
 // places where small things may lie
-const LOB = [[4.95, 1.13, 1.2], [15, .79, 8.35], [19.2, .79, 7.85], [15.5, .79, 11.2], [18.6, .79, 10.8], [17.3, .58, 2.2], [12.5, .81, -1.4], [22.6, 1.1, 6.1], [12.4, .59, 12.1], [8.6, .02, 9.4], [2.2, .02, 5.0], [10.9, .02, 2.2]];
-const GUE = [[2.35, .59, 11.25], [8.35, .59, 11.25], [14.35, .59, 11.25], [3.9, .8, 14.72], [9.9, .8, 14.72], [15.9, .8, 14.72], [8.1, .59, .35], [6.2, .8, 2.55], [15.2, .8, 7.65], [10.4, .8, 5.3], [18.6, .59, 6.95], [25.2, .8, 4.8], [23.4, .9, 4.2]];
-const CEL = [[2.6, .92, 3.5], [6.5, .92, 3.4], [7.4, .92, 6.4], [2.4, .22, 9.2], [5.2, .22, 15.7], [6.6, .22, 11.4], [16.8, .82, 3.5], [14.2, .92, 9.6], [12.1, 1.08, 13.1], [5.4, 1.08, 13.5], [18.7, .22, 4.2]];
-const BAL = [[2, .79, 2.8], [2.2, .79, 3.8], [15.6, .79, 11], [16.5, .79, 11.1], [21.6, .8, -1.95], [23.3, .8, -1.95], [8.1, 1.1, -.5], [11.6, .8, -1.8], [15.4, .22, -2.05], [7.3, .58, .3], [22.6, .02, 12.2], [-4.3, .56, 8.7]];
+const LOB = [[4.95, 1.13, 1.2], [15, .79, 8.35], [19.2, .79, 7.85], [15.5, .79, 11.2], [18.6, .79, 10.8], [17.24, .58, 2.5], [12.5, .81, -1.4], [22.6, 1.1, 6.1], [12.22, .58, 12.28], [8.6, .02, 9.4], [2.2, .02, 5.0], [10.9, .02, 2.2]];
+const GUE = [[2.35, .59, 11.25], [8.35, .59, 11.25], [14.35, .59, 11.25], [3.9, .8, 14.72], [9.9, .8, 14.72], [15.9, .8, 14.72], [8.1, .59, .35], [6.2, .8, 2.55], [15.2, .8, 7.65], [10.4, .8, 5.3], [18.6, .59, 6.95], [25.14, .84, 4.8], [23.4, .78, 4.2]];
+const CEL = [[2.6, .92, 3.5], [6.5, .92, 3.4], [7.4, .92, 6.4], [2.4, .22, 9.2], [5.2, .22, 15.7], [6.6, .22, 11.4], [16.56, .84, 3.38], [14.2, .92, 9.6], [12.1, 1.08, 13.1], [5.4, 1.08, 13.5], [18.7, .22, 4.2]];
+const BAL = [[2, .79, 2.8], [2.2, .79, 3.8], [15.6, .79, 11], [16.5, .79, 11.1], [21.6, .8, -1.95], [23.3, .8, -1.95], [8.1, 1.1, -.5], [11.36, .84, -2.04], [15.4, .22, -2.05], [7.3, .8, .36], [22.6, .02, 12.2], [-4.3, .53, 8.82]];
 export const SPOTS = { lobby: LOB, guest: GUE, cellar: CEL, ball: BAL };
 const ROOM = { 301: [2.3, .75, 11.45], 302: [8.3, .75, 11.45], 303: [14.3, .75, 11.45], 305: [4.5, .75, 3.9], 306: [18.7, .75, 6.8], 313: [20.3, .75, 11.45] };
 export const DOORNO = [[5, 10.2, 1, '301'], [11, 10.2, 1, '302'], [17, 10.2, 1, '303'], [23, 10.2, 1, '313'], [7, 8, -1, '305'], [16, 2.2, 1, '306'], [11.8, 8, -1, 'LINEN'], [21.5, 8, -1, 'BATH']];
 export const CANDLES = { lobby: [[15, .77, 8], [19.2, .77, 8.2], [15.2, .77, 11], [19, .77, 11]], ball: [[2, .77, 3.2], [16, .77, 11]] };
 const LAMPS = [[1.4, 2.3, .22], [7, 2.3, .22], [11.4, 2.3, .22], [16.4, 2.3, .22], [2, 1.05, 3.2], [16, 1.05, 11]];
 const SHI = [[24.4, .02, 6.2], [18, .79, 11.4], [23.6, .79, 13.8], [12.7, .8, 13.2], [8.7, .82, 5.0], [28.9, .8, 11.0], [4.2, .55, 9.6]];
-const TRA = [[21.6, .52, 2.3], [23.4, .52, .4], [27.0, .52, .92], [32.4, .52, .4], [34.2, .52, 2.3], [36.0, .52, .92]];
-const MIN = [[20.9, .8, 5.0], [21.8, .95, 15.3], [29.8, .58, 14.2], [4.6, .95, 7.1], [32.4, .58, 11.6], [22.4, .02, 7.2]];
-const HAV = [[24.6, .82, 5.35], [1.2, .95, 18.4], [23.4, .66, 10.6], [29.6, .66, 21.4], [14, .67, .5], [5.4, .66, 14.6], [1.8, .3, 7.4]];
+const TRA = [[21.78, .53, 2.3], [23.58, .53, .34], [27.18, .53, .92], [32.58, .53, .34], [34.38, .53, 2.3], [36.18, .53, .92]];
+const MIN = [[20.9, .8, 5.0], [21.8, .95, 15.3], [29.8, .53, 14.2], [4.6, 1.01, 7.04], [32.4, .53, 11.6], [22.4, .02, 7.2]];
+const HAV = [[24.6, .82, 5.35], [1.2, .95, 18.4], [23.4, .66, 10.6], [29.6, .66, 21.4], [14, .67, .5], [5.4, .66, 14.6], [1.68, .37, 7.82]];
 Object.assign(SPOTS, {
-  hold: [[14.6, .8, 9.6], [22.6, .8, 1.6], [4.2, .56, .9], [28.0, 1.1, -1.4], [28.2, .92, 14.3], [12.8, .92, .6], [18.4, .92, 3.2]], ship: SHI.concat([[1.0, .56, 8.3], [16.9, .5, 6.1]]), ward: [[5.6, .8, 15.0], [25.9, .8, 4.6], [22.2, .8, 16.0], [6.1, .6, .35], [9.2, .6, .35], [33.0, 1.0, 10.8], [16.0, .5, 14.4]],
-  train: [[49.4, .55, .6], [47.6, .96, .5], [57.0, .56, 2.6], [70, .6, .35], [78, .6, .35], [23.4, .52, 2.3]], mine: MIN.concat([[35.0, .56, 1.3], [38.6, .5, .4]]), haveli: HAV.concat([[25.4, .8, 24.1], [27.4, .8, 22.4]]) });
+  hold: [[14.6, .8, 9.6], [22.6, .8, 1.6], [4.2, .56, .9], [28.0, 1.1, -1.4], [28.2, .92, 14.3], [12.8, .92, .6], [18.4, .92, 3.2]], ship: SHI.concat([[1.0, .56, 8.3], [16.54, .45, 6.04]]), ward: [[5.6, .8, 15.0], [25.9, .8, 4.6], [22.2, .8, 16.0], [6.1, .6, .35], [9.2, .6, .35], [33.0, 1.0, 10.8], [16, .55, 14.46]],
+  train: [[49.4, .55, .6], [47.6, .96, .5], [57.0, .56, 2.6], [70, .6, .35], [78, .6, .35], [23.58, .53, 2.3]], mine: MIN.concat([[35.0, .56, 1.3], [38.6, .55, .46]]), haveli: HAV.concat([[25.4, .8, 24.1], [27.16, .84, 22.16]]) });
 // g: ghosts awake in this stage and how keen they are (1 = normal). say: a line when the stage begins. meet: who is seen first here. end: what happens when it is done
 export const STORIES = [
   { id: 1, key: 'h', name: 'Hotel Savera', where: 'A hill road, 11:40 pm', aim: 'Get out of the hotel that has no morning.', time: 23.6, who: ['babu', 'roshni'],
@@ -100,7 +100,7 @@ export const STORIES = [
           { k: 'go', at: [53, 2.4], text: 'Go on to the luggage van', g: { tc: 1 } }] },
       { place: 'train', start: [54.8, 2.4, 4.71], note: 'Guard\'s book. Kohra bridge reported down 23:10. Driver informed? No. Driver not answering. Driver not in the cab.',
         stages: [
-          { k: 'get', item: 'crank', at: [[60.2, .78, .45]], n: 1, say: 't_4', text: 'Find the brake handle in the luggage van', g: { tc: .7 } },
+          { k: 'get', item: 'crank', at: [[60.2, .92, .45]], n: 1, say: 't_4', text: 'Find the brake handle in the luggage van', g: { tc: .7 } },
           { k: 'go', at: [85, 2.4], say: 't_3', text: 'Go through first class to the engine', g: { tc: 1.1, passenger: 1 } },
           { k: 'do', at: [[88, 1.05, 2.65]], n: 1, hold: 5.5, lim: 20, pull: 1, say: 't_5', text: 'The bridge! Pull the brake and do not let go', fx: 'brakes', noisy: 5, snd: 'chain', chase: 'tc', end: 'stop' }] }] },
   { id: 5, key: 'm', name: 'Nine Lamps', where: 'Kaalbagh colliery, level six', aim: 'Reach the cage before the roof comes down.', time: 2.1, who: ['miner'],
@@ -112,7 +112,7 @@ export const STORIES = [
           { k: 'do', at: [[36, .95, 12.3]], n: 1, hold: 3, say: 'm_3', text: 'Start the winch by the cage', fx: 'motor', noisy: 6, g: { miner: 1 }, end: 'lampsOn' }] },
       { place: 'mine', start: [36.6, 9.2, 1.57], note: 'Nine of us went down on Diwali night. The lamps were left burning at the top so that we could find them. We could see them the whole time.',
         stages: [
-          { k: 'do', at: [[40.4, .95, -.5], [20.6, .84, 5.2], [16.4, 1.02, -2.1]], n: 3, hold: 1.4, say: 'm_4', text: 'Light the three miners\' lamps', fx: 'candle', item: 'minelamp', keep: 1, g: { miner: 1.1 } },
+          { k: 'do', at: [[40.4, .95, -.5], [20.6, .92, 5.2], [16.34, 1.14, -2.22]], n: 3, hold: 1.4, say: 'm_4', text: 'Light the three miners\' lamps', fx: 'candle', item: 'minelamp', keep: 1, g: { miner: 1.1 } },
           { k: 'do', at: [[5.7, 1.5, 7.2]], n: 1, hold: 2.5, text: 'Ring for the cage at the old landing', fx: 'dawnbell', snd: 'handbell', pull: 1, noisy: 6, g: { miner: 1.1 } },
           { k: 'run', path: [[8, 9.3], [13.2, 6.6], [13.2, 0], [20, -1.4], [27.2, -1.2], [27.2, 5], [28, 9.3], [33.4, 9.3], [37.6, 9]], block: [[17, 9.3], [22, 9.3]], fx: 'quake', t: 34, chase: 'miner', say: 'm_5', text: 'The roof is falling. Run to the cage!' }] }] },
   { id: 6, key: 'v', name: 'The Bride of Chandni', where: 'Thar desert, midnight', aim: 'Leave the wedding without looking back.', time: 0, who: ['churail'],
@@ -136,7 +136,7 @@ export const STORIES = [
           { k: 'go', at: [19.3, 11.6], text: 'Leave by the back stairs. Do not run', g: { pinto: 1.1, babu: .8 } }] },
       { place: 'cellar', note: 'Mr Pinto locked the cellar door that night. To save the rest, he said. He never said it twice.',
         stages: [
-          { k: 'hunt', item: 'specs', at: [[3.2, .92, 13.4], [6.4, .24, 11.35], [5.4, 1.08, 13.5], [12.0, 1.08, 13.2], [16.6, .82, 3.4], [2.35, .78, 9]], n: 1, loop: 'chime', say: 'r_3', text: 'The cook lost his spectacles. Listen for the chime', g: { cook: 1 }, meet: 'cook' },
+          { k: 'hunt', item: 'specs', at: [[2.6, .92, 3.5], [6.4, .78, 11.35], [5.4, 1.08, 13.5], [12.0, 1.08, 13.2], [16.6, .82, 3.4], [2.35, .78, 9]], n: 1, loop: 'chime', say: 'r_3', text: 'The cook lost his spectacles. Listen for the chime', g: { cook: 1 }, meet: 'cook' },
           { k: 'free', who: 'cook', text: 'Give him his spectacles. Reach him without running or winding the torch', g: { cook: 1 } },
           { k: 'do', at: [[15.8, .9, 12.6]], n: 1, hold: 2.6, text: 'Light the boiler', fx: 'boiler', g: { babu: 1 }, end: 'lampsOn' },
           { k: 'go', at: [10.2, 14.6], text: 'Go back up the stairs', g: { babu: 1.1 } }] },

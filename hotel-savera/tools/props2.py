@@ -365,7 +365,7 @@ def rug(): m = Mesh(); m.box('cloth', 2.6, .012, 1.7, 0, 0, 0, '#5a1a1c', .004);
 # hiding places and shared things borrowed from the hotel
 BORROW = dict(ship='valve wheel crate table bucket chair fallen bed nightstand lamp wardrobe dresser shelf bulb worktop stove fusebox radiator sheet_table suitcase piano stool candelabra dtable sconce chandelier clock hooks plant keys fuse gramophone basin exitsign sheet_sofa sheet_arm sheet_figure phone pic2 pic4 pic5 pic6',
   ward='chair fallen basin bucket radiator shelf plant suitcase stool phone sheet_figure keys fuse nightstand curtain exitsign clock crate pic1 pic3 pic7',
-  train='suitcase bucket crate stool worktop keys phone shelf bed nightstand lamp sconce curtain exitsign fusebox basin stove',
+  train='crank suitcase bucket crate stool worktop keys phone shelf bed nightstand lamp sconce curtain exitsign fusebox basin stove',
   mine='crate shelf bucket worktop bulb valve wheel fusebox chair fallen stool keys fuse hooks clock',
   haveli='bed chair fallen stool dresser wardrobe curtain rug plant suitcase crate shelf stove worktop bucket chandelier candelabra sheet_figure sheet_sofa sheet_table sheet_arm bangles musicbox pic0 pic1 pic2 pic3 pic4 pic5 pic6 pic7 trolley nightstand lamp keys')
 if __name__ == '__main__':
@@ -373,7 +373,7 @@ if __name__ == '__main__':
     for c in old: by.setdefault(c['n'], []).append(c)
     for s, D in S.items():
         if sys.argv[2:] and s not in sys.argv[2:]: continue
-        L = []
+        L = []; D = {**{n: f for o in S.values() for n, f in o.items() if n in BORROW[s].split() and n not in by}, **D}
         for n in BORROW[s].split() + ['torch']:
             if n not in D: L += [dict(n=n, m=c['m'], V=c['V'], N=c['N'], U=c['U'], C=c['C'], F=c['F']) for c in by[n]] if n in by else print('no', n) or []
         for n, f in D.items(): m = f(); L += [dict(n=n, m=k, **dict(zip('VNUCF', m.get(k)))) for k in m.p]
