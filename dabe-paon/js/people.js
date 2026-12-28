@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../vendor/jsm/utils/SkeletonUtils.js';
-import { U, LIGHT, allU, base, VER } from './gfx.js?v=1';
-import { get, kit, solidMat } from './world.js?v=1';
+import { U, LIGHT, allU, base, VER } from './gfx.js?v=2';
+import { get, kit, solidMat } from './world.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = cl(t); return t * t * (3 - 2 * t) }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const loader = new GLTFLoader(); const model = n => get('m-' + n, () => loader.loadAsync(`${base}models/${n}.glb?v=${VER}`));
 // skin, cloth and hair under the museum's light

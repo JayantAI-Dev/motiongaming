@@ -1,5 +1,7 @@
 // What Billi's hands do: turning a safe dial and pouring sand on a scale. No pictures here.
-import { cl } from './grid.js?v=1';
+import { cl } from './grid.js?v=2';
+// how far past a deep click the dial may slide (numbers, 3.6 degrees each) before it is lost
+const SLIP = 5.5;
 export class Dial {
   // nums = how many numbers; decoys = false clicks per number
   constructor(nums, seed = 1, decoys = 0) {
@@ -13,7 +15,7 @@ export class Dial {
     if (this.open) return; this.v += (Math.abs(d) / dt - this.v) * Math.min(1, dt * 12); const n = this.nums[this.i], gap = p => ((p - n + 150) % 100) - 50;
     if (Math.abs(d) > 1e-4) { const steps = Math.ceil(Math.abs(d) / .25), s = d / steps; for (let k = 0; k < steps && !this.open; k++) {
       const a = this.pos, b = a + s; this.pos = (b + 100) % 100; if (Math.floor(a) !== Math.floor(b)) on('tick', cl(this.v / 60)); const g0 = gap(a), g1 = gap(b);
-      if (Math.sign(s) === this.dir) { this.back = 0; this.off = 0; if (g0 * g1 <= 0 && Math.abs(g0) < 5 && g0 !== g1 && !this.armed) { if (this.v < 62) { this.armed = 1; this.rest = 0; on('click', 1) } else on('blur') } else for (const f of this.fake[this.i]) { const h0 = ((a - f + 150) % 100) - 50, h1 = ((b - f + 150) % 100) - 50; if (h0 * h1 <= 0 && Math.abs(h0) < 5 && h0 !== h1 && this.v < 62) on('false') } if (this.armed && Math.abs(gap(this.pos)) > 3.4) { this.armed = 0; on('past') } }
+      if (Math.sign(s) === this.dir) { this.back = 0; this.off = 0; if (g0 * g1 <= 0 && Math.abs(g0) < 5 && g0 !== g1 && !this.armed) { if (this.v < 62) { this.armed = 1; this.rest = 0; on('click', 1) } else on('blur') } else for (const f of this.fake[this.i]) { const h0 = ((a - f + 150) % 100) - 50, h1 = ((b - f + 150) % 100) - 50; if (h0 * h1 <= 0 && Math.abs(h0) < 5 && h0 !== h1 && this.v < 62) on('false') } if (this.armed && Math.abs(gap(this.pos)) > SLIP) { this.armed = 0; on('past') } }
       else if (this.armed) { this.back += Math.abs(s); if (this.back > 1.6) this.lock(on) } else { this.off += Math.abs(s); if (this.off > 7) { this.off = -1e9; on('wrong') } } } this.rest = Math.max(0, this.rest - dt * .5) }
     if (this.armed && this.v < 5) { this.rest += dt; if (this.rest > .8) this.lock(on) }
   }

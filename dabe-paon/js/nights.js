@@ -1,8 +1,8 @@
 // "Every night": a new heist every time, made from the wings Billi knows. Guards change rounds, the treasure moves, and it slowly gets harder.
-import { PLACES } from './places.js?v=1';
-import { Grid, cl } from './grid.js?v=1';
-import { LEVELS, PRIZES } from './levels.js?v=1';
-import { NIGHTS } from './nightlist.js?v=1';
+import { PLACES } from './places.js?v=2';
+import { Grid, cl } from './grid.js?v=2';
+import { LEVELS, PRIZES } from './levels.js?v=2';
+import { NIGHTS } from './nightlist.js?v=2';
 // NIGHTS holds, for every wing and night, seeds that tools/nights.mjs has finished without being seen
 export const anyNight = (n, places, last) => { const f = places.filter(p => p !== last), p = (f.length ? f : places)[Math.floor(Math.random() * (f.length || places.length))], l = NIGHTS[p][Math.min(n, 20) - 1]; return makeNight(n, l[Math.floor(Math.random() * l.length)], p) };
 const SMALL = ['bell', 'dancer', 'lion', 'astrolabe', 'egg', 'meteor', 'anklets', 'peacock', 'veena', 'diamond', 'ledger'];

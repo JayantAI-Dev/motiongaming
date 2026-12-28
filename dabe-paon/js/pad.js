@@ -1,7 +1,7 @@
 // The phone in your hand while the museum is on a big screen. Either Billi's hands (walk, throw, twist it like a safe dial) or Nani in the van, with the plan of the building.
-import { join } from './net.js?v=1';
-import { askMotion, leanSensor, twistSensor, buzz } from './motion.js?v=1';
-import { PLACES } from './places.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, leanSensor, twistSensor, buzz } from './motion.js?v=2';
+import { PLACES } from './places.js?v=2';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 export async function startPad(code, onFail, role) {
   const scr = $('pad'), M = m => { scr.dataset.m = m }, W = (t, s = '') => { M('wait'); $('pWt').textContent = t; $('pWs').textContent = s }; W('Finding the museum', 'Code ' + code); let net; try { net = await join(code) } catch (e) { return onFail(e.code || 'could not connect') } net.presence({ role: 'pad' });

@@ -1,11 +1,11 @@
 // Puts a heist on screen: the people, their torches, treasures, beams, coins, rings of noise, and the camera that follows Billi.
 import * as THREE from 'three';
-import { U, NP, allU, LIGHT } from './gfx.js?v=1';
-import { Beams, kit, solidMat } from './world.js?v=1';
-import { Fluid } from './fluid.js?v=1';
-import { Person } from './people.js?v=1';
-import { TORCH_R } from './heist.js?v=1';
-import { cl, damp, wrap } from './grid.js?v=1';
+import { U, NP, allU, LIGHT } from './gfx.js?v=2';
+import { Beams, kit, solidMat } from './world.js?v=2';
+import { Fluid } from './fluid.js?v=2';
+import { Person } from './people.js?v=2';
+import { TORCH_R } from './heist.js?v=2';
+import { cl, damp, wrap } from './grid.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), H2 = Math.hypot, ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t) };
 const PSCALE = { bell: .78, dancer: .8, lion: .7, astrolabe: .75, egg: .8, meteor: .7, anklets: 1.1, peacock: .8, veena: .7, pages: .9, diamond: 1.2, ledger: 1 };
 const glowMat = (col, body, extra = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(col) }, k: { value: 1 }, uT: U.uT, uRefl: U.uRefl, dustT: U.dustT, size: U.size, ...extra }, vertexShader: 'varying vec2 vUv; varying vec3 wp; varying float ed; void main(){ vUv = uv; vec3 vp = (modelViewMatrix * vec4(position, 1.)).xyz; ed = abs(dot(normalize(normalMatrix * normal), normalize(vp))); vec4 w = modelMatrix * vec4(position, 1.); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: `varying vec2 vUv; varying vec3 wp; varying float ed; uniform vec3 c; uniform float k, uT, uRefl; uniform sampler2D dustT; uniform vec2 size; void main(){ ${body} }` });

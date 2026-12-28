@@ -1,6 +1,6 @@
 // Air over the whole wing, seen from above: a small real fluid. People stir it, gulal is thrown into it, and the light beams show it.
 import * as THREE from 'three';
-import { U, rt } from './gfx.js?v=1';
+import { U, rt } from './gfx.js?v=2';
 export class Fluid {
   constructor(g, W, D) {
     this.g = g; const k = g.q > 1 ? 6 : 4, w = W * k, h = D * k; this.V = [rt(w, h), rt(w, h)]; this.D = [rt(w, h), rt(w, h)]; this.p = [rt(w, h), rt(w, h)]; this.div = rt(w, h); const px = { value: new THREE.Vector2(1 / w, 1 / h) }, u = v => ({ value: v }), P = g.P; this.w = [W, D]; this.pts = Array.from({ length: 8 }, () => new THREE.Vector4()); this.vel = Array.from({ length: 8 }, () => new THREE.Vector4());
