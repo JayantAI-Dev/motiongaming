@@ -1,5 +1,5 @@
-"""The four who never checked out, the guard's own hand, and the painted guests on the walls.
-  python ghosts.py makehuman-data/package out_dir img_dir [bodies] [hand] [art]
+"""The four who never checked out, the six from the other stories, the guard's own hand, and the painted guests on the walls.
+  python ghosts.py makehuman-data/package out_dir img_dir [bodies | names] [hand] [art]
 Bodies come from Smash Adda's character builder (MakeHuman, CC0). Here they get dead skin, a jaw that opens too far, and teeth."""
 import sys, os, numpy as np
 from PIL import Image, ImageFilter, ImageDraw, ImageFont
@@ -48,10 +48,18 @@ BODIES = {
  'roshni': dict(g=1, age=25, weight=-.6, muscle=-.3, height=.1, race=IND, tone=.3, head=1.0, hair='long01', haircol='#0a0808', clothes=['female_casualsuit02', 'shoes05'], top='#7a0f1a', bottom='#7a0f1a', sari=1, dead='#c4ccd0', tears=1, mood=0, extra=GAUNT),
  'cook': dict(g=0, age=52, weight=.75, muscle=.6, height=.35, race=IND, tone=.5, head=1.0, hair=None, clothes=['male_worksuit01', 'shoes02'], top='#8a8676', bottom='#4a463e', stubble=.3, dead='#a8aca0', blood=1, mood=0, extra=ok({**EYE, 'head/head-square': .5})),
  'pinto': dict(g=0, age=64, weight=-.8, muscle=-.4, height=.9, race=IND, tone=.3, head=1.0, hair='short04', haircol='#3a3836', clothes=['male_elegantsuit01', 'shoes02'], top='#0c0c10', bottom='#0c0c10', moustache='#1c1a1a', dead='#b4b8c0', mood=0, extra=GAUNT),
+ 'captain': dict(g=0, age=66, weight=.55, muscle=.4, height=.55, race=IND, tone=.2, head=1.0, hair='short04', haircol='#b8bab0', clothes=['male_elegantsuit01', 'shoes02'], top='#101c30', bottom='#0c1420', moustache='#a8aaa0', stubble=1.6, dead='#86a89c', blood=0, mood=0, extra=GAUNT),
+ 'sister': dict(g=1, age=44, weight=-.75, muscle=-.4, height=.75, race=IND, tone=.12, head=1.0, hair='bob02', haircol='#0c0a0a', clothes=['female_elegantsuit01', 'shoes02'], top='#c8ccc4', bottom='#c8ccc4', blood=1, dead='#c8ccc8', tears=1, mood=0, extra=GAUNT),
+ 'tc': dict(g=0, age=58, weight=-.85, muscle=-.5, height=1.0, race=IND, tone=.35, head=1.0, hair='short02', haircol='#1a1816', clothes=['male_elegantsuit01', 'shoes02'], top='#14161c', bottom='#c0bcae', moustache='#14100e', dead='#a8b0a4', mood=0, extra=GAUNT),
+ 'passenger': dict(g=1, age=70, weight=-.6, muscle=-.5, height=-.3, race=IND, tone=.35, head=1.0, hair='long01', haircol='#a8a69c', clothes=['female_casualsuit02', 'shoes05'], top='#5a5648', bottom='#46423a', sari=2, dead='#b0b0a0', mood=0, extra=GAUNT),
+ 'miner': dict(g=0, age=55, weight=-.35, muscle=.9, height=.45, race=IND, tone=.7, head=1.0, hair=None, clothes=['male_worksuit01', 'shoes02'], top='#2c2a28', bottom='#1c1a1a', stubble=1.2, dead='#5c5852', blood=0, mood=0, extra=GAUNT),
+ 'churail': dict(g=1, age=27, weight=-.9, muscle=-.5, height=.95, race=IND, tone=.6, head=1.0, hair='long01', haircol='#060505', clothes=['female_casualsuit02', 'shoes05'], top='#1a1416', bottom='#1a1416', sari=3, dead='#8c8a8c', tears=1, mood=0, extra=GAUNT),
 }
+SARI = {1: ('#efe6d2', '#a5161f', '#d9a441'), 2: ('#8a8478', '#5a5a50', '#6a6458'), 3: ('#7a1418', '#c08a30', '#d8a040')}
 for b in BODIES.values(): b['extra'] = ok(b['extra'])
-if 'bodies' in what:
-    for n, p in BODIES.items(): teeth_build(n, dict(p))
+for n, p in BODIES.items():
+    if 'bodies' in what or n in what:
+        H['srgb'] = (lambda k: lambda h: srgb({'#efe6d2': SARI[k][0], '#a5161f': SARI[k][1], '#d9a441': SARI[k][2]}.get(h, h)))(p['sari']) if p.get('sari', 1) > 1 else srgb; teeth_build(n, dict(p))
 if 'hand' in what:
     sys.path.insert(0, here); from mesh import Mesh, write
     p = dict(BODIES['babu'], g=0, age=30, dead=None, weight=0, muscle=.4, tone=.45, extra={}); v = H['shape'](p); v0 = v; v = H['posehands'](v, 'R'); k = .1; KEEP = H['KEEP']; W = H['FULLW']; w = W[:, KEEP.index('handR')] + W[:, KEEP.index('foreR')]; body = F[F[:, 5] == 0]; f = body[(w[body[:, 1:5]] > .6).all(1)]

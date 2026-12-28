@@ -1,5 +1,5 @@
 // Keys and mouse, thumbs, tilt, and pointers from outside (a phone in the hand, a hand in front of the webcam), all turned into the same wishes for the guard.
-import { askMotion, pointSensor, shakeSensor } from './motion.js?v=1';
+import { askMotion, pointSensor, shakeSensor } from './motion.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export function createInput(o) {   // o: { live(), gl, stick, knob, look, bW, bT }
   const s = { yaw: 0, pitch: 0, ay: 0, ap: 0, keys: {}, mv: null, mx: 0, mz: 0, lk: null, wind: false, wheel: 0, tog: 0, tilt: false, sens: null, shake: 0, jolt: 0, run: false, unshake: null, sensK: 1 };
