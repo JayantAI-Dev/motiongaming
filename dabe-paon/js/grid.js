@@ -1,5 +1,5 @@
 // The museum as numbers: a 25 cm grid of heights. Walking, seeing, hearing, torch beams and path finding all read this one grid.
-import { KINDS } from './places.js?v=1';
+import { KINDS } from './places.js?v=2';
 export const C = .25, WALL = 9;
 export const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // how loud a step is on each floor: metres it carries when sneaking, when running
@@ -43,13 +43,14 @@ export class Grid {
   ray(x, z, a, far, h = 1.25) { const sx = Math.sin(a), sz = Math.cos(a), H = this.H, nx = this.nx, nz = this.nz; let d = 0; while (d < far) { d += .11; const i = Math.floor((x + sx * d) / C), j = Math.floor((z + sz * d) / C); if (i < 0 || j < 0 || i >= nx || j >= nz || H[j * nx + i] > h) { for (let k = 0; k < 4; k++) { d -= .0275; const a = Math.floor((x + sx * d) / C), b = Math.floor((z + sz * d) / C); if (H[b * nx + a] <= h) break } return d } } return far }
   near(x, z) { if (this.free(x, z)) return [x, z]; for (let r = C; r < 4; r += C) for (let a = 0; a < 6.28; a += .3) { const p = x + Math.sin(a) * r, q = z + Math.cos(a) * r; if (this.free(p, q)) return [p, q] } return [x, z] }
   // A* that likes the middle of rooms better than walls
-  path(ax, az, bx, bz) {
+  path(ax, az, bx, bz, extra) { // extra(room) = how much a room is worth going round
+    const far = typeof extra === 'function'; // guards pass whole path points here, so a number may arrive
     [ax, az] = this.near(ax, az); [bx, bz] = this.near(bx, bz); const { nx, nz, no } = this, S = this.i(ax, az), T = this.i(bx, bz); if (S === T) return [[bx, bz]];
     if (!this.cost) { this.cost = new Float32Array(nx * nz); for (let z = 1; z < nz - 1; z++) for (let x = 1; x < nx - 1; x++) { let c = 0; for (const [i, j] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const k = (z + j) * nx + x + i; if (k < 0 || k >= no.length || no[k]) c += .35 } this.cost[z * nx + x] = c } }
     const g = new Float32Array(nx * nz).fill(1e9), from = new Int32Array(nx * nz).fill(-1), heap = [], tx = T % nx, tz = Math.floor(T / nx), h = i => { const a = Math.abs(i % nx - tx), b = Math.abs(Math.floor(i / nx) - tz); return Math.max(a, b) + .41 * Math.min(a, b) };
     const push = (i, f) => { let k = heap.length; heap.push([f, i]); while (k) { const p = k - 1 >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p } }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[k][0] <= heap[c][0]) break; [heap[c], heap[k]] = [heap[k], heap[c]]; k = c } } return t[1] };
     g[S] = 0; push(S, h(S)); let ok = false; const done = new Uint8Array(nx * nz);
-    while (heap.length) { const i = pop(); if (i === T) { ok = true; break } if (done[i]) continue; done[i] = 1; const x = i % nx; for (const [a, b, l] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [-1, 1, 1.41], [1, -1, 1.41], [-1, -1, 1.41]]) { if (x + a < 0 || x + a >= nx) continue; const j = i + b * nx + a; if (j < 0 || j >= no.length || no[j] || a && b && (no[i + a] || no[i + b * nx])) continue; const c = g[i] + l * (1 + this.cost[j]); if (c < g[j]) { g[j] = c; from[j] = i; push(j, c + h(j)) } } }
+    while (heap.length) { const i = pop(); if (i === T) { ok = true; break } if (done[i]) continue; done[i] = 1; const x = i % nx; for (const [a, b, l] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [-1, 1, 1.41], [1, -1, 1.41], [-1, -1, 1.41]]) { if (x + a < 0 || x + a >= nx) continue; const j = i + b * nx + a; if (j < 0 || j >= no.length || no[j] || a && b && (no[i + a] || no[i + b * nx])) continue; const c = g[i] + l * (1 + this.cost[j] + (far ? extra(this.room[j]) : 0)); if (c < g[j]) { g[j] = c; from[j] = i; push(j, c + h(j)) } } }
     if (!ok) return null; const q = []; for (let i = T; i >= 0; i = from[i]) q.push([(i % nx + .5) * C, (Math.floor(i / nx) + .5) * C]); q.reverse();
     // pull the string tight
     const out = []; let a = 0; while (a < q.length - 1) { let b = Math.min(q.length - 1, a + 40); while (b > a + 1 && !this.clearLine(q[a], q[b])) b--; out.push(q[b]); a = b } out[out.length - 1] = [bx, bz]; return out;

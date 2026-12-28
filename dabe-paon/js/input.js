@@ -1,5 +1,5 @@
 // Fingers, tilt, mouse and keys on the device that shows the museum.
-import { askMotion, leanSensor, buzz } from './motion.js?v=1';
+import { askMotion, leanSensor, buzz } from './motion.js?v=2';
 const cl = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
 export function createInput(o) {   // o: { live(), mode(), stick, knob, bRun, bAct, bCoin, bGulal, gl, act(), toss(x,y) , aim(on), gulal() }
   const s = { tilt: false, lx: 0, ly: 0, keys: {}, drag: null, x: 0, y: 0, run: false, mouse: null }; let sen = null;

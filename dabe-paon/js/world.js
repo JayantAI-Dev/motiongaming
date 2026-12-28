@@ -1,10 +1,10 @@
 // The museum you walk through: loads what Blender built and lit, cuts the walls open towards the viewer, and draws beams, treasures and doors.
 import * as THREE from 'three';
-import { U, LIGHT, allU, base, VER, tex, tile, rt, NP } from './gfx.js?v=1';
-import { PLACES, KINDS } from './places.js?v=1';
-import { C, WALL, cl, wrap } from './grid.js?v=1';
-import { TORCH, TORCH_R } from './heist.js?v=1';
-import { luxFrom } from './lux.js?v=1';
+import { U, LIGHT, allU, base, VER, tex, tile, rt, NP } from './gfx.js?v=2';
+import { PLACES, KINDS } from './places.js?v=2';
+import { C, WALL, cl, wrap } from './grid.js?v=2';
+import { TORCH, TORCH_R } from './heist.js?v=2';
+import { luxFrom } from './lux.js?v=2';
 const V3 = THREE.Vector3, u = v => ({ value: v }), TILE = { marble: 4, inlay: 2.5, wood: 2.4, terrazzo: 2, concrete: 4, steel: 2, step: 4 }, GLOSS = { marble: 1, inlay: .8, wood: .28, terrazzo: .9, concrete: .12, steel: .45, step: .15 };
 const cache = {}; export const get = (k, f) => cache[k] = cache[k] || f().catch(e => { delete cache[k]; throw e });
 // the models are stored gzipped
