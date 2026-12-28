@@ -1,7 +1,7 @@
 // Old stone: domed pavilions, steps, a fort gate and broken walls. Also the poachers' camp.
 import * as THREE from 'three';
-import { mat } from './gfx.js?v=1';
-import { rnd } from './tree.js?v=1';
+import { mat } from './gfx.js?v=2';
+import { rnd } from './tree.js?v=2';
 const PI = Math.PI;
 
 class Heap { // gathers simple shapes into one

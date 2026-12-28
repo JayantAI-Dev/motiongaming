@@ -1,7 +1,7 @@
 // The animals: shape, coat and movement. Legs are solved from where the feet should be, so paws stay planted.
 import * as THREE from 'three';
-import { mat, tex, AIR } from './gfx.js?v=1';
-import { loadBin } from './geo.js?v=1';
+import { mat, tex, AIR } from './gfx.js?v=2';
+import { loadBin } from './geo.js?v=2';
 
 const PI = Math.PI, clamp = (x, a, b) => x < a ? a : x > b ? b : x, mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
 export const wrap = a => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI };
@@ -14,7 +14,7 @@ export const KINDS = {
   tiger: { bin: 'cat', map: 'tiger', half: 1, nmap: 'cat-n', size: 1, shells: 14, len: 1, fur: 15, jaw0: -.45, walk: 1.25, run: 11, strideW: 1.5, strideR: 4.4, lift: .1, wag: .22, comb: .9, poses: {
     stand: P({ nk: .12 }), walk: P({ nk: .3, dy: .02, hd: .05 }), run: P({ nk: .1, dy: .06, er: .4, tl: -.7 }), alert: P({ nk: -.18, tl: -.2 }), stalk: P({ dy: .25, nk: .42, hd: -.05, er: .25, ff: .15, rf: -.2 }),
     drink: P({ dy: .33, pp: .22, nk: .66, hd: .5, fz: .16, er: .15 }), sit: P({ dy: .53, pp: -.86, sp: .12, nk: .55, rz: .42, rf: -.85, fz: .02, tl: .75, up: 1 }), lie: P({ dy: .68, nk: -.22, fz: .33, ff: -1.25, rz: .32, rf: -1.05, tl: .45 }),
-    roar: P({ nk: -.42, jw: .62, er: .6, dy: .03 }), yawn: P({ dy: .68, nk: -.5, fz: .33, ff: -1.25, rz: .32, rf: -1.05, tl: .45, jw: .75, er: .5 }), leap: P({ dy: -.4, pp: -.28, fz: .55, rz: -.55, ff: .7, rf: .7, nk: .05, tl: -1, jw: .3 }), scratch: P({ dy: .02, pp: -.95, sp: -.1, nk: .5, up: 2 }) } },
+    roar: P({ nk: -.42, jw: .62, er: .6, dy: .03 }), yawn: P({ dy: .68, nk: -.5, fz: .33, ff: -1.25, rz: .32, rf: -1.05, tl: .45, jw: .75, er: .5 }), leap: P({ dy: -.4, pp: -.28, fz: .55, rz: -.55, ff: .7, rf: .7, nk: .05, tl: -1, jw: .3 }), maul: P({ dy: .27, pp: -.1, nk: .5, hd: .42, jw: .5, er: .8, fz: .22, tl: -.4 }), scratch: P({ dy: .02, pp: -.95, sp: -.1, nk: .5, up: 2 }) } },
   leopard: { bin: 'cat', map: 'leopard', half: 1, nmap: 'cat-n', size: .74, shells: 12, len: .8, fur: 15, jaw0: -.45, walk: 1.05, run: 11, strideW: 1.5, strideR: 4.4, lift: .1, wag: .26, comb: .9 },
   cub: { bin: 'cat', map: 'tiger', half: 1, nmap: 'cat-n', size: .42, shells: 14, len: 1.9, fur: 11, jaw0: -.45, walk: .7, run: 5, strideW: 1.35, strideR: 3, lift: .13, wag: .3, comb: .5, young: 1 },
   stag: { bin: 'stag', map: 'chital', size: 1, shells: 8, len: .5, fur: 14, walk: 1, run: 11, strideW: 1.35, strideR: 4.2, lift: .13, wag: .5, comb: 1, poses: {
