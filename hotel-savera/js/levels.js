@@ -4,6 +4,7 @@ export const PLACES = {
   lobby: { name: 'Hotel Savera, ground floor', moon: '#86a4d8', moonK: 1.3, lampK: 1.25, fog: .03, ghost: 'babu', surf: 'st_hard', cam: [8.6, 7.4, .42, -.02, 1.5], load: 'Unlocking the front door' },
   guest: { name: 'Hotel Savera, third floor', moon: '#8fa8dc', moonK: 1.25, lampK: 1.05, fog: .032, ghost: 'roshni', surf: 'st_wood', cam: [2.4, 9.1, -1.57, -.03, 1.35], load: 'Waiting for the lift' },
   cellar: { name: 'Hotel Savera, below stairs', moon: '#8ab8b8', moonK: 1.8, lampK: 1.9, fog: .033, ghost: 'cook', surf: 'st_water', air: 'wet', cam: [1.6, 6.4, -1.3, -.05, 1.5], load: 'Going down to the cellar' },
+  park: { name: 'Hotel Savera, the car park', moon: '#8aa4d0', moonK: 1.6, lampK: 1.25, lamp: '#ffb055', fog: .024, ghost: 'pinto', surf: 'st_hard', air: 'park', cam: [35.2, 7.3, -1.36, .02, 1.45], load: 'Walking down to the car park' },
   ball: { name: 'Hotel Savera, the ballroom', moon: '#8aa0e0', moonK: 1.5, lampK: 1.6, fog: .02, ghost: 'pinto', surf: 'st_wood', cam: [10.6, 3, 3.3, .02, 1.4], load: 'Climbing to the ballroom' },
   hold: { name: 'Samudra Rani, below the waterline', moon: '#6fa8a4', moonK: 3.6, lampK: 2.6, fog: .03, darkK: .42, surf: 'st_water', air: 'ship', view: 4, sway: .5, cam: [1.4, 10.2, -1.05, .02, 1.5], load: 'Climbing down into the wreck' },
   ship: { name: 'Samudra Rani, upper deck', moon: '#8fb0c8', moonK: 1.15, lampK: 1.4, fog: .028, surf: 'st_metal', air: 'ship', view: 1, sway: 1, cam: [2.2, 2.4, -1.57, 0, 1.45], load: 'Climbing the ladder' },
@@ -30,7 +31,7 @@ const LOB = [[4.95, 1.13, 1.2], [15, .79, 8.35], [19.2, .79, 7.85], [15.5, .79, 
 const GUE = [[2.35, .59, 11.25], [8.35, .59, 11.25], [14.35, .59, 11.25], [3.9, .8, 14.72], [9.9, .8, 14.72], [15.9, .8, 14.72], [8.1, .59, .35], [6.2, .8, 2.55], [15.2, .8, 7.65], [10.4, .8, 5.3], [18.6, .59, 6.95], [25.14, .84, 4.8], [23.4, .78, 4.2]];
 const CEL = [[2.6, .92, 3.5], [6.5, .92, 3.4], [7.4, .92, 6.4], [2.4, .22, 9.2], [5.2, .22, 15.7], [6.6, .22, 11.4], [16.56, .84, 3.38], [14.2, .92, 9.6], [12.1, 1.08, 13.1], [5.4, 1.08, 13.5], [18.7, .22, 4.2]];
 const BAL = [[2, .79, 2.8], [2.2, .79, 3.8], [15.6, .79, 11], [16.5, .79, 11.1], [21.6, .8, -1.95], [23.3, .8, -1.95], [8.1, 1.1, -.5], [11.36, .84, -2.04], [15.4, .22, -2.05], [7.3, .8, .36], [22.6, .02, 12.2], [-4.3, .53, 8.82]];
-export const SPOTS = { lobby: LOB, guest: GUE, cellar: CEL, ball: BAL };
+export const SPOTS = { lobby: LOB, guest: GUE, cellar: CEL, ball: BAL, park: [[26.5, .92, -4.3], [29.72, .59, -4.2], [14.0, .92, 22.8], [31.71, .53, .63], [35.4, .92, 5.0], [3.2, .92, 21.2]] };
 const ROOM = { 301: [2.3, .75, 11.45], 302: [8.3, .75, 11.45], 303: [14.3, .75, 11.45], 305: [4.5, .75, 3.9], 306: [18.7, .75, 6.8], 313: [20.3, .75, 11.45] };
 export const DOORNO = [[5, 10.2, 1, '301'], [11, 10.2, 1, '302'], [17, 10.2, 1, '303'], [23, 10.2, 1, '313'], [7, 8, -1, '305'], [16, 2.2, 1, '306'], [11.8, 8, -1, 'LINEN'], [21.5, 8, -1, 'BATH']];
 export const CANDLES = { lobby: [[15, .77, 8], [19.2, .77, 8.2], [15.2, .77, 11], [19, .77, 11]], ball: [[2, .77, 3.2], [16, .77, 11]] };
@@ -44,21 +45,32 @@ Object.assign(SPOTS, {
   train: [[49.4, .55, .6], [47.6, .96, .5], [57.0, .56, 2.6], [70, .6, .35], [78, .6, .35], [23.58, .53, 2.3]], mine: MIN.concat([[35.0, .56, 1.3], [38.6, .55, .46]]), haveli: HAV.concat([[25.4, .8, 24.1], [27.16, .84, 22.16]]) });
 // g: ghosts awake in this stage and how keen they are (1 = normal). say: a line when the stage begins. meet: who is seen first here. end: what happens when it is done
 export const STORIES = [
-  { id: 1, key: 'h', name: 'Hotel Savera', where: 'A hill road, 11:40 pm', aim: 'Get out of the hotel that has no morning.', time: 23.6, who: ['babu', 'roshni'],
+  { id: 1, key: 'h', name: 'Hotel Savera', where: 'A hill road, 11:40 pm', aim: 'Get down from the third floor to the car park, find your car, and drive out.', time: 23.6, who: ['roshni', 'babu', 'cook', 'pinto'],
     parts: [
-      { place: 'lobby', note: 'Every guest here is asked to sign the register. I signed it. In the morning my name was printed on the wall by the stairs, with the other names.',
+      { place: 'guest', locks: [[23, 10.2]], start: [10.8, 12.6, 1.2], note: 'Room 313 is not on the plan by the lift. It has a fire stair. Mr Pinto keeps the key where he keeps everything he took from her: in her music box.',
         stages: [
-          { k: 'do', at: [[6.9, 1.22, 1.2]], n: 1, hold: .8, text: 'Answer the telephone at reception', fx: 'pickup', loop: 'ring', call: 'h_1', tip: 'Point your torch at a thing and hold it there. That is how you do everything.' },
-          { k: 'get', item: 'keys', at: [[5.6, 1.12, 1.25]], n: 1, text: 'Take the key to room 302', tip: 'The torch dies slowly. Wind it before it goes dark, but winding is noisy.', end: 'lampsOff' },
-          { k: 'get', item: 'fuse', at: LOB, n: 2, say: 'h_2', text: 'The lights are out. Find two fuses for the lift', g: { babu: .8 }, meet: 'babu' },
+          { k: 'do', at: [[8.34, .70, 11.33]], n: 1, hold: .8, text: 'Answer the telephone by your bed', fx: 'pickup', loop: 'ring', call: 'h_1', tip: 'The glowing arrows on the floor always lead to your next step.' },
+          { k: 'get', item: 'keys', at: [[9.6, .8, 14.72]], n: 1, text: 'Take your car key from the dresser', tip: 'Point the torch at a thing and hold it there. That is how you do everything.' },
+          { k: 'hunt', item: 'musicbox', at: [[3.9, .8, 14.7], [6.2, .8, 2.55], [15.2, .8, 7.65]], n: 1, loop: 'musicbox', say: 'h_3', text: 'The lift is dead. The fire stair key is in a music box. Find it', g: { roshni: .85 }, meet: 'roshni', unlock: [23, 10.2] },
+          { k: 'run', path: [[24.9, 5.6], [23, 9.1], [23, 12.2], [27.0, 13.3]], block: [[13, 9.1]], fx: 'fire', t: 44, chase: 'pinto', say: 'h_4', text: 'The corridor is burning. Run to the fire stair in room 313!' }] },
+      { place: 'lobby', start: [23.9, 8.2, 0], note: 'Every guest here is asked to sign the register. I signed it. In the morning my name was printed on the wall by the stairs, with the other names.',
+        stages: [
+          { k: 'do', at: [[6, 1.1, 9.86]], n: 1, hold: 1, text: 'You are on the ground floor. Try the front doors', fx: 'chain' },
+          { k: 'get', item: 'keys', at: [[5.6, 1.12, 1.25]], n: 1, say: 'h_2', text: 'Chained. Take the car park key from reception', tip: 'The torch dies slowly. Wind it before it goes dark, but winding is noisy.', end: 'lampsOff' },
+          { k: 'get', item: 'fuse', at: LOB, n: 2, text: 'The lights are out. Find two fuses for the lift', g: { babu: .8 }, meet: 'babu' },
           { k: 'do', at: [[24, 1.5, 9.8]], n: 1, hold: 2.4, text: 'Fit the fuses in the store room', fx: 'fuse', g: { babu: 1 }, end: 'lampsOn' },
-          { k: 'go', at: [-1.0, 7.4], text: 'Get into the lift', g: { babu: 1.1 } }] },
-      { place: 'guest', locks: [[23, 10.2]], note: 'Room 313 is not on the plan by the lift. It has a fire stair. Mr Pinto keeps the key where he keeps everything he took from her: in her music box.',
+          { k: 'go', at: [-1.0, 7.4], text: 'Take the lift down to the car park', g: { babu: 1.1 } }] },
+      { place: 'cellar', start: [7.6, 1.9, 4.3], note: 'He cannot see, so he counts our steps. Forty from the stove to the car park door. Take off your shoes, I told the driver. The driver laughed.',
         stages: [
-          { k: 'hunt', item: 'musicbox', at: [[3.9, .8, 14.7], [9.9, .8, 14.7], [15.9, .8, 14.7], [6.2, .8, 2.55], [15.2, .8, 7.65], [22.9, .02, 6.6]], n: 2, loop: 'musicbox', say: 'h_3', text: 'The key to 313 is in a music box. Follow the tune', g: { roshni: .85 }, meet: 'roshni' },
-          { k: 'do', at: [[23.2, 1.1, 10.1]], n: 1, hold: 2, text: 'Unlock room 313', fx: 'latch', g: { roshni: 1 }, unlock: [23, 10.2] },
-          { k: 'get', item: 'keys', at: [[21.6, .8, 14.72]], n: 1, say: 'h_4', text: 'Take the fire key from room 313', g: { roshni: .8 } },
-          { k: 'run', path: [[23, 9.1], [24.9, 6], [24.9, 1.5], [14, 1.4], [3.1, 1.5], [3.1, 6], [3.1, 9.1], [.9, 9.1]], block: [[20.6, 9.1], [6.5, 9.1]], fx: 'fire', t: 30, chase: 'pinto', say: 'h_5', text: 'The corridor is burning. Run round to the lift!' }] }] },
+          { k: 'do', at: [[10.2, 1.2, 15.86]], n: 1, hold: 1, say: 'h_6', text: 'You are in the kitchens. Go to the car park door', fx: 'chain' },
+          { k: 'get', item: 'crank', at: CEL, n: 1, text: 'Rusted shut. Find the crank handle for the door', g: { cook: .85 }, meet: 'cook' },
+          { k: 'do', at: [[10.2, 1.2, 15.86]], n: 1, hold: 4, text: 'Crank the car park door open. The cook will hear it', fx: 'latch', pull: 1, snd: 'valve', noisy: 5, g: { cook: 1 } }] },
+      { place: 'park', note: 'Eleven cars came down the ramp in the summer of 1979. I wrote down the numbers. I still wash them every Sunday. Nobody has asked for the bill.',
+        stages: [
+          { k: 'hunt', at: [[26, .75, 17.3]], n: 1, loop: 'beep', fx: 'beep', say: 'h_7', text: 'Press the car key and listen. Find your red car', g: { babu: .85 } },
+          { k: 'do', at: [[29.72, 1.16, -2.5]], n: 1, hold: 3, text: 'The gate is shut. Open it from the guard room', fx: 'chain', noisy: 5, g: { babu: 1.05 }, end: 'gate' },
+          { k: 'run', path: [[29.9, 5.6], [30.6, 15.3], [26.4, 16.6]], block: [[25.9, 8.6]], fx: 'fire', t: 27, chase: 'pinto', say: 'h_5', text: 'Run back to your car!' },
+          { k: 'do', at: [[26.86, .95, 19.25]], n: 1, hold: 4.5, lim: 20, text: 'Hold the key until the engine starts!', fx: 'carstart', pull: 1, snd: 'starter', chase: 'pinto' }] }] },
   { id: 2, key: 's', name: 'Samudra Rani', where: 'Arabian Sea, fog', aim: 'Get off the ghost ship before she goes down again.', time: 0.3, who: ['captain'],
     parts: [
       { place: 'hold', dark: 1, rise: [.09, .34], note: 'Captain\'s order, last night: all watertight doors to be shut and locked. Ninety below. He walked the decks afterwards and listened at each one.',

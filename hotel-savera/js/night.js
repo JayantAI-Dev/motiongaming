@@ -1,6 +1,6 @@
 // The rules of one part of a story. No pictures and no sound: it says what happened through this.on(name, data).
-import { GHOSTS } from './levels.js?v=2';
-import { clamp } from './grid.js?v=2';
+import { GHOSTS } from './levels.js?v=3';
+import { clamp } from './grid.js?v=3';
 const H = Math.hypot, EYE = 1.62;
 export const REACH = 2.3;
 // what the furniture of a place means for the rules
@@ -36,6 +36,16 @@ export class Night {
   oddOne() { const s = this.st, L = this.pics.filter(p => p !== s.odd && (!this.lv.pics || this.lv.pics.includes(p.i))); s.odd = L[Math.floor(this.R() * L.length)]; s.T = this.pics.map(p => ({ p: [p.x, p.y + .4, p.z], pic: p, odd: p === s.odd, hidden: true })); this.on('odd', s.odd) }
   // what the goal line should say
   goal() { const s = this.st; if (!s) return ''; let t = s.text; if (s.k === 'rooms') { const r = s.T.find(q => !q.done); t = t.replace('#', r ? r.room : '') } if (s.total > 1) t += `  ${s.done || 0}/${s.total}`; return t }
+  // ---- the way to the next step
+  // a place to stand from which one can reach the thing: never on the other side of a wall
+  stand(q) { if (q.sp) return q.sp; const p = q.p; if (q.floor) return q.sp = [p[0], p[2]]; let b = null, bs = 1e9; for (let r = .35; r < 1.9; r += .15) for (let a = 0; a < 24; a++) { const x = p[0] + Math.sin(a / 24 * 6.2832) * r, z = p[2] + Math.cos(a / 24 * 6.2832) * r; if (this.G.sdf(x, z) < .29 || !this.G.clear(x, z, x + (p[0] - x) * .75, z + (p[2] - z) * .75, 0)) continue; if (this.G.dist(this.pf, x, z) < 95 && r < bs) { bs = r; b = [x, z] } } if (!b) return [p[0], p[2]]; return q.sp = b }
+  // { q: the target, d: metres on foot, at: where the marker points, see, near: close enough to search, path: the way there }
+  guide() {
+    const s = this.st, P = this.p, G = this.G; if (!s || this.hid || this.over || this.pause > 0) return this.lead = null; let L = s.k === 'free' ? [this.ghosts[s.who]].filter(g => g && g.here).map(g => this.fq = Object.assign(this.fq || {}, { p: [g.x, 1.3, g.z], floor: 1, sp: null, who: s.who })) : s.T.filter(q => !q.done && q.p); if (s.k === 'odd') { const l = L.filter(q => !(q.looked > .35)); if (l.length) L = l; else L.forEach(q => q.looked = 0) } if (!L.length) return this.lead = null;
+    let b = L[0], bd = 1e9; if (s.seq) bd = G.dist(this.pf, ...this.stand(b)); else for (const q of L) { const d = G.dist(this.pf, ...this.stand(q)) - (this.lead && this.lead.q === q ? 2.5 : 0); if (d < bd) { bd = d; b = q } }
+    const [tx, tz] = this.stand(b), F = this.gF = G.field(tx, tz, this.gF), path = G.way(F, P.x, P.z, 14), d = Math.max(H(b.p[0] - P.x, b.p[2] - P.z), G.dist(F, P.x, P.z) * .92), see = G.clear(P.x, P.z, P.x + (b.p[0] - P.x) * .75, P.z + (b.p[2] - P.z) * .75, 0) && H(b.p[0] - P.x, b.p[2] - P.z) < 11, near = !!b.hidden && see && d < 5; let at = b.p, turn = null;
+    if (!see && path.length > 1) { turn = path[1]; for (let i = 2; i < path.length && H(turn[0] - P.x, turn[1] - P.z) < 1.3; i++) turn = path[i]; at = [turn[0], 1.15, turn[1]] } return this.lead = { q: b, d, at, see, near, path, turn }
+  }
   // where the marker should point, or null
   mark() { const s = this.st; if (!s || this.hid || s.k === 'hunt' || s.k === 'odd' || s.k === 'free') return null; let b = null, bd = 1e9; for (const q of s.T) if (!q.done) { const d = H(q.p[0] - this.p.x, q.p[2] - this.p.z); if (s.seq) return q; if (d < bd) { bd = d; b = q } } return b }
   // ---- ghosts
@@ -54,6 +64,8 @@ export class Night {
   shadow(g) { const P = this.p, fx = Math.sin(g.ref), fz = Math.cos(g.ref), d = Math.max(.9, Math.min(2.3 - Math.min(1.1, g.age * .12), this.G.ray(P.x, P.z, fx, fz, 3) - .3)); g.x = P.x + fx * d; g.z = P.z + fz * d; g.yaw = g.ref + Math.PI }
   // sleepers stir when lit or when somebody runs past
   sleep(dt) { const P = this.p, G = this.ghosts.passenger; if (!G || G.gone) return; for (const q of this.sleepers) { const d = H(q.x - P.x, q.z - P.z); if (q.up || d > 7) { q.w = Math.max(0, q.w - dt * .2); continue } const lit = d < 6 ? this.beam(q.x, q.z, q.y) : 0, w0 = q.w; q.w = clamp(q.w + dt * ((lit > .4 ? .62 * (G.lvl || 0) : 0) + (d < 3.2 && P.noise > 3.4 ? .75 * (G.lvl || 0) : 0) || -.22), 0, 1); if (w0 < .4 && q.w >= .4) this.on('stir', q); if (q.w >= 1 && !G.here && !(this.safe > 0)) { q.up = 1; q.w = 0; const s = this.G.spot(this.G.field(q.x, q.z), 0, 2.4, this.R) || this.G.spot(this.pf, 2, 7, this.R); if (s) { Object.assign(G, { x: s.x, z: s.z, here: true, st: 'mad', mad: 3, age: 0, F: null, yaw: Math.atan2(P.x - s.x, P.z - s.z), q }); this.on('appear', G); this.on('scream', G) } } } }
+  // paintings one has already looked at
+  seen1(dt) { const s = this.st; if (s && s.k === 'odd') for (const q of s.T) if (H(q.p[0] - this.p.x, q.p[2] - this.p.z) < 4 && this.beam(q.p[0], q.p[2], q.p[1]) > .5) q.looked = (q.looked || 0) + dt }
   // light on a body: 0..1, how much of the beam reaches (x, z)
   beam(x, z, y = 1.3) { const T = this.torch; if (this.hid) return 0; if (!T.on || T.c <= 0 || T.blink > 0) return 0; const dx = x - this.p.x, dz = z - this.p.z, d = H(dx, dz); if (d > 13) return 0; const ya = Math.atan2(-dx, -dz); let e = ya - this.aim.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); const py = Math.atan2(y - EYE + .15, d), ep = clamp(Math.abs(this.aim.pitch - py) - .55 / Math.max(d, .8), 0, 9), a = H(Math.max(0, Math.abs(e) - .22 / Math.max(d, .5)), ep); if (a > .30) return 0; if (!this.G.los(this.p.x, this.p.z, x, z)) return 0; return clamp((.30 - a) / .10, 0, 1) }
   walk(g, F, v, dt) { const o = this.G.step1(F, g.x, g.z, {}), dx = o.x - g.x, dz = o.z - g.z, l = H(dx, dz); if (l > .02) { const m = Math.min(l, v * dt); g.x += dx / l * m; g.z += dz / l * m; const y = Math.atan2(dx, dz); let e = Math.atan2(Math.sin(y - g.yaw), Math.cos(y - g.yaw)); g.yaw += e * Math.min(1, dt * 7) } g.v = l > .02 ? v : 0; g.step += g.v * dt; if (g.step > .72) { g.step = 0; this.on('gstep', g) } for (const d of this.G.doors) if (d.want < .8 && !d.lock && H(d.x - g.x, d.z - g.z) < .95) { d.want = 1; d.side = (d.ax === 'x' ? g.z - d.z : g.x - d.x) > 0 ? -1 : 1; d.fast = 1; this.on('doorbang', d) } }
@@ -113,7 +125,7 @@ export class Night {
   // ---- one step. inp: { mx, mz (move, -1..1, mz+ = forward), yaw, pitch (view), ay, ap (torch), run, wind (0..1), toggle, shake }
   step(dt, inp) {
     if (this.over) return; if (this.pause > 0) { this.pause -= dt; if (this.pause <= 0) { if (this.wakeUp) { this.wakeUp = 0; const q = this.p0; this.p.x = q.x; this.p.z = q.z; this.torch.c = Math.max(this.torch.c, .7); this.torch.on = true; this.pf = this.G.field(q.x, q.z, this.pf); const S = this.st; if (S.k === 'run') { S.T.forEach(t => { t.done = 0 }); S.lt = 0 } if (S.lim) { S.lt = 0; if (S.pull) { this.hold = 0; S.pn = 0 } } if (S.chase) this.chase(S.chase); if (S.k === 'hide') { S.hid = 0; S.wait = 0; this.ghosts[S.who].pass = 1; this.ghosts[S.who].goal = 0 } if (this.st.k === 'free') this.place(this.ghosts[this.st.who], 7, 16); this.on('wake') } if (this.nextAfter) { this.nextAfter = 0; this.next() } } return }
-    this.t += dt; const P = this.p, T = this.torch, G = this.G; this.safe = Math.max(0, (this.safe || 0) - dt); P.yaw = inp.yaw; P.pitch = inp.pitch; this.aim.yaw = inp.ay == null ? inp.yaw : inp.ay; this.aim.pitch = inp.ap == null ? inp.pitch : inp.ap;
+    this.t += dt; this.seen1(dt); const P = this.p, T = this.torch, G = this.G; this.safe = Math.max(0, (this.safe || 0) - dt); P.yaw = inp.yaw; P.pitch = inp.pitch; this.aim.yaw = inp.ay == null ? inp.yaw : inp.ay; this.aim.pitch = inp.ap == null ? inp.pitch : inp.ap;
     if (this.hid) { this.hidT += dt; P.moved = 0; P.noise = inp.wind > .2 ? 3 : 0; if (inp.toggle) this.on('switch', false); this.leaveT = H(inp.mx, inp.mz) > .5 && this.hidT > .5 ? (this.leaveT || 0) + dt : 0; if (this.leaveT > .22) this.out(); inp = { ...inp, mx: 0, mz: 0, wind: 0, toggle: false } } this.hideT = Math.max(0, (this.hideT || 0) - dt);
     // walking
     const m = Math.min(1, H(inp.mx, inp.mz)), top = (inp.run ? 3.0 : 1.75) * (this.water ? .82 : 1) * (inp.wind > .2 ? .6 : 1), want = m * top; P.v += clamp(want - P.v, -dt * 9, dt * 5.5); const c = Math.cos(P.yaw), s = Math.sin(P.yaw), l = m > .01 ? 1 / H(inp.mx, inp.mz) : 0, vx = (inp.mx * c - inp.mz * s) * l * P.v, vz = (-inp.mx * s - inp.mz * c) * l * P.v; const ox = P.x, oz = P.z;

@@ -1,7 +1,7 @@
 // Everybody who walks at night. Bodies are baked (tools/ghosts.py); how they stand, creep, run and fall apart is worked out here.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
-import { mat, base, VER } from './gfx.js?v=2';
+import { mat, base, VER } from './gfx.js?v=3';
 const V = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler, cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 const gl = new GLTFLoader(), raw = {};
 const fetchGhost = n => raw[n] = raw[n] || gl.loadAsync(base + 'models/' + n + '.glb?v=' + VER);

@@ -1,8 +1,8 @@
 // The phone as the torch for the big screen: point it, shake it to wind it, walk with your thumb. The callers ring on it, and some things only whisper here.
-import { join } from './net.js?v=2';
-import { askMotion, pointSensor, shakeSensor, buzz } from './motion.js?v=2';
-import * as au from './audio.js?v=2';
-import { LINES, WHO } from './lines.js?v=2';
+import { join } from './net.js?v=3';
+import { askMotion, pointSensor, shakeSensor, buzz } from './motion.js?v=3';
+import * as au from './audio.js?v=3';
+import { LINES, WHO } from './lines.js?v=3';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export async function startPad(code, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }, N = t => { $('pdN').textContent = t }; scr.className = 'scr on wait'; N('Finding the big screen'); S('Room ' + code);
