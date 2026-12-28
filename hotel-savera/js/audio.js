@@ -1,10 +1,10 @@
 // Everything one hears. Recordings (tools/sounds.py, tools/voice.py) are placed around the head; anklets, heartbeat, the music box and the waltz are made here.
-import { base, VER } from './gfx.js?v=1';
+import { base, VER } from './gfx.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), SR = 22050;
 export const A = { on: localStorage.getItem('hs-snd') !== '0', ctx: null, buf: {}, loops: {}, hear: { x: 0, z: 0, yaw: 0 }, muf: null };
 const FIRST = 'creak1 creak2 creak3 slam knock latch pickup page switch wind_up st_wood st_hard keys ring hit scr_babu bangdoor whisper wind rain gasp breath'.split(' ');
-const REST = 'scr_roshni scr_cook scr_pinto sing sob laugh chuckle sniff moan drag knife chair piano glass drip thunder1 thunder2 crackle chime tick roombell handbell dawnbell valve fuse match stove boiler lift scratch wings st_water'.split(' ');
-const V = { st_wood: .5, st_hard: .45, st_water: .5, wind_up: .5, switch: .8, creak1: .5, creak2: .5, creak3: .5, slam: 1, hit: 1, rain: .5, wind: .35, breath: .5, whisper: .6 };
+const REST = 'scr_roshni scr_cook scr_pinto sing sob laugh chuckle sniff moan drag knife chair piano glass drip thunder1 thunder2 crackle chime tick roombell handbell dawnbell valve fuse match stove boiler lift scratch wings st_water st_metal st_rock horn groan waves motor flood rattle whistle brakes snore trolley punch quake rocks pick chain scr_captain scr_sister scr_tc scr_passenger scr_miner scr_churail'.split(' ');
+const V = { st_wood: .5, st_hard: .45, st_water: .5, st_metal: .42, st_rock: .5, waves: .4, rattle: .42, groan: .7, snore: .35, motor: .5, wind_up: .5, switch: .8, creak1: .5, creak2: .5, creak3: .5, slam: 1, hit: 1, rain: .5, wind: .35, breath: .5, whisper: .6 };
 async function get(n) { if (A.buf[n] !== undefined) return A.buf[n]; A.buf[n] = null; try { const b = await (await fetch(base + 'snd/' + n + '.mp3?v=' + VER)).arrayBuffer(); A.buf[n] = await A.ctx.decodeAudioData(b) } catch (e) { delete A.buf[n] } return A.buf[n] }
 // ---- small instruments
 const synth = (len, f) => { const d = new Float32Array(Math.ceil(len * SR)); f(d); let m = .001; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] *= .8 / m; const b = A.ctx.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); return b };
