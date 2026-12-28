@@ -5,7 +5,8 @@ export function makeInput(canvas) {
   const keys = () => { const k = (...a) => a.some(x => K.has(x)) ? 1 : 0; if (!stick) { I.mx = k('KeyD') - k('KeyA'); I.my = k('KeyW') - k('KeyS') } I.kx = k('ArrowLeft') - k('ArrowRight'); I.ky = k('ArrowUp') - k('ArrowDown'); I.kz = k('KeyX', 'Equal') - k('KeyZ', 'Minus'); I.run = !!k('ShiftLeft', 'ShiftRight') };
   addEventListener('keydown', e => { if (!I.active || e.target.tagName === 'INPUT') return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; K.add(e.code); keys(); if (e.code === 'Space' || e.code === 'Enter') I.press(true); if (e.code === 'KeyE' || e.code === 'KeyF') I.onRaise(); if (e.code === 'KeyC') I.onCrouch(); if (e.code === 'Escape' || e.code === 'KeyP') I.onPause() });
   addEventListener('keyup', e => { K.delete(e.code); keys(); if (e.code === 'Space' || e.code === 'Enter') I.press(false) }); addEventListener('blur', () => { K.clear(); keys(); I.shut = false });
-  I.press = v => { if (!I.active) return; if (v) I.shut = true; else if (I.shut) { I.shut = false; I.onRelease() } };
+  // hit stays set until the next frame, so a very quick tap is never lost
+  I.press = v => { if (!I.active) return; if (v) I.shut = I.hit = true; else if (I.shut) { I.shut = false; I.onRelease() } };
   const SENS = .0042; const turn = (dx, dy) => { const k = SENS * (I.gain || 1); I.yaw -= dx * k; I.pitch -= dy * k };
   canvas.addEventListener('pointerdown', e => {
     if (!I.active) return; if (e.pointerType === 'mouse') { if (document.pointerLockElement === canvas) { if (e.button === 2) I.onRaise(); else I.press(true); return } if (canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); p && p.catch && p.catch(() => { }) } catch (x) { } } look = { id: e.pointerId, x: e.clientX, y: e.clientY }; return }

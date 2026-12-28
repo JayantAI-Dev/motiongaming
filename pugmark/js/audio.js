@@ -24,6 +24,7 @@ export const audio = {
     else if (kind === 'tiger') { voice(t, [[0, 95], [.35, 150], [1, 88], [1.6, 60]], 1.65, .95 * v, x, [320, 760], 'sawtooth', 26); rumble(t, 1.6, .7 * v, x) }
     else if (kind === 'growl') { voice(t, [[0, 62], [.6, 72], [1.2, 55]], 1.2, .5 * v, x, [240, 520], 'sawtooth', 24); rumble(t, 1.2, .4 * v, x) }
     else if (kind === 'owl') for (const [a, d] of [[0, .22], [.36, .14], [.56, .14], [.85, .5]]) voice(t + a, [[0, 330], [d * .3, 372], [d, 340]], d, .3 * v, x, [380, 740], 'sine'); else if (kind === 'bear') for (let i = 0; i < 4; i++) voice(t + i * .22, [[0, 120], [.08, 170], [.18, 110]], .18, .35 * v, x, [420, 900], 'sawtooth', 30);
+    else if (kind === 'boar') for (let i = 0; i < 5; i++) { voice(t + i * .16, [[0, 95], [.05, 150], [.13, 80]], .14, .5 * v, x, [380, 1100], 'sawtooth', 34); burst(.06, .16 * v, 600, 1, x, t + i * .16) } else if (kind === 'croc') rumble(t, 1.1, .8 * v, x);
     else if (kind === 'monkey') for (let i = 0; i < 3; i++) voice(t + i * .16, [[0, 700], [.05, 980], [.12, 620]], .13, .22 * v, x, [1400, 2500], 'square');
   },
   bird(night) {
@@ -32,6 +33,9 @@ export const audio = {
   },
   splash(v = .5) { if (!ac) return; const t = ac.currentTime; for (let i = 0; i < 5; i++) burst(.09, .16 * v, 500 + R() * 1500, .9, (R() - .5) * .5, t + i * .02); thud(t, 90, .2 * v, .1) }, flutter() { if (!ac) return; const t = ac.currentTime; for (let i = 0; i < 16; i++) burst(.02, .11 * (1 - i / 18), 700 + R() * 500, 1.3, (i / 16 - .5) * 1.4, t + i * .045) },
   heart() { if (!ac) return; const t = ac.currentTime; thud(t, 48, .5, .14); thud(t + .19, 42, .38, .16) }, charge() { if (!ac) return; const t = ac.currentTime; for (let i = 0; i < 9; i++) thud(t + i * .14, 46, .3 + i * .05, .12) },
+  thump(v = .6) { if (!ac) return; const t = ac.currentTime; thud(t, 74, .55 * v + .2, .12); burst(.05, .16 * v, 700, 1, 0, t) }, now() { if (!ac) return; const t = ac.currentTime; tone(t, 980, .09, .2, 'square'); tone(t + .1, 1470, .16, .2, 'square') },
+  // your own voice (or Tai's, lower): two syllables, "hey" or "hatt"
+  shout(tai) { if (!ac) return; const t = ac.currentTime, f = tai ? .86 : 1.12; for (let i = 0; i < (tai ? 2 : 1); i++) { voice(t + i * .42, [[0, 300 * f], [.05, 430 * f], [.2, 390 * f], [.34, 260 * f]], .34, .55, tai ? .35 : 0, [780 * f, 1900 * f], 'sawtooth'); burst(.05, .12, 2400, 1, 0, t + i * .42) } if (tai) for (let i = 0; i < 4; i++) burst(.025, .28, 1500, 2.4, .35, t + .9 + i * .16) },
   clue() { if (!ac) return; const t = ac.currentTime; bell(t, 440, .11); bell(t + .12, 660, .1) }, goal() { if (!ac) return; const t = ac.currentTime;[523, 659, 784].forEach((f, i) => bell(t + i * .09, f, .13)) }, star(i = 0) { if (!ac) return;[587, 784, 1047].slice(0, i + 1).forEach((f, k) => bell(ac.currentTime + k * .08, f, .15)) }, ui() { if (!ac) return; tone(ac.currentTime, 420, .04, .09, 'triangle', .8) }, fail() { if (!ac) return; const t = ac.currentTime;[330, 277, 220].forEach((f, i) => tone(t + i * .17, f, .3, .1, 'triangle', .97)) },
   win() { if (!ac) return; const t = ac.currentTime;[392, 494, 587, 784, 988].forEach((f, i) => bell(t + i * .13, f, .14)) },
 };

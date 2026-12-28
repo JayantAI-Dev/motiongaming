@@ -1,13 +1,13 @@
 // The phone as the camera for a big screen: move it to look around, thumb on the shutter, and your picture lands in your hand.
-import { join } from './net.js?v=1';
-import { askMotion, aimSensor, buzz } from './motion.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, aimSensor, buzz } from './motion.js?v=2';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export async function startPad(code, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }, N = t => { $('pdN').textContent = t }; scr.className = 'scr on wait'; N('Finding the big screen'); S('Code ' + code); $('pdOn').style.display = 'none';
   let net; try { net = await join(code) } catch (e) { return onFail(e.code || 'could not connect') } net.presence({ role: 'cam' });
   let y = 0, p = 0, mx = 0, my = 0, z = 0, lt = 0, was = '', aim = localStorage.getItem('pm-pad-aim') !== '0';
   const send = f => { const n = now(), m = { y: +y.toFixed(4), p: +p.toFixed(4), x: +mx.toFixed(2), w: +my.toFixed(2), z: +z.toFixed(3) }, k = mx.toFixed(2) + my.toFixed(2); if (f || y || p || z || k !== was || n - lt > 700) { y = p = z = 0; was = k; lt = n; net.emit('i', m) } }; setInterval(send, 33);
-  net.on('hud', d => { $('pdF').textContent = d.f; scr.classList.toggle('live', !!d.on); scr.classList.toggle('up', !!d.up); $('pdEye').textContent = d.up ? 'Lower' : 'Raise' }); net.on('bz', d => buzz(cl(d.v | 0, 5, 300))); net.on('lock', () => { scr.classList.add('lock'); setTimeout(() => scr.classList.remove('lock'), 350) }); net.on('say', d => { S(d.t || '') });
+  net.on('hud', d => { $('pdF').textContent = d.f; scr.classList.toggle('live', !!d.on); scr.classList.toggle('up', !!d.up); $('pdEye').textContent = d.up ? 'Lower' : 'Raise' }); net.on('bz', d => buzz(cl(d.v | 0, 5, 300))); net.on('lock', () => { scr.classList.add('lock'); setTimeout(() => scr.classList.remove('lock'), 350) }); net.on('dg', d => { scr.classList.toggle('dang', !!d.h); if (d.h) { scr.classList.remove('pic'); N(d.h); S(d.t || '') } else { N('You hold the camera'); S('') } }); net.on('say', d => { S(d.t || '') });
   net.on('pic', d => { if (typeof d.u === 'string' && d.u.startsWith('data:image/')) { $('pdPic').src = d.u; $('pdPc').textContent = (d.s | 0) + ' points. ' + (d.t || ''); scr.classList.add('pic'); clearTimeout(net.pt); net.pt = setTimeout(() => scr.classList.remove('pic'), 3800) } }); net.onLost = () => { scr.className = 'scr on wait'; N('Lost the big screen'); S('Reload this page to join again.') };
   const label = () => { $('pdAim').textContent = 'Move to aim: ' + (aim ? 'on' : 'off') }; const on = ok => { if (!ok) aim = false; $('pdOn').style.display = 'none'; scr.className = 'scr on'; N('You hold the camera'); label(); S(ok ? 'Point your phone where you want to look.' : 'Motion is blocked, so drag on the dark area to look around.'); net.emit('ready', {}); buzz(30); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }) } catch (e) { } aimSensor((a, b) => { if (aim) { y += a; p += b } }) };
   N('One tap first'); S('Your phone needs permission to feel where you point it.'); $('pdOn').style.display = ''; $('pdOn').onclick = async () => on(await askMotion());

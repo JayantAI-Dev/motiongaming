@@ -1,7 +1,7 @@
 // Renderer, light and air, and the final picture: mist, sunbeams through the trees, lens blur, bloom, colour.
 import * as THREE from 'three';
 
-export const VER = '1';
+export const VER = '2';
 export const base = new URL('../', import.meta.url).href;
 export const isTouch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && innerWidth < 1100);
 

@@ -1,7 +1,7 @@
 // Birds and small flying things. They answer to the same calls as the beasts in beast.js.
 import * as THREE from 'three';
-import { mat, tex, AIR } from './gfx.js?v=1';
-import { loadBin } from './geo.js?v=1';
+import { mat, tex, AIR } from './gfx.js?v=2';
+import { loadBin } from './geo.js?v=2';
 const PI = Math.PI, clamp = (x, a, b) => x < a ? a : x > b ? b : x, _p = new THREE.Vector3(), _q = new THREE.Vector3();
 const ITEM = { peacock: { h: .95, s: 1 }, king: { h: .2, s: 1.15 }, owl: { h: .5, s: 1 }, barn: { h: .36, s: 1 } };
 let plumeM;

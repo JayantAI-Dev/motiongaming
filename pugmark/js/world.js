@@ -1,11 +1,11 @@
 // Builds one place: land, trees, undergrowth, rocks, ruins and water, and answers questions about it
 // (how high is the ground, is this spot hidden, is there a trunk in the way).
 import * as THREE from 'three';
-import { mat, tex, AIR } from './gfx.js?v=1';
-import { loadBin } from './geo.js?v=1';
-import { grow, bamboo, tuft, bushGeo, rock, rnd, cell, Shape } from './tree.js?v=1';
-import { ruin, camp } from './ruin.js?v=1';
-import { R } from './places.js?v=1';
+import { mat, tex, AIR } from './gfx.js?v=2';
+import { loadBin } from './geo.js?v=2';
+import { grow, bamboo, tuft, bushGeo, rock, rnd, cell, Shape } from './tree.js?v=2';
+import { ruin, camp } from './ruin.js?v=2';
+import { R } from './places.js?v=2';
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const h2 = (x, y, s = 0) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1274126177); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296 };
