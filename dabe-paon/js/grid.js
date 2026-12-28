@@ -1,5 +1,5 @@
 // The museum as numbers: a 25 cm grid of heights. Walking, seeing, hearing, torch beams and path finding all read this one grid.
-import { KINDS } from './places.js?v=1';
+import { KINDS } from './places.js?v=3';
 export const C = .25, WALL = 9;
 export const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // how loud a step is on each floor: metres it carries when sneaking, when running
@@ -50,10 +50,19 @@ export class Grid {
     const push = (i, f) => { let k = heap.length; heap.push([f, i]); while (k) { const p = k - 1 >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p } }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[k][0] <= heap[c][0]) break; [heap[c], heap[k]] = [heap[k], heap[c]]; k = c } } return t[1] };
     g[S] = 0; push(S, h(S)); let ok = false; const done = new Uint8Array(nx * nz);
     while (heap.length) { const i = pop(); if (i === T) { ok = true; break } if (done[i]) continue; done[i] = 1; const x = i % nx; for (const [a, b, l] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [-1, 1, 1.41], [1, -1, 1.41], [-1, -1, 1.41]]) { if (x + a < 0 || x + a >= nx) continue; const j = i + b * nx + a; if (j < 0 || j >= no.length || no[j] || a && b && (no[i + a] || no[i + b * nx])) continue; const c = g[i] + l * (1 + this.cost[j]); if (c < g[j]) { g[j] = c; from[j] = i; push(j, c + h(j)) } } }
-    if (!ok) return null; const q = []; for (let i = T; i >= 0; i = from[i]) q.push([(i % nx + .5) * C, (Math.floor(i / nx) + .5) * C]); q.reverse();
-    // pull the string tight
-    const out = []; let a = 0; while (a < q.length - 1) { let b = Math.min(q.length - 1, a + 40); while (b > a + 1 && !this.clearLine(q[a], q[b])) b--; out.push(q[b]); a = b } out[out.length - 1] = [bx, bz]; return out;
+    if (!ok) return null; const q = []; for (let i = T; i >= 0; i = from[i]) q.push([(i % nx + .5) * C, (Math.floor(i / nx) + .5) * C]); return this.pull(q.reverse(), bx, bz);
   }
+  // pull the string tight
+  pull(q, bx, bz) {
+    if (q.length < 2) return [[bx, bz]]; const out = []; let a = 0; while (a < q.length - 1) { let b = Math.min(q.length - 1, a + 40); while (b > a + 1 && !this.clearLine(q[a], q[b])) b--; out.push(q[b]); a = b } out[out.length - 1] = [bx, bz]; return out;
+  }
+  // the way to one spot from everywhere: next[cell] = the cell to step to. extra(room) = how much a room is worth going round
+  flow(bx, bz, extra) {
+    [bx, bz] = this.near(bx, bz); if (!this.cost) this.path(bx, bz, bx + 1, bz); const { nx, nz, no } = this, T = this.i(bx, bz), g = new Float32Array(nx * nz).fill(1e9), next = new Int32Array(nx * nz).fill(-1), B = []; g[T] = 0; B[0] = [T];
+    for (let b = 0; b < B.length; b++) for (const i of B[b] || []) { if (Math.floor(g[i] * 2) !== b) continue; const x = i % nx; for (const [a, d, l] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [-1, 1, 1.41], [1, -1, 1.41], [-1, -1, 1.41]]) { if (x + a < 0 || x + a >= nx) continue; const j = i + d * nx + a; if (j < 0 || j >= no.length || no[j] || a && d && (no[i + a] || no[i + d * nx])) continue; const c = g[i] + l * (1 + (this.cost ? this.cost[j] : 0) + extra(this.room[j])); if (c < g[j] - 1e-4) { g[j] = c; next[j] = i; const k = Math.floor(c * 2); (B[k] = B[k] || []).push(j) } } }
+    return { next, T, bx, bz };
+  }
+  along(F, ax, az) { [ax, az] = this.near(ax, az); const { nx } = this, q = []; let i = this.i(ax, az); if (i !== F.T && F.next[i] < 0) return null; for (let n = 0; i >= 0 && n < 2000; n++) { q.push([(i % nx + .5) * C, (Math.floor(i / nx) + .5) * C]); if (i === F.T) break; i = F.next[i] } return this.pull(q, F.bx, F.bz) }
   clearLine(a, b) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / .12); for (let k = 0; k <= n; k++) { const i = this.i(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n); if (this.no[i] || this.cost && this.cost[i] > 1.1) return false } return true }
 }
 export const doorBox = d => d.a === 'x' ? [d.x - .5, d.z - d.w / 2, d.x + .5, d.z + d.w / 2] : [d.x - d.w / 2, d.z - .5, d.x + d.w / 2, d.z + .5];

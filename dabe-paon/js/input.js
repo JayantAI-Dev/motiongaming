@@ -1,5 +1,5 @@
 // Fingers, tilt, mouse and keys on the device that shows the museum.
-import { askMotion, leanSensor, buzz } from './motion.js?v=1';
+import { askMotion, leanSensor, buzz } from './motion.js?v=3';
 const cl = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
 export function createInput(o) {   // o: { live(), mode(), stick, knob, bRun, bAct, bCoin, bGulal, gl, act(), toss(x,y) , aim(on), gulal() }
   const s = { tilt: false, lx: 0, ly: 0, keys: {}, drag: null, x: 0, y: 0, run: false, mouse: null }; let sen = null;
@@ -9,13 +9,14 @@ export function createInput(o) {   // o: { live(), mode(), stick, knob, bRun, bA
   const up = e => { if (s.drag && s.drag.id === e.pointerId) { s.drag = null; s.x = s.y = 0; o.knob.classList.remove('on'); o.knob.firstElementChild.style.transform = '' } }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
   const hold = (el, on, off) => { el.addEventListener('pointerdown', e => { e.preventDefault(); if (!o.live()) return; try { el.setPointerCapture(e.pointerId) } catch (x) { } el.classList.add('dn'); on() }); for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { if (!el.classList.contains('dn')) return; el.classList.remove('dn'); off && off() }) };
   hold(o.bRun, () => { s.run = true }, () => { s.run = false }); hold(o.bAct, () => o.act()); hold(o.bCoin, () => o.aim(true), () => o.aim(false)); hold(o.bGulal, () => o.gulal());
-  o.gl.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && o.live() && e.button === 0) o.toss(e.clientX, e.clientY) });
+  o.gl.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && o.live() && e.button === 0) { s.mouse = [e.clientX, e.clientY]; s.hold = true } });
+  addEventListener('pointerup', e => { if (s.hold && e.pointerType === 'mouse' && e.button === 0) { s.hold = false; if (o.live()) o.toss(e.clientX, e.clientY) } });
   addEventListener('contextmenu', e => { if (o.live()) e.preventDefault() }); const own = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'];
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || !o.live()) return; const c = e.code; if (own.includes(c)) e.preventDefault(); if (e.repeat) return; s.keys[c] = 1; if (c === 'Space' || c === 'KeyE' || c === 'Enter') o.act(); if (c === 'KeyQ' || c === 'KeyC') o.aim(true); if (c === 'KeyG') o.gulal() });
-  addEventListener('keyup', e => { if (s.keys[e.code] && (e.code === 'KeyQ' || e.code === 'KeyC')) o.aim(false); delete s.keys[e.code] }); addEventListener('blur', () => { s.keys = {}; s.drag = null; s.x = s.y = 0; s.run = false });
+  addEventListener('keyup', e => { if (s.keys[e.code] && (e.code === 'KeyQ' || e.code === 'KeyC')) o.aim(false); delete s.keys[e.code] }); addEventListener('blur', () => { s.keys = {}; s.drag = null; s.x = s.y = 0; s.run = s.hold = false });
   const K = (...a) => a.some(c => s.keys[c]) ? 1 : 0;
   return {
-    s, get tilt() { return s.tilt }, clear() { s.keys = {}; s.drag = null; s.x = s.y = 0; s.run = false; o.knob.classList.remove('on'); if (sen) sen.zero() }, zero() { sen && sen.zero() },
+    s, get tilt() { return s.tilt }, clear() { s.hold = false; s.keys = {}; s.drag = null; s.x = s.y = 0; s.run = false; o.knob.classList.remove('on'); if (sen) sen.zero() }, zero() { sen && sen.zero() },
     async setTilt(v) { if (v && !(await askMotion())) return false; s.tilt = v; if (sen) { sen.stop(); sen = null } s.lx = s.ly = 0; if (v) sen = leanSensor((x, y) => { s.lx = x; s.ly = y }); return true },
     // walking wish, screen-aligned: x right, z down the screen
     read(I) {
