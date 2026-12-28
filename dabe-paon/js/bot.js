@@ -1,5 +1,5 @@
 // A careful thief: looks at where every guard will be, finds a way through time and space, and walks it. For tests and the picture behind the menu.
-import { Heist } from './heist.js?v=2'; import { Dial, Pour } from './hands.js?v=2'; import { wrap, NOISE } from './grid.js?v=2';
+import { Heist } from './heist.js?v=3'; import { Dial, Pour } from './hands.js?v=3'; import { wrap, NOISE } from './grid.js?v=3';
 const DT = .3, G5 = .5;
 export function solve(P, L, lux, T = 420) {
   const h = new Heist(P, L, undefined, lux), g = h.grid, nx = Math.floor(h.W / G5) || Math.floor(P.size[0] / G5), nz = Math.floor(P.size[1] / G5), NT = Math.ceil(T / DT); h.quiet = 1; h.me.x = -50;
