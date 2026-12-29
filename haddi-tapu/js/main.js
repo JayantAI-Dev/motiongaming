@@ -1,16 +1,16 @@
 // Screens, saving, and the wiring between keys, thumbs, tilt, a phone, a webcam and the mission itself.
-import { Gfx, isTouch, AIR } from './gfx.js?v=1';
-import { Game } from './game.js?v=1';
-import { LEVELS, CHAPTERS, GEAR, NOTES, chaseLevel } from './levels.js?v=1';
-import { PLACES } from './places.js?v=1';
-import { NAMES } from './foes.js?v=1';
-import { makeInput } from './input.js?v=1';
-import { audio } from './audio.js?v=1';
-import { askMotion, aimSensor, wheelSensor, wheel, buzz } from './motion.js?v=1';
+import { Gfx, isTouch, AIR } from './gfx.js?v=2';
+import { Game } from './game.js?v=2';
+import { LEVELS, CHAPTERS, GEAR, NOTES, chaseLevel } from './levels.js?v=2';
+import { PLACES } from './places.js?v=2';
+import { NAMES } from './foes.js?v=2';
+import { makeInput } from './input.js?v=2';
+import { audio } from './audio.js?v=2';
+import { askMotion, aimSensor, wheelSensor, wheel, buzz } from './motion.js?v=2';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), now = () => performance.now(), LS = { get(k, d) { try { const v = localStorage.getItem('ht-' + k); return v == null ? d : JSON.parse(v) } catch (e) { return d } }, set(k, v) { try { localStorage.setItem('ht-' + k, JSON.stringify(v)) } catch (e) { } } };
 const save = LS.get('save', { stars: {}, notes: {}, best: 0 }), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 if (Q.get('join')) phoneMode(Q.get('join')); else boot().catch(e => { console.error(e); $('load').classList.remove('off'); $('ldT').textContent = 'This browser could not open the island. Try the newest Chrome, Edge or Safari.' });
-async function phoneMode(code) { $('load').classList.add('off'); const { startPad } = await import('./pad.js?v=1'); window.__pad = await startPad(code.toUpperCase().slice(0, 4), why => { $('pdN').textContent = 'Could not join'; $('pdS').textContent = `(${why}) Check the code on the big screen and reload this page.` }) }
+async function phoneMode(code) { $('load').classList.add('off'); const { startPad } = await import('./pad.js?v=2'); window.__pad = await startPad(code.toUpperCase().slice(0, 4), why => { $('pdN').textContent = 'Could not join'; $('pdS').textContent = `(${why}) Check the code on the big screen and reload this page.` }) }
 
 async function boot() {
   const mem = navigator.deviceMemory || 8, qd = isTouch ? (mem <= 3 ? 0 : 1) : 2; let q = clamp(+(Q.get('q') ?? LS.get('q', qd)), 0, 2); const stop = Q.has('stop'), all = Q.has('all'), gfx = new Gfx($('gl'), q); if (stop) gfx.fixed = 1; const I = makeInput($('gl')); let state = 'load', L = null, idx = 0, last = now(), tilt = LS.get('tilt', false), tiltOff = null, room = null, cam = null, pads = new Set(), guide = LS.get('guide', true); document.body.classList.toggle('touch', isTouch || Q.has('touch')); const touch = document.body.classList.contains('touch');
@@ -88,7 +88,7 @@ async function boot() {
   // ---- phone as controller for a big screen
   async function qr(url) { try { if (!window.qrcode) await new Promise((a, b) => { const s = document.createElement('script'); s.src = 'vendor/qrcode.js'; s.onload = a; s.onerror = b; document.head.append(s) }); const q = window.qrcode(0, 'M'); q.addData(url); q.make(); return `<div class="qr">${q.createSvgTag({ scalable: true, margin: 2 })}</div>` } catch (e) { return '' } }
   let code = null; async function phone() {
-    state = 'join'; $('jnT').textContent = 'Phone as controller'; $('jnE').textContent = ''; $('jnB').innerHTML = '<p class="say">Opening a room</p>'; $('jnR').replaceChildren(B('Back', home, 'line')); show('join'); if (!room) { const { host, newCode } = await import('./net.js?v=1'); code = Q.get('code') || newCode(); try { room = await host(code) } catch (e) { $('jnE').textContent = 'Could not open a room. Check the internet and try again.'; return } wire() }
+    state = 'join'; $('jnT').textContent = 'Phone as controller'; $('jnE').textContent = ''; $('jnB').innerHTML = '<p class="say">Opening a room</p>'; $('jnR').replaceChildren(B('Back', home, 'line')); show('join'); if (!room) { const { host, newCode } = await import('./net.js?v=2'); code = Q.get('code') || newCode(); try { room = await host(code) } catch (e) { $('jnE').textContent = 'Could not open a room. Check the internet and try again.'; return } wire() }
     if (state !== 'join') return; const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('join', code); for (const k of ['peer', 'relay']) if (Q.get(k)) u.searchParams.set(k, Q.get(k)); $('jnB').innerHTML = `<div class="jq">${await qr(u.href)}<p>Keep this page on the big screen. Point your phone’s camera at the square and open the link, or open Haddi Tapu on the phone, tap <b>I have a code</b> and type<b class="code4">${code}</b><span id="jnP" class="dim">Waiting for a phone</span></p></div>`; $('jnR').replaceChildren(B('To the island', () => { if (pads.size) map(); else $('jnE').textContent = 'No phone has joined yet.' }), B('Back', home, 'line')); peers()
   }
   const peers = () => { const e = $('jnP'); if (e) e.textContent = pads.size ? 'Phone connected' : 'Waiting for a phone' };
@@ -104,7 +104,7 @@ async function boot() {
   function typeCode() { state = 'join'; $('jnT').textContent = 'Join a big screen'; $('jnE').textContent = ''; $('jnB').innerHTML = '<p class="say">Type the four letters shown there. This phone becomes its controller.</p><p style="margin-bottom:16px"><input id="cdI" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Code"></p>'; const go = () => { const v = $('cdI').value.trim(); if (v.length === 4) { const u = new URL(location.href); u.searchParams.set('join', v.toUpperCase()); location.href = u.href } else $('jnE').textContent = 'The code has four letters.' }; $('jnR').replaceChildren(B('Join', go), B('Back', home, 'line')); show('join'); $('cdI').focus() }
 
   // ---- webcam
-  async function webcam() { state = 'cam'; show('camS'); $('cmS').textContent = 'Starting the camera'; $('bCamGo').disabled = true; const { makeWebcam } = await import('./webcam.js?v=1'); cam = cam || makeWebcam(); $('cmP').replaceChildren(cam.preview); try { await cam.start(t => { $('cmS').textContent = t }); if (state !== 'cam') return; $('cmS').textContent = 'Stand where your head and hands fit in the picture. Walk on the spot to walk, lean to turn, bend your knees to crouch. Right hand up picks up, works and hides. Left hand up throws. In the jeep, hold two fists like a steering wheel. The video stays on this computer.'; $('bCamGo').disabled = false } catch (e) { console.warn('camera', e.name, e.message); $('cmS').textContent = e.name === 'NotAllowedError' ? 'The browser is not allowed to use the camera. Allow it in the address bar and try again.' : 'The camera did not start. You can still play with the keyboard.'; cam = null } }
+  async function webcam() { state = 'cam'; show('camS'); $('cmS').textContent = 'Starting the camera'; $('bCamGo').disabled = true; const { makeWebcam } = await import('./webcam.js?v=2'); cam = cam || makeWebcam(); $('cmP').replaceChildren(cam.preview); try { await cam.start(t => { $('cmS').textContent = t }); if (state !== 'cam') return; $('cmS').textContent = 'Stand where your head and hands fit in the picture. Walk on the spot to walk, lean to turn, bend your knees to crouch. Right hand up picks up, works and hides. Left hand up throws. In the jeep, hold two fists like a steering wheel. The video stays on this computer.'; $('bCamGo').disabled = false } catch (e) { console.warn('camera', e.name, e.message); $('cmS').textContent = e.name === 'NotAllowedError' ? 'The browser is not allowed to use the camera. Allow it in the address bar and try again.' : 'The camera did not start. You can still play with the keyboard.'; cam = null } }
   const cw = { R: false, L: false, both: false, crouch: false }; function camPlay(dt) {
     if (!cam || state !== 'play') return; if (!cam.live()) { if (cw.on) { cw.on = 0; I.mx = I.my = 0; I.steer = 0; I.onUse(false) } return } cw.on = 1; const h = cam.hand, M = m(), ed = k => { const c = h[k] !== cw[k]; cw[k] = h[k]; return c }; if (I.mode === 'drive') { I.steer = h.steer; if (ed('both') && h.both) I.onThrow(); if (ed('R')) I.key('run', h.R); if (ed('L')) I.key('brake', h.L); return }
     if (ed('R')) I.onUse(h.R); if (ed('L') && h.L) I.onThrow(); if (ed('crouch') && M && M.p.cr !== h.crouch) I.onCrouch(); I.my = h.walk ? 1 : 0; I.mx = 0; if (h.run !== cw.run) { cw.run = h.run; I.key('run', h.run) } I.ty = (I.ty || 0) - h.lean * 1.5 * dt

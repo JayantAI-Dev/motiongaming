@@ -1,8 +1,8 @@
 // What you see of yourself: Ruku's arms and hands, what they hold, and your legs when you look down.
 // Everything hangs from the view. Each hand has a place, a turn and a bend for every finger; the arms follow by themselves.
 import * as THREE from 'three';
-import { mat, tex, AIR } from './gfx.js?v=1';
-import { loadBin } from './geo.js?v=1';
+import { mat, tex, AIR } from './gfx.js?v=2';
+import { loadBin } from './geo.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
 const SC = .5; // the arms are drawn at half size and half the distance: it looks the same, and they poke into bushes less
 const _a = V(), _b = V(), _c = V(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4(), ONE = V(1, 1, 1);

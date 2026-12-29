@@ -1,7 +1,7 @@
 // The dinosaurs: shape, hide and movement. Legs are solved from where the feet should be, so feet stay planted.
 import * as THREE from 'three';
-import { mat, tex, AIR } from './gfx.js?v=1';
-import { loadBin } from './geo.js?v=1';
+import { mat, tex, AIR } from './gfx.js?v=2';
+import { loadBin } from './geo.js?v=2';
 
 const PI = Math.PI, clamp = (x, a, b) => x < a ? a : x > b ? b : x, mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
 export const wrap = a => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI };
@@ -65,8 +65,9 @@ export class Beast {
     this.J = Object.fromEntries(H.bones.map((n, i) => [n, H.J[i]])); this.par = Object.fromEntries(H.bones.map((n, i) => [n, H.parents[i] < 0 ? null : H.bones[H.parents[i]]]));
     this.root = new THREE.Group(); this.g.add(this.root); H.bones.forEach((n, i) => { H.parents[i] < 0 ? this.root.add(this.bones[i]) : this.bones[H.parents[i]].add(this.bones[i]) });
     this.sk = new THREE.Skeleton(this.bones, H.J.map(j => new THREE.Matrix4().makeTranslation(-j[0], -j[1], -j[2]))); const s = this.m = new THREE.SkinnedMesh(H.geo[0], C); s.bind(this.sk, new THREE.Matrix4()); s.bindMode = 'detached'; s.frustumCulled = false; s.updateMatrixWorld = function (f) { THREE.Mesh.prototype.updateMatrixWorld.call(this, f) }; s.matrixAutoUpdate = false; s.castShadow = s.receiveShadow = true;
-    this.pos = this.g.position; this.yaw = 0; this.speed = 0; this.pose = 'stand'; this.c = { ...K.poses.stand }; this.ph = Math.random(); this.t = Math.random() * 50; this.turn = 0; this.lx = this.ly = 0; this.look = null; this.run = 0; this.slope = 0; this.rate = 4; this.lod = 0; this.tw = Math.random() * 9; this.air = 0; this.lean = 0; this.vis = true; this.nerv = 0; this.step1 = [0, 0, 0, 0]; this.onStep = null; this.flap = 0; this.glide = 0; this.tsw = 0;
+    this.pos = this.g.position; this.yaw = 0; this.speed = 0; this.pose = 'stand'; this.c = { ...K.poses.stand }; this.ph = Math.random(); this.t = Math.random() * 50; this.turn = 0; this.lx = this.ly = 0; this.look = null; this.run = 0; this.slope = 0; this.rate = 4; this.lod = 0; this.tw = Math.random() * 9; this.air = 0; this.lean = 0; this.vis = true; this.nerv = 0; this.step1 = [0, 0, 0, 0]; this.om = 0; this.sl = .3; this.onStep = null; this.flap = 0; this.glide = 0; this.tsw = 0;
     const L = ['uaL', 'faL', 'h1L', 'h2L'], R = ['feL', 'tiL', 'mtL', 'ftL'], sd = (n, s) => n.map(x => x.slice(0, -1) + s); this.legs = K.wing ? [] : K.biped ? [[R, 'L', 0, 0], [R, 'R', .5, 0]].map(([n, s, ph, f]) => this.leg(sd(n, s), ph, f, s === 'L' ? 1 : -1)) : [[R, 'L', 0, 0], [L, 'L', .25, 1], [R, 'R', .5, 0], [L, 'R', .75, 1]].map(([n, s, ph, f]) => this.leg(sd(n, s), ph, f, s === 'L' ? 1 : -1));
+    this.hw = this.legs.length ? Math.abs(this.legs[0].x) : 1; const zs = this.legs.map(l => this.J[l.n[3]][2]); this.hip = zs.length ? zs.reduce((a, b) => a + b, 0) / zs.length : 0; this.nose = H.geo[0].boundingBox.max.z;
     this.nt = 0; while (this.b['t' + (this.nt + 1)]) this.nt++;
   }
   addTo(s) { s.add(this.g, this.m); this.s = s; return this }
@@ -74,15 +75,16 @@ export class Beast {
   show(v) { this.vis = this.g.visible = this.m.visible = v }
   leg(n, ph, front, side) {
     const J = this.J, v = (a, b) => [J[b][1] - J[a][1], J[b][2] - J[a][2]], a = v(n[0], n[1]), b = v(n[1], n[2]), c = v(n[2], n[3]), w = v(n[0], n[2]);
-    return { n, ph, front, side, i: n[0][0] === 'f' ? (side > 0 ? 0 : 1) : (side > 0 ? 2 : 3), L1: Math.hypot(...a), L2: Math.hypot(...b), a1: Math.atan2(a[1], a[0]), a2: Math.atan2(b[1], b[0]), c, toe: [J[n[3]][1], J[n[3]][2]], s: Math.sign(wrap(Math.atan2(a[1], a[0]) - Math.atan2(w[1], w[0]))) || 1, up: front ? 'cl' + n[0].slice(-1) : 'c1' };
+    return { x: J[n[3]][0], k: 1, n, ph, front, side, i: n[0][0] === 'f' ? (side > 0 ? 0 : 1) : (side > 0 ? 2 : 3), L1: Math.hypot(...a), L2: Math.hypot(...b), a1: Math.atan2(a[1], a[0]), a2: Math.atan2(b[1], b[0]), c, toe: [J[n[3]][1], J[n[3]][2]], s: Math.sign(wrap(Math.atan2(a[1], a[0]) - Math.atan2(w[1], w[0]))) || 1, up: front ? 'cl' + n[0].slice(-1) : 'c1' };
   }
   // where a joint is, in the animal's own side view, after the spine has bent
   fk(name) { const p = this.par[name], b = this.b[name].position; if (!p) return [b.y, b.z, 0]; const q = this.S[p] || (this.S[p] = this.fk2(p)); const c = Math.cos(q[2]), s = Math.sin(q[2]); return [q[0] + b.y * c - b.z * s, q[1] + b.y * s + b.z * c, q[2]] }
   fk2(p) { const f = this.fk(p); f[2] += this.b[p].rotation.x; return f }
   update(dt, cam, tan) {
     const K = this.K, B = this.b, C = this.c, t = this.t += dt, T = K.poses[this.pose] || K.poses.stand, e = 1 - Math.exp(-dt * this.rate); for (const k in C) C[k] += (T[k] - C[k]) * e; if (K.wing) return this.fly(dt, cam, tan);
-    const v = this.speed / this.size, run = this.run += ((v > K.walk * 2.1 ? 1 : 0) - this.run) * Math.min(1, dt * 5), mv = clamp(v / (K.walk * .5), 0, 1), stride = mix(K.strideW, K.strideR, clamp((v - K.walk) / (K.run - K.walk), 0, 1) ** .7);
-    this.ph = (this.ph + v * dt / stride) % 1; const ph = this.ph, w = 2 * PI, sn = Math.sin, br = sn(t * (1.1 + run * 4 + this.nerv * 2)), hv = K.lift;
+    // legs carry both the walk and the turn: a beast that turns on the spot steps round, one side forward and the other back
+    if (dt > 0) { const w = this.py == null ? 0 : clamp(wrap(this.yaw - this.py) / dt, -3, 3); this.py = this.yaw; this.om += (w - this.om) * Math.min(1, dt * 10) } if (Math.abs(this.om) < .02) this.om = 0; const v = this.speed / this.size, va = Math.abs(v), vv = this.vv = Math.max(va, Math.abs(this.om) * this.hw), run = this.run += ((va > K.walk * 2.1 ? 1 : 0) - this.run) * Math.min(1, dt * 5), mv = this.mv = (this.mv || 0) + (clamp(vv / (K.walk * .4), 0, 1) - (this.mv || 0)) * Math.min(1, dt * 7); this.sl += (clamp(vv / (K.walk * .85), .28, 1) ** .7 - this.sl) * Math.min(1, dt * 3); const stride = mix(K.strideW * this.sl, K.strideR, clamp((va - K.walk) / (K.run - K.walk), 0, 1) ** .7);
+    this.ph = (this.ph + vv * dt / stride) % 1; const ph = this.ph, w = 2 * PI, sn = Math.sin, br = sn(t * (1.1 + run * 4 + this.nerv * 2)), hv = K.lift;
     const bi = K.biped, bob = mv * hv * (bi ? (.16 + .22 * run) * sn(2 * w * ph + (run > .5 ? 2.4 : .9)) : .07 * sn(2 * w * ph)), sway = mv * (bi ? .11 : .04) * (1 - run * .5);
     B.c1.position.y = B.c1.userData.r.y - C.dy + bob; B.c1.position.x = mv * hv * (bi ? .22 : .1) * (1 - .6 * run) * sn(w * ph); const pit = C.pp + (bi ? mv * .03 * sn(2 * w * ph) : 0); B.c1.rotation.set(pit, sway * sn(w * ph), mv * (bi ? .055 : .035) * sn(w * ph), 'YXZ');
     const sd = clamp(-this.turn, -1.4, 1.4) * -.10, n = ['c2', 'c3', 'c4'].filter(k => B[k]); n.forEach((k, i) => B[k].rotation.set(C.sp + .006 * br, sd - sway * .5 * sn(w * ph), -mv * .02 * sn(w * ph))); const bs = 1 + .014 * br; if (B.c3) B.c3.scale.set(bs, 1, 1);
@@ -99,7 +101,7 @@ export class Beast {
   foot(L, C, ph, run, mv, stride) {
     const K = this.K, B = this.b, p = (ph + L.ph) % 1, duty = K.biped ? mix(.62, .42, run) : run > .5 ? .55 : .66, half = stride * duty / 2; let z = 0, y = 0, f = 0;
     if (p < duty) { const s = p / duty; z = half * (1 - 2 * s); f = ss(.62, 1, s) * .62 * (1 + run * .35); if (L.was > duty && mv > .4 && this.onStep) this.onStep(this, L) } else { const s = (p - duty) / (1 - duty); z = half * (2 * (s * s * (3 - 2 * s)) - 1); y = sinp(s) * K.lift * (1 + run * .9); f = (1 - s) * .62 + Math.sin(PI * Math.min(1, s * 1.15)) * (L.front ? .9 : .7) } L.was = p;
-    z *= mv; y *= mv; f *= mv; if (this.pawT && L.front && L.side > 0) { const q = this.t * 5 % 1; z += .5 * (q < .4 ? 1 - q * 5 : -1 + (q - .4) * 3.3); y += q > .4 ? .3 * Math.sin((q - .4) / .6 * PI) : 0 } if (L.front && B[L.up]) B[L.up].rotation.set(z * -.12, 0, 0);
+    { const k = this.vv > .03 ? clamp((this.speed / this.size - L.x * this.om) / this.vv, -1.2, 1.2) : L.k; L.k += (k - L.k) * .2; z *= L.k } y *= mv; f *= mv; if (this.pawT && L.front && L.side > 0) { const q = this.t * 5 % 1; z += .5 * (q < .4 ? 1 - q * 5 : -1 + (q - .4) * 3.3); y += q > .4 ? .3 * Math.sin((q - .4) / .6 * PI) : 0 } if (L.front && B[L.up]) B[L.up].rotation.set(z * -.12, 0, 0);
     const H = this.fk(L.n[0]), up = L.front, sl = Math.tan(this.slope || 0) * 0, ty = L.toe[0] + y + sl, tz = L.toe[1] + z + (up ? C.fz : C.rz), fi = f + (up ? C.ff : C.rf), c = Math.cos(fi), s = Math.sin(fi), wy = ty - (L.c[0] * c - L.c[1] * s), wz = tz - (L.c[0] * s + L.c[1] * c); let dy = wy - H[0], dz = wz - H[1], D = Math.hypot(dy, dz); const D2 = clamp(D, Math.abs(L.L1 - L.L2) * 1.02 + .01, (L.L1 + L.L2) * .998), A = Math.acos(clamp((L.L1 * L.L1 + D2 * D2 - L.L2 * L.L2) / (2 * L.L1 * D2), -1, 1)), a1 = Math.atan2(dz, dy) + L.s * A, ey = H[0] + L.L1 * Math.cos(a1), ez = H[1] + L.L1 * Math.sin(a1), a2 = Math.atan2(H[1] + dz * D2 / D - ez, H[0] + dy * D2 / D - ey), t1 = wrap(a1 - L.a1), t2 = wrap(a2 - L.a2);
     B[L.n[0]].rotation.x = wrap(t1 - H[2]); B[L.n[1]].rotation.x = wrap(t2 - t1); B[L.n[2]].rotation.x = wrap(fi - t2); B[L.n[3]].rotation.x = -fi + (y > .02 ? .55 * Math.sin(PI * clamp((p - duty) / (1 - duty), 0, 1)) * mv : 0);
   }

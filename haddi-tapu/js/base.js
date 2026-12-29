@@ -1,8 +1,8 @@
 // What walking and driving share: hearts, shaking ground, thrown things, flares and their light, timers.
 import * as THREE from 'three';
-import { AIR } from './gfx.js?v=1';
-import { audio } from './audio.js?v=1';
-import { buzz } from './motion.js?v=1';
+import { AIR } from './gfx.js?v=2';
+import { audio } from './audio.js?v=2';
+import { buzz } from './motion.js?v=2';
 export const clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1; // how much the picture may shake
 

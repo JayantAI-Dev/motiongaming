@@ -1,6 +1,6 @@
 // Reads the packed shapes in models/ (tools/build.py writes them).
 import * as THREE from 'three';
-import { base, VER } from './gfx.js?v=1';
+import { base, VER } from './gfx.js?v=2';
 const cache = {};
 export const loadBin = n => cache[n] || (cache[n] = fetch(base + 'models/' + n + '.bin?v=' + VER).then(r => { if (!r.ok) throw Error(n); return r.arrayBuffer() }).then(b => {
   const hl = new Uint32Array(b, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))), o = 4 + hl;
