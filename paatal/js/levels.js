@@ -4,7 +4,7 @@ export const PLACES = {
   van: { name: 'The Root Gate', sub: 'Vanadwar' }, jal: { name: 'The Drowned Stairs', sub: 'Jalkund' }, agni: { name: 'The Furnace', sub: 'Agnikund' }, hem: { name: 'The Golden Heart', sub: 'Hemgarbh' },
 };
 // what the third star asks for
-export const GOALS = { time: v => `Get out in ${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`, hurt: v => v ? `Get hurt ${v === 1 ? 'only once' : 'at most ' + v + ' times'}` : 'Never get hurt', coins: v => `Pick up ${v}% of the gold coins`, falls: v => v ? `Fall at most ${v === 1 ? 'once' : v + ' times'}` : 'Never fall' };
+export const GOALS = { time: v => `Get out in ${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`, hurt: v => v ? `Get hurt ${v === 1 ? 'at most once' : 'at most ' + v + ' times'}` : 'Never get hurt', coins: v => `Pick up ${v}% of the gold coins`, falls: v => v ? `Fall at most ${v === 1 ? 'once' : v + ' times'}` : 'Never fall' };
 
 export const LEVELS = [
 { place: 'van', name: 'The Way In', goal: ['coins', 70], intro: ['tara', 'Ten years ago our river went dry. Dada said it was swallowed by Paatal, the city under the forest, and went in to find out. He never came back. Now Bakshi is in there with dynamite, looking for gold. Go, Veer. I have Dada’s map. Follow his chalk arrows.'], outro: ['veer', 'One quarter of a golden sun. There are three more on Dada’s map.'],
@@ -36,7 +36,7 @@ export const LEVELS = [
   } },
 { place: 'jal', name: 'The Flood', goal: ['hurt', 1], intro: ['bakshi', 'Water is only in the way. Blow the sluice!'], outro: ['tara', 'You came up like a cork! Veer, the river moved. The dry bed is wet again, just a little. It wants to come home.'],
   make(b) {
-    b.hall(9, 16, 9, { sky: 0, w: 4 }).go(7).say('Tara. He has blown the sluice. The water is coming up.', -4, 'veer').go(6).tip('flood', -4).chase('flood', { at: -1, v: 1.2, wait: 2.0 }).climb(5).go(5).gap(3).go(4).up(2).go(4).turn(1).go(4).climb(6).go(3).fire(-1.5).rope(7.4).go(4).up(1.9).go(4).up(1.9).go(4).turn(1).go(3).stones([[2.6, 1, 1], [2.6, -1, 1], [2.6, 0, 1.2]]).gap(2.6).go(4).fire(-2).climb(7).go(4).turn(1).go(4)
+    b.hall(9, 16, 9, { sky: 1, w: 4 }).go(7).say('Tara. He has blown the sluice. The water is coming up.', -4, 'veer').go(6).tip('flood', -4).chase('flood', { at: -1, v: 1.2, wait: 2.0 }).climb(5).go(5).hall(9, 16, 9, { sky: 0 }).gap(3).go(4).up(2).go(4).turn(1).go(4).climb(6).go(3).fire(-1.5).rope(7.4).go(4).up(1.9).go(4).up(1.9).go(4).turn(1).go(3).stones([[2.6, 1, 1], [2.6, -1, 1], [2.6, 0, 1.2]]).gap(2.6).go(4).fire(-2).climb(7).go(4).turn(1).go(4)
      .crumble(5, 3).up(1.8).go(4).ferry(7, { dy: 5, T: 6 }).go(4).fire(-2).nook(-2, 1, { g: 2.8 }).vines(6, 1).go(4).up(2).go(3).climb(6).go(4).turn(1).go(4).rope(7.4).go(4).up(1.9).go(4).fire(-2.5).up(1.9).go(4).gap(3.2).go(4).climb(5).go(5).calm(0).hall(9, 16, 9, { sky: 1 }).go(6).dec('exit', 0).end();
   } },
 { place: 'agni', name: 'The Bell Foundry', goal: ['coins', 80], intro: ['tara', 'Under the water, fire. This is where they cast their bells, and the furnaces never went out. The thermometer on your radio says “no”.'], outro: ['veer', 'Whoever built this place wanted visitors to be very sure.'],
@@ -46,7 +46,7 @@ export const LEVELS = [
   } },
 { place: 'agni', name: 'Walls That Clap', goal: ['hurt', 0], intro: ['bakshi', 'You carry the pieces, boy, and I carry the dynamite. We both know how that ends. Leave them on the floor and go home to your dry little village.'], outro: ['veer', 'Three quarters. One more, and he needs me to find it.'],
   make(b) {
-    b.hall(9, 11, 9, { sky: 0, w: 3.8 }).go(6).go(6).jaws(-3).gap(3).go(5).fire(-2.5).go(10).jaws(-7.5).jaws(-4.8, { ph: .33 }).jaws(-2.1, { ph: .66 }).go(3).turn(1).go(3).climb(5).go(5).blade(-2).rope(7.4).go(5).fire(-3).go(7).darts(-6, { lift: 1.25 }).go(6).darts(-5, { lift: .55 }).tip('dartlow', -6).gap(3).crumble(4.8, 3).go(4).nook(-2, -1, { g: 3 }).fire(-2).turn(1).go(4).ferry(12, { T: 7 }).go(4).flame(-1.8)
+    b.hall(9, 11, 9, { sky: 0, w: 3.8 }).go(6).go(6).jaws(-3).gap(3).go(5).fire(-2.5).go(10).jaws(-7.5).jaws(-4.8, { ph: .33 }).jaws(-2.1, { ph: .66 }).go(3).turn(1).go(3).climb(5).go(5).blade(-2).rope(7.4).go(5).fire(-3).go(7).darts(-6, { lift: 1.25 }).go(9).darts(-8, { lift: .55 }).tip('dartlow', -6).gap(3).crumble(4.8, 3).go(4).nook(-2, -1, { g: 3 }).fire(-2).turn(1).go(4).ferry(12, { T: 7 }).go(4).flame(-1.8)
      .stones([[2.8, .8, 0, 1], [2.8, -.8, 0, 1], [2.8, .8, 0, 1]]).gap(2.8).go(5).fire(-2.5).lever(-1.8, 0, { T: 14 }).go(4).jaws(-2).beam(7).go(4).crush(-2).gap(3).go(4).gate(0).go(5).fire(-2.5).turn(-1).go(3).vines(8, 1).go(3).rope(7.4).go(4).climb(6).go(6).arm(-2.8, { lift: 1.25 }).go(5).take({ k: 'q3', f: -2.5 }).go(4).dec('exit', 0).end();
   } },
 { place: 'agni', name: 'The Mountain Wakes', goal: ['time', 125], intro: ['tara', 'That was not dynamite. That was the mountain. Veer, everything under you is coming up. Climb. Climb!'], outro: ['veer', 'I can see gold, Tara. Not a piece of it. A whole city of it.'],

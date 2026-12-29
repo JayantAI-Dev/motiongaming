@@ -13,7 +13,7 @@ const NONE = [];
 export function newGame(L, o = {}) {
   const P = { x: L.route[0].x, y: L.route[0].y, z: L.route[0].z + 0, vx: 0, vy: 0, vz: 0, yaw: Math.atan2(...DIR[L.route[0].h]), st: 'run', t: 0, ground: 0, hp: o.hp || 3, inv: 0, coy: 0, buf: 0, rbuf: 0, on: -1, face: 0, hold: -1, no: -1, noT: 0, s: 0, ph: 0, top: 0, tip: 0 };
   const [dx, dz] = DIR[L.route[0].h]; P.x += dx * 1.2; P.z += dz * 1.2;
-  return { t: 0, P, crum: L.solids.map(s => s.crumble ? -1 : 0), mv: L.solids.map(() => [0, 0, 0]), door: L.doors.map(() => ({ k: 0, open: false, T: 0 })), ropes: L.ropes.map(() => ({ x: 0, z: 0, vx: 0, vz: 0 })), crate: L.crates.map(() => 0), lev: L.levers.map(() => 0), tile: L.tiles.map(() => -9), hz: L.haz.map(() => 0), coin: L.coins.map(() => 0), fire: L.fires.map(() => 0), cp: null, chase: L.chases.map(() => null), said: L.says.map(() => 0), relic: 0, took: 0, takeT: 0, n: 0, hurt: 0, falls: 0, jumps: 0, ev: [], over: 0, easy: o.easy || 0, prog: 0 };
+  return { t: 0, P, crum: L.solids.map(s => s.crumble ? -1 : 0), mv: L.solids.map(() => [0, 0, 0]), door: L.doors.map(() => ({ k: 0, open: false, T: 0 })), ropes: L.ropes.map(() => ({ x: 0, z: 0, vx: 0, vz: 0 })), crate: L.crates.map(() => 0), sink: L.crates.map(() => 0), lev: L.levers.map(() => 0), tile: L.tiles.map(() => -9), hz: L.haz.map(() => 0), coin: L.coins.map(() => 0), fire: L.fires.map(() => 0), cp: null, chase: L.chases.map(() => null), said: L.says.map(() => 0), relic: 0, took: 0, takeT: 0, n: 0, hurt: 0, falls: 0, jumps: 0, ev: [], over: 0, easy: o.easy || 0, prog: 0 };
 }
 export const copy = G => { const e = G.ev; G.ev = []; const c = structuredClone(G); G.ev = e; return c };
 const ev = (G, k, o) => { if (G.ev.length < 60) G.ev.push({ k, ...o }) };
@@ -22,7 +22,7 @@ const ev = (G, k, o) => { if (G.ev.length < 60) G.ev.push({ k, ...o }) };
 const bx = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 };
 export function now(L, G, s, o = bx) {
   const i = s.i; let dx = 0, dy = 0, dz = 0; if (s.crumble && G.crum[i] > .75) return null; if (G.fell && G.fell[i]) return null;
-  if (s.mv) { const m = G.mv[i]; dx = m[0]; dy = m[1]; dz = m[2] } else if (s.base === 'crate') { const c = L.crates.find(c => c.solid === i), d = G.crate[c.i]; dx = c.dx * d; dz = c.dz * d } else if (s.base === 'door') { const d = G.door.find((d, k) => L.doors[k] && L.doors[k].solid === i); dy = d.k * (s.y1 - s.y0 - .05); if (d.k > .97) return null }
+  if (s.mv) { const m = G.mv[i]; dx = m[0]; dy = m[1]; dz = m[2] } else if (s.base === 'crate') { const c = L.crates.find(c => c.solid === i), d = G.crate[c.i]; dx = c.dx * d; dz = c.dz * d; dy = -G.sink[c.i] * 1.5 } else if (s.base === 'door') { const d = G.door.find((d, k) => L.doors[k] && L.doors[k].solid === i); dy = d.k * (s.y1 - s.y0 - .05); if (d.k > .97) return null }
   o.x0 = s.x0 + dx; o.x1 = s.x1 + dx; o.y0 = s.y0 + dy; o.y1 = s.y1 + dy; o.z0 = s.z0 + dz; o.z1 = s.z1 + dz; return o;
 }
 export const near = (L, x, z) => L.grid.get(Math.floor(x / 4) * 4096 + Math.floor(z / 4)) || NONE;
@@ -33,7 +33,7 @@ export function rampAt(L, x, z) { for (const r of L.ramps) if (x > r.x0 - .01 &&
 export function floorAt(L, G, x, y, z, r = HW * .9) { let best = -1e9, on = -1; for (const s of near(L, x, z)) { const b = now(L, G, s); if (b && x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 <= y + .02 && b.y1 > best) { best = b.y1; on = s.i } } const q = rampAt(L, x, z); if (q && q.y <= y + .35 && q.y > best) { best = q.y; on = -2 } return { y: best, on } }
 
 // progress along the route
-export function track(L, G) { const P = G.P, R = L.route; let i = G.n, best = 1e9, bi = i; for (let k = Math.max(0, i - 2); k < Math.min(R.length - 1, i + 5); k++) { const a = R[k], b = R[k + 1], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dy * dy + dz * dz || 1, t = cl(((P.x - a.x) * dx + (P.y - a.y) * dy + (P.z - a.z) * dz) / l, 0, 1), d = (P.x - a.x - dx * t) ** 2 + (P.y - a.y - dy * t) ** 2 * .8 + (P.z - a.z - dz * t) ** 2 - (k > i ? .02 : 0); if (d < best) { best = d; bi = k; G.nt = t } } G.n = bi; const a = R[bi], b = R[bi + 1]; P.s = a.s + (b.s - a.s) * G.nt; G.prog = Math.max(G.prog, P.s); return P.s }
+export function track(L, G) { const P = G.P, R = L.route; let i = G.n, best = 1e9, bi = i; for (let k = Math.max(0, i - 2); k < Math.min(R.length - 1, i + 5); k++) { const a = R[k], b = R[k + 1], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dy * dy + dz * dz || 1, t = cl(((P.x - a.x) * dx + (P.y - a.y) * dy + (P.z - a.z) * dz) / l, 0, 1), d = (P.x - a.x - dx * t) ** 2 + (P.y - a.y - dy * t) ** 2 * .8 + (P.z - a.z - dz * t) ** 2 - (k > i ? .02 : k === i ? .01 : 0); if (d < best) { best = d; bi = k; G.nt = t } } G.n = bi; const a = R[bi], b = R[bi + 1]; P.s = a.s + (b.s - a.s) * G.nt; G.prog = Math.max(G.prog, P.s); return P.s }
 export const routeAt = (L, s) => { const R = L.route; let i = 0; while (i < R.length - 2 && R[i + 1].s < s) i++; const a = R[i], b = R[i + 1], k = cl((s - a.s) / (b.s - a.s || 1), 0, 1); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, i, a, b } };
 
 function set(P, st) { P.st = st; P.t = 0 }
@@ -158,6 +158,7 @@ function world(L, G, dt) {
   const P = G.P;
   for (const i of L.movers) { const s = L.solids[i], m = G.mv[i], k = fr(G.t, s.mv.T, s.mv.ph), u = k < .1 ? 0 : k < .45 ? (k - .1) / .35 : k < .6 ? 1 : k < .95 ? 1 - (k - .6) / .35 : 0, q = u * u * (3 - 2 * u), nx = s.mv.dx * q, ny = s.mv.dy * q, nz = s.mv.dz * q; G.mv[i] = [nx, ny, nz, nx - m[0], ny - m[1], nz - m[2]] }
   for (const s of L.solids) if (s.crumble) { const c = G.crum[s.i]; if (c >= 0) { G.crum[s.i] = c + dt / (1 + .3 * G.easy); if (c <= .75 && G.crum[s.i] > .75) ev(G, 'fallen', { x: (s.x0 + s.x1) / 2, y: s.y1, z: (s.z0 + s.z1) / 2 }); if (c > 4.5 && !(P.x > s.x0 - .5 && P.x < s.x1 + .5 && P.z > s.z0 - .5 && P.z < s.z1 + .5 && P.y < s.y1 + .1 && P.y > s.y0 - 2.4)) G.crum[s.i] = -1 } }
+  L.crates.forEach((c, i) => { if (G.crate[i] >= c.max - 1e-6 && G.sink[i] < 1) { if (!G.sink[i]) ev(G, 'slab', { x: P.x, y: P.y, z: P.z }); G.sink[i] = Math.min(1, G.sink[i] + dt / 1.1) } }); // the plate goes down and takes the block with it
   G.door.forEach((d, i) => { if (!d) return; if (d.T > 0) { d.T -= dt; if (d.T <= 0) { d.open = false; L.levers.forEach((q, j) => { if (q.door === i) G.lev[j] = 0 }); ev(G, 'shut', { i }) } } const o = d.k; d.k = cl(d.k + (d.open ? dt / .9 : -dt / .5), 0, 1); if (o === 0 && d.k > 0) ev(G, 'door', { i }) });
   L.ropes.forEach((r, i) => { if (P.st === 'rope' && P.hold === i) return; const q = G.ropes[i], w = 12 / r.len; q.vx += -q.x * w * dt; q.vz += -q.z * w * dt; q.vx *= 1 - .5 * dt; q.vz *= 1 - .5 * dt; q.x += q.vx * dt; q.z += q.vz * dt });
   if (P.st === 'dead' || P.st === 'win') return; const h = tall(P);
