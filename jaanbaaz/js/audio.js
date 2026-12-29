@@ -3,7 +3,7 @@ import { base, VER } from './gfx.js?v=1';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export const A = { on: localStorage.getItem('jb-snd') !== '0', music: localStorage.getItem('jb-mus') !== '0', ctx: null, buf: {}, loops: {}, hear: { x: 0, z: 0, yaw: 0 }, muf: null };
 const FIRST = 'shot shot2 shotE shotE2 magout magin bolt casing st_hard kick door switch hurt fall fall2 ricochet thud m-calm m-fight ui latch radio'.split(' ');
-const REST = 'shotS sniper boom bang pin tink snip ziptie velcro pain alarm heli hall crickets hum train arrive doors cheer buzzer spark siren breath thunder1 thunder2 rain wind waves drip st_metal glass quake chime m-win beep ring lift brakes page slam'.split(' ');
+const REST = 'shotS sniper boom bang pin tink snip ziptie velcro pain alarm heli hall crickets hum train arrive doors cheer buzzer spark siren breath thunder1 thunder2 rain wind waves drip st_metal glass quake chime m-win lift brakes page slam'.split(' ');
 const VOL = { shot: .62, shot2: .62, shotE: .8, shotE2: .75, shotS: 1, sniper: 1, casing: .25, st_hard: .34, st_metal: .32, magout: .5, magin: .5, bolt: .6, ricochet: .4, thud: .6, hurt: .7, pain: .5, 'm-calm': .34, 'm-fight': .40, 'm-win': .6, hall: .5, wind: .35, rain: .5, waves: .4, crickets: .3, hum: .35, train: .5, arrive: .8, heli: .5, alarm: .16, siren: .16, switch: .8, tink: .7, breath: .6, cheer: .5, fall: .7, fall2: .7 };
 async function get(n) { if (A.buf[n] !== undefined) return A.buf[n]; A.buf[n] = null; try { const r = await fetch(base + 'snd/' + n + '.mp3?v=' + VER); if (!r.ok) throw 0; A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer()) } catch (e) { delete A.buf[n]; if (/^v-/.test(n)) A.buf[n] = null } return A.buf[n] }
 // ---- small sounds made here
