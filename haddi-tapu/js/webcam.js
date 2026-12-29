@@ -1,4 +1,4 @@
-// Camera play: stand in front of a webcam and hold an invisible camera.
+// Camera play: stand in front of a webcam. On foot your whole body plays; in the jeep your two fists hold the wheel.
 // MediaPipe Pose runs on this device (engine and body model shared with Leg Day Express); no video leaves it.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // one-euro filter: steady when you stand still, quick when you actually step
@@ -35,23 +35,25 @@ export function preloadCamera() {
   getModel().catch(() => { });
 }
 
-// Hands up at your face, as if holding a camera, raises the camera. Move them (or lean) to aim. Hold still and the ring closes:
-// push both hands forward a little or simply wait, and it takes the picture. Hands down and a walk on the spot walks you forward; lean to turn.
-function makeShooter() {
-  const fx = oneEuro(1.1, 1.6), fy = oneEuro(1.1, 1.6), fl = oneEuro(1, 1.4), fb = oneEuro(2.2, 1), s = { seen: 0, up: false, x: 0, y: 0, lean: 0, walk: 0, sw: 0 }; let c = null, mid = null, base = null, last = 0, sign = 0, amp = 0, stepT = 0, hi = 0, lo = 0;
+// On foot: walk on the spot to walk, lean to turn, right hand up = use, left hand up = throw, bend your knees = crouch.
+// In the jeep: two fists in front of you turn the wheel, both hands up = flare.
+function makeBody() {
+  const fl = oneEuro(1, 1.4), fb = oneEuro(2.2, 1), fw = oneEuro(1.6, 2.2), s = { seen: 0, lean: 0, walk: 0, run: 0, R: false, L: false, both: false, crouch: false, steer: 0, fists: false, sw: 0 }; let mid = null, base = null, stand = null, last = 0, sign = 0, stepT = -9999, gap = 600, h = {};
+  const steady = (k, v, t, ms = 130) => { if (v !== s[k]) { h[k] = h[k] || t; if (t - h[k] > ms) { s[k] = v; h[k] = 0 } } else h[k] = 0 };
   s.feed = (p, t, ar) => {
-    const vis = i => (p[i].visibility ?? 1) > .45; if (!vis(11) || !vis(12) || !vis(0)) return; s.seen = t; const sw = Math.max(.05, Math.hypot((p[11].x - p[12].x) * ar, p[11].y - p[12].y)); s.sw = s.sw ? s.sw + (sw - s.sw) * .06 : sw; const W = s.sw, sy = (p[11].y + p[12].y) / 2, sx = (p[11].x + p[12].x) / 2 * ar, L = vis(15), R = vis(16), face = i => Math.hypot((p[i].x - p[0].x) * ar, p[i].y - p[0].y) / W < (s.up ? 1.15 : .85) && (sy - p[i].y) / W > (s.up ? -.05 : .12);
-    const up = (L && face(15)) || (R && face(16)); if (up !== s.up) { hi = hi || t; if (t - hi > 160) { s.up = up; hi = 0; c = null } } else hi = 0; if (mid == null) mid = sx; mid += (sx - mid) * .003; const l = fl.f(-(sx - mid) / W * 1.6 + (p[12].y - p[11].y) / W * 1.2, t); s.lean = Math.abs(l) < .16 ? 0 : clamp((Math.abs(l) - .16) * 1.6, 0, 1) * Math.sign(l);
-    const hx = ((L ? p[15].x : p[16].x) + (R ? p[16].x : p[15].x)) / 2 * ar, hy = ((L ? p[15].y : p[16].y) + (R ? p[16].y : p[15].y)) / 2; if (s.up) { const nx = -(hx + sx) / 2 / W, ny = hy / W; if (!c) c = [nx, ny]; const ax = fx.f(nx - c[0], t), ay = fy.f(c[1] - ny, t); s.x = Math.abs(ax) < .07 ? 0 : clamp((Math.abs(ax) - .07) * 2.2, 0, 1) * Math.sign(ax); s.y = Math.abs(ay) < .07 ? 0 : clamp((Math.abs(ay) - .07) * 2.2, 0, 1) * Math.sign(ay) } else { s.x = s.y = 0 }
-    // a walk on the spot: the shoulders rise and fall
-    const b = fb.f(sy / W, t); if (base == null) base = b; base += (b - base) * .04; const e = b - base, sg = e > .012 ? 1 : e < -.012 ? -1 : 0; if (sg && sg !== sign) { sign = sg; if (t - last < 900) stepT = t; last = t } s.walk = !s.up && t - stepT < 750 ? 1 : 0;
+    const vis = i => (p[i].visibility ?? 1) > .45; if (!vis(11) || !vis(12) || !vis(0)) return; s.seen = t; const sw = Math.max(.05, Math.hypot((p[11].x - p[12].x) * ar, p[11].y - p[12].y)); s.sw = s.sw ? s.sw + (sw - s.sw) * .06 : sw; const W = s.sw, sy = (p[11].y + p[12].y) / 2, sx = (p[11].x + p[12].x) / 2 * ar, L = vis(15), R = vis(16);
+    const l = L && (sy - p[15].y) / W > .45, r = R && (sy - p[16].y) / W > .45; steady('both', l && r, t); steady('R', r && !l, t); steady('L', l && !r, t); if (mid == null) mid = sx; mid += (sx - mid) * .003; const v = fl.f(-(sx - mid) / W * 1.6 + (p[12].y - p[11].y) / W * 1.2, t); s.lean = Math.abs(v) < .16 ? 0 : clamp((Math.abs(v) - .16) * 1.6, 0, 1) * Math.sign(v);
+    // the wheel: the line between the fists
+    let a = 0; s.fists = false; if (L && R && !l && !r) { const dx = (p[15].x - p[16].x) * ar / W, dy = (p[16].y - p[15].y) / W; if (dx > .25) { a = Math.atan2(dy, dx); s.fists = true } } a = fw.f(s.fists ? a : v * .5, t); s.steer = Math.abs(a) < .08 ? 0 : clamp((Math.abs(a) - .08) * 1.7, 0, 1) * Math.sign(a);
+    // bent knees lower the shoulders and keep them low; a walk makes them rise and fall
+    const q = sy / W; if (stand == null) stand = q; stand += (q - stand) * (q < stand ? .15 : .0015); steady('crouch', q - stand > (s.crouch ? .24 : .4), t, 200); const b = fb.f(q, t); if (base == null) base = b; base += (b - base) * .05; const e = b - base, sg = e > .012 ? 1 : e < -.012 ? -1 : 0; if (sg && sg !== sign) { sign = sg; if (t - last < 900) { stepT = t; gap += (t - last - gap) * .4 } last = t } s.walk = t - stepT < 750 ? 1 : 0; s.run = s.walk && gap < 230 ? 1 : 0;
   };
-  return s;
+  s.reset = () => { mid = base = stand = null }; return s;
 }
 
 export function makeWebcam() {
   const st = { on: false, err: '', people: 0, delegate: '' };
-  const hand = makeShooter();
+  const hand = makeBody();
   let video = null, stream = null, landmarker = null, running = false, lastT = -1, poses = [];
   const preview = document.createElement('canvas'); preview.width = 240; preview.height = 180; preview.className = 'camPrev';
   const pg = preview.getContext('2d');
@@ -66,7 +68,7 @@ export function makeWebcam() {
         if ((lm[a].visibility ?? 1) < 0.45 || (lm[b].visibility ?? 1) < 0.45) continue;
         pg.beginPath(); pg.moveTo(lm[a].x * w, lm[a].y * h); pg.lineTo(lm[b].x * w, lm[b].y * h); pg.stroke();
       }
-      if (k === 0) for (const q of [15, 16]) if ((lm[q].visibility ?? 1) > .45) { pg.fillStyle = hand.up ? '#ffae2b' : '#fff'; pg.beginPath(); pg.arc(lm[q].x * w, lm[q].y * h, hand.up ? 13 : 9, 0, 7); pg.fill() }
+      if (k === 0) for (const q of [15, 16]) if ((lm[q].visibility ?? 1) > .45) { pg.fillStyle = hand.fists || hand.R || hand.L || hand.both ? '#ff8a2b' : '#fff'; pg.beginPath(); pg.arc(lm[q].x * w, lm[q].y * h, hand.fists ? 13 : 9, 0, 7); pg.fill() }
     });
     pg.restore();
   }
@@ -111,9 +113,9 @@ export function makeWebcam() {
           const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
           stage = 'Starting body tracking (3/3)';
           // the graphics-card tracker is fastest but doesn't start on every computer: 8 s, then the processor; remember what worked
-          const cpu = async () => { stage = 'Starting body tracking (3/3, slower mode, can take ~30 s the first time)'; st.delegate = 'CPU'; const l = await PoseLandmarker.createFromOptions(fs, opts('CPU')); try { localStorage.setItem('pm-camdel', 'CPU') } catch (e) { } return l };
-          if (localStorage.getItem('pm-camdel') === 'CPU') return await cpu();
-          try { const l = await wait(PoseLandmarker.createFromOptions(fs, opts('GPU')), 8000, 'gpu'); st.delegate = 'GPU'; try { localStorage.setItem('pm-camdel', 'GPU') } catch (e) { } return l }
+          const cpu = async () => { stage = 'Starting body tracking (3/3, slower mode, can take ~30 s the first time)'; st.delegate = 'CPU'; const l = await PoseLandmarker.createFromOptions(fs, opts('CPU')); try { localStorage.setItem('ht-camdel', 'CPU') } catch (e) { } return l };
+          if (localStorage.getItem('ht-camdel') === 'CPU') return await cpu();
+          try { const l = await wait(PoseLandmarker.createFromOptions(fs, opts('GPU')), 8000, 'gpu'); st.delegate = 'GPU'; try { localStorage.setItem('ht-camdel', 'GPU') } catch (e) { } return l }
           catch (e) { console.warn('camera: GPU tracker failed, using CPU', e); return await cpu() }
         })();
         landmarker = await wait(load, 150000, 'slow');

@@ -1,8 +1,8 @@
 // Room link between the big screen and a phone, over PeerJS (same approach as the other games).
 // The screen hosts peer id PFX+code; phones connect to it. Messages: {t:'p',p:{...}} presence, {t:'e',topic,data} events.
 import { relayConnect } from './relay.js?v=1';
-const PFX = 'pugmark-v1-';
-const TOPIC = code => 'pugmark/v1/' + code.toLowerCase() + '/';
+const PFX = 'haddi-tapu-v1-';
+const TOPIC = code => 'haddi-tapu/v1/' + code.toLowerCase() + '/';
 let peerLoad = null;
 // ?peer=host:port points at a local PeerJS server (for testing); otherwise the free cloud server is used
 const peerOpts = (() => {
