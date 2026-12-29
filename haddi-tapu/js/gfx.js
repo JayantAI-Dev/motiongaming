@@ -112,7 +112,7 @@ export class Gfx {
       void main(){ vec2 c = vUv - .5; vec3 x = texture2D(t, vUv).rgb; vec3 bx = (texture2D(t, vUv + vec2(px.x, 0.)).rgb + texture2D(t, vUv - vec2(px.x, 0.)).rgb + texture2D(t, vUv + vec2(0., px.y)).rgb + texture2D(t, vUv - vec2(0., px.y)).rgb) * .25; x = max(x + clamp(x - bx, -.25, .25) * .35, 0.);
         x += (texture2D(b0, vUv).rgb * .5 + texture2D(b1, vUv).rgb * .8) * bl; if (rk > 0.) x += texture2D(ry, vUv).rgb * rk; x += texture2D(vl, vUv).r * vk;
         x = aces(x * ex * tint); float l = dot(x, vec3(.3, .59, .11)); x = max(mix(vec3(l), x, sat - fear * .5), 0.); x = mix(x, x * x * (3. - 2. * x), .25); x *= 1. - (vig + fear * .6) * smoothstep(.3, .95, length(c * vec2(1., 1.1)) * 1.25);
-        x = mix(12.92 * x, 1.055 * pow(max(x, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, x)); gl_FragColor = vec4(mix(x, vec3(1.), flash) + (h(gl_FragCoord.xy + fract(uT)) - .5) / 90., 1.); }`);
+        x = mix(12.92 * x, 1.055 * pow(max(x, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, x)); gl_FragColor = vec4((flash < 0. ? x * (1. + flash) : mix(x, vec3(1.), flash)) + (h(gl_FragCoord.xy + fract(uT)) - .5) / 90., 1.); }`);
     this.clear = 0; this.scale = 1; this.ms = 16; this.focus = 0; this.fd = 10; this.size();
   }
   size() {

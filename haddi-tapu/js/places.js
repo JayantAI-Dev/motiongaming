@@ -41,13 +41,13 @@ export const PLACES = {
     cover: { grass: .8, dry: .9, fern: .4, bush: .6, flower: .1, taro: .2 }, tint: [.86, .82, .68], gtint: [.82, .76, .6], ttint: [.72, .66, .64], ltint: [.62, .56, .54], rtint: [.55, .5, .5], wcol: '#1d2a30',
   }),
   // roads
-  road1: p({ ...morning, name: 'Old Jeep Road', seed: 101, road: { len: 1500, bend: 26, s: 1.3 }, base: 3, hills: 2.4, level: 0, vol: [-8, -1], clear: [], paths: [], water: [], trees: jungle, dens: 1, rocks: 190, tall: [], sun: [-140, 34],
+  road1: p({ ...morning, name: 'Old Jeep Road', seed: 101, road: { len: 2000, bend: 26, s: 1.3 }, base: 3, hills: 2.4, level: 0, vol: [-8, -1], clear: [], paths: [], water: [], trees: jungle, dens: 1, rocks: 190, tall: [], sun: [-140, 34],
     cover: { grass: 1.1, dry: .1, fern: 1.3, bush: 1, flower: .7, taro: 1.4 }, tint: [1, 1, .84], gtint: [.98, 1, .76], ttint: [1.15, .92, .74] }),
-  road2: p({ ...morning, name: 'Stampede Flats', seed: 131, road: { len: 1500, bend: 20, s: 4.1 }, base: 3, hills: 1.6, level: 0, vol: [6, -1], clear: [], paths: [], water: [], open: 1, trees: { palm: 1.4, gum: 2, cycad: 2.4, treefern: 1, sapling: 1.2, fig: .7 }, dens: .42, rocks: 150, tall: [], sun: [128, 22], sunC: '#ffc27e', wind: .8,
+  road2: p({ ...morning, name: 'Stampede Flats', seed: 131, road: { len: 2000, bend: 20, s: 4.1 }, base: 3, hills: 1.6, level: 0, vol: [6, -1], clear: [], paths: [], water: [], open: 1, trees: { palm: 1.4, gum: 2, cycad: 2.4, treefern: 1, sapling: 1.2, fig: .7 }, dens: .42, rocks: 150, tall: [], sun: [128, 22], sunC: '#ffc27e', wind: .8,
     cover: { grass: 1.25, dry: .22, fern: .6, bush: .7, flower: .5, taro: .5 }, tint: [1, .97, .78], gtint: [.88, .92, .56], ttint: [1.35, 1.08, .8], fogA: ['#b9bdb0', .7], fogB: ['#ffd090', 1.05] }),
-  road3: p({ ...moon, name: 'Kalia’s Pass', seed: 151, road: { len: 1500, bend: 28, s: 2.2 }, base: 3, hills: 2.8, level: 0, vol: [4, -1], clear: [], paths: [], water: [], trees: jungle, dens: 1, rocks: 200, tall: [], wet: .7, rain: 1,
+  road3: p({ ...moon, name: 'Kalia’s Pass', seed: 151, road: { len: 2000, bend: 28, s: 2.2 }, base: 3, hills: 2.8, level: 0, vol: [4, -1], clear: [], paths: [], water: [], trees: jungle, dens: 1, rocks: 200, tall: [], wet: .7, rain: 1,
     cover: { grass: 1, dry: 0, fern: 1.4, bush: 1, flower: .3, taro: 1.4 }, tint: [.86, .98, .9], gtint: [.84, .96, .86], ttint: [.9, .85, .8] }),
-  road4: p({ ...ember, name: 'The Burning Road', seed: 173, road: { len: 1600, bend: 24, s: 5.6 }, base: 3, hills: 2.6, level: 0, vol: [170, .6], clear: [], paths: [], water: [], trees: { pine: 3, dead: 2.2, gum: 1.4, palm: 1.2, cycad: 1.4, sapling: .6 }, dens: .66, rocks: 240, tall: [], bare: .6,
+  road4: p({ ...ember, name: 'The Burning Road', seed: 173, road: { len: 2000, bend: 24, s: 5.6 }, base: 3, hills: 2.6, level: 0, vol: [170, .6], clear: [], paths: [], water: [], trees: { pine: 3, dead: 2.2, gum: 1.4, palm: 1.2, cycad: 1.4, sapling: .6 }, dens: .66, rocks: 240, tall: [], bare: .6,
     cover: { grass: .7, dry: .9, fern: .4, bush: .6, flower: 0, taro: .2 }, tint: [.86, .8, .66], gtint: [.8, .72, .56], ttint: [.66, .58, .55], ltint: [.6, .54, .52], rtint: [.5, .46, .46] }),
 };
 for (const k in PLACES) { PLACES[k].key = k; PLACES[k].tintOut = PLACES[k].tcol }
