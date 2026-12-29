@@ -6,18 +6,18 @@ export const PLACES = {
   metro: { name: 'Sitara Chowk, Line 4', load: 'Going down to Line 4', view: 2, sun: null, sunC: '#eef4ff', lampC: '#eef3ff', accC: '#ff2a18', light: { sun: 0, lamp: 2.0, acc: 0 }, fog: .010, surf: 'st_hard', air: { hum: .6, hall: .3 }, cam: [3.0, 12.6, -1.12, .02, 1.5] },
   fort: { name: 'Scorpion Island', load: 'Crossing to the island in the storm', view: 3, sun: [.35, .75, .5], sunC: '#9ab4d8', lampC: '#ffe0b0', accC: '#ff2412', light: { sun: .34, lamp: 1.8, acc: .5 }, fog: .010, surf: 'st_hard', air: { rain: .6, wind: .7, waves: .4 }, cam: [15.4, 15.6, .82, .04, 1.5] },
 };
-// what the men of the Kaala Bichhoo can take and do: hp; see: seconds until he fires back; aim: seconds the red ring closes; n: shots in a burst; hit: chance at 8 m; dmg; v: speed; vest: body shots count less
+// what the men of the Kaala Bichhoo can take and do: hp; see: seconds until he fires back; aim: seconds from raising the rifle to the first shot; n: shots in a burst; hit: chance at 8 m; dmg; v: speed; vest: body shots count less
 export const FOES = {
-  g: { hp: 60, see: .75, aim: .95, n: 3, hit: .42, dmg: 8, v: 2.3, looks: ['g1', 'g2', 'g3', 'g4'] },
-  s: { hp: 70, see: .65, aim: .80, n: 1, hit: .80, dmg: 24, v: 3.1, rush: 1, looks: ['g2', 'g4'] },
-  h: { hp: 130, see: .95, aim: 1.05, n: 5, hit: .44, dmg: 9, v: 1.6, vest: .55, looks: ['g1', 'g3'], heavy: 1 },
-  khanjar: { hp: 150, see: .6, aim: .9, n: 3, hit: .45, dmg: 10, v: 2.4, boss: 'Khanjar', looks: ['khanjar'] }, dhamaka: { hp: 260, see: .8, aim: 1, n: 5, hit: .45, dmg: 9, v: 1.9, vest: .7, boss: 'Dhamaka', looks: ['dhamaka'] },
-  sannata: { hp: 200, see: .6, aim: 1.5, n: 1, hit: .95, dmg: 42, v: 2.6, boss: 'Sannata', looks: ['sannata'], long: 1 }, ustad: { hp: 200, see: .6, aim: .85, n: 3, hit: .5, dmg: 11, v: 2.4, boss: 'Ustad Veer', looks: ['ustad'] },
+  g: { hp: 72, see: .60, aim: .62, n: 3, hit: .46, dmg: 12, v: 2.7, looks: ['g1', 'g2', 'g3', 'g4'] },
+  s: { hp: 84, see: .55, aim: .62, n: 1, hit: .85, dmg: 34, v: 3.3, rush: 1, looks: ['g2', 'g4'] },
+  h: { hp: 150, see: .75, aim: .80, n: 6, hit: .44, dmg: 12, v: 1.7, vest: .5, looks: ['g1', 'g3'], heavy: 1 },
+  khanjar: { hp: 150, see: .6, aim: .8, n: 3, hit: .45, dmg: 13, v: 2.4, boss: 'Khanjar', looks: ['khanjar'] }, dhamaka: { hp: 300, see: .7, aim: .85, n: 6, hit: .45, dmg: 12, v: 1.9, vest: .6, boss: 'Dhamaka', looks: ['dhamaka'] },
+  sannata: { hp: 200, see: .6, aim: 1.3, n: 1, hit: .95, dmg: 55, v: 2.6, boss: 'Sannata', looks: ['sannata'], long: 1 }, ustad: { hp: 200, see: .6, aim: .8, n: 3, hit: .5, dmg: 14, v: 2.4, boss: 'Ustad Veer', looks: ['ustad'] },
 };
 // the people to bring home
 export const FOLK = {
   asha: { name: 'Asha', job: 'a teacher on her way home' }, dev: { name: 'Mr Dev', job: 'a retired postman' }, imran: { name: 'Imran', job: 'a cricket coach' }, pilot: { name: 'Captain Leela', job: 'the pilot of the morning flight' },
-  meera: { name: 'Meera', job: 'the bride' }, kabir: { name: 'Kabir', job: 'the groom' }, tara: { name: 'Tara', job: 'the wedding singer' }, uncle: { name: 'Pappu Uncle', job: 'the loudest guest' },
+  meera: { name: 'Meera', job: 'the bride' }, kabir: { name: 'Kabir', job: 'the groom' }, tara: { name: 'Tara', job: 'the wedding singer' }, uncle: { name: 'Mr Khanna', job: 'a wedding guest who saw too much' },
   nisha: { name: 'Nisha', job: 'a nurse after a night shift' }, joseph: { name: 'Joseph', job: 'the train driver' }, pixel: { name: 'Pixel', job: 'our own analyst' },
 };
 // A stage: k = kind, t = what to do, tip = help, say = radio line at its start, end = radio line when done.
@@ -31,7 +31,7 @@ export const MISSIONS = [
       { k: 'clear', t: 'Clear the departure hall', tip: 'shoot', say: 'k1c', en: [['g', 13.2, 9.8, 'w', { to: [20, 9.8] }], ['g', 24.8, 6.8, 'n'], ['g', 7.0, 7.4, 'e'], ['g', 27.6, 9.6, 's', { w: 7 }]] },
       { k: 'free', h: [['asha', 36.4, 2.6], ['dev', 37.4, 2.6], ['imran', 41.6, 5.6]], t: 'Free the travellers at Gate 3', tip: 'free', say: 'p1d', en: [['g', 35.0, 6.4, 'e'], ['g', 41.0, 9.0, 'n'], ['s', 33.0, 12.2, 'n']] },
       { k: 'escort', to: [52.2, 4.5], r: 1.6, t: 'Bring everyone to the jet bridge', tip: 'escort', say: 'k1e', en: [['g', 27.4, 10.4, 'e', { w: 5 }], ['g', 26.8, 4.4, 'e', { w: 7 }]], end: 'k1z' }] },
-  { id: 2, place: 'air', name: 'Baggage', aim: 'The power is cut. Two people are hidden behind the luggage belts.', start: [13.4, 16.0, -1.5708], folk: ['nisha', 'joseph2'], bonus: { k: 'flash', n: 2, t: 'Stun two men with one flashbang' }, light: { sun: .16, lamp: .05, acc: 1 }, dark: 1,
+  { id: 2, place: 'air', name: 'Blackout', aim: 'The power is cut. Two people are hidden behind the luggage belts.', start: [13.4, 16.0, -1.5708], folk: ['nisha', 'joseph2'], bonus: { k: 'flash', n: 2, t: 'Stun two men with one flashbang' }, light: { sun: .16, lamp: .05, acc: 1 }, dark: 1,
     stages: [
       { k: 'clear', t: 'Clear the staff corridor', say: 'p2a', breach: [24, 18], en: [['g', 25.4, 21.0, 'n'], ['g', 25.6, 26.4, 'n', { to: [25.4, 23.4] }]] },
       { k: 'do', p: [18.7, 1.2, 24.2], s: 2.6, t: 'Switch the power back on', tip: 'use', say: 'k2b', act: 'Pull the main switch', en: [['g', 21.4, 28.0, 'e']], end: 'lampsOn' },
@@ -53,7 +53,7 @@ export const MISSIONS = [
       { k: 'free', h: [['tara', -3.6, 2.6]], breach: [4, 1], t: 'Free the singer in the music room', say: 'p4b', en: [['g', -1.0, 2.4, 'w'], ['g', -4.6, -1.0, 'e'], ['g', 7.2, 3.2, 's']] },
       { k: 'free', h: [['uncle', 18.6, -1.6], ['dev', 21.6, -1.6]], t: 'Free the guests in the Darbar hall', say: 'k4c', en: [['h', 20.0, .6, 's'], ['g', 14.8, 4.0, 'e'], ['g', 25.2, 4.2, 'w'], ['s', 27.8, -2.0, 'w']] },
       { k: 'escort', to: [20, 30.4], r: 1.8, t: 'Bring the guests to the front gate', say: 'p4d', en: [['g', 13.4, 20.4, 'e', { w: 3 }], ['g', 27.0, 21.0, 'w', { w: 6 }]], end: 'k4z' }] },
-  { id: 5, place: 'mahal', name: 'The bride’s room', aim: 'Go in through the kitchen, quietly. Find Meera and Kabir.', start: [-4.6, 25.0, 0], shut: [[39, 6], [39, 15]], folk: ['meera', 'kabir'], bonus: { k: 'quiet', n: 2, t: 'Cuff two men who never saw you' }, light: { sun: .5, lamp: .75, acc: 1 },
+  { id: 5, place: 'mahal', name: 'The bride’s room', aim: 'Go in through the kitchen. No noise. Find Meera and Kabir.', start: [-4.6, 25.0, 0], shut: [[39, 6], [39, 15]], folk: ['meera', 'kabir'], bonus: { k: 'quiet', n: 2, t: 'Cuff two men who never saw you' }, light: { sun: .5, lamp: .75, acc: 1 },
     stages: [
       { k: 'clear', t: 'Clear the kitchen without waking the house', tip: 'quiet', say: 'k5a', en: [['g', -4.2, 15.8, 'n'], ['g', 1.8, 20.0, 'e']] },
       { k: 'clear', breach: [-1, 14], t: 'Clear the storeroom', say: 'b5b', en: [['g', -3.8, 9.8, 'n'], ['g', 1.0, 9.6, 'e']] },
@@ -61,7 +61,7 @@ export const MISSIONS = [
       { k: 'free', h: [['meera', 40.2, 4.4]], breach: [34, 1], t: 'Free Meera', say: 'k5d', en: [['g', 38.8, -1.6, 'w'], ['g', 36.4, 3.6, 'e'], ['g', 32.0, 12.0, 'n', { w: 8 }]] },
       { k: 'free', h: [['kabir', 40.0, 17.0]], breach: [34, 20], t: 'Free Kabir in the guest room', say: 'm5e', en: [['s', 37.2, 22.6, 'w'], ['g', 41.0, 19.4, 's'], ['h', 32.2, 17.6, 's']] },
       { k: 'escort', to: [20, 30.4], r: 1.8, t: 'Bring the couple to the front gate', say: 'p5f', en: [['g', 20.0, 18.4, 'e'], ['g', 14.6, 17.0, 'e'], ['g', 26.8, 23.6, 'n', { w: 2 }]], end: 'k5z' }] },
-  { id: 6, place: 'mahal', name: 'Five wires', aim: 'Dhamaka has hidden three bombs under the palace.', start: [20, 31.6, 0], shut: [[39, 6], [39, 15]], folk: [], bonus: { k: 'wires', n: 0, t: 'Never cut a wrong wire' }, light: { sun: .25, lamp: 1, acc: 1 },
+  { id: 6, place: 'mahal', name: 'Three timers', aim: 'Dhamaka has hidden three bombs under the palace.', start: [20, 31.6, 0], shut: [[39, 6], [39, 15]], folk: [], bonus: { k: 'wires', n: 0, t: 'Never cut a wrong wire' }, light: { sun: .25, lamp: 1, acc: 1 },
     stages: [
       { k: 'clear', t: 'Reach the mandap', say: 'd6a', en: [['g', 17.0, 21.2, 's'], ['g', 23.8, 15.6, 's'], ['h', 20.0, 12.2, 's']] },
       { k: 'bomb', p: [21.2, .5, 17.5], s: 75, t: 'Open the bomb at the mandap', tip: 'bomb', say: 'p6b' },

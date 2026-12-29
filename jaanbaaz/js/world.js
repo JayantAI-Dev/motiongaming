@@ -1,8 +1,8 @@
 // Builds a place from its baked files: walls with their light pictures, furniture merged room by room, doors, glass, what stands outside, the sky, the metro train.
 import * as THREE from 'three';
-import { U, mat, tex, base, VER } from './gfx.js?v=1';
-import { Grid } from './grid.js?v=1';
-import { PLACES } from './levels.js?v=1';
+import { U, mat, tex, base, VER } from './gfx.js?v=2';
+import { Grid } from './grid.js?v=2';
+import { PLACES } from './levels.js?v=2';
 const cache = {};
 export const bin = n => cache[n] = cache[n] || (async () => {
   const b = await (await fetch(base + 'models/' + n + '.bin?v=' + VER)).arrayBuffer(), hl = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))), O = 4 + hl;

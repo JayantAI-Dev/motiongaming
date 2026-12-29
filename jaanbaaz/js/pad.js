@@ -1,7 +1,7 @@
 // The phone as the rifle for the big screen: point it, press FIRE, walk with the other thumb, dip it to the floor to reload, shake it to throw a flashbang. The radio talks out of it.
-import { join } from './net.js?v=1';
-import { askMotion, pointSensor, shakeSensor, buzz } from './motion.js?v=1';
-import * as au from './audio.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, pointSensor, shakeSensor, buzz } from './motion.js?v=2';
+import * as au from './audio.js?v=2';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export async function startPad(code, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }, N = t => { $('pdN').textContent = t }; scr.className = 'scr on wait'; N('Finding the big screen'); S('Room ' + code);
