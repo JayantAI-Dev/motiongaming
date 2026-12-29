@@ -1,0 +1,9 @@
+// Can the hidden idol of every level be reached and can Veer get back? Tries leaps from the way near it.  node tools/idols.mjs
+import * as R from '../js/rules.js'; import { level, DIR } from '../js/build.js'; import { LEVELS } from '../js/levels.js';
+LEVELS.forEach((def, i) => {
+  const L = R.prep(level(def)), Q = L.relic; if (!Q) return console.log(i + 1, 'NO IDOL'); let got = 0, back = 0, tries = 0, how = '';
+  for (let k = 0; k < L.route.length - 1; k++) { const a = L.route[k], b = L.route[k + 1]; for (let t = 0; t <= 1; t += .1) { const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (Math.hypot(x - Q.x, z - Q.z) > 7) continue; for (const y of [a.y, b.y]) { if (Math.abs(y - Q.y) > 4) continue; const G = R.newGame(L), P = G.P; P.x = x; P.y = y + .01; P.z = z; G.n = k; P.s = a.s + (b.s - a.s) * t; for (let j = 0; j < 30; j++) R.step(L, G, { x: 0, z: 0 }); if (P.st !== 'run') continue; tries++; const x0 = P.x, z0 = P.z, y0 = P.y; let on = 0, T = 0;
+    const go = (tx, tz) => { const dx = tx - P.x, dz = tz - P.z, d = Math.hypot(dx, dz) || 1, m = Math.min(1, d * 2), I = { x: dx / d * m, z: dz / d * m, hold: true }; if (P.st === 'run' && d > 1.2) { const f = R.floorAt(L, G, P.x + dx / d * .3, P.y + .3, P.z + dz / d * .3); if (f.y < P.y - .8) I.jump = true } if (P.st === 'hang') { I.x = P.nx; I.z = P.nz } return I };
+    for (; T < 6 / R.DT && !G.relic && P.hp === 3; T++) R.step(L, G, go(Q.x, Q.z)); if (!G.relic) continue; got++; if (!how) how = `from s ${(a.s + (b.s - a.s) * t).toFixed(0)} in ${(T * R.DT).toFixed(1)} s`; for (T = 0; T < 7 / R.DT && P.hp === 3; T++) { R.step(L, G, go(x0, z0)); if (P.st === 'run' && P.ground && Math.hypot(P.x - x0, P.z - z0) < .6 && Math.abs(P.y - y0) < .5) { back++; break } } } } }
+  console.log(i + 1, got ? 'idol ok' : 'IDOL NOT REACHED', back ? 'back ok' : 'NO WAY BACK', `${got}/${back} of ${tries}`, how);
+});
