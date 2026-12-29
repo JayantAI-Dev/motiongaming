@@ -1,9 +1,9 @@
 // Builds one place: land, trees, undergrowth, rocks, ruins and water, and answers questions about it
 // (how high is the ground, is this spot hidden, is there a trunk in the way).
 import * as THREE from 'three';
-import { mat, tex, AIR } from './gfx.js?v=1';
-import { grow, palm, tuft, bushGeo, rock, rnd, cell, Shape, SHADE, TRUNK } from './tree.js?v=1';
-import { R } from './places.js?v=1';
+import { mat, tex, AIR } from './gfx.js?v=2';
+import { grow, palm, tuft, bushGeo, rock, rnd, cell, Shape, SHADE, TRUNK } from './tree.js?v=2';
+import { R } from './places.js?v=2';
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const h2 = (x, y, s = 0) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1274126177); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296 };
@@ -197,7 +197,7 @@ export class World {
     this.wx.update(dt, cam);
   }
   // Keep a walker out of trunks, rocks and deep water
-  block(p, r = .35, wade = .45) { const a = Math.floor(p.x / 8), b = Math.floor(p.z / 8); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const t of this.grid[(a + i) + ',' + (b + j)] || []) { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz), m = t.c + r; if (d < m) { const k = m / Math.max(d, .01); p.x = t.x + dx * k; p.z = t.z + dz * k } } if (this.depth(p.x, p.z) > wade && !(this.deck && this.deck(p.x, p.z))) { const e = .5, gx = this.h(p.x + e, p.z) - this.h(p.x - e, p.z), gz = this.h(p.x, p.z + e) - this.h(p.x, p.z - e), l = Math.hypot(gx, gz) || 1; p.x += gx / l * .12; p.z += gz / l * .12 } const d = Math.hypot(p.x, p.z); if (d > R) { p.x *= R / d; p.z *= R / d; return true } return false }
+  block(p, r = .35, wade = .45) { const a = Math.floor(p.x / 8), b = Math.floor(p.z / 8); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const t of this.grid[(a + i) + ',' + (b + j)] || []) { if (t.bo) continue; const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz), m = t.c + r; if (d < m) { const k = m / Math.max(d, .01); p.x = t.x + dx * k; p.z = t.z + dz * k } } if (this.depth(p.x, p.z) > wade && !(this.deck && this.deck(p.x, p.z))) { const e = .5, gx = this.h(p.x + e, p.z) - this.h(p.x - e, p.z), gz = this.h(p.x, p.z + e) - this.h(p.x, p.z - e), l = Math.hypot(gx, gz) || 1; p.x += gx / l * .12; p.z += gz / l * .12 } const d = Math.hypot(p.x, p.z); if (d > R) { p.x *= R / d; p.z *= R / d; return true } return false }
   // How much of the line between two points is covered (0 open, 1 fully hidden) by trunks, rocks, bushes and tall grass
   cover(ax, ay, az, bx, by, bz, soft = 1) {
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || .01, n = Math.ceil(L / 5), seen = new Set(); let c = 0; for (let s = 0; s <= n; s++) { const x = ax + dx * s / n, z = az + dz * s / n, i = Math.floor(x / 8), j = Math.floor(z / 8); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const k = (i + u) + ',' + (j + v); if (seen.has(k)) continue; seen.add(k); for (const t of this.grid[k] || []) { if (t.see) continue; const e = ((t.x - ax) * dx + (t.z - az) * dz) / (L * L); if (e < .02 || e > .985) continue; const d = Math.abs((t.x - ax) * dz - (t.z - az) * dx) / L; if (d < t.c * .92) { const y = ay + (by - ay) * e; if (t.h && y > this.h(t.x, t.z) + t.h) continue; return 1 } } } }

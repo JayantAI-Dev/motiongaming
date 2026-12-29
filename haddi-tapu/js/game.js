@@ -1,14 +1,14 @@
 // Holds the one mission that is being played, on foot or in the jeep, and the quiet scene behind the menus.
 import * as THREE from 'three';
-import { AIR } from './gfx.js?v=1';
-import { World } from './world.js?v=1';
-import { PLACES } from './places.js?v=1';
-import { Hands } from './hands.js?v=1';
-import { Foot } from './foot.js?v=1';
-import { Drive } from './drive.js?v=1';
-import { makeBeast, shine } from './beast.js?v=1';
-import { audio } from './audio.js?v=1';
-import { GEAR } from './levels.js?v=1';
+import { AIR } from './gfx.js?v=2';
+import { World } from './world.js?v=2';
+import { PLACES } from './places.js?v=2';
+import { Hands } from './hands.js?v=2';
+import { Foot } from './foot.js?v=2';
+import { Drive } from './drive.js?v=2';
+import { makeBeast, shine } from './beast.js?v=2';
+import { audio } from './audio.js?v=2';
+import { GEAR } from './levels.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export class Game {
@@ -29,5 +29,5 @@ Foot.prototype.rouse = function (k) { for (const f of this.foes) if (f.kind === 
 Foot.prototype.meet = function (a, b, r) { const x = this.foes.find(f => f.kind === a), y = this.foes.find(f => f.kind === b); return Math.hypot(x.pos.x - y.pos.x, x.pos.z - y.pos.z) < r };
 Foot.prototype.fight = function (a, b) {
   const A = this.foes.find(f => f.kind === a), B = this.foes.find(f => f.kind === b); A.set('fight'); B.set('fight'); audio.at('roar1', A.pos, 1); audio.at('kalia', B.pos, 1); let t = 0, n = -1; const c = [(A.pos.x + B.pos.x) / 2, (A.pos.z + B.pos.z) / 2]; this.scene = dt => {
-    t += dt; const an = t * .12 + 1, u = t % 3.4, k = Math.floor(t / 3.4); for (const [f, s] of [[A, 1], [B, -1]]) { const o = f === A ? B : A, near = (k % 2 ? 1 : -1) === s && u > 1.2 && u < 2.0, x = c[0] + Math.sin(an) * s * (near ? 2.4 : 4.4), z = c[1] + Math.cos(an) * s * (near ? 2.4 : 4.4), d = Math.hypot(x - f.pos.x, z - f.pos.z); f.face(dt, o.pos.x, o.pos.z, 1.8); const v = Math.min(d / Math.max(dt, .001), near ? 7 : 2.4); f.pos.x += (x - f.pos.x) / (d || 1) * v * dt; f.pos.z += (z - f.pos.z) / (d || 1) * v * dt; f.pos.y = this.W.h(f.pos.x, f.pos.z); f.b.speed = d > .3 ? v * .5 : 0; f.b.pose = near ? 'bite' : (k % 2 ? 1 : -1) === s ? (u < 1 ? 'roar' : 'stand') : u > 1.7 && u < 2.6 ? 'alert' : 'stand' } if (k !== n) { n = k; audio.at(k % 2 ? 'roar2' : 'kalia', (k % 2 ? A : B).pos, 1) } if (u > 1.7 && !this.fq) { this.fq = 1; audio.at('chomp', A.pos, 1); this.quake(.35); this.puffs.dust(c[0], this.W.h(...c), c[1], 6, 2) } if (u < 1) this.fq = 0 };
+    t += dt; const an = t * .12 + 1, u = t % 3.4, k = Math.floor(t / 3.4); for (const [f, s] of [[A, 1], [B, -1]]) { const o = f === A ? B : A, near = (k % 2 ? 1 : -1) === s && u > 1.2 && u < 2.0, x = c[0] + Math.sin(an) * s * (near ? 2.4 : 4.4), z = c[1] + Math.cos(an) * s * (near ? 2.4 : 4.4), d = Math.hypot(x - f.pos.x, z - f.pos.z); f.face(dt, o.pos.x, o.pos.z, 1.8); const v = Math.min(d / Math.max(dt, .001), near ? 7 : 2.4); f.pos.x += (x - f.pos.x) / (d || 1) * v * dt; f.pos.z += (z - f.pos.z) / (d || 1) * v * dt; f.pos.y = this.W.h(f.pos.x, f.pos.z); f.b.speed = d > .3 ? v * ((x - f.pos.x) * Math.sin(f.b.yaw) + (z - f.pos.z) * Math.cos(f.b.yaw)) / d : 0; f.b.pose = near ? 'bite' : (k % 2 ? 1 : -1) === s ? (u < 1 ? 'roar' : 'stand') : u > 1.7 && u < 2.6 ? 'alert' : 'stand' } if (k !== n) { n = k; audio.at(k % 2 ? 'roar2' : 'kalia', (k % 2 ? A : B).pos, 1) } if (u > 1.7 && !this.fq) { this.fq = 1; audio.at('chomp', A.pos, 1); this.quake(.35); this.puffs.dust(c[0], this.W.h(...c), c[1], 6, 2) } if (u < 1) this.fq = 0 };
 };

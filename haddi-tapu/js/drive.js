@@ -1,14 +1,14 @@
 // A jeep chase: the road, what lies on it, and what runs behind you.
 //   Rani catches up and bites: swerve. Kalia rams from the side: brake or boost. A raptor on the bonnet: swerve left and right.
 import * as THREE from 'three';
-import { AIR, mat } from './gfx.js?v=1';
-import { Base, clamp, hyp, V, ss, rnd, calm } from './base.js?v=1';
-import { makeBeast, wrap } from './beast.js?v=1';
-import { NAMES } from './foes.js?v=1';
-import { makeJeep, put, glow } from './props.js?v=1';
-import { wheelIn } from './hands.js?v=1';
-import { audio } from './audio.js?v=1';
-import { buzz } from './motion.js?v=1';
+import { AIR, mat } from './gfx.js?v=2';
+import { Base, clamp, hyp, V, ss, rnd, calm } from './base.js?v=2';
+import { makeBeast, wrap } from './beast.js?v=2';
+import { NAMES } from './foes.js?v=2';
+import { makeJeep, put, glow } from './props.js?v=2';
+import { wheelIn } from './hands.js?v=2';
+import { audio } from './audio.js?v=2';
+import { buzz } from './motion.js?v=2';
 const SEAT = V(-.39, 2.1, -.6), VMAX = 15.5, _v = V(), _q = new THREE.Quaternion();
 // how wide an obstacle is, and how far along the road
 const OB = { log: { w: 2.1, l: .9 }, rock: { w: 1.0, l: 1.2 }, bomb: { w: 1.1, l: 1.2 } };

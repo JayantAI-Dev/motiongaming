@@ -27,7 +27,7 @@ Glowing arrows show the way (they can be turned off in the pause menu), and soun
 
 `js/levels.js` missions, story, notebook, upgrades, endless run · `js/places.js` the land, plants and light of eight places · `js/foot.js` and `js/drive.js` the two ways to play, on the shared `js/base.js` · `js/foes.js` how the animals think · `js/beast.js` skeletons, walking, feet on the ground · `js/game.js` starts missions, home scene · `js/props.js` logs, huts, jeep, lighthouse · `js/world.js`, `js/tree.js` ground, forest, water, weather · `js/hands.js` arms · `js/gfx.js` picture and quality · `js/main.js` screens, saves (`ht-*`), map · `js/input.js`, `js/motion.js`, `js/webcam.js`, `js/pad.js`, `js/net.js`, `js/relay.js` controls · `js/audio.js` sound.
 
-`tools/*.py` make the models, plants, hide and sounds from the sources below. Every module import carries `?v=1`; raise it everywhere, with `VER` in `js/gfx.js`, when a file changes.
+`tools/*.py` make the models, plants, hide and sounds from the sources below. Every module import carries `?v=2`; raise it everywhere, with `VER` in `js/gfx.js`, when a file changes.
 
 ## Test hooks
 

@@ -1,6 +1,6 @@
 // The phone as the controller for a big screen. On foot it is your eyes: move it to look around. In the jeep it is the steering wheel.
-import { join } from './net.js?v=1';
-import { askMotion, aimSensor, wheelSensor, wheel, buzz } from './motion.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, aimSensor, wheelSensor, wheel, buzz } from './motion.js?v=2';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v)), KEY = 'ht-pad-aim';
 export async function startPad(code, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }, N = t => { $('pdN').textContent = t }; scr.className = 'scr on wait'; N('Finding the big screen'); S('Code ' + code); $('pdOn').style.display = 'none';
