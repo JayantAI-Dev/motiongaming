@@ -1,15 +1,15 @@
 // One match in the box: people, ball, nets, runs, wickets, arguments, cameras. main.js feeds it input and shows its events.
 // Axes: the batter stands near z = 0 looking towards -z, the bowler lets go near z = -17.4, off side = +x.
 import * as THREE from 'three';
-import { World, BOX } from './world.js?v=12';
-import { Trail, Bits, Crowd } from './fx.js?v=12';
-import { Replay } from './replay.js?v=12';
-import { Player, clamp, lerp, ss, damp } from './player.js?v=12';
-import { loadEffects, effectsLayer, stepEffects, burst } from './effects.js?v=12';
-import { loadPhysics, loosen } from './physics.js?v=12';
-import { makeBall, makeStumps, makeBat } from './props.js?v=12';
-import { TEAMS, CAST, TRAIT, SKILL, BOWL, BSKILL } from './levels.js?v=12';
-import { squad, look, me, SHIRTS } from './me.js?v=12';
+import { World, BOX } from './world.js?v=13';
+import { Trail, Bits, Crowd } from './fx.js?v=13';
+import { Replay } from './replay.js?v=13';
+import { Player, clamp, lerp, ss, damp } from './player.js?v=13';
+import { loadEffects, effectsLayer, stepEffects, burst } from './effects.js?v=13';
+import { loadPhysics, loosen } from './physics.js?v=13';
+import { makeBall, makeStumps, makeBat } from './props.js?v=13';
+import { TEAMS, CAST, TRAIT, SKILL, BOWL, BSKILL } from './levels.js?v=13';
+import { squad, look, me, SHIRTS } from './me.js?v=13';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // outcomes use a seeded generator: online, both devices seed it the same way for every ball
 let rs = (Math.random() * 4294967296) >>> 0; export const seedR = s => { rs = s >>> 0 };
@@ -49,7 +49,7 @@ export class Match {
   get magic() { return !this.L.practice && this.inBalls % 6 === 0 }
   hbP(a, b) { return this.online || this.friend ? (a + b) / 2 : this.batting ? a : b }
   get joshI() { return this.batting ? 0 : 1 }
-  get camKind() { return this.hb && !(this.friend && (this.state === 'aim' || this.state === 'idle')) ? 'bat' : 'bowl' }
+  get camKind() { return this.hb && !(this.friend && !this.padView && (this.state === 'aim' || this.state === 'idle')) ? 'bat' : 'bowl' }
 
   people() {
     this.P = {}; const mk = this.mk = (n, kit) => { const c = CAST[n], p = this.P[n] = new Player(n, { ...(n === 'me' ? { ...SHIRTS[me.shirt], look: look() } : kit), num: c.num, name: c.name.toUpperCase().split(' ')[0], say: c.say }); p.key = n; this.scene.add(p.root); return p }; this.ours = squad().map(n => mk(n, this.us.kit)); const T = [this.them.cap, ...['karan', 'vani', 'deepu', 'sultan', 'tenzin'].filter(n => n !== this.them.cap)]; this.theirs = T.map(n => mk(n, this.them.kit));
@@ -98,17 +98,19 @@ export class Match {
   }
   // the Dhamaka board moves every over (same place on both devices)
   setDham() { const k = (this.inn * 7 + Math.floor(this.inBalls / 6) * 3 + this.place.length) % 5; this.W.setDhamaka([[0, 4.2], [1, -15], [-1, -13], [0, -4.6], [1, -9]][k]) }
-  nextBall(w = 1.1) { this.setField(); this.reset(); this.state = 'wait'; this.wait = w; if (this.hw) { this.state = 'aim'; this.bands.visible = this.ring.visible = this.dotM.visible = true; this.updAim() } const mg = this.magic; this.ball.userData.magic(mg); this.ring.material.color.set(mg ? '#ffb52e' : '#d6ff3d').multiplyScalar(1.4); if (this.hw) this.ev('aim', {}); if (mg) this.ev('magic', {}); this.setCam(true); this.board() }
+  nextBall(w = 1.1) { this.setField(); this.reset(); this.state = 'wait'; this.wait = w; if (this.hw) { this.state = 'aim'; this.showAim() } const mg = this.magic; this.ball.userData.magic(mg); this.ring.material.color.set(mg ? '#ffb52e' : '#d6ff3d').multiplyScalar(1.4); if (this.hw) this.ev('aim', {}); if (mg) this.ev('magic', {}); this.setCam(true); this.board() }
   board(sub) { const b = this.batting; this.W.score({ a: (b ? this.us : this.them).short, b: this.L.balls < 90 ? `${Math.floor(this.inBalls / 6)}.${this.inBalls % 6}` : '', big: this.L.balls < 90 ? `${this.inRuns}/${this.inWkts}` : '2:00', r: this.target && this.L.balls < 90 ? 'T ' + this.target : '', sub: sub || (this.L.balls < 90 ? PLACE_SUB[this.place] : 'AM · NIGHT SLOT') }) }
 
   // ---------------------------------------------------------------- bowling
   setAim(x, z) { this.aim.x = clamp(x, -1.1, 1.1); this.aim.z = clamp(z, -10, -.6); this.updAim() }
   nudgeAim(dx, dz) { this.setAim(this.aim.x + dx, this.aim.z + dz) }
+  // two friends with a phone each (padView): the bowler aims on the phone, so the screen keeps the batter's view and gives nothing away
+  showAim() { if (this.state !== 'aim') return; const v = !this.padView; this.bands.visible = this.ring.visible = this.dotM.visible = v; this.updAim() }
   updAim() {
-    if (!this.hw) return; this.ring.position.set(this.aim.x, .045, this.aim.z); this.dotM.position.set(this.aim.x, .046, this.aim.z); const d = this.plan0(this.aim.type, this.aim.x, this.aim.z, .7, false, this.arm()), p = d.p0.clone(), v = d.v0.clone(), M = new THREE.Matrix4(); let n = 0; for (let i = 0; i < 26 * 9 && p.z < 1; i++) { if (i % 9 === 0) this.path.setMatrixAt(n++, M.makeTranslation(p.x, p.y, p.z)); this.fly(p, v, d, 1 / 160, null, true) } this.path.count = n; this.path.instanceMatrix.needsUpdate = true; this.path.visible = true; this.ev('aimInfo', { type: this.aim.type, len: this.lenName(this.aim.z), line: this.lineName(this.aim.x) });
+    if (!this.hw) return; this.ring.position.set(this.aim.x, .045, this.aim.z); this.dotM.position.set(this.aim.x, .046, this.aim.z); const d = this.plan0(this.aim.type, this.aim.x, this.aim.z, .7, false, this.arm()), p = d.p0.clone(), v = d.v0.clone(), M = new THREE.Matrix4(); let n = 0; for (let i = 0; i < 26 * 9 && p.z < 1; i++) { if (i % 9 === 0) this.path.setMatrixAt(n++, M.makeTranslation(p.x, p.y, p.z)); this.fly(p, v, d, 1 / 160, null, true) } this.path.count = n; this.path.instanceMatrix.needsUpdate = true; this.path.visible = !this.padView; this.ev('aimInfo', { type: this.aim.type, len: this.lenName(this.aim.z), line: this.lineName(this.aim.x) });
   }
   // what the bowler's own skill does to the ball
-  arm() { return { sp: this.skillB('sp', 1), sw: this.skillB('sw', 1), tn: this.skillB('tn', 1), f: this.skillB('f', 0) } }
+  arm() { return { sp: this.skillB('sp', 1), sw: this.skillB('sw', 1), tn: this.skillB('tn', 1) * (this.padView ? .5 : 1), f: this.skillB('f', 0) } }
   lenName(z) { return z > -2.4 ? 'yorker' : z > -4.6 ? 'full' : z > -7.2 ? 'good length' : 'short' }
   lineName(x) { return x < -.25 ? 'leg side' : x < .3 ? 'on the stumps' : x < .65 ? 'off stump' : 'wide outside off' }
   typeFor(p) { return p >= .7 ? 'fast' : p >= .42 ? 'swing' : this.aim.x > .15 ? 'off' : 'leg' }
@@ -133,7 +135,7 @@ export class Match {
     return { k: this.key(), type, bx, bz: rnd(-7.2, -2.6) + (Math.random() < .1 ? -2 : 0), power: .5 + .5 * pace };
   }
   plan0(type, bx, bz, power, josh, a = {}) {
-    const T = TYPES[type], v = T.v * (.78 + .32 * power) * (this.online || this.friend ? .85 : !this.hw ? .62 + .3 * (this.L.pace || .7) : 1) * (josh ? 1.15 : 1) * (a.sp || 1), p0 = REL.clone(), dh = Math.hypot(bx - p0.x, bz - p0.z), tb = dh / v, sw = T.swing * (a.sw || 1) * (type === 'swing' ? (bx > .2 ? -1 : 1) : 0) + this.wind * .6;
+    const T = TYPES[type], v = T.v * (.78 + .32 * power) * (this.padView ? type === 'fast' || type === 'swing' ? .74 : .82 : this.online || this.friend ? .85 : !this.hw ? .62 + .3 * (this.L.pace || .7) : 1) * (josh ? 1.15 : 1) * (a.sp || 1), p0 = REL.clone(), dh = Math.hypot(bx - p0.x, bz - p0.z), tb = dh / v, sw = T.swing * (a.sw || 1) * (type === 'swing' ? (bx > .2 ? -1 : 1) : 0) + this.wind * .6;
     return { type, p0, v0: V((bx - p0.x - .5 * sw * tb * tb) / tb, (-p0.y + BR + .5 * G * tb * tb) / tb, (bz - p0.z) / tb), sw, turn: T.turn * (a.tn || 1) * this.T.turn * (josh ? 1.3 : 1), sly: a.f || 0, speed: v, bx, bz, kmh: Math.round(v * 3.6 * 1.35), josh, bounced: false };
   }
   fly(p, v, d, dt, cb, dry) { v.x += (d.bounced ? this.wind * .3 : d.sw) * dt; v.y -= G * dt; p.addScaledVector(v, dt); if (p.y < BR && v.y < 0) { p.y = BR; v.y *= -this.T.bounce; if (!d.bounced) { d.bounced = true; v.x += d.turn * (d.tk ?? 1); v.z *= this.T.skid; v.x *= .9; cb && cb() } else { v.x *= .85; v.z *= .85 } } }
@@ -165,7 +167,7 @@ export class Match {
   // still hands are smoothed, quick ones are followed at once; g = how far the hands are through a swing
   handAt(dt) { const h = this.hands, o = this.hs = this.hs || { x: 0, y: -1, w: 0, g: 0 }; o.w = damp(o.w, h && this.hb ? 1 : 0, h ? 9 : 4, dt); o.g = damp(o.g || 0, h && h.sw ? 1 : 0, h && h.sw ? 24 : 5, dt); if (h) { const f = o.w < .1 ? 1 : 1 - Math.exp(-dt * (14 + 8 * Math.min(7, h.fast || 0))); o.x += (h.x - o.x) * f; o.y += (h.y - o.y) * f } return o.w > .01 ? { ...o } : null }
   setBat(x, z) {
-    if (!this.hb || this.swung || this.scn || !['wait', 'runup', 'flight'].includes(this.state)) return; x = clamp(x, -.75, .75); z = clamp(z, -1.3, .4); const mz = Math.abs(z - this.batZ) > .002; if (!mz && Math.abs(x - this.batX) < .002) return; this.batX = x; this.batZ = z; if (mz) this.replanAt(); if (this.online) { const n = this.time; if (n - (this.mvT || 0) > .08) { this.mvT = n; this.online.send('mv', { k: this.key(), x, z }) } }
+    if (!this.hb || this.swung || this.scn || !['wait', 'runup', 'flight', ...(this.padView ? ['aim'] : [])].includes(this.state)) return; x = clamp(x, -.75, .75); z = clamp(z, -1.3, .4); const mz = Math.abs(z - this.batZ) > .002; if (!mz && Math.abs(x - this.batX) < .002) return; this.batX = x; this.batZ = z; if (mz) this.replanAt(); if (this.online) { const n = this.time; if (n - (this.mvT || 0) > .08) { this.mvT = n; this.online.send('mv', { k: this.key(), x, z }) } }
   }
   get hitZ() { return HIT_Z + this.batZ }
   // the ball meets a batter on the front foot earlier

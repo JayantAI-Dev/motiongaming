@@ -1,6 +1,6 @@
 // "My player": the person the player makes for themselves. They open the batting for Night Shift; Sameer sits out.
 // Saved on this device only (bb-me). The models me1..me8 come with light skin and mid-brown hair, and are tinted here.
-import { CAST, SKILL, BOWL, BSKILL, US, TEAMS } from './levels.js?v=12';
+import { CAST, SKILL, BOWL, BSKILL, US, TEAMS } from './levels.js?v=13';
 export const FACES = ['me1', 'me2', 'me3', 'me4', 'me5', 'me6', 'me7', 'me8'];
 export const SKINS = [[[1.30, 1.34, 1.36], '#f0cbb0'], [[1.10, 1.08, 1.06], '#dcae8a'], [[.88, .80, .74], '#c08d66'], [[.62, .52, .46], '#9c6b48'], [[.40, .31, .27], '#74492f'], [[.24, .18, .16], '#4e3122']];     // [tint, colour of the button]
 // plain factors per channel, because both go darker and lighter than the model

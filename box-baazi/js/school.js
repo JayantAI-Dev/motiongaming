@@ -1,7 +1,7 @@
 // The camera school: short films of every move, then practice with a coach for as many balls as the player wants.
 // The match itself is the usual one with L.practice set: easy balls, no overs, no wickets, no cards.
-import { LESSONS } from './commentary.js?v=12';
-import { shotName } from './motion.js?v=12';
+import { LESSONS } from './commentary.js?v=13';
+import { shotName } from './motion.js?v=13';
 const $ = id => document.getElementById(id), IDS = { bat: Object.keys(LESSONS).filter(k => LESSONS[k].of === 'bat'), bowl: Object.keys(LESSONS).filter(k => LESSONS[k].of === 'bowl') }, side = a => a < -.3 ? 'leg' : a > .3 ? 'off' : 'straight';
 
 // What to try, in order. ok(x) says whether a ball (or a movement of the ring) counts. The last one never ends.
