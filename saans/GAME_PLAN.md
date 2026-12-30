@@ -121,5 +121,6 @@ Menu for presets, workbench on phone and screen, sound mix, a long session on a 
 | 2026-12-31 | Step 3, ground: fine rock with layers, wheel tracks, small stones, grass in the middle, torn road edge | 25.0 | 28.3 | 25.4 | 26.9 |
 | 2026-12-31 | Step 4, plants: ferns, flowers, small stones, logs, patchy grass, sway from the real wind, trees that fade between shapes. Fewer blades far away pay for part of it. Low: 17.3 / 18.4 / 16.1 / 14.1 | 26.2 | 30.0 | 25.2 | 27.3 |
 | 2026-12-31 | Step 5, water: ripples that follow current and wind, depth colour, thin foam at the shore and in the rapids, wet banks. The four spots show no water: at the lake 17.3, at the river 19.0 | 25.7 | 25.5 | 25.0 | 26.1 |
+| 2026-12-31 | Step 6, jeep: panels, dust, mud and scratches fixed to the body, clear glass with seats and crew inside, tyre tread, wheels that turn | 26.8 | 26.6 | 24.4 | 25.7 |
 
 The other presets after step 0, each in its own size for a 1200 x 675 window at 2x: Low 1333 x 750, 12.8 to 16.4 ms. Medium 1620 x 911, 15.1 to 21.2 ms. Ultra 2400 x 1350, 33.6 to 36.7 ms. High still needs 5 to 8 ms less; next candidates are grass, trees in shadows, and the mirror when no water is in view.

@@ -17,3 +17,5 @@ Only original work or CC0 assets go into this game (code libraries and fonts und
 New since the engine plan: nothing yet.
 
 Ferns, flowers, small stones and fallen logs (`js/under.js`) are original shapes made by code. The ferns use the leaf picture `img/plants.webp` that was in the game already.
+
+The surface of the jeep and the lorry, the seats, the steering wheel and the people inside (`js/jeep.js`) are original and made by code.
