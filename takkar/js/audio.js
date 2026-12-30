@@ -1,6 +1,6 @@
 // All sound is made here with WebAudio: engine, siren, horns, blows and the road band. The engine is a tone, not noise,
 // and nothing hisses all the time (on a phone speaker that is all you would hear).
-import * as M from './music.js?v=1';
+import * as M from './music.js?v=2';
 let ac = null, out = null, mus = null, nb = null, on = localStorage.getItem('tk-sound') !== '0', mon = localStorage.getItem('tk-music') !== '0', eng = null, sir = null; const R = Math.random;
 let band = { id: null, n: 0, t: 0, heat: 0, timer: 0 };
 export const audio = {

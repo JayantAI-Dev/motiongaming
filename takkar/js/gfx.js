@@ -1,6 +1,6 @@
 // Renderer, sky, air (sun-tinted haze that gathers in the valleys), and the final picture: sunbeams, bloom, tone curve, grade.
 import * as THREE from 'three';
-export const base = new URL('../', import.meta.url).href, VER = '1';
+export const base = new URL('../', import.meta.url).href, VER = '2';
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
 // shared by every material: the air and the sun, kept in view space
 export const AIR = { fogSunV: { value: new THREE.Vector3() }, fogUp: { value: new THREE.Vector4() }, fogSunC: { value: new THREE.Color() }, fogK: { value: new THREE.Vector3(.002, .0, .5) }, sunC: { value: new THREE.Color() }, uT: { value: 0 }, uWind: { value: .3 }, PX: { value: 600 },
@@ -67,7 +67,7 @@ export class Gfx {
     this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); this.outM.uniforms.asp.value = W / H; if (this.onSize) this.onSize(W, H);
   }
   // keep it smooth: drop the resolution a little when frames run long
-  pace(ms) { if (this.fixed || ms > 200) return; this.ms += (ms - this.ms) * .05; this.pt = (this.pt || 0) + 1; if (this.pt < 80) return; if (this.ms > 21 && this.scale > .5) { this.scale = Math.max(.5, this.scale * .86); this.size(); this.pt = 0 } else if (this.ms < 17.6 && this.scale < 1 && this.pt > 420) { this.scale = Math.min(1, this.scale * 1.09); this.size(); this.pt = 0 } }
+  pace(ms) { if (this.fixed || ms > 200) return; this.ms += (ms - this.ms) * .05; this.pt = (this.pt || 0) + 1; if (this.pt < 80) return; if (this.ms > 21 && this.scale > (this.low || .5)) { this.scale = Math.max(this.low || .5, this.scale * .86); this.size(); this.pt = 0 } else if (this.ms < 17.6 && this.scale < 1 && this.pt > 420) { this.scale = Math.min(1, this.scale * 1.09); this.size(); this.pt = 0 } }
   async setPlace(P) {
     this.P = P; const old = this.skyU.skyT.value, t = await tex('sky-' + P.sky, { generateMipmaps: false, minFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping }); this.skyU.skyT.value = t; if (old) old.dispose(); this.skyM.uniforms.low.value.set(P.low || P.fog); this.skyU.skyG.value = P.gain || 1;
     const env = new THREE.Scene(), m = new THREE.Mesh(this.sky.geometry, this.skyM); m.frustumCulled = false; env.add(m); if (this.envT) this.envT.dispose(); this.envT = this.pm.fromScene(env, 0, .1, 50); this.scene.environment = this.envT.texture; this.scene.environmentIntensity = P.env;
