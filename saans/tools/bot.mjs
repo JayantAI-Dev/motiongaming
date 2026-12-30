@@ -5,7 +5,7 @@ export function bot(h, sk, seed = 1) {
   return dt => {
     const S = h.step, L = h.men.filter(m => m.st !== 'down' && !m.folk); let T = null; const threat = h.men.find(m => m.ring > .72 && !m.vipAim && m.st !== 'down'); if (threat && duckT <= 0 && rnd() < .015 + sk * .10) duckT = 1.5; duckT -= dt; rest -= dt;
     if (h.breath < .18) rest = 1.4 + rnd() * .6;
-    const at = (p, vx = 0, vz = 0) => h.look(lead(h.eye, p, h.windNow(), [vx, 0, vz]));
+    const at = (p, vx = 0, vz = 0) => h.look(lead(h.eye, p, h.windNow(), [vx, 0, vz], h.arm.c));
     const vis = m => { const u = h.unit([m.x, m.y + 1.2, m.z]), r = h.S.ray(h.eye, u, 400); return !r || r[0] > Math.hypot(m.x, m.y + 1.2 - h.eye[1], m.z) - .6 };
     let quiet = !S.loud && !S.any && !h.hot, ok = true;
     if (S.pick) { const m = h.men.find(m => m.target); if (h.t - h.stT > 12 + (1 - sk) * 25 && m.st !== 'down') T = m } else if (S.veh && !h.veh.done) { const V = h.veh, f = V.k === 'boat' ? -3.6 : V.k === 'jeep' ? 1.45 : 3, w = h.look([V.x, V.y + 1, V.z]); T = { p: [V.x + V.dx * f, V.y + 1.15, V.z + V.dz * f], vx: V.dx * V.v, vz: V.dz * V.v } } else if (S.lamps && S.lamps.some(i => h.S.lamps.find(l => l.id === i).on)) { const l = h.S.lamps.find(l => S.lamps.includes(l.id) && l.on); T = { p: [l.x, l.y + .04, l.z] } } else if (h.sh) { if (Math.abs(h.sh.lean) > .95) { const c = h.body(h.sh)[0]; T = { p: c } } else { T = { p: h.body(h.sh)[0] }; ok = false } } else { const c = L.filter(m => (!m.duel || m.ds === 'aim') && vis(m)); c.sort((a, b) => (b.ring || 0) - (a.ring || 0) || a.id - b.id); T = c.includes(tg) && !c.some(m => m.ring > (tg.ring || 0) + .3) ? tg : c[0] }

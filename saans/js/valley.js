@@ -3,7 +3,6 @@ import { STEPS } from './config/player.js?v=2';
 import { IMPACT, kin } from './config/impacts.js?v=2';
 import { Walk } from './walk.js?v=2';
 import { Roam } from './roam.js?v=2';
-import { MAG } from './hunt.js?v=2';
 import { chart } from './chart.js?v=2';
 import { riverX, level, LAKE } from './vale.js?v=2';
 import { HOURS, SKIES } from './config/weather.js?v=2';
@@ -56,7 +55,7 @@ export function valley(x) {
     } if (K.boomed) { sfx('boom', { p: K.boomed, ref: 70, v: 1.4, t: D(K.boomed) / 340 }); x.rumble(120); K.boomed = null }
   }
   function hud(all) {
-    const h = G.h, k = h.mag + '/' + h.res + '/' + (h.rel > 0); if (all || k !== G.mk) { G.mk = k; $('mgB').innerHTML = '<i class="x"></i>'.repeat(MAG - h.mag) + '<i></i>'.repeat(h.mag); $('mgR').textContent = h.rel > 0 ? 'Loading' : h.res ? '+' + h.res : 'Last ones'; $('mag').classList.toggle('low', h.res <= 0) } const p = Math.round(h.hp * 50); if (all || p !== G.hk) { G.hk = p; $('hpb').style.setProperty('--v', p * 2 + '%'); $('hpb').classList.toggle('low', p < 20) }
+    const h = G.h, k = h.arm.id + h.mag + '/' + h.res + '/' + (h.rel > 0); if (all || k !== G.mk) { G.mk = k; $('mgB').innerHTML = h.arm.mag > 12 ? `<b>${h.mag}</b>` : '<i class="x"></i>'.repeat(h.arm.mag - h.mag) + '<i></i>'.repeat(h.mag); $('mgR').textContent = h.rel > 0 ? 'Loading' : h.res ? '+' + h.res : 'Last ones'; $('mag').classList.toggle('low', h.res <= 0) } const p = Math.round(h.hp * 50); if (all || p !== G.hk) { G.hk = p; $('hpb').style.setProperty('--v', p * 2 + '%'); $('hpb').classList.toggle('low', p < 20) }
     const s = h.inGrass ? 'Hidden in the grass' : ['Standing', 'Low', 'Flat on the ground'][h.stance]; if (s !== G.pc) { G.pc = s; $('pose').textContent = s; $('pose').classList.toggle('hid', !!h.inGrass); $('bDuck').textContent = h.stance ? 'Up' : 'Low' }
     const c = h.climb ? null : h.can, u = c ? c.t : '', q = c && c.g ? c.g.p : 0; if (u !== G.uk) { G.uk = u; $('bUse').classList.toggle('on', !!u); $('bUse').lastElementChild.textContent = u } $('bUse').style.setProperty('--p', q * 100 + '%'); $('bScope').classList.toggle('on', !!inp.s.tog); let r = 0; for (const m of h.men) if (m.st !== 'down') r = Math.max(r, m.ring || 0); G.thr = r;
     if (x.phone()) { const d = { a: h.mag, r: h.res, b: h.breath * 100, g: r > .5 || h.hp < .3 ? 1 : 0, u, s: h.gasp > 1.5 ? 0 : 1 }, j = JSON.stringify([d.a, d.r, d.b / 5 | 0, d.g, u, d.s]); if (j !== G.pj) { G.pj = j; x.tell('st', d) } }

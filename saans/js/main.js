@@ -3,7 +3,7 @@ import { IMPACT, kin } from './config/impacts.js?v=2';
 import { Steps } from './step.js?v=2';
 import { Gfx, isTouch } from './gfx.js?v=2';
 import { Show } from './show.js?v=2';
-import { Hunt, MAG } from './hunt.js?v=2';
+import { Hunt } from './hunt.js?v=2';
 import { PLACES } from './places.js?v=2';
 import { MISSIONS, PARTS, STORY, END, LINES, CAST, STARS, mission } from './levels.js?v=2';
 import { createInput } from './input.js?v=2';
@@ -71,7 +71,7 @@ function events() {
   }
 }
 function hud(all) {
-  const h = G.h, k = h.mag + '/' + h.res + '/' + (h.rel > 0); if (all || k !== G.mk) { G.mk = k; $('mgB').innerHTML = '<i class="x"></i>'.repeat(MAG - h.mag) + '<i></i>'.repeat(h.mag); $('mgR').textContent = h.rel > 0 ? 'Loading' : h.res ? '+' + h.res : 'Last ones'; $('mag').classList.toggle('low', h.res <= 0) } if (all || h.hp !== G.hk) { G.hk = h.hp;[...$('hp').children].forEach((e, i) => e.classList.toggle('x', i >= h.hp)); $('hp').classList.toggle('low', h.hp === 1) }
+  const h = G.h, k = h.arm.id + h.mag + '/' + h.res + '/' + (h.rel > 0); if (all || k !== G.mk) { G.mk = k; $('mgB').innerHTML = h.arm.mag > 12 ? `<b>${h.mag}</b>` : '<i class="x"></i>'.repeat(h.arm.mag - h.mag) + '<i></i>'.repeat(h.mag); $('mgR').textContent = h.rel > 0 ? 'Loading' : h.res ? '+' + h.res : 'Last ones'; $('mag').classList.toggle('low', h.res <= 0) } if (all || h.hp !== G.hk) { G.hk = h.hp;[...$('hp').children].forEach((e, i) => e.classList.toggle('x', i >= h.hp)); $('hp').classList.toggle('low', h.hp === 1) }
   let r = 0; for (const m of h.men) if (m.st !== 'down' && !m.vipAim) r = Math.max(r, m.ring || 0); const w = r > .62 && h.duck < .5; if (w !== G.wn) { G.wn = w; $('warn').classList.toggle('on', w); $('bDuck').classList.toggle('need', w); if (w && now1('down', 14)) say('down', 1) } G.thr = r; $('bScope').classList.toggle('on', !!inp.s.tog);
   if (phone()) { const d = { a: h.mag, r: h.res, b: h.breath * 100, g: w ? 1 : 0 }, j = JSON.stringify([d.a, d.r, d.b / 5 | 0, d.g]); if (j !== G.pj) { G.pj = j; tell('st', d) } }
 }
