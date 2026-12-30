@@ -118,5 +118,6 @@ Menu for presets, workbench on phone and screen, sound mix, a long session on a 
 | 2026-12-31 | Step 0: presets, 2x MSAA, half-size contact shade, ground reads only what shows, dark lamps skipped (High) | 22.0 | 24.0 | 21.4 | 24.3 |
 | 2026-12-31 | Step 1, light: sky light in the shade, shade under all that stands, short contact shadows, jeep level with the slope, bridge bags on the ground | 24.2 | 26.6 | 22.0 | 23.9 |
 | 2026-12-31 | Step 2, air: blue haze, mist on the valley floor, sunlight in the air follows the shadows, moving clouds | 25.2 | 28.6 | 23.3 | 24.8 |
+| 2026-12-31 | Step 3, ground: fine rock with layers, wheel tracks, small stones, grass in the middle, torn road edge | 25.0 | 28.3 | 25.4 | 26.9 |
 
 The other presets after step 0, each in its own size for a 1200 x 675 window at 2x: Low 1333 x 750, 12.8 to 16.4 ms. Medium 1620 x 911, 15.1 to 21.2 ms. Ultra 2400 x 1350, 33.6 to 36.7 ms. High still needs 5 to 8 ms less; next candidates are grass, trees in shadows, and the mirror when no water is in view.
