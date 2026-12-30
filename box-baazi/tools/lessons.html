@@ -6,8 +6,8 @@
 <canvas id="gl"></canvas><canvas id="v" width="640" height="720"></canvas>
 <script type="module">
 import * as THREE from 'three';
-import { Gfx } from '../js/gfx.js?v=12'; import { panorama, turfPic, floorPic, wearPic, pavingPic } from '../js/scenery.js?v=12';
-import { Player, loadModel, clamp, lerp, ss } from '../js/player.js?v=12'; import { Match } from '../js/match.js?v=12'; import { CAST, TEAMS } from '../js/levels.js?v=12';
+import { Gfx } from '../js/gfx.js?v=13'; import { panorama, turfPic, floorPic, wearPic, pavingPic } from '../js/scenery.js?v=13';
+import { Player, loadModel, clamp, lerp, ss } from '../js/player.js?v=13'; import { Match } from '../js/match.js?v=13'; import { CAST, TEAMS } from '../js/levels.js?v=13';
 const MODEL = new URLSearchParams(location.search).get('m') || 'me2', W = 640, HY = 400, HG = 320, gl = document.getElementById('gl'), cv = document.getElementById('v'), g = cv.getContext('2d');
 const gfx = new Gfx(gl, 1);
 await Promise.all([...Object.keys(CAST).filter(k => k !== 'chopra' && k !== 'me').map(loadModel), loadModel(MODEL), ...['700 20px Hind', '20px Bungee'].map(f => document.fonts.load(f)), ...[panorama('roof', 1), turfPic(), floorPic(), wearPic(), pavingPic('roof')].map(p => new Promise(r => p.ready(r)))]);
