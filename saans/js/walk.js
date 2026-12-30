@@ -1,4 +1,5 @@
 // Shows the open valley: land, people, wheels, train, weather, the rifle in the hands, all of it from the eye of somebody who walks. The rules are in roam.js; nothing here decides anything.
+import { kin } from './config/impacts.js?v=2';
 import { AIR } from './config/air.js?v=2';
 import * as THREE from 'three';
 import { U } from './gfx.js?v=2';
@@ -30,7 +31,7 @@ export class Walk {
   }
   // free walk: is it time for other weather? hour: the hour that stays
   change(dt, hour) { if (this.go) return; this.tw = (this.tw ?? TURN.stay[0]) - dt; if (this.tw > 0) return; this.ti = ((this.ti ?? 0) + 1) % TURN.order.length; this.tw = TURN.stay[0] + Math.random() * (TURN.stay[1] - TURN.stay[0]) + TURN.take; const w = TURN.order[this.ti]; this.turn(w === 'clear' ? hour : hour + '+' + w) }
-  async cast(M) {
+  async cast(M) { this.S.fx.marks.clear();
     const S = this.S, cap = this.g.q ? 6 : 4, c = {}, add = (k, n = 1) => c[k] = (c[k] || 0) + n; for (const L of Object.values(M.camps || {})) L.forEach(d => add(d[0])); (M.folk || []).forEach(d => add(d[0])); const W = [...(M.veh || []), ...Object.values(M.help || {})]; W.forEach(v => v.crew.forEach(k => add(k))); for (const s of M.steps) { (s.men || []).forEach(d => add(d[0])); (s.waves || []).forEach(w => w[1].forEach(d => add(d[0]))); if (s.duel) add(s.duel.k) }
     for (const k in c) { const L = S.pool[k] = S.pool[k] || []; while (L.length < Math.min(cap, c[k])) L.push(await Person.make(k, this.g.scene)) } const v = {}; for (const q of W) v[q.k] = (v[q.k] || 0) + 1; for (const k in v) while (this.cars[k].length < v[k]) { const o = await car(k, k === 'lorry' ? '#4a5a4c' : '#3a4238'); o.rotation.order = 'YXZ'; o.visible = false; this.g.scene.add(o); this.cars[k].push(o) }
   }
@@ -44,7 +45,7 @@ export class Walk {
     const S = this.S, f = S.fx, h = this.h, n = 'vale'; switch (e.e) {
       case 'shot': S.muz = S.shake = S.fl = 1; S.boltT = 1.15; S.casing = .62; if (e.cam) S.cam = { k: 'bullet', b: e.cam, t: 0 }; break;
       case 'kill': f.body(e.p); if (S.cam) { const d = [e.p[0] - h.eye[0], e.p[2] - h.eye[2]], l = hyp(...d) || 1, a = d[0] / l, b = d[1] / l; S.cam = { k: 'after', t: 0, p: e.p.slice(), from: this.g.cam.position.clone(), off: [-a * 5 - b * 2.2, 1.1, -b * 5 + a * 2.2] } } break;
-      case 'graze': case 'innocent': f.body(e.p); break; case 'wall': f.hit(e.p, e.n, e.m, n); if (e.skip) f.sparks(e.p, e.n, 14); break; case 'lamp': f.glass(e.p); f.sparks(e.p, [0, 0, 1], 24); this.L.lampSet(e.q.id, 0); break;
+      case 'graze': case 'innocent': f.body(e.p); break; case 'wall': f.hit(e.p, e.n, e.k = kin(e.m, e.n, U.uSnow.value), !e.veh); if (e.skip) f.sparks(e.p, e.n, 14); break; case 'lamp': f.glass(e.p); f.sparks(e.p, [0, 0, 1], 24); this.L.lampSet(e.q.id, 0); break;
       case 'engine': f.sparks(e.p, [0, 0, 1], 40); for (let i = 0; i < 10; i++) f.steam(e.p, .5, [.5, .5, .5]); break; case 'hurt': S.shake = 2.4; break; case 'land': S.shake = e.hard ? 1.6 : .4; break; case 'flash': this.th = 0; break;
       case 'used': if (/fuse/.test(e.g.label)) this.fires.push([e.g.at[0], e.g.y + .3, e.g.at[1], 0]); break; case 'last': if (this.fires.length) this.boomT = .4; break;
       case 'foeshot': { const p = S.on.get(e.m), a = p && p.root.visible ? p.muzzle(_v) : _v.set(e.m.x, e.m.y + 1.4, e.m.z), q = [a.x, a.y, a.z]; f.add({ p: q, r0: 1.1, r1: 1.5, c: [16, 9, 3], a: 1, k: 3, life: .07 }); const E = h.eye, t = [E[0] + f.rnd(e.wide ? 1.4 : .3), E[1] - .1 + f.rnd(.4), E[2] + f.rnd(e.wide ? 1.4 : .3)], d = t.map((v, i) => v - q[i]), l = hyp(...d); for (let i = 0; i < 9; i++) { const u = (i + 1) / 11; f.add({ p: q.map((v, k) => v + d[k] * u), v: d.map(v => v / l * 60), life: .07, r0: .03, r1: .02, c: [6, 4, 2], a: .8, k: 1 }) } if (e.wide) { const F = h.dir(), y = h.V.h(E[0] + F[0] * 2.4, E[2] + F[2] * 2.4); f.hit([E[0] + F[0] * 2.4 + f.rnd(1), Math.max(y, E[1] - 1.5) + .05, E[2] + F[2] * 2.4 + f.rnd(1)], [0, 1, 0], 'dirt', n); S.shake = Math.max(S.shake, .7) } break }

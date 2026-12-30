@@ -1,4 +1,5 @@
 // Saans: the screens, the story, and the thread between the rules (hunt.js), the picture (show.js) and the sound (audio.js).
+import { IMPACT, kin } from './config/impacts.js?v=2';
 import { Steps } from './step.js?v=2';
 import { Gfx, isTouch } from './gfx.js?v=2';
 import { Show } from './show.js?v=2';
@@ -57,7 +58,7 @@ function events() {
       case 'stepdone': if (e.s.done) say(e.s.done, 1); if (!e.last) { au.sfx('chime', { v: .35, dry: 1 }); rumble(40) } break;
       case 'shot': au.sfx('sniper', { v: 1, exact: 1 }); au.sfx('bolt', { t: .42, v: .8, dry: 1 }); au.sfx('casing', { t: .95, v: .7 }); if (!S3.cam) au.deaf(.12); rumble([70, 30, 30]); break;
       case 'heard': say('loud', 1); big('They heard that', '', 1); break; case 'kill': au.sfx('thud', { p: P, ref: 40, v: 1, t: far }); au.sfx(Math.random() < .5 ? 'fall' : 'fall2', { p: P, ref: 34, t: far + .35 }); if (e.head) au.sfx('tink', { v: .6, dry: 1, t: .05 }); G.flash = 1; break; case 'graze': au.sfx('thud', { p: P, ref: 40 }); big('Hit', 'Parchhai is moving'); G.flash = 1; break;
-      case 'innocent': au.sfx('thud', { p: P, ref: 40 }); break; case 'lamp': case 'mirror': au.sfx('glass', { p: P, ref: 46, v: 1, t: far }); if (e.e === 'mirror') big('A mirror', '', 1); break; case 'wall': au.sfx('ricochet', { p: P, ref: 34, v: .9, t: far }); break; case 'near': say('loud', 1); break;
+      case 'innocent': au.sfx('thud', { p: P, ref: 40 }); break; case 'lamp': case 'mirror': au.sfx('glass', { p: P, ref: 46, v: 1, t: far }); if (e.e === 'mirror') big('A mirror', '', 1); break; case 'wall': { const I = IMPACT[kin(e.m, e.n, S3.w.name === 'pass' ? 1 : 0)]; au.sfx(I.snd, { p: P, ref: 34, v: I.v, t: far, r: .9 + Math.random() * .2 }); if (e.skip) au.sfx('ricochet', { p: P, ref: 34, v: .8, t: far }) } break; case 'near': say('loud', 1); break;
       case 'engine': au.sfx('st_metal', { p: P, ref: 60, v: 1.6, t: far }); au.sfx('spark', { p: P, ref: 50, t: far }); big('Hit', e.V.hp > 0 ? `${e.V.hp} more` : ''); break; case 'stopped': au.quiet('veh', .6); if (e.V.k === 'boat') au.sfx('boom', { t: 1.3 + .3, p: [e.V.x, 0, e.V.z], ref: 90, v: 1.3 }); break;
       case 'body': say('body', 1); big('He found the body', '', 1); break; case 'alarm': au.loop('alarm', 'alarm', { p: [0, 8, -110], ref: 60, v: 1 }); say('alarm', 1); big('They know', 'Duck when a ring closes', 1); tip(isTouch || phone() ? 'duckT' : 'duck'); break;
       case 'aimed': case 'glint': au.sfx('ping', { v: .3, dry: 1, p: at(e.m), ref: 90 }); tip(isTouch || phone() ? 'duckT' : 'duck'); break; case 'aimvip': au.sfx('beep', { v: .5, dry: 1 }); if (now1('aimv', 9)) say('aimv', 1); break;

@@ -1,4 +1,5 @@
 // Playing in the open valley: the thread between the rules (roam.js), the picture (walk.js), the map, the marks on the screen and the sounds.
+import { IMPACT, kin } from './config/impacts.js?v=2';
 import { Walk } from './walk.js?v=2';
 import { Roam } from './roam.js?v=2';
 import { MAG } from './hunt.js?v=2';
@@ -40,7 +41,7 @@ export function valley(x) {
         case 'shot': sfx('sniper', { v: 1, exact: 1 }); sfx('bolt', { t: .42, v: .8, dry: 1 }); sfx('casing', { t: .95, v: .7 }); if (!S3.cam) au.deaf(.12); x.rumble([70, 30, 30]); break;
         case 'kill': sfx('thud', { p: P, ref: 24, v: 1, t: far }); sfx(Math.random() < .5 ? 'fall' : 'fall2', { p: P, ref: 20, t: far + .35 }); if (e.head) sfx('tink', { v: .6, dry: 1, t: .05 }); G.flash = 1; if (e.d > 120) x.big(Math.round(e.d) + ' metres'); break;
         case 'quiet': sfx('thud', { v: .8, dry: 1 }); sfx('fall', { v: .6, dry: 1, t: .3 }); G.flash = 1; x.rumble(60); break; case 'graze': sfx('thud', { p: P, ref: 24 }); G.flash = 1; if (e.m.duel) x.big('Hit', 'The marksman is moving'); break; case 'innocent': sfx('thud', { p: P, ref: 24 }); break;
-        case 'lamp': sfx('glass', { p: P, ref: 26, t: far }); break; case 'wall': sfx(e.m === 'metal' ? 'st_metal' : 'ricochet', { p: P, ref: 18, v: .8, t: far }); break; case 'engine': sfx('st_metal', { p: P, ref: 40, v: 1.6, t: far }); sfx('spark', { p: P, ref: 34, t: far }); x.big('Hit', e.V.hp > 0 ? 'Once more' : 'It will not drive again'); break;
+        case 'lamp': sfx('glass', { p: P, ref: 26, t: far }); break; case 'wall': { const I = IMPACT[e.k || kin(e.m, e.n)]; sfx(I.snd, { p: P, ref: 18, v: I.v, t: far, r: .9 + Math.random() * .2 }); if (e.skip) sfx('ricochet', { p: P, ref: 22, v: .8, t: far }) } break; case 'engine': sfx('st_metal', { p: P, ref: 40, v: 1.6, t: far }); sfx('spark', { p: P, ref: 34, t: far }); x.big('Hit', e.V.hp > 0 ? 'Once more' : 'It will not drive again'); break;
         case 'hm': sfx('hm', { p: at(e.m), ref: 12, v: .8 }); break; case 'seen': if (x.now1('seen', 12)) { sfx('sting', { v: .8, dry: 1 }); x.big('They see you', 'Get behind something', 1); x.rumble([40, 40, 90]) } break; case 'body': x.say('body', 1); break;
         case 'alarm': loop('alarm', 'alarm', { p: [h.camps[e.c].x, V.h(h.camps[e.c].x, h.camps[e.c].z) + 8, h.camps[e.c].z], ref: 40, v: 1 }); G.alT = 14; if (x.now1('alm', 20)) x.say('alarm2', 1); break; case 'help': x.big('A lorry is coming', 'Hit the engine twice, or hide', 1); break; case 'lost': if (!h.hot && x.now1('lost', 25)) x.say('lost2'); break;
         case 'aimed': case 'glint': sfx('ping', { v: .3, dry: 1, p: at(e.m), ref: 60 }); if (e.e === 'aimed') x.tip(x.isTouch || x.phone() ? 'ringT' : 'ring'); break;
