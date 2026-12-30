@@ -1,0 +1,17 @@
+# Credits and sources
+
+Only original work or CC0 assets go into this game (code libraries and fonts under their own open licences). Add a line here in the same commit as the asset.
+
+| What | Where | Source | Licence |
+|---|---|---|---|
+| three.js r170 | `vendor/three.module.min.js`, `vendor/jsm` | threejs.org | MIT |
+| PeerJS | `vendor/peerjs.min.js` | peerjs.com | MIT |
+| qrcode-generator | `vendor/qrcode.js` | Kazuhiko Arase | MIT |
+| Rozha One, Alegreya Sans | `fonts/` | Google Fonts | OFL |
+| People and arms | `models/*.glb`, `models/arm.bin` | MakeHuman | CC0 |
+| Photo scans on ground, walls, wood, cloth | `img/` | ambientCG and others through MatSynth | CC0 |
+| Recorded sounds | `snd/` | Freesound through FSD50K, ids in `../jaanbaaz/tools/sounds.py` and `../hotel-savera/tools/sounds.py` | CC0 |
+| Voices | `snd/` | computer voice (Qwen3-TTS), imitates no real person | Apache 2.0 |
+| Rifle, houses, trees, valley, story | `js/` | made for this game in code | original |
+
+New since the engine plan: nothing yet.

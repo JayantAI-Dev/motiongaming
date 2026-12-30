@@ -36,5 +36,10 @@ After a change raise `?v=` on every import and `VER` in `js/gfx.js`.
 - `node tools/roam.mjs .7 2` does the same for the valley (a third number for one mission, 0 is the free walk).
 - Page: `?stop` (no loop, then `G.tick(dt)`), `?fixres`, `?q=0..2`, `?all` opens everything, `?auto=.8` robot player, `?seed=N`, `?tips`, `?code=ABCD`, `?peer=127.0.0.1:9000`. `G.go(5)` starts long shot 5, `G.roam(5)` valley mission 5.
 
+## Plan and debug keys
+What comes next, the frame times and the rules are in [GAME_PLAN.md](GAME_PLAN.md). F3 shows the numbers, F4 goes through four fixed camera spots and back.
+
 ## Credits
+Every source with its licence is in [CREDITS.md](CREDITS.md).
+
 three.js, PeerJS, qrcode-generator (MIT), Rozha One and Alegreya Sans (OFL, `fonts/`), MakeHuman people and arms (CC0), photo scans from ambientCG and others through MatSynth (CC0), recordings from Freesound through FSD50K (CC0, ids in `../jaanbaaz/tools/sounds.py` and `../hotel-savera/tools/sounds.py`). The voices are a computer voice (Qwen3-TTS, Apache 2.0) that imitates no real person.
