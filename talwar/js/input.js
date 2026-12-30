@@ -1,0 +1,23 @@
+// On-device control. Swipe (or drag the mouse) = cut, in the direction of the swipe. Hold = shield. Tap left or right = step.
+// Keys: arrows cut, Space holds the shield, A and D step. Tilt (optional): lean the phone to step.
+import { askMotion } from './motion.js?v=1';
+const now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+// screen direction of travel -> which cut it is, and how far it leans from that cut's plain path
+export function readCut(dx, up) { const h = Math.abs(dx) > Math.abs(up) * .9; const dir = h ? (dx < 0 ? 'R' : 'L') : up < 0 ? 'U' : 'D'; const a = dir === 'R' ? Math.atan2(up, -dx) : dir === 'L' ? Math.atan2(-up, dx) : dir === 'U' ? Math.atan2(-dx, -up) : Math.atan2(dx, up); return { dir, ang: cl(a, -.6, .6) * .7 } }
+export function createInput(el, act) {      // act: {cut(dir, o), shield(v), step(d)}
+  const P = new Map(); let tilt = false, side = 0, holds = 0; const unit = () => Math.min(innerWidth, innerHeight);
+  const lift = p => { if (p.sh) { p.sh = false; clearTimeout(p.tm); if (--holds <= 0) { holds = 0; act.shield(false) } } clearTimeout(p.tm) };
+  el.addEventListener('pointerdown', e => { if (e.button > 0) return; try { el.setPointerCapture(e.pointerId) } catch (x) { } const p = { x: e.clientX, y: e.clientY, x0: e.clientX, t: now(), h: [[now(), e.clientX, e.clientY]], fired: false, last: null, sh: false }; P.set(e.pointerId, p); p.tm = setTimeout(() => { if (!p.fired && !p.sh) { p.sh = true; holds++; act.shield(true) } }, 150) });
+  el.addEventListener('pointermove', e => {
+    const p = P.get(e.pointerId); if (!p) return; const l = e.getCoalescedEvents ? e.getCoalescedEvents() : [], t = now(); for (const c of l.length ? l : [e]) p.h.push([t, c.clientX, c.clientY]); while (p.h.length > 2 && t - p.h[0][0] > 120) p.h.shift();
+    const a = p.h[0], dx = e.clientX - a[1], dy = e.clientY - a[2], d = Math.hypot(dx, dy); if (d < unit() * .11) { if (p.fired && t - p.fired > 90 && d < unit() * .03) p.last = null; return } if (p.last) { const c = (dx * p.last[0] + dy * p.last[1]) / d; if (c > .3) return }      // a zigzag without lifting makes one cut for every turn
+    p.last = [dx / d, dy / d]; p.fired = t; lift(p); const r = readCut(dx, -dy); p.h = [[t, e.clientX, e.clientY]]; act.cut(r.dir, { ang: r.ang });
+  });
+  const up = e => { const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId); const t = now() - p.t, held = p.sh; lift(p); if (e.type === 'pointerup' && !p.fired && !held) { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (Math.hypot(dx, dy) > 24) { const r = readCut(dx, -dy); act.cut(r.dir, { ang: r.ang }) } else if (t < 260) act.step(p.x0 < innerWidth / 2 ? -1 : 1) } };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); el.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('deviceorientation', e => { if (!tilt || e.gamma == null) return; const a = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0, r = a === 90 ? e.beta : a === -90 || a === 270 ? -e.beta : e.gamma; if (side && Math.abs(r) < 9) side = 0; if (!side && Math.abs(r) > 17) { side = Math.sign(r); act.step(side) } });
+  const KEY = { ArrowLeft: 'R', ArrowRight: 'L', ArrowUp: 'D', ArrowDown: 'U' }, KEY2 = { KeyJ: 'R', KeyL: 'L', KeyI: 'D', KeyK: 'U' }; let ks = false;
+  addEventListener('keydown', e => { if (e.repeat || /INPUT/.test((e.target || {}).tagName)) return; const two = act.two && act.two(); if (KEY[e.code] && !(two && act.cut2)) { act.cut(KEY[e.code], {}); e.preventDefault() } else if (two) { const K = { KeyA: 'R', KeyD: 'L', KeyW: 'D', KeyS: 'U' }; if (K[e.code]) act.cut(K[e.code], {}); else if (e.code === 'KeyF') act.shield(true); else if (KEY[e.code]) { act.cut2(KEY[e.code]); e.preventDefault() } else if (e.code === 'Enter' || e.code === 'ShiftRight') act.shield2(true) } else if (KEY2[e.code]) act.cut(KEY2[e.code], {}); else if (e.code === 'KeyA') act.step(-1); else if (e.code === 'KeyD') act.step(1); else if (e.code === 'Space' && !ks) { ks = true; act.shield(true); if (act.playing()) e.preventDefault() } });
+  addEventListener('keyup', e => { if (e.code === 'Space') { ks = false; act.shield(false) } if (act.two && act.two()) { if (e.code === 'KeyF') act.shield(false); if (e.code === 'Enter' || e.code === 'ShiftRight') act.shield2(false) } });
+  return { get tilt() { return tilt }, async setTilt(v) { if (v && !(await askMotion())) return false; tilt = v; side = 0; return true }, clear() { for (const p of P.values()) lift(p); P.clear() } };
+}

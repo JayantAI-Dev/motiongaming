@@ -77,13 +77,13 @@ export function makeTilt() {
       return true;
     },
     stop() { removeEventListener('deviceorientation', onOri); removeEventListener('devicemotion', onMot); started = false },
-    recenter() { if (st.on) st.cal = { pitch: st.pitch } },
+    recenter() { if (st.on) st.cal = { pitch: st.pitch, roll: Math.abs(st.roll) < 25 ? st.roll : 0 } },
     live() { return st.on && performance.now() - st.last < 700 },
     read() {
       if (!this.live()) return { bank: 0, pitch: 0 };
-      if (!st.cal) st.cal = { pitch: st.pitch };
-      const bank = clamp(dz(st.roll / 28, 0.07), -1, 1);
-      let pitch = clamp(dz(-(st.pitch - st.cal.pitch) / 22, 0.1), -1, 1);
+      if (!st.cal) st.cal = { pitch: st.pitch, roll: 0 };
+      const bank = clamp(dz((st.roll - (st.cal.roll || 0)) / 20, 0.06), -1, 1);
+      let pitch = clamp(dz(-(st.pitch - st.cal.pitch) / 16, 0.08), -1, 1);
       if (st.invert) pitch = -pitch;
       return { bank, pitch };
     },

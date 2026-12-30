@@ -1,0 +1,82 @@
+<!doctype html><meta charset="utf-8"><title>Camera school films</title>
+<!-- Films the lessons of the camera school (vid/*.mp4): somebody shows the move, and the game answers underneath.
+     Opened by tools/lessons.mjs, which takes the frames and encodes them. -->
+<link rel="stylesheet" href="../fonts/fonts.css"><style>body{margin:0;background:#000}#gl{position:fixed;left:-9999px;top:0}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js","three/addons/":"../vendor/jsm/"}}</script>
+<canvas id="gl"></canvas><canvas id="v" width="640" height="720"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Gfx } from '../js/gfx.js?v=12'; import { panorama, turfPic, floorPic, wearPic, pavingPic } from '../js/scenery.js?v=12';
+import { Player, loadModel, clamp, lerp, ss } from '../js/player.js?v=12'; import { Match } from '../js/match.js?v=12'; import { CAST, TEAMS } from '../js/levels.js?v=12';
+const MODEL = new URLSearchParams(location.search).get('m') || 'me2', W = 640, HY = 400, HG = 320, gl = document.getElementById('gl'), cv = document.getElementById('v'), g = cv.getContext('2d');
+const gfx = new Gfx(gl, 1);
+await Promise.all([...Object.keys(CAST).filter(k => k !== 'chopra' && k !== 'me').map(loadModel), loadModel(MODEL), ...['700 20px Hind', '20px Bungee'].map(f => document.fonts.load(f)), ...[panorama('roof', 1), turfPic(), floorPic(), wearPic(), pavingPic('roof')].map(p => new Promise(r => p.ready(r)))]);
+const mk = kind => { const L = { place: 'roof', opp: 'nets', kind, balls: 60, target: 0, wkts: 99, pace: .5, m: { k: 'none' }, noArg: true, practice: true }, M = new Match(gfx, L, () => { }); return M };
+// the stage: the same turf, one person in front of the camera
+const S = mk('bat'); S.scene.traverse(o => { if (o.renderOrder === 999) o.visible = false }); S.arrange(); S.state = 'lobby'; S.all.forEach((p, i) => p.place(50 + i, 40)); S.st1.visible = S.st2.visible = false; S.settle(S.all);
+const you = new Player('you', { base: '#ffffff', mid: '#d6ff3d', trim: '#3a25c8', ink: '#3a25c8', style: 'fade', bottom: '#1d1745', num: 1, say: ['YOU'], look: { model: MODEL, skin: [.95, .88, .82], hair: [.35, .3, .3] } });
+S.scene.add(you.root); you.place(0, -2.4, 0); S.P.you = you; S.all = [you]; you.act = 'stand'; const sY = you.shY, hY = you.hipY, U = you.shX * 2 * .95;
+let pose = {}; you.mood = function () { const T = this.t, o = { crouch: .03 + .004 * Math.sin(T * 2), lean: .06, L: [.12, hY, .3], R: [-.12, hY, .3], eL: [.8, -.6, -.2], eR: [-.8, -.6, -.2], wide: .08, smile: .25, ...pose }; this.body(o) };
+// x to the right of the picture, y up from the shoulders, both in shoulder widths, as the game measures them
+const two = (x, y, z = .34) => ({ L: [x * U + .035, sY + y * U, z], R: [x * U - .035, sY + y * U, z + .02], twist: x * .45, turn: x * .22, eL: [.9, -.7, -.1], eR: [-.9, -.7, -.1] });
+const key = (k, t) => { if (t <= k[0][0]) return k[0].slice(1); for (let i = 1; i < k.length; i++) if (t < k[i][0]) { const u = (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]); return k[i].slice(1).map((v, j) => lerp(k[i - 1][j + 1], v, k[i][9] === 'l' ? u : ss(u))) } return k.at(-1).slice(1) };
+// t = seconds from the moment bat meets ball
+const SW = {
+  straight: { k: [[-1.2, .05, -1.1], [-.45, .05, -.25], [-.16, .05, -.2], [.10, .02, -1.62], [1.3, .02, -1.55]], z: [[-.16, .22], [.1, .5], [1.3, .45]], aim: 0, loft: .12, a: [.74, .34, .74, .84] },
+  leg: { k: [[-1.2, .15, -1.1], [-.4, .55, -.95], [-.12, .5, -.95], [.16, -1.25, -.85], [1.3, -1.15, -.85]], z: [[-.12, .3], [.02, .48], [.16, .2], [1.3, .2]], aim: -.95, loft: .12, a: [.62, .60, .20, .56] },
+  off: { k: [[-1.2, -.1, -1.1], [-.4, -.5, -.95], [-.12, -.45, -.95], [.16, 1.25, -.85], [1.3, 1.15, -.85]], z: [[-.12, .3], [.02, .48], [.16, .2], [1.3, .2]], aim: .95, loft: .12, a: [.38, .60, .80, .56] },
+  loft: { k: [[-1.2, .05, -1.1], [-.4, .05, -1.45], [-.10, .05, -1.45], [.20, .05, .35], [1.3, .05, .25]], z: [[-.1, .26], [.06, .5], [.2, .34], [1.3, .3]], aim: 0, loft: 1, a: [.74, .84, .74, .22] },
+};
+window.SW = SW; const swingPose = (s, t) => { const [x, y] = key(s.k, t); return two(x, y, key(s.z, t)[0]) };
+// ---- drawing
+let nowIs = '';
+function you2(cam = {}) { if (window.blind) return; gfx.size(W, HY); S.resize(W, HY); S.hideHud = true; S.goal = null; S.cp.set(cam.x || 0, cam.y ?? 1.35, cam.z ?? .35); S.cl.set(0, cam.ly ?? 1.12, -2.4); S.cf = cam.f || 37; S.arrow.visible = false; S.updCam(.016); S.render(); g.drawImage(gl, 0, 0, W, HY) }
+function game(M, zoom) { const Z = zoom ? 2.1 : 1; gfx.size(W * Z, HG * Z); M.resize(W * Z, HG * Z); M.updCam(.0001); if (window.blind) return; M.render(); if (!zoom) return g.drawImage(gl, 0, HY, W, HG); const v = M.ring.position.clone().setZ(-6.2).setX(0).project(M.cam), cx = (v.x + 1) / 2 * W * Z - W / 2, cy = (1 - v.y) / 2 * HG * Z - HG * .55; g.drawImage(gl, cx, cy, W, HG, 0, HY, W, HG); const q = M.ring.position.clone().project(M.cam), x = (q.x + 1) / 2 * W * Z - cx, y = (1 - q.y) / 2 * HG * Z - cy + HY; g.lineWidth = 6; g.strokeStyle = zoom === 2 ? '#d6ff3d' : '#6fe0ff'; g.beginPath(); g.ellipse(x, y, 44, 20, 0, 0, 7); g.stroke() }
+function txt(t, x, y, px, col = '#fff', al = 'center', f = '700', fam = 'Hind') { g.font = `${f} ${px}px ${fam}, "Noto Color Emoji"`; g.textAlign = al; g.lineWidth = px * .26; g.lineJoin = 'round'; g.strokeStyle = 'rgba(11,10,32,.85)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y) }
+function arrow(x0, y0, x1, y1, k, on) { const x = lerp(x0, x1, Math.max(.35, k)), y = lerp(y0, y1, Math.max(.35, k)), a = Math.atan2(y - y0, x - x0), H = 34, bx = x - Math.cos(a) * H, by = y - Math.sin(a) * H; for (const [c, w] of [['rgba(11,10,32,.55)', 8], [on ? '#d6ff3d' : 'rgba(255,255,255,.88)', 0]]) { g.strokeStyle = g.fillStyle = c; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 13 + w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(bx, by); g.stroke(); g.lineWidth = w || 1; g.beginPath(); g.moveTo(x, y); g.lineTo(bx + Math.sin(a) * 25, by - Math.cos(a) * 25); g.lineTo(bx - Math.sin(a) * 25, by + Math.cos(a) * 25); g.closePath(); g.fill(); if (w) g.stroke() } }
+function frame(slow) { g.fillStyle = '#0b0a20'; g.fillRect(0, HY - 2, W, 4); const tag = (t, y) => { g.font = '700 19px Hind'; const w = g.measureText(t).width + 22; g.fillStyle = 'rgba(14,12,40,.86)'; g.beginPath(); g.roundRect(10, y, w, 30, 8); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(t, 21, y + 22) }; tag('YOU, LIKE IN A MIRROR', 10); tag('IN THE GAME', HY + 12); if (slow) txt('SLOW MOTION', W - 16, 33, 19, '#ffc83c', 'right') }
+const scr = (p, M, h, y0) => { const v = p.clone().project(M.cam); return [(v.x + 1) / 2 * W, y0 + (1 - v.y) / 2 * h] };
+const step = (dt) => { you.look.set(0, 1.35, 3); you.update(dt); S.W.update(dt) };
+// ---- the films. Each is a generator: one yield is one picture
+const FPS = 25, D = 1 / FPS;
+function* bat(name) {
+  const s = SW[name], M = mk('bat'); M.hb; M.win = .3; M.start(); M.st.runs = 0;
+  for (const [sc, pre, post] of [[.42, 1.15, .9], [1, 1.5, 1.35]]) {
+    let n = 0; while (!(M.state === 'wait' || M.state === 'runup') && n++ < 4000) M.update(1 / 60); while (M.state === 'wait' && n++ < 4000) { if (M.pl) M.pl = null; M.update(1 / 60) }
+    M.pl = { k: M.key(), type: 'slow', bx: .02, bz: -5.2, power: .75, seed: 7 }; let left = () => M.state === 'runup' ? -M.tau + 1.4 : M.delivery && M.delivery.pr.at ? M.delivery.pr.at.t - M.ft : 9; n = 0; while (left() > pre && n++ < 900) { M.hands = null; M.update(1 / 120) }
+    let t = -Math.min(pre, left()), hit = false; pose = swingPose(s, t); if (sc < 1) for (let i = 0; i < 30; i++) step(.03);
+    while (t < post) {
+      const d = D * sc, m = 4; for (let i = 0; i < m; i++) { t += d / m; pose = swingPose(s, t); step(d / m); const [x, y] = key(s.k, t), [x2, y2] = key(s.k, t + .02), f = Math.hypot(x2 - x, y2 - y) / .02; M.hands = { x, y, fast: f, sw: t > -.12 && t < .5 ? 1 : 0 }; if (!hit && M.state === 'flight' && t >= -.07) { hit = true; M.swing({ power: .85, aim: s.aim, loft: s.loft, dt: 0 }) } const o = M.slowT; M.slowT = 0; M.update(d / m) }
+      you2(); game(M); frame(sc < 1); const k = clamp((t + .16) / .34, 0, 1), [a, b, c, e] = s.a; if (t > -.7) arrow(a * W, b * HY, c * W, e * HY, t < -.12 ? .45 + .1 * Math.sin(t * 14) : k, t > -.12);
+      if (t < .06 && t > -.8 && M.delivery && M.delivery.pr.at) { const [x, y] = scr(M.delivery.pr.at.p, M, HG, HY), r = 26 + clamp(-t / .75, 0, 1) * 60; g.lineWidth = 6; g.strokeStyle = t > -.2 ? '#d6ff3d' : '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke() }
+      if (t > -.2 && t < .22) txt('SWING NOW', W / 2, HY + 60, 36, '#d6ff3d', 'center', '400', 'Bungee'); yield t
+    }
+  }
+}
+function* stepSide() {
+  const M = mk('bat'); M.hb; M.start(); let n = 0; while (M.state !== 'wait' && n++ < 4000) M.update(1 / 60); M.L.hold = true; let t = 0; you.place(0, -2.4, 0);
+  const K = [[0, 0], [1, 0], [1.7, .55], [2.9, .55], [3.6, 0], [4.2, 0], [4.9, -.55], [6.1, -.55], [6.8, 0], [7.4, 0]];
+  while (t < 7.4) { t += D; const x = key(K, t)[0]; you.x = x; pose = two(.05, -1.1); step(D); M.setBat(x * 1.2, 0); M.update(D); you2({ z: 1.7 }); game(M); frame(); if ((t > .9 && t < 2.2) || (t > 6 && t < 6.9)) arrow(W * .60, HY * .86, W * .84, HY * .86, 1, true); if ((t > 2.8 && t < 5.4)) arrow(W * .40, HY * .86, W * .16, HY * .86, 1, true); yield t } you.place(0, -2.4, 0);
+}
+function* setup() {
+  let t = 0; const T = [[0, .42], [1.8, .42], [3.8, -2.7], [7, -2.7]]; while (t < 7) {
+    t += D; const z = key(T, t)[0]; you.v = 0; you.z = z; pose = t > 4.2 ? two(.05, lerp(-1.1, -.6, .5 + .5 * Math.sin(t * 3))) : { L: [.3, hY - .1, .1], R: [-.3, hY - .1, .1] }; step(D); gfx.size(W, 720); S.resize(W, 720); S.hideHud = true; S.goal = null; S.cp.set(0, 1.3, 1.5); S.cl.set(0, 1.12, -2.4); S.cf = 42; S.arrow.visible = false; S.updCam(.016); if (!window.blind) { S.render() } g.drawImage(gl, 0, 0); const ok = t > 3.7; g.lineWidth = 9; g.strokeStyle = ok ? '#d6ff3d' : '#ff3d8b'; for (const [x, y, a, b] of [[24, 24, 1, 1], [W - 24, 24, -1, 1], [24, 696, 1, -1], [W - 24, 696, -1, -1]]) { g.beginPath(); g.moveTo(x + a * 70, y); g.lineTo(x, y); g.lineTo(x, y + b * 70); g.stroke() } txt(ok ? '✓ Head, hands and hips in the picture' : t < 1.8 ? '✗ Too close. Hands are missing' : 'Step back', W / 2, 660, 30, ok ? '#d6ff3d' : '#fff'); yield t
+  } you.place(0, -2.4, 0);
+}
+// bowling: one hand (right of the picture) aims, the other bowls
+const aimAt = (x, y) => ({ L: [x * U, sY + (.3 + y * 1.3) * U, .28], eL: [1, -.7, 0] });
+const armOver = (a, r = you.arm - .04) => [-you.shX - .04, sY + Math.cos(a) * r, Math.sin(a) * r * .75 + .05];
+function hand(M, icon, col) { const v = new THREE.Vector3(); you.hand('L', v); const [x, y] = scr(v, S, HY, 0); g.lineWidth = 7; g.strokeStyle = col; g.beginPath(); g.arc(x, y, 34, 0, 7); g.stroke(); txt(icon, x + 66, y + 14, 42) }
+function* aim(lock) {
+  const M = mk('bowl'); M.start(); let n = 0; while (M.state !== 'aim' && n++ < 4000) M.update(1 / 60); let t = 0; const T = lock ? 6.4 : 7, K = lock ? [[0, .2, .15], [1.2, -.1, .55], [2.2, .25, .62], [6.4, .25, .62]] : [[0, 0, .1], [1, 0, .1], [2, .55, .3], [3.2, -.45, .5], [4.4, -.1, .95], [5.6, .3, .6], [7, 0, .1]];
+  while (t < T) { t += D; let [x, y] = key(K, t); const L = lock && t > 2.8; if (L) { const q = ss((t - 3.4) / .8); pose = { ...aimAt(lerp(x * 1.3 + .9, 1.9, q), lerp(y, .1, q)), R: [-.28, hY - .1, .1] } } else pose = { ...aimAt(x * 1.3 + .9, y), R: [-.28, hY - .1, .1] }; step(D); M.setAim(-x * 1.2, -9.2 + y * 8.4); M.update(D); you2({ y: 1.45, ly: 1.42, z: .75 }); game(M, L ? 2 : 1); frame(); hand(M, L ? '✊' : '✋', L ? '#d6ff3d' : '#6fe0ff'); if (L) { txt('LOCKED', W / 2, HY + 58, 36, '#d6ff3d', 'center', '400', 'Bungee'); if (t > 3.6) txt('Your hand can move now. The ring stays.', W / 2, HY - 18, 25) } yield t }
+}
+function* bowl(two2) {
+  const M = mk('bowl'); M.start(); let n = 0; for (const [sp, pw, name] of two2 ? [[.55, .2, 'SLOW ARM = SPIN'], [1.7, .95, 'FAST ARM = FAST BALL']] : [[.5, .75, ''], [1.25, .75, '']]) {
+    n = 0; while (M.state !== 'aim' && n++ < 6000) M.update(1 / 60); M.setAim(-.1, -3.6); let t = -1.5, done = false; const slow = !two2 && sp < 1, sc = slow ? .55 : 1, V = two2 ? sp : 1.25, end = two2 ? 2.6 : 2.2;
+    while (t < end) { const d = D * sc; t += d; const w = clamp((t * V + .30) / .5, 0, 1), back = ss((t + 1.1) / .7), a = t * V < -.30 ? lerp(-3.1, -5.6 + 0, back) : lerp(-5.6, -5.6 + 4.9 + 3.4 - .6, w * w * (3 - 2 * w)); pose = { ...aimAt(.9, .5), R: armOver(a), eR: [-1, -.1, -.3], twist: t * V > -.3 ? lerp(-.3, .4, w) : -.3 * back, lean: lerp(.02, .2, w) }; step(d); if (!done && t > .0) { done = true; M.bowl(pw); M.tau = Math.max(M.tau, -.75) } M.update(d); you2({ y: 1.45, ly: 1.42, z: .75 }); game(M); frame(slow); hand(M, '✊', '#d6ff3d'); if (t > -.45 && t < .35) { g.save(); arrow(W * .30, HY * .55, W * .34, HY * .16, clamp((t + .4) / .4, 0, 1), true); g.restore() } if (name) txt(name, W / 2, HY - 18, 28, '#ffc83c'); if (M.delivery && t > .8) txt(`${M.delivery.kmh} km/h`, W - 20, HY + 40, 30, '#fff', 'right', '400', 'Bungee'); yield t }
+  }
+}
+const FILMS = { setup, straight: () => bat('straight'), leg: () => bat('leg'), off: () => bat('off'), loft: () => bat('loft'), step: stepSide, aim: () => aim(false), lock: () => aim(true), bowl: () => bowl(false), speed: () => bowl(true) };
+let it = null; window.film = n => { it = FILMS[n]() }; window.next = (blind) => { window.blind = blind; const r = it.next(); return r.done ? null : blind ? 1 : cv.toDataURL('image/jpeg', .9) }; window.names = Object.keys(FILMS); window.youOnly = () => cv; window.ready = 1;
+</script>

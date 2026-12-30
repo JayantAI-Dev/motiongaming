@@ -1,0 +1,88 @@
+// The four fight places. Each is one path-traced picture (tools/places.py) seen from inside the ring, stretched over a
+// grid of its own depth so it shifts properly when you slip and duck. Posts, ropes and boxers are live 3D on top, lit by
+// the same scene, and the crowd in the picture bounces when somebody lands a good one.
+import * as THREE from 'three';
+import { PLACES } from './levels.js?v=1';
+import { base } from './fighter.js?v=1';
+const HFOV = 112 * Math.PI / 180, ASPECT = 1.6, GW = 321, GH = 201, VER = '1', D2R = Math.PI / 180;
+export const EYE = { p: [0, 1.55, 1.25], pit: -5 * D2R }, RC = -.75, RH = 3.05;
+async function tex(url, r) { const im = new Image(); im.src = url; await im.decode(); const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; r.initTexture(t); return t }
+// Radiance .hdr reader (RGBE, run-length coded), to half floats
+async function loadHDR(url) {
+  const b = new Uint8Array(await (await fetch(url)).arrayBuffer()); let p = 0; const line = () => { let s = ''; while (b[p] !== 10) s += String.fromCharCode(b[p++]); p++; return s }; let l; while ((l = line()) !== ''); const [, h, , w] = line().split(' '); const W = +w, H = +h, out = new Uint16Array(W * H * 4), row = new Uint8Array(W * 4), hf = THREE.DataUtils.toHalfFloat;
+  for (let y = 0; y < H; y++) {
+    if (b[p] === 2 && b[p + 1] === 2 && !(b[p + 2] & 128)) { p += 4; for (let c = 0; c < 4; c++) for (let x = 0; x < W;) { let n = b[p++]; if (n > 128) { n -= 128; const v = b[p++]; while (n--) row[c * W + x++] = v } else while (n--) row[c * W + x++] = b[p++] } }
+    else for (let x = 0; x < W; x++) for (let c = 0; c < 4; c++) row[c * W + x] = b[p++];
+    for (let x = 0; x < W; x++) { const e = Math.pow(2, row[3 * W + x] - 136), o = ((H - 1 - y) * W + (x + W * 3 / 4) % W) * 4; for (let c = 0; c < 3; c++) out[o + c] = hf(Math.min(60, row[c * W + x] * e)); out[o + 3] = 15360 }
+  }
+  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+// drop thin things in front of far ones, close thin gaps, then soften the steps, or the picture tears when the camera moves
+function tidy(h) {
+  const a = new Float32Array(h.length); for (let i = 0; i < a.length; i++) a[i] = THREE.DataUtils.fromHalfFloat(h[i]);
+  const pass = (src, f, r, dx, dy) => { const o = new Float32Array(src.length); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { let m = src[y * GW + x], n = 1; for (let k = -r; k <= r; k++) { const X = x + k * dx, Y = y + k * dy; if (!k || X < 0 || Y < 0 || X >= GW || Y >= GH) continue; const v = src[Y * GW + X]; if (f === 0) { m += v; n++ } else if (f > 0 ? v > m : v < m) m = v } o[y * GW + x] = m / n } return o };
+  const both = (s, f, r) => pass(pass(s, f, r, 1, 0), f, r, 0, 1); let d = both(both(a, -1, 1), 1, 1); d = both(both(d, 1, 3), -1, 3); return both(both(d, 0, 2), 0, 1);
+}
+// the picture ends just in front of your feet. EX more rows mirror the canvas back under the camera, for ducking
+const EX = 34;
+function backGeo(half, crowd) {
+  const depth = tidy(half), g = new THREE.BufferGeometry(), N = GW * (GH + EX), pos = new Float32Array(N * 3), uv = new Float32Array(N * 2), cr = new Float32Array(N), t = Math.tan(HFOV / 2), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(EYE.pit, 0, 0)), p = new THREE.Vector3(), fl = [];
+  for (let j = 0, k = 0; j < GH; j++) for (let i = 0; i < GW; i++, k++) { const u = i / (GW - 1), w = 1 - j / (GH - 1), d = Math.min(900, 1 / Math.max(1e-4, depth[k])); p.set((u * 2 - 1) * t * d, (w * 2 - 1) * t / ASPECT * d, -d).applyQuaternion(q); pos[k * 3] = p.x + EYE.p[0]; pos[k * 3 + 1] = p.y + EYE.p[1]; pos[k * 3 + 2] = p.z + EYE.p[2]; uv[k * 2] = u; uv[k * 2 + 1] = w; cr[k] = crowd[k] / 255; if (crowd[k] && d > 9) fl.push(k) }
+  for (let e = 1; e <= EX; e++) for (let i = 0; i < GW; i++) { const k = (GH - 1 + e) * GW + i, s = (GH - 1 - e * 2) * GW + i, b = (GH - 1) * GW + i; pos[k * 3] = pos[s * 3]; pos[k * 3 + 1] = Math.min(.01, pos[s * 3 + 1]); pos[k * 3 + 2] = 2 * pos[b * 3 + 2] - pos[s * 3 + 2]; uv[k * 2] = uv[s * 2]; uv[k * 2 + 1] = uv[s * 2 + 1] }
+  const ix = new Uint32Array((GW - 1) * (GH + EX - 1) * 6); let n = 0; for (let j = 0; j < GH + EX - 1; j++) for (let i = 0; i < GW - 1; i++) { const a = j * GW + i, b = a + 1, c = a + GW, e = c + 1; ix[n++] = a; ix[n++] = c; ix[n++] = b; ix[n++] = b; ix[n++] = c; ix[n++] = e }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('crowd', new THREE.BufferAttribute(cr, 1)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.userData.fl = fl; return g;
+}
+const BVS = 'attribute float crowd; varying vec2 q; varying float c; void main(){ q = uv; c = crowd; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const BFS = `uniform sampler2D map; uniform float t; uniform float amp; uniform float dim; uniform float soft; varying vec2 q; varying float c;
+float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+void main(){ vec2 p = q; if (c > .01) { float ph = n(q * vec2(150., 50.)) * 14.; float a = c * amp; p.y -= a * .0026 * abs(sin(t * 5.4 + ph)); p.x += a * .0010 * sin(t * 3.1 + ph * 1.7); }
+vec3 k = texture2D(map, p, soft * 1.2).rgb; if (soft > .01) { vec2 e = vec2(.0011, .0018) * soft; float B = 1.6 * soft; k = k * .2 + .1 * (texture2D(map, p + e, B).rgb + texture2D(map, p - e, B).rgb + texture2D(map, p + vec2(e.x, -e.y), B).rgb + texture2D(map, p + vec2(-e.x, e.y), B).rgb + texture2D(map, p + vec2(e.x * 1.4, 0.), B).rgb + texture2D(map, p - vec2(e.x * 1.4, 0.), B).rgb + texture2D(map, p + vec2(0., e.y * 1.4), B).rgb + texture2D(map, p - vec2(0., e.y * 1.4), B).rgb); }
+float g = dot(k, vec3(.3, .6, .1)); gl_FragColor = vec4(mix(vec3(g) * vec3(.55, .62, .8), k, min(1., dim + .25)) * dim, 1.);
+#include <colorspace_fragment>
+}`;
+const M = (c, r = .6, o) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o });
+
+export class World {
+  constructor(r, scene) {
+    this.r = r; this.scene = scene; this.g = new THREE.Group(); scene.add(this.g); this.cache = {}; this.t = 0; this.hype = 0; this.dim = 1; this.dimT = 1; this.pm = new THREE.PMREMGenerator(r);
+    const m = this.back = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ vertexShader: BVS, fragmentShader: BFS, side: THREE.DoubleSide, uniforms: { map: { value: null }, t: { value: 0 }, amp: { value: 0 }, dim: { value: 1 }, soft: { value: 1 } } })); m.frustumCulled = false; m.renderOrder = -5; this.g.add(m);
+    this.sh = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .4 })); this.sh.position.set(0, .004, RC); this.sh.receiveShadow = true; this.sh.renderOrder = -2; this.g.add(this.sh);
+    const K = this.key = new THREE.DirectionalLight('#fff', 1); K.castShadow = true; const s = K.shadow; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -2.6, right: 2.6, top: 2.8, bottom: -2.2, near: 1, far: 22 }); s.bias = -.0006; s.normalBias = .026; s.radius = 3; this.g.add(K, K.target); K.target.position.set(0, .8, -.2); this.rim = new THREE.DirectionalLight('#fff', 1); this.g.add(this.rim, this.rim.target); this.rim.target.position.set(0, 1.2, -.2); this.fill = new THREE.HemisphereLight('#fff', '#554433', .4); this.g.add(this.fill); this.ring = new THREE.Group(); this.g.add(this.ring); this.fx = new THREE.Group(); this.g.add(this.fx); this.tick = [];
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff'); q.addColorStop(.25, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); this.dot = new THREE.CanvasTexture(c); this.flash = []; for (let i = 0; i < 12; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 })); f.renderOrder = -4; this.g.add(f); this.flash.push(f) }
+  }
+  get(id) {
+    const u = base + 'img/' + id, v = '?v=' + VER; return this.cache[id] = this.cache[id] || (async () => {
+      const buf = async e => { const r = await fetch(u + e + v); if (!r.ok) throw new Error(u + e); return r.arrayBuffer() }; const [map, d, c, hdr] = await Promise.all([tex(u + '.webp' + v, this.r), buf('.depth'), buf('.crowd'), loadHDR(u + '.hdr' + v)]); const env = this.pm.fromEquirectangular(hdr).texture; hdr.dispose(); return { map, geo: backGeo(new Uint16Array(d), new Uint8Array(c)), env };
+    })().catch(e => { delete this.cache[id]; throw e });
+  }
+  async load(id) {
+    if (this.id === id) return; const P = PLACES[id], A = await this.get(id); for (const k in this.cache) if (k !== id && k !== this.next) this.cache[k].then(o => { o.map.dispose(); o.geo.dispose(); o.env.dispose() }), delete this.cache[k];
+    this.id = id; this.P = P; const u = this.back.material.uniforms; u.map.value = A.map; this.back.geometry = A.geo; this.scene.environment = A.env; this.scene.environmentIntensity = P.env; this.key.color.set(P.key[0]); this.key.intensity = P.key[1]; this.key.position.set(...P.key[2]).normalize().multiplyScalar(10).add(this.key.target.position); this.rim.color.set(P.rim[0]); this.rim.intensity = P.rim[1]; this.rim.position.set(...P.rim[2]); this.sh.material.opacity = P.shade; this.fill.color.set(P.fill[0]); this.fill.intensity = P.fill[1]; this.r.toneMappingExposure = P.exp; this.ropes(P); this.effects(id);
+  }
+  preload(id) { this.next = id; this.get(id).catch(() => { }) }
+  ropes(P) {
+    const G = this.ring; G.clear(); const cy = (a, b, r, m, n = 14) => { const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), n), m); o.position.copy(a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); G.add(o); return o }, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const steel = M('#8b9299', .32, { metalness: .85 }), z0 = RC - RH, pads = P.pads.map(c => new THREE.MeshPhysicalMaterial({ color: c, roughness: .42, clearcoat: .5, clearcoatRoughness: .3 })); [-1, 1].forEach((s, i) => { cy(V(s * (RH + .10), -.05, z0 - .10), V(s * (RH + .10), 1.46, z0 - .10), .05, steel); const p = new THREE.Mesh(new THREE.CapsuleGeometry(.085, 1.0, 6, 16), pads[i]); p.position.set(s * RH, .86, z0); G.add(p); for (const h of [.45, .78, 1.10, 1.38]) cy(V(s * RH, h, z0 + .02), V(s * (RH + .10), h, z0 - .10), .016, steel, 8) });
+    this.rp = []; P.ropes.forEach((c, i) => { const h = [.45, .78, 1.10, 1.38][i], m = M(c, .55); for (const side of [0, -1, 1]) { const g = new THREE.CylinderGeometry(.020, .020, 1, 9, 36, true), o = new THREE.Mesh(g, m), p = g.attributes.position; if (side) { g.rotateX(Math.PI / 2); for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k) + side * RH, p.getY(k) + h - .02 * Math.sin((p.getZ(k) + .5) * Math.PI), RC + p.getZ(k) * 2 * RH) } else { g.rotateZ(Math.PI / 2); for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k) * 2 * RH, p.getY(k) + h - .02 * Math.cos(p.getX(k) * Math.PI), p.getZ(k) + z0) } o.frustumCulled = false; G.add(o); if (!side) this.rp.push({ o, h, r: p.array.slice() }) } });
+    for (const x of [-1.05, 1.05]) cy(V(x, .43, z0 + .024), V(x, 1.40, z0 + .024), .010, M('#e9e4d8', .8), 6); this.wob = 0;
+  }
+  // somebody fell into the ropes
+  bump(v = 1) { this.wob = Math.max(this.wob, v); this.wt = 0 }
+  effects(id) {
+    this.fx.clear(); this.tick = []; const add = o => (this.fx.add(o), o); const motes = (n, B, col, size, op, vel) => { const p = new Float32Array(n * 3), s = []; for (let i = 0; i < n; i++) { for (let a = 0; a < 3; a++) p[i * 3 + a] = B[a] + Math.random() * (B[a + 3] - B[a]); s.push(Math.random() * 6) } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: this.dot, color: col, size, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); m.frustumCulled = false; add(m); this.tick.push((dt, t) => { for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { p[i * 3 + a] += (vel[a] + Math.sin(t * .5 + s[i] + a) * .05) * dt; const lo = B[a], hi = B[a + 3]; if (p[i * 3 + a] < lo) p[i * 3 + a] = hi; else if (p[i * 3 + a] > hi) p[i * 3 + a] = lo } g.attributes.position.needsUpdate = true }) };
+    const beam = (x, y, z, dx, dy, dz, w0, w1, len, col, op) => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), I = g.createImageData(64, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const u = Math.abs(i / 63 * 2 - 1), v = j / 127; I.data.set([255, 255, 255, 255 * Math.pow(1 - u, 1.6) * Math.pow(1 - v, 1.1) * Math.min(1, v * 9)], (j * 64 + i) * 4) } g.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c), ge = new THREE.BufferGeometry(), d = new THREE.Vector3(dx, dy, dz).normalize(), s = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 0, 1)).normalize(), a = new THREE.Vector3(x, y, z), b = a.clone().addScaledVector(d, len), P = []; for (const [q, w] of [[a, w0], [b, w1]]) for (const e of [-1, 1]) P.push(q.x + s.x * w * e, q.y + s.y * w * e, q.z + s.z * w * e); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2)); ge.setIndex([0, 2, 1, 1, 2, 3]); const m = new THREE.Mesh(ge, new THREE.MeshBasicMaterial({ map: t, color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.frustumCulled = false; add(m); const f = Math.random() * 6; this.tick.push((dt, t) => { m.material.opacity = op * (.85 + .15 * Math.sin(t * .6 + f)) }) };
+    if (id === 'ice') { motes(90, [-4, .1, -6, 4, 3.6, .7], '#ffdca8', .022, .55, [.05, -.03, .02]); for (const z of [-12.2, -8.4, -4.6]) beam(-12.2, 4.6, z, .80, -.44, 0, 1.0, 1.7, 13, '#ffdf9e', .16) }
+    if (id === 'dock') motes(46, [-5, .3, -6, 5, 4, .6], '#ffcf8a', .03, .5, [.10, .03, 0]);
+    if (id === 'talkies') { motes(60, [-4, .2, -7, 4, 4.4, .6], '#ffd9a0', .022, .5, [.03, -.02, .01]); for (const x of [-2.9, 2.9]) beam(x, 6.0, -4.2, -x * .11, -1, .25, .16, 1.3, 6.4, '#ffdca0', .09) }
+    if (id === 'arena') { motes(50, [-5, .3, -7, 5, 5, .6], '#dfe9ff', .022, .45, [.04, .02, 0]); for (const [x, c] of [[-4.5, '#ffe9c8'], [-1.6, '#ffe9c8'], [1.6, '#ffe9c8'], [4.5, '#ffe9c8']]) beam(x, 6.9, -5.6, -x * .13, -1, .3, .15, 1.3, 7.4, c, .09) }
+    // paper for the winner
+    const N = 240, q = new THREE.InstancedMesh(new THREE.PlaneGeometry(.045, .075), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), N), S = [], O = new THREE.Object3D(), C = new THREE.Color(); q.frustumCulled = false; q.visible = false; add(q); ['#ffb524', '#d3261f', '#f7efe0', '#12737a', '#f27b1c'].forEach((h, i) => { for (let k = i; k < N; k += 5) q.setColorAt(k, C.set(h)) }); for (let i = 0; i < N; i++) S.push([0, -9, 0, 0, 0, 0, Math.random() * 6, Math.random() * 6]);
+    this.confetti = () => { q.visible = true; for (const s of S) { s[0] = Math.random() * 6 - 3; s[1] = 2.6 + Math.random() * 4; s[2] = -Math.random() * 4 + .5; s[3] = Math.random() * 1.2 - .6; s[4] = -.6 - Math.random() * .6; s[5] = Math.random() * .6 - .3 } }; this.tick.push((dt, t) => { if (!q.visible) return; let on = 0; S.forEach((s, i) => { if (s[1] > .02) { s[0] += (s[3] + Math.sin(t * 2 + s[6]) * .4) * dt; s[1] += s[4] * dt; s[2] += s[5] * dt; on = 1; O.rotation.set(t * 3 + s[6], t * 2 + s[7], s[6]) } O.position.set(s[0], Math.max(.01, s[1]), s[2]); O.updateMatrix(); q.setMatrixAt(i, O.matrix) }); q.instanceMatrix.needsUpdate = true; if (!on) q.visible = false });
+  }
+  update(dt, real = dt) {
+    this.t += dt; this.hype = Math.max(0, this.hype - dt * .5); this.dim += (this.dimT - this.dim) * (1 - Math.exp(-real * 9)); const P = this.P; if (!P) return; const u = this.back.material.uniforms; u.t.value = this.t; u.dim.value = this.dim; u.amp.value = .35 + this.hype * 1.5; for (const f of this.tick) f(dt, this.t);
+    if (this.wob > .01) { this.wt += dt; const w = this.wob * Math.exp(-this.wt * 3.2) * Math.cos(this.wt * 24); for (const { o, r, h } of this.rp) { const a = o.geometry.attributes.position; for (let i = 0; i < r.length; i += 3) { const k = Math.cos(r[i] / RH * Math.PI / 2), e = w * k * k * (.5 + h * .3); a.array[i + 2] = r[i + 2] - e * .30; a.array[i + 1] = r[i + 1] - Math.abs(e) * .05 } a.needsUpdate = true } if (this.wt > 1.7) this.wob = 0 }
+    const B = this.back.geometry, fl = B.userData.fl; if (P.flash && fl && fl.length) for (const f of this.flash) { f.material.opacity *= Math.exp(-dt * 16); if (Math.random() < dt * (.2 + this.hype * 2.4) * P.flash) { const k = fl[Math.floor(Math.random() * fl.length)] * 3, a = B.attributes.position.array; f.position.set(a[k], a[k + 1], a[k + 2]); f.scale.setScalar(f.position.length() * .024); f.material.opacity = 1 } } else for (const f of this.flash) f.material.opacity = 0;
+  }
+}

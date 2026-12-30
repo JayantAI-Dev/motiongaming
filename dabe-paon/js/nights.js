@@ -1,0 +1,20 @@
+// "Every night": a new heist every time, made from the wings Billi knows. Guards change rounds, the treasure moves, and it slowly gets harder.
+import { PLACES } from './places.js?v=3';
+import { Grid, cl } from './grid.js?v=3';
+import { LEVELS, PRIZES } from './levels.js?v=3';
+import { NIGHTS } from './nightlist.js?v=3';
+// NIGHTS holds, for every wing and night, seeds that tools/nights.mjs has finished without being seen
+export const anyNight = (n, places, last) => { const f = places.filter(p => p !== last), p = (f.length ? f : places)[Math.floor(Math.random() * (f.length || places.length))], l = NIGHTS[p][Math.min(n, 20) - 1]; return makeNight(n, l[Math.floor(Math.random() * l.length)], p) };
+const SMALL = ['bell', 'dancer', 'lion', 'astrolabe', 'egg', 'meteor', 'anklets', 'peacock', 'veena', 'diamond', 'ledger'];
+export function makeNight(night, seed, place) {
+  const n = Math.min(night, 20);
+  let r = Math.imul(Math.imul(seed + 11, 2654435761) ^ Math.imul(Math.min(n, 20) + 3, 1597334677), 3812015801) >>> 1 || 7; r %= 2147483647; const R = () => (r = r * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(R() * a.length)]; for (let i = 0; i < 4; i++) R();
+  const base = pick(LEVELS.filter(l => l.place === place && l.id !== 12)), P = PLACES[base.place], G = new Grid(P, { closed: [...base.closed, ...P.doors.filter(d => d.vault).map(d => d.id)] }), L = { id: 0, night, place: base.place, name: `Night ${night}`, start: base.start, exit: base.exit, closed: base.closed, lit: base.lit, coins: 3, gulal: base.gulal || 0, dark: base.dark, seed: Math.floor(R() * 1e6) + 1, prize: pick(SMALL), from: 'somebody who still remembers it' };
+  // where a treasure can lie: any case, desk or safe that can be walked to, far enough from the start
+  const posts = base.guards.filter(g => !g.sleep && Math.max(...g.path.map(q => Math.hypot(q[0] - g.path[0][0], q[1] - g.path[0][1]))) < 6).map(g => g.path[0]);
+  const spots = []; for (const p of P.props) { if (!['vitrine', 'longcase', 'desk', 'safe'].includes(p.k)) continue; for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const s = G.solids.find(q => q.x === p.x && q.z === p.z), x = p.x + dx * (s.w / 2 + .5), z = p.z + dz * (s.d / 2 + .5); if (!G.free(x, z) || p.k === 'safe' && !(dx === [0, 1, 0, -1][p.r || 0] && dz === [1, 0, -1, 0][p.r || 0])) continue; const w = G.path(L.start[0], L.start[1], x, z); if (!w || !w.length) continue; const e = w[w.length - 1]; if (Math.hypot(e[0] - x, e[1] - z) > .3 || posts.some(q => Math.hypot(q[0] - x, q[1] - z) < 6) || Math.hypot(x - L.start[0], z - L.start[1]) < 9) continue; spots.push({ p, x, z }); break } }
+  const s = pick(spots), safe = s.p.k === 'safe', swap = !safe && n > 2 && R() < .35; L.tasks = [{ k: safe ? 'safe' : swap ? 'swap' : 'take', x: s.x, z: s.z, at: [s.p.x, s.p.z], nums: cl(2 + Math.floor(n / 5), 2, 4), w: .4 + R() * .3, shaky: n > 8, t: safe ? 'Open the safe' : swap ? `Swap ${PRIZES[L.prize]} for sand` : `Take ${PRIZES[L.prize]}` }];
+  // the guards of that wing, some walking their round the other way, at different places in it
+  const near = q => Math.hypot(q[0] - L.start[0], q[1] - L.start[1]); let gs = base.guards.filter(g => !g.sleep).map(g => { let p = g.path.map(q => q.slice()); if (R() < .5) p.reverse(); let k = Math.floor(R() * p.length); for (let i = 0; i < p.length && near(p[k]) < 7; i++) k = (k + 1) % p.length; p = [...p.slice(k), ...p.slice(0, k)]; return { ...g, path: p } }); const want = cl(1 + Math.floor((n + 1) / 2), 1, gs.length); while (gs.length > want) gs.splice(Math.floor(R() * gs.length), 1); if (n > 6) gs[0] = { ...gs[0], who: 'thapar', sharp: 1 }; const seen = new Set(); for (const g of gs) { if (seen.has(g.who)) g.who = ['pandu', 'gopi', 'chotu', 'bhim'].find(w => !seen.has(w)) || 'bhim'; seen.add(g.who) } L.guards = gs;
+  if (n > 1) { L.cams = base.cams; L.lasers = base.lasers } L.fuses = base.fuses; L.mis = n % 3 === 0 ? { k: 'fool', n: 1, t: 'Fool a guard as a statue' } : n % 3 === 1 ? { k: 'time', n: 150, t: 'Be out in two and a half minutes' } : { k: 'nocoin', n: 1, t: 'Do not throw a coin' }; return L;
+}

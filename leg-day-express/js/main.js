@@ -1,15 +1,24 @@
 // Leg Day Express: a three-lane city runner driven by your own legs.
 import * as THREE from 'three';
-import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=35';
-import { createRunner, OUTFITS } from './runner.js?v=35';
-import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=35';
-import { createMotion, motionPossible } from './motion.js?v=35';
-import { createCamera, loadTracker } from './camera.js?v=35';
-import { shareCard } from './share.js?v=35';
-import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=35';
-import { createAudio } from './audio.js?v=35';
-import * as net from './net.js?v=35';
-import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=35';
+import * as WX from './weather.js?v=49';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { TOON, StylizeShader, paperOverlay } from './toon.js?v=49';
+import { createWorld, LANES, L, districtOf, DIST_LEN } from './world.js?v=49';
+import { createRunner, OUTFITS } from './runner.js?v=49';
+import { loadFigures } from './figure.js?v=49';
+import { createObstacles, POWERS, SNACKS } from './obstacles.js?v=49';
+import { createMotion, motionPossible } from './motion.js?v=49';
+import { createCamera, loadTracker } from './camera.js?v=49';
+import { shareCard } from './share.js?v=49';
+import { createFitness, GOALS, BADGES, kcal, km } from './fitness.js?v=49';
+import { createAudio } from './audio.js?v=49';
+import { createDuo } from './duo.js?v=49';
+import * as net from './net.js?v=49';
+import { CHAPTERS, CAST, loadStory, saveStory, unlocked, setHero, heroBlurb, heroName } from './story.js?v=49';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -139,7 +148,9 @@ function runWalk(onDone) {
 const ENERGY_PER_M = 0.14; // a full bar lasts about 700 m
 const padMatch = location.hash.match(/^#join-([a-z]{4})/i);
 if (padMatch) runPad(padMatch[1].toUpperCase());
-else startGame();
+// the painted runner bodies load first (about 2 MB, cached after the first visit); if they're slow, play with the built-in ones
+else if (qs.has('old')) startGame();
+else { const lb = document.getElementById('ldBar'); if (lb) lb.style.width = '30%'; Promise.race([loadFigures(), new Promise(r => setTimeout(r, 12000))]).catch(e => console.warn('[figures]', e)).finally(() => { if (lb) lb.style.width = '80%'; startGame() }) }
 
 
 function startGame() {
@@ -154,14 +165,62 @@ function startGame() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
   const world = createWorld(scene, Q);
-  // image-based light from the morning sky, so skin, cloth, metal and paint pick up soft colour
-  {
-    const pm = new THREE.PMREMGenerator(renderer);
-    const es = new THREE.Scene(); es.add(new THREE.Mesh(world.sky.geometry, world.sky.material));
-    const sunBall = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1d6').multiplyScalar(6) })); sunBall.position.set(-200, 260, 230); es.add(sunBall);
-    const gnd = new THREE.Mesh(new THREE.CircleGeometry(450, 24), new THREE.MeshBasicMaterial({ color: '#6f675e' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -5; es.add(gnd);
-    scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.55;
+  // computers: soft glow on lamps, signs and the sun's warmth, plus a gentle vignette and colour grade.
+  // Turned off by itself if the computer can't keep up. ?fx=0 turns it off, ?fx=1 forces it on.
+  let composer = null, bloom = null, stylize = null, paperSheet = null;
+  if (qs.get('fx') === '1' || (Q === 2 && qs.get('fx') !== '0')) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.35, 0.95);
+    // one bad pixel (NaN/inf) would smear over the whole screen through the blur: drop it at the source
+    bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );',
+      'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.); texel = min(texel, vec4(64.));');
+    bloom.materialHighPassFilter.needsUpdate = true;
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    // painted look: soft ink lines, watercolour blotches and paper grain (also the old contrast and vignette)
+    stylize = new ShaderPass(StylizeShader); if (!TOON) { stylize.uniforms.ink.value = 0; stylize.uniforms.paper.value = 0 }
+    composer.addPass(stylize);
   }
+  if (composer) stylize.uniforms.texel.value.set(1 / (innerWidth * renderer.getPixelRatio()), 1 / (innerHeight * renderer.getPixelRatio()));
+  else if (TOON) paperSheet = paperOverlay($('view'));
+  // image-based light from the morning sky, so skin, cloth, metal and paint pick up soft colour
+  // (rebuilt whenever the time of day or the weather changes)
+  const pm = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(world.sky.geometry, world.sky.material));
+  const sunBall = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1d6').multiplyScalar(6) })); sunBall.position.set(-200, 260, 230); envScene.add(sunBall);
+  { const gnd = new THREE.Mesh(new THREE.CircleGeometry(450, 24), new THREE.MeshBasicMaterial({ color: '#6f675e' })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = -5; envScene.add(gnd) }
+  let skyNow = null, pedList = null;
+  // people on the pavement dress for the weather: hoodies, sweaters, beanies and scarves when it's cold,
+  // caps when it's hot, umbrellas (or hoods up) in the rain. The runner pulls on long sleeves when it's cold.
+  const UMB = ['#1b1e24', '#c0392b', '#2f6fd0', '#f4c81e', '#7d3c98', '#16a085', '#e8e2d6'], WOOL = ['#c8423a', '#2f6fd0', '#e7b416', '#3a7d44', '#6b4a8f', '#d9d4c7'];
+  function dressCrowd(s) {
+    const feel = WX.feel(s.temp), wet = s.wx === 'rain' || s.wx === 'storm' || s.wx === 'drizzle';
+    runner.setWear({ long: feel === 'cold' });
+    if (!pedList) return;
+    pedList.forEach((p, i) => {
+      const h = k => ((i * 7919 + k * 104729) % 97) / 97; // steady per person, so outfits don't flicker
+      const cold = feel === 'cold', hot = feel === 'hot';
+      const umb = wet && h(1) < (s.wx === 'drizzle' ? 0.55 : 0.8) ? UMB[i % UMB.length] : null;
+      p.r.setWear({
+        long: cold || (wet && !umb) || h(2) < 0.15, pants: cold || h(3) < 0.35,
+        hood: (cold && h(4) < 0.5) || (wet && !umb), beanie: cold && h(5) < 0.45 && !(cold && h(4) < 0.5) ? WOOL[i % WOOL.length] : null,
+        scarf: cold && h(6) < 0.45 ? WOOL[(i + 3) % WOOL.length] : null, cap: hot && h(7) < 0.6 && !umb ? UMB[(i + 2) % UMB.length] : null, umbrella: umb,
+      });
+      p.sp = p.base * (wet ? 1.25 : hot ? 0.85 : 1); // hurrying in the rain, strolling in the heat
+    });
+  }
+  function applySky(s) {
+    skyNow = s; dressCrowd(s);
+    const r = world.setSky(s.time, s.wx);
+    if (obs && obs.setNight) obs.setNight(r.night);
+    renderer.toneMappingExposure = r.exposure; if (bloom) bloom.strength = r.bloom;
+    sunBall.material.color.copy(r.sunCol).multiplyScalar(Math.max(0.3, r.sunI * 2.5));
+    const old = scene.environment; scene.environment = pm.fromScene(envScene, 0.03).texture; scene.environmentIntensity = r.envI;
+    if (old) old.dispose();
+  }
+  let skyPref = WX.loadPref(), skyLive = null;
+  const skyState = () => WX.resolve(skyPref, skyLive);
   const female = () => F.meta.hero === 'f';
   let runner = createRunner(Q, { female: female() }); scene.add(runner.root);
   let heroThen = null;
@@ -176,6 +235,7 @@ function startGame() {
   const portrait = () => camera.aspect < 0.85;
   function resize() {
     renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); stylize.uniforms.texel.value.set(1 / (innerWidth * renderer.getPixelRatio()), 1 / (innerHeight * renderer.getPixelRatio())) }
     camera.fov = camera.aspect < 0.6 ? 72 : camera.aspect < 0.85 ? 68 : camera.aspect < 1.3 ? 64 : 58; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
@@ -183,11 +243,13 @@ function startGame() {
   // ---------- people on the pavements
   const peds = [];
   const PED_COLS = [['#f2efe6', '#4b4f58'], ['#e2304a', '#22252c'], ['#2f6fe0', '#e9e4d8'], ['#f4c81e', '#2b2d42'], ['#9b59b6', '#f2efe6'], ['#16a085', '#20242c']];
-  for (let i = 0; i < (Q === 2 ? 6 : Q === 1 ? 4 : 0); i++) {
-    const r = createRunner(1, { lite: true, cast: false, skin: ['#8d5a3b', '#b47552', '#6e4630', '#c58c66'][i % 4], noBand: true, hair: i % 3 ? '#120d0a' : '#3b2a20' });
+  for (let i = 0; i < (Q === 2 ? 9 : Q === 1 ? 6 : 0); i++) {
+    const r = createRunner(1, { lite: true, cast: false, female: i % 2 === 1, skin: ['#8d5a3b', '#b47552', '#6e4630', '#c58c66'][i % 4], noBand: true, hair: i % 3 ? '#120d0a' : '#3b2a20' });
     const c = PED_COLS[i % PED_COLS.length]; r.setOutfit({ shirt: c[0], shorts: c[1], band: '#fff', sole: '#333', shoe: '#4a3a2e' });
-    scene.add(r.root); peds.push({ r, x: 0, d: 0, v: 0, sp: 1.1 + Math.random() * 0.5, init: false });
+    scene.add(r.root); peds.push({ r, x: 0, d: 0, v: 0, sp: 1.1 + Math.random() * 0.5, base: 1.1 + Math.random() * 0.5, init: false });
   }
+  pedList = peds; applySky(skyState());
+  world.panoReady.then(() => skyNow && applySky(skyNow)); // bake the painted sky into the lighting once it's here
   function placePed(p, near) {
     const side = Math.random() < 0.5 ? -1 : 1; p.x = side * (5.9 + Math.random() * 0.4);
     p.d = R.dist + (near ? 15 + Math.random() * 90 : 100 + Math.random() * 50); p.v = (Math.random() < 0.5 ? 1 : -1) * p.sp; p.init = true;
@@ -209,7 +271,7 @@ function startGame() {
   const SP = loadStory();
   const R = {};
   function resetRun(startD = 0) {
-    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, moving: false, queued: null, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, energy: 100, rush: 0, electro: 0, restT: 0, breakT: 0, autoBreak: false, breakToast: false, lowWarned: false, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
+    Object.assign(R, { dist: startD, start: startD, speed: 0, lane: 1, prevLane: 1, moving: false, queued: null, x: 0, y: 0, vy: 0, air: false, duckT: 0, coins: 0, steps: 0, time: 0, hearts: 3, inv: 0, stumble: 0, pw: { magnet: 0, x2: 0, shoe: 0 }, shield: false, shake: 0, stoodT: 0, crashT: 0, fallDir: -1, crashes: 0, items: 0, blockedT: 0, energy: 100, backT: 0, carry: 0, blocker: null, rush: 0, electro: 0, restT: 0, breakT: 0, autoBreak: false, breakToast: false, lowWarned: false, tipI: 0, itemSpawned: 0, busT0: 0, bus: null, busStopT: 0, nextStop: 0, done: false });
     runner.shield.visible = false;
     for (const p of peds) p.init = false;
   }
@@ -236,9 +298,10 @@ function startGame() {
   let ctl = localStorage.getItem(CTL_KEY) || 'cam';
   function ctlChips() {
     const box = $('ctlChips');
-    box.innerHTML = '<span class="lab" style="align-self:center;margin-right:2px">Play with</span>' + (isTouch ? [['cam', '📷 Camera'], ['hold', '📱 Hold phone']] : [['cam', '📷 Camera'], ['keys', '⌨️ Keyboard']]).map(([k, l]) => `<button class="chip${k === ctl ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
+    box.innerHTML = '<span class="lab" style="align-self:center;margin-right:2px">Play with</span>' + (isTouch ? [['cam', '📷 Camera'], ['hold', '📱 Hold phone'], ['keys', '🎮 Normal']] : [['cam', '📷 Camera'], ['keys', '🎮 Normal']]).map(([k, l]) => `<button class="chip${k === ctl ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
     box.querySelectorAll('.chip').forEach(b => b.onclick = () => { ctl = b.dataset.c; localStorage.setItem(CTL_KEY, ctl); ctlChips() });
-    $('keysSub').textContent = ctl === 'cam' ? 'Jog on the spot' : 'Keyboard';
+    $('keysSub').textContent = ctl === 'cam' ? 'Jog on the spot' : 'Normal: arrow keys';
+    $('soloSub').textContent = ctl === 'cam' ? 'Jog in front of the camera' : ctl === 'keys' ? 'Normal: swipe to play' : 'Run on this phone';
   }
   const sensorsLive = () => mode === 'solo' ? motion.live() : mode === 'screen' ? (remote && remoteLive) : mode === 'cam' ? cam.live() : false;
   function cadence() {
@@ -299,7 +362,7 @@ function startGame() {
   }
   chips($('durChips')); chips($('durChips2')); ctlChips();
   function showMenu() {
-    state = 'menu'; story = null; renderToday();
+    state = 'menu'; story = null; duoRun = false; renderToday(); $('bDuo').textContent = duo.open ? `👥 Room ${duo.code}${duo.paired ? ' · ' + (duo.friend ? duo.friend.name : '') : ''}` : '👥 Run with a friend';
     ['hud', 'over', 'pause', 'calib', 'chat', 'chapters'].forEach(i => $(i).classList.add('hide'));
     cam.preview.classList.remove('show');
     if (mode === 'screen' && remote) { $('lobby').classList.remove('hide'); $('menu').classList.add('hide') }
@@ -313,7 +376,7 @@ function startGame() {
   // which input to use for a run started from the menu
   async function pickInput() {
     if (mode !== 'screen') {
-      mode = isTouch ? (ctl === 'cam' ? 'cam' : 'solo') : ctl === 'cam' ? 'cam' : 'keys';
+      mode = ctl === 'cam' ? 'cam' : ctl === 'keys' ? 'keys' : isTouch ? 'solo' : 'keys'; // Normal mode = 'keys': the runner runs by itself
       if (mode === 'solo') await motion.start();
       if (mode === 'cam') {
         $('camLoad').classList.remove('hide');
@@ -321,11 +384,11 @@ function startGame() {
         const cancelled = new Promise(res => { $('camCancel').onclick = () => res('cancel') });
         try {
           const r = await Promise.race([cam.start(t => { $('camLoadT').textContent = t }), cancelled]);
-          if (r === 'cancel') { cam.stop(); mode = isTouch ? 'solo' : 'keys'; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 3000) }
+          if (r === 'cancel') { cam.stop(); mode = 'keys'; toast('🎮', 'Normal mode', isTouch ? 'The runner runs by itself. Swipe to switch lanes, jump and roll.' : 'The runner runs by itself. Arrow keys to steer, up to jump, down to roll.', false, 3000) }
         }
         catch (e) {
-          console.warn('[cam]', e); cam.stop(); mode = isTouch ? 'solo' : 'keys';
-          toast('📷', e && e.name === 'NotAllowedError' ? 'Camera blocked' : 'Camera didn\'t start', e && e.name === 'NotAllowedError' ? 'Allow the camera in the address bar, then try again. Playing with the keyboard now.' : (e && /timed out/.test(e.message) ? 'Body tracking took too long to load. ' : '') + 'Playing with the keyboard now. Reload to try the camera again.', false, 5200);
+          console.warn('[cam]', e); cam.stop(); mode = 'keys';
+          toast('📷', e && e.name === 'NotAllowedError' ? 'Camera blocked' : 'Camera didn\'t start', e && e.name === 'NotAllowedError' ? 'Allow the camera in the address bar, then try again. Playing in Normal mode now.' : (e && /timed out/.test(e.message) ? 'Body tracking took too long to load. ' : '') + 'Playing in Normal mode now. Reload to try the camera again.', false, 5200);
         }
         $('camLoad').classList.add('hide');
       }
@@ -347,7 +410,7 @@ function startGame() {
     if (F.meta.hero === h || (!F.meta.hero && h === 'm')) return;
     F.meta.hero = h; F.save();
     scene.remove(runner.root);
-    runner = createRunner(Q, { female: h === 'f' }); runner.setOutfit(outfit()); scene.add(runner.root);
+    runner = createRunner(Q, { female: h === 'f' }); runner.setOutfit(outfit()); scene.add(runner.root); if (skyNow) dressCrowd(skyNow);
     if (window.__b11) window.__b11.runner = runner;
     applyHero();
   }
@@ -382,6 +445,146 @@ function startGame() {
   $('bShare').onclick = doShare; $('bShare2').onclick = doShare;
   $('heroX').onclick = () => { $('heroOv').classList.add('hide'); const f = heroThen; heroThen = null; if (f) { if (!F.meta.name) { F.meta.name = 'Runner'; F.save(); applyHero() } f() } };
   $('bHow').onclick = () => $('howOv').classList.remove('hide');
+
+  // ---------- sky: live (your clock and the weather where you are) or picked by hand
+  function skyButton() { const st = skyState(); $('bSky').textContent = `${WX.icon(st)} Sky${skyPref.mode === 'live' ? ': live' : ''}` }
+  async function refreshLive(ask = false) {
+    const w = await WX.liveWeather(ask); if (w) skyLive = w;
+    if (skyPref.mode === 'live' && (state === 'menu' || state === 'over')) applySky(skyState());
+    skyButton(); if (!$('skyOv').classList.contains('hide')) renderSky();
+    $('skyAsk').classList.add('hide');
+    return w;
+  }
+  function renderSky() {
+    const live = skyPref.mode === 'live', st = skyState();
+    $('skyMode').innerHTML = [['live', '🌍 Live'], ['pick', '🎨 Pick my own']].map(([k, l]) => `<button class="chip${skyPref.mode === k ? ' on' : ''}" data-m="${k}">${l}</button>`).join('');
+    $('skyMode').querySelectorAll('.chip').forEach(b => b.onclick = () => { skyPref.mode = b.dataset.m; WX.savePref(skyPref); applySky(skyState()); renderSky(); skyButton(); if (skyPref.mode === 'live') refreshLive() });
+    $('skyNowT').textContent = WX.describe(st);
+    const noLoc = live && !skyLive;
+    $('skyHelp').textContent = live ? (skyLive ? 'The game follows your clock and the weather where you are right now. Rain there means rain on the road.' : 'The game follows your clock. Allow your location to bring in the weather where you are too.') : 'Pick the time of day and the weather for your runs.';
+    $('skyLoc').classList.toggle('hide', !noLoc);
+    $('skyPick').classList.toggle('hide', live);
+    const chipsOf = (list, key) => list.map(([k, i, l]) => `<button class="chip${skyPref[key] === k ? ' on' : ''}" data-k="${k}">${i} ${l}</button>`).join('');
+    if (!skyPref.temp) skyPref.temp = 'mild';
+    $('skyTimes').innerHTML = chipsOf(WX.TIMES, 'time'); $('skyWx').innerHTML = chipsOf(WX.WEATHERS, 'wx'); $('skyTemp').innerHTML = chipsOf(WX.TEMPS, 'temp');
+    for (const [box, key] of [['skyTimes', 'time'], ['skyWx', 'wx'], ['skyTemp', 'temp']]) $(box).querySelectorAll('.chip').forEach(b => b.onclick = () => { skyPref[key] = b.dataset.k; WX.savePref(skyPref); applySky(skyState()); renderSky(); skyButton() });
+  }
+  $('bSky').onclick = () => { renderSky(); $('skyOv').classList.remove('hide') };
+  $('skyDone').onclick = () => $('skyOv').classList.add('hide');
+  $('skyLoc').onclick = async () => { $('skyLoc').textContent = '📍 Finding your weather…'; const w = await refreshLive(true); $('skyLoc').textContent = '📍 Use my location for live weather'; if (!w) $('skyHelp').textContent = 'Couldn\'t get your location or weather. Allow location for this site in the browser settings, or pick your own sky.' };
+  $('skyYes').onclick = () => refreshLive(true);
+  $('skyNo').onclick = () => { WX.declineLocation(); $('skyAsk').classList.add('hide') };
+  skyButton();
+  // live weather: fetched quietly if location is already allowed; otherwise asked once, on the home screen
+  WX.permission().then(p => {
+    if (p === 'granted') refreshLive();
+    else if (p !== 'denied' && skyPref.mode === 'live' && WX.locationAnswer() == null) $('skyAsk').classList.remove('hide');
+  });
+  // ---------- run with a friend, from anywhere
+  const DUO_GOALS = [1000, 2000, 5000, 10000];
+  let duoGoal = +(localStorage.getItem('lde-duo-goal') || 2000), duoRun = false, duoTeamDone = false, ghost = null;
+  const who = () => ({ name: F.meta.name || 'Runner', hero: F.meta.hero || 'm', outfit: F.meta.outfit || '' });
+  const duo = createDuo({
+    paired: f => { toast('👥', `${f.name} joined!`, state === 'run' ? '' : 'Press Start together when you\'re both ready.', false, 2600); renderDuo(); makeGhost() },
+    left: () => { renderDuo(); if (ghost) ghost.root.visible = false; if (state !== 'menu') toast('👥', 'Your friend left the run', 'Keep going on your own, or wait for them to rejoin.', false, 3000) },
+    lost: () => { renderDuo(); toast('📶', 'Connection dropped', 'Reconnecting to your friend…', false, 2600) },
+    go: () => duoStart(false),
+    goal: () => renderDuo(),
+    team: m => { if (m.steps != null) duo.lastFSteps = m.steps; if (state === 'run' && duoRun && !duoTeamDone) { duoTeamDone = true; endRun('team') } },
+  });
+  // what the friend sees of me
+  const duoState = () => ({ s: state, run: state === 'run' && duoRun, steps: duoRun ? R.steps : 0, dist: duoRun ? runDist() : 0, x: +R.x.toFixed(2), y: +R.y.toFixed(2), air: R.air, duck: R.duckT > 0, speed: +R.speed.toFixed(2), fall: R.crashT > 0.3 ? R.fallDir : 0, keys: mode === 'keys' });
+  function makeGhost() {
+    const f = duo.friend; if (!f) return;
+    if (ghost && ghost.fem === (f.hero === 'f')) { ghost.setName(f.name); return }
+    if (ghost) scene.remove(ghost.root);
+    const r = createRunner(Q, { female: f.hero === 'f', cast: false });
+    r.setOutfit(OUTFITS.find(o => o.id === f.outfit && o.id !== F.meta.outfit) || OUTFITS.find(o => o.id !== (F.meta.outfit || OUTFITS[0].id)) || OUTFITS[1]);
+    // a name over their head, so you always know which runner is your friend
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const g = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false })); tag.scale.set(0.9, 0.225, 1); tag.position.y = 2.15; tag.renderOrder = 5; r.root.add(tag);
+    r.setName = n => { g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(12,40,70,.82)'; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 240, 48, 24) : g.rect(8, 8, 240, 48); g.fill(); g.fillStyle = '#9fd0ff'; g.font = '800 28px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n.slice(0, 14), 128, 33); tex.needsUpdate = true };
+    // see-through, so a friend just ahead never hides the road from you
+    r.root.traverse(o => { if (o.isMesh && o.material && o !== r.shield) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { m.transparent = true; m.opacity = Math.min(m.opacity, 0.6); m.depthWrite = false }) } });
+    r.setName(f.name); r.fem = f.hero === 'f'; r.root.visible = false; r.gx = 0; r.gz = 0; scene.add(r.root); ghost = r;
+  }
+  function renderDuo() {
+    const inRoom = duo.open || duo.connecting;
+    $('duoStart').classList.toggle('hide', inRoom); $('duoRoom').classList.toggle('hide', !inRoom);
+    const goals = id => { $(id).innerHTML = DUO_GOALS.map(g => `<button class="chip${g === (inRoom ? duo.goal : duoGoal) ? ' on' : ''}" data-g="${g}">${fmt(g)}</button>`).join(''); $(id).querySelectorAll('.chip').forEach(b => b.onclick = () => { duoGoal = +b.dataset.g; localStorage.setItem('lde-duo-goal', duoGoal); if (duo.open) duo.setGoal(duoGoal); renderDuo() }) };
+    goals('duoGoals'); goals('duoGoals2');
+    $('duoCodeT').textContent = duo.code || '····';
+    $('duoInvite').classList.toggle('hide', duo.role !== 'host');
+    $('duoMe').textContent = F.meta.name || 'You';
+    const f = duo.friend, here = duo.paired;
+    $('duoFriend').textContent = f ? f.name : duo.role === 'guest' ? 'Connecting…' : 'Waiting…';
+    $('duoFriendS').textContent = here ? 'ready' : duo.role === 'guest' ? 'joining the room' : 'share the code';
+    $('duoFriendBox').classList.toggle('on', here);
+    $('duoGoalT').textContent = `Team goal: ${fmt(duo.goal)} steps together`;
+    $('duoGoals2').classList.toggle('hide', duo.role !== 'host');
+    $('duoNote').textContent = mode === 'keys' || (ctl === 'keys') ? 'Normal mode doesn\'t count steps. Pick 📷 Camera or 📱 Hold phone on the home screen to add steps to the team goal.' : 'Each of you plays with your own camera or phone. Your steps also count toward your own daily goal.';
+    $('duoGo').disabled = !here;
+  }
+  function openDuo() { renderDuo(); $('duoOv').classList.remove('hide') }
+  $('bDuo').onclick = () => askName(openDuo);
+  $('duoClose').onclick = () => $('duoOv').classList.add('hide');
+  $('duoCreate').onclick = async () => {
+    $('duoCreate').disabled = true; $('duoCreate').textContent = 'Opening a room…';
+    try { await duo.create(who(), duoGoal, duoState); renderDuo() }
+    catch (e) { toast('📶', 'Couldn\'t open a room', 'Check your internet connection and try again.', false, 3200) }
+    $('duoCreate').disabled = false; $('duoCreate').textContent = 'Create a run and invite';
+  };
+  async function duoJoin(code) {
+    if (!/^[A-Z]{4}$/.test(code)) { toast('👥', 'Room codes have 4 letters'); return }
+    duo.role = 'guest'; duo.code = code; openDuo();
+    $('duoFriend').textContent = 'Connecting…';
+    try { await duo.join(code, who(), duoState); renderDuo() }
+    catch (e) { duo.leave(); renderDuo(); toast('👥', 'Couldn\'t find that run', e && e.code === 'no screen with that code' ? `No room called ${code}. Check the code with your friend.` : 'Check the code and your internet, then try again.', false, 3600) }
+  }
+  $('duoJoinB').onclick = () => duoJoin($('duoCode').value.trim().toUpperCase());
+  $('duoCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('duoJoinB').click() });
+  const inviteText = () => `Run with me in Leg Day Express! We need ${fmt(duo.goal)} steps together. Room ${duo.code}: ${duo.inviteLink()}`;
+  $('duoWa').onclick = async () => { const t = inviteText(); try { if (navigator.share && isTouch) { await navigator.share({ text: t, title: 'Leg Day Express' }); return } } catch (e) { return } window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener') };
+  $('duoCopy').onclick = async () => { try { await navigator.clipboard.writeText(duo.inviteLink()); toast('🔗', 'Link copied', 'Send it to your friend.', false, 1800) } catch (e) { prompt('Copy this link', duo.inviteLink()) } };
+  $('duoLeave').onclick = () => { duo.leave(); if (ghost) ghost.root.visible = false; renderDuo() };
+  $('duoGo').onclick = () => { if (!duo.paired) return; duo.go(); duoStart(true) };
+  async function duoStart() {
+    if (state === 'run' || state === 'count') return;
+    $('duoOv').classList.add('hide');
+    story = null; makeGhost();
+    await pickInput(); duoRun = true; duoTeamDone = false; startRun();
+  }
+  // an invite link opens straight into the friend's room
+  { const m = location.hash.match(/^#run-([a-z]{4})$/i); if (m) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => askName(() => duoJoin(m[1].toUpperCase())), 400) } }
+  // every frame: the friend's runner on my road, and the team goal
+  function duoTick(dt) {
+    const f = duo.live();
+    if (ghost) {
+      const show = !!(f && f.run && duoRun && (state === 'run' || state === 'count' || state === 'pause'));
+      ghost.root.visible = show;
+      if (show) {
+        ghost.gx += (f.x - ghost.gx) * Math.min(1, dt * 8);
+        const tz = -f.dist - (f.speed || 0) * (performance.now() - duo.fsT) / 1000; // where they are now, not 0.3 s ago
+        ghost.gz = Math.abs(ghost.gz - tz) > 20 ? tz : ghost.gz + (tz - ghost.gz) * Math.min(1, dt * 6);
+        ghost.root.position.set(ghost.gx, 0, ghost.gz);
+        ghost.pose({ speed: f.speed || 0, y: f.y || 0, air: !!f.air, duck: !!f.duck, dt, lean: 0, fall: f.fall ? 1 : 0, fallDir: f.fall || -1, roll: 0, tired: 0, stumble: 0 });
+      }
+    }
+    const bar = $('duoBar'), on = duoRun && (state === 'run' || state === 'count' || state === 'pause');
+    bar.classList.toggle('hide', !on);
+    if (!on) return;
+    const fs = f && f.run ? f.steps : (duo.lastFSteps || 0); if (f && f.run) duo.lastFSteps = f.steps;
+    const team = R.steps + fs, g = duo.goal || 2000;
+    $('duoTeamT').textContent = `👥 Team ${fmt(team)} / ${fmt(g)}`;
+    $('duoFillMe').style.width = Math.min(100, R.steps / g * 100) + '%'; $('duoFillF').style.width = Math.min(100 - Math.min(100, R.steps / g * 100), fs / g * 100) + '%';
+    const fn = duo.friend ? duo.friend.name : 'Friend';
+    $('duoMeT').textContent = `You ${fmt(R.steps)}`; $('duoFT').textContent = f ? `${fn} ${fmt(fs)}${f.keys ? ' (Normal mode)' : ''}` : `${fn}: reconnecting…`;
+    if (f && f.run) { const gap = f.dist - runDist(); $('duoGap').textContent = Math.abs(gap) < 3 ? 'side by side' : `${fn} ${Math.round(Math.abs(gap))} m ${gap > 0 ? 'ahead' : 'behind'}` } else $('duoGap').textContent = '';
+    if (state === 'run' && team >= g && !duoTeamDone) { duoTeamDone = true; duo.team(R.steps); endRun('team') }
+  }
+  // the clock moves on: check the time of day again every few minutes while on the menu
+  setInterval(() => { if (skyPref.mode === 'live' && state === 'menu') { const st = skyState(); if (!skyNow || st.time !== skyNow.time || st.wx !== skyNow.wx) applySky(st); if (skyLive && Date.now() - skyLive.t > 20 * 6e4) refreshLive() } }, 120000);
   $('howX').onclick = () => $('howOv').classList.add('hide');
   $('bLobbyBack').onclick = () => { if (remote) { remote.leave(); remote = null } mode = isTouch ? 'solo' : 'keys'; history.replaceState(null, '', location.pathname + location.search); showMenu() };
   $('bLobbyGo').onclick = () => { A.init(); startRun() };
@@ -478,11 +681,13 @@ function startGame() {
   let countT = 0, finishArch = null, stopSign = null;
   function startRun() {
     const sd = story ? story.startDist : 0;
+    { const st = skyState(); if (!skyNow || st.time !== skyNow.time || st.wx !== skyNow.wx || st.temp !== skyNow.temp) applySky(st);
+      if (skyPref.mode === 'live' && (st.wx !== 'clear' || st.time === 'night' || st.time === 'dawn' || st.time === 'dusk')) setTimeout(() => toast(WX.icon(st), st.from === 'live' ? 'Live weather' : 'Your time of day', WX.describe(st) + (st.wx === 'rain' || st.wx === 'storm' ? '. Wet roads ahead!' : st.time === 'night' ? '. Street lights are on.' : ''), false, 2600), 600) }
     resetRun(sd); obs.reset(sd); world.reset(); world.prebuild(-sd);
     if (finishArch) { obs.put(finishArch); finishArch = null }
     ['menu', 'lobby', 'over', 'pause', 'chat', 'chapters'].forEach(i => $(i).classList.add('hide'));
     $('hud').classList.remove('hide');
-    $('hearts').classList.toggle('hide', !!story || dur !== 0);
+    $('hearts').classList.toggle('hide', !!story || dur !== 0 || duoRun);
     $('goal').classList.toggle('hide', !story);
     $('sense').classList.toggle('hide', mode === 'keys');
     $('bNext').classList.add('hide');
@@ -498,9 +703,9 @@ function startGame() {
     state = 'count'; countT = mode === 'keys' ? 2.4 : 4.2; camWait = 0;
     $('calib').classList.remove('hide');
     $('calib').querySelector('h2').textContent = story ? story.title : 'Get ready';
-    $('calib').querySelector('p').textContent = mode === 'keys' ? 'Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.' : mode === 'cam' ? (isTouch ? 'Stand the phone upright (portrait) against something, about 2 m away and facing you, so your whole body fits in the tall box.' : 'Stand back so your whole body, head to knees, fits in the tall box. The run starts when it can see your legs.') : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
+    $('calib').querySelector('p').textContent = mode === 'keys' ? (isTouch ? 'Normal mode: the runner runs by itself. Swipe left or right to switch lanes, up to jump, down to roll.' : 'Normal mode: the runner runs by itself. Arrow keys or WASD: left and right to switch lanes, up or Space to jump, down to duck.') : mode === 'cam' ? (isTouch ? 'Stand the phone upright (portrait) against something about 1 to 1.5 m away. Waist up is enough; head to knees tracks best.' : 'Step back until you fit in the tall box from the shoulders down to your hips at least. Knees in view track best.') : mode === 'screen' ? 'Stand facing the screen, hold the phone at your chest with both hands.' : 'Stand up, hold the phone at your chest with both hands, screen facing you.';
     $('calib').querySelector('.gdemo').classList.toggle('hide', mode === 'keys');
-    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Stand back so your whole body is in view, then jog on the spot. Only your legs make the runner run</div><div><b>↔</b>Lean left or right to change lanes</div><div><b>⤒</b>Hop to jump, duck down to roll. Raise a hand and so does the runner</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
+    $('calib').querySelector('.gdemo').innerHTML = mode === 'cam' ? '<div><b>🏃</b>Jog on the spot. Only your legs make the runner run: knee lifts, or your body bouncing with each step</div><div><b>↔</b>Lean left or right to change lanes</div><div><b>⤒</b>Hop to jump, duck down to roll. Raise a hand and so does the runner</div>' : '<div><b>🏃</b>Jog on the spot to run</div><div><b>↔</b>Lean to switch lanes</div><div><b>⤒</b>Hop to jump</div>';
     cam.preview.classList.toggle('show', mode === 'cam'); cam.preview.classList.add('camBig');
     if (remote) remote.emit('state', { s: 'count' });
     awake(true); A.startMusic(); A.setTempo(0);
@@ -549,17 +754,23 @@ function startGame() {
     } else {
       const best = F.meta.best || 0, isBest = score > best;
       if (isBest) F.meta.best = score;
-      $('overLab').textContent = why === 'time' ? 'Workout done' : why === 'crash' ? 'Out of hearts' : 'Run ended';
-      $('overTitle').textContent = R.steps >= 500 ? 'Great workout!' : 'Nice run!';
+      $('overLab').textContent = why === 'time' ? 'Workout done' : why === 'crash' ? 'Out of hearts' : why === 'team' ? 'Team goal done!' : 'Run ended';
+      $('overTitle').textContent = why === 'team' ? 'You did it together!' : R.steps >= 500 ? 'Great workout!' : 'Nice run!';
       $('overNew').textContent = isBest && score > 0 ? `New best score: ${fmt(score)}` : `Score ${fmt(score)} · best ${fmt(F.meta.best || 0)}`;
       $('bAgain').textContent = 'Run again';
+      if (duoRun) {
+        const f = duo.live(), fs = Math.max(f && f.run ? f.steps : 0, duo.lastFSteps || 0), fn = duo.friend ? duo.friend.name : 'Your friend';
+        $('overNew').textContent = `👥 You ${fmt(R.steps)} + ${fn} ${fmt(fs)} = ${fmt(R.steps + fs)} of ${fmt(duo.goal)} team steps`;
+        $('bAgain').textContent = duo.open ? 'Run again together' : 'Run again';
+        if (why === 'team') { A.badge(); toast('🏆', 'Team goal done!', `${fmt(duo.goal)} steps with ${fn}.`, true, 3200) }
+      }
     }
     F.save();
     $('oToday').textContent = todayTxt;
     $('over').classList.remove('hide'); cam.preview.classList.remove('show');
     if (remote) remote.emit('state', { s: 'over' });
   }
-  $('bAgain').onclick = () => { A.init(); startRun() };
+  $('bAgain').onclick = () => { A.init(); if (duoRun && duo.open) { showMenu(); openDuo() } else startRun() };
   $('bMenu').onclick = showMenu;
 
   // ---------- crashes: nothing solid can be run through
@@ -580,13 +791,20 @@ function startGame() {
     if (story) {
       if (story.maxCrashes != null && R.crashes > story.maxCrashes) { setTimeout(() => state === 'run' && endRun('crash'), 1300); toast('💥', `Crash ${R.crashes}!`, 'That\'s three.', false, 1600); return }
       toast('💥', `Ouch! You ran into ${who}`, story.maxCrashes != null ? `Crash ${R.crashes} of ${story.maxCrashes + 1}` : 'Get up and go round it', false, 1700);
-    } else if (dur === 0) {
+    } else if (dur === 0 && !duoRun) {
       R.hearts--; if (R.hearts <= 0) setTimeout(() => state === 'run' && endRun('crash'), 1300);
       toast('💥', `Ouch! You ran into ${who}`, R.hearts > 0 ? `${R.hearts} heart${R.hearts > 1 ? 's' : ''} left` : '', false, 1600);
     } else toast('💥', `Ouch! You ran into ${who}`, 'Get up and go round it', false, 1600);
   }
   function laneClear(l) {
     return !obs.live.some(o => !o.cleared && (o.wide || Math.abs(o.x - LANES[l]) < 1.0) && o.d + o.len > R.dist - 0.5 && o.d < R.dist + 4);
+  }
+  // get past something by itself, so the run can never stall
+  function autoPass(ob) {
+    ob.cleared = true; R.blockedT = 0; R.backT = 0;
+    if (ob.kind === 'duck') { R.duckT = 0.95; R.carry = ob.len + 1.2; A.duck(); toast('🙇', 'Rolled under!', 'Duck down next time.', false, 1600) }
+    else if (ob.kind === 'jump' || ob.top) { R.air = true; R.vy = 10; R.duckT = 0; R.carry = ob.len + 1.2; A.jump(); if (ob.type === 'barrier') ob.knock = 0.01; toast('💪', 'Up and over!', 'Hop next time.', false, 1600) }
+    else { ob.smash = 0.3; puff(ob.x, 0.8, -ob.d, 8); A.bump(); toast('😅', 'Squeezed past!', 'Lean left or right to go round.', false, 1600) }
   }
   function sidestep() {
     const opts = [R.lane - 1, R.lane + 1].filter(l => l >= 0 && l <= 2).sort(() => Math.random() - 0.5);
@@ -616,7 +834,7 @@ function startGame() {
       if (ob.kind !== 'block' && depth > 0.6) continue; // already past its front edge (landed on it): let it go
       if (!ob.hit && R.inv <= 0 && (R.speed > 0.8 || ob.speed || R.air)) crash(ob);
       // hold position in front of it: you have to switch lanes (or jump / duck) to get past
-      if (!ob.cleared) { R.dist = Math.min(R.dist, near - 0.36); R.speed = 0; R.isBlocked = true }
+      if (!ob.cleared) { R.dist = Math.min(R.dist, near - 0.36); R.speed = 0; R.isBlocked = true; R.blocker = ob }
     }
   }
 
@@ -688,7 +906,7 @@ function startGame() {
   // ---------- frame loop
   const clock = new THREE.Clock();
   let t = 0, lastD = -1, nudgeT = 0, fpsAcc = 0, fpsN = 0, prT = 0;
-  const camLook = new THREE.Vector3(); let camOff = 0;
+  const camLook = new THREE.Vector3(); let camOff = 0, camDip = 0; const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const h = { coins: $('hCoins'), score: $('hScore'), time: $('hTime'), hearts: $('hearts'), steps: $('hSteps'), spm: $('hSpm'), pace: $('hPace'), fill: $('todayFill'), todayN: $('hTodayN'), starsN: $('hStarsN'), nudge: $('nudge'), powers: $('powers'), district: $('district'), dot: $('senseDot'), stxt: $('senseTxt'), goal: $('goalTxt'), gfill: $('goalFill'), gbus: $('goalBus'), energy: $('energy'), efill: $('eFill'), epct: $('ePct'), etxt: $('eTxt') };
   let hudT = 0;
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -696,7 +914,7 @@ function startGame() {
     h.coins.textContent = fmt(R.coins);
     const rd = runDist();
     h.score.textContent = (rd >= 1000 ? (rd / 1000).toFixed(2) + ' km' : Math.round(rd) + ' m');
-    const limit = story ? story.time : dur * 60;
+    const limit = story ? story.time : duoRun ? 0 : dur * 60;
     h.time.textContent = limit ? mmss(Math.max(0, limit - R.time)) : mmss(R.time);
     h.hearts.textContent = '❤'.repeat(Math.max(0, R.hearts)) + '♡'.repeat(Math.max(0, 3 - R.hearts));
     h.steps.innerHTML = (mode === 'keys' ? '—' : fmt(R.steps)) + '<small>steps this run</small>';
@@ -720,7 +938,7 @@ function startGame() {
       if (story.race && R.bus) { h.gbus.style.display = 'block'; h.gbus.style.left = (clamp((R.bus.d + 11 - R.start) / story.target, 0, 1) * 100) + '%' } else h.gbus.style.display = 'none';
     }
   }
-  $('calSkip').onclick = () => { if (state !== 'count') return; cam.stop(); cam.preview.classList.remove('show'); mode = isTouch ? 'solo' : 'keys'; if (isTouch) motion.start(); $('calSkip').classList.add('hide'); countT = 1.2; toast('⌨️', 'Keyboard it is', 'Arrow keys to steer, up to jump, down to roll.', false, 2600) };
+  $('calSkip').onclick = () => { if (state !== 'count') return; cam.stop(); cam.preview.classList.remove('show'); mode = 'keys'; $('sense').classList.add('hide'); $('calSkip').classList.add('hide'); countT = 1.2; toast('🎮', 'Normal mode', isTouch ? 'The runner runs by itself. Swipe to switch lanes, jump and roll.' : 'The runner runs by itself. Arrow keys to steer, up to jump, down to roll.', false, 3000) };
   function frame() {
     requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 1 / 20); t += dt;
@@ -728,17 +946,17 @@ function startGame() {
     if (state === 'count') {
       countT -= dt;
       // with the camera, hold the count at 3 until it can see your legs
-      if (mode === 'cam' && !(cam.st.full && cam.st.legs) && countT < 3.2) { countT = 3.2; camWait += dt }
+      if (mode === 'cam' && !(cam.st.full && cam.st.body) && countT < 3.2) { countT = 3.2; camWait += dt }
       $('calSkip').classList.toggle('hide', !(mode === 'cam' && camWait > 4));
       const n = Math.ceil(countT - 0.2);
       $('count').textContent = n > 0 ? n : 'GO!';
-      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : (camWait > 4 && isMac && cam.st.view === 'head' ? 'Only your face in view? Turn off Center Stage: click the green camera icon in the Mac menu bar, then Center Stage.' : camWait > 8 && !isTouch ? 'Still no knees? Tilt the screen back or raise the laptop, or use your phone as the camera: Big screen, then join from the phone.' : 'Step back until your knees are in the tall box. Only your legs make the runner run.')) : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
+      $('calLive').textContent = mode === 'keys' ? '' : mode === 'cam' ? (cam.live() ? (cam.st.full ? (cam.st.legs ? 'I can see you. Start jogging on the spot!' : cam.st.body ? 'Waist up works. Jog on the spot! Knees in view track best.' : (camWait > 4 && isMac && cam.st.view === 'head' ? 'Only your face in view? Turn off Center Stage: click the green camera icon in the Mac menu bar, then Center Stage.' : camWait > 8 && !isTouch ? 'Still no hips? Tilt the screen back or raise the laptop, or use your phone as the camera: Big screen, then join from the phone.' : 'Step back a little until your hips are in the tall box.')) : 'Face the camera so it can see your shoulders.') : 'Looking for you… stand in front of the camera.') : sensorsLive() ? 'Sensors ready. Start jogging on the spot!' : (mode === 'screen' ? 'Waiting for motion from the phone…' : 'No motion data yet. You can still swipe to play.');
       if (countT <= 0) beginRun();
     }
     const running = state === 'run';
     if (running) {
       R.time += dt;
-      if (!story && dur && R.time >= dur * 60) endRun('time');
+      if (!story && dur && !duoRun && R.time >= dur * 60) endRun('time');
       // with the camera the runner only moves when you do; no auto-jog
       const auto = mode === 'keys' || (mode !== 'cam' && !sensorsLive() && R.time > 3);
       let target = auto ? 8 + Math.min(5, runDist() / 450) : spmToSpeed(c);
@@ -764,18 +982,34 @@ function startGame() {
       if (R.energy < 22 && !R.lowWarned) { R.lowWarned = true; toast('🥵', 'Getting tired', mode === 'keys' ? 'Grab water, a banana or electrolytes.' : 'Stop for a water break, or grab a snack on the road.', false, 2600) }
       if (R.energy > 45) R.lowWarned = false;
       if (R.crashT > 0) { R.crashT -= dt; target = 0; R.speed = 0 }
-      R.speed += clamp(target - R.speed, -4.5 * dt, (R.speed < 3 ? 7 : 5) * dt);
+      // walking back for a run-up at something you have to hop over or duck under
+      if (R.backT > 0 && R.crashT <= 0) { R.backT -= dt; target = 0; R.speed = 0; R.dist -= 4.2 * dt }
+      // carried over / under something the runner got past by itself
+      if (R.carry > 0) { const m = Math.min(R.carry, 3.2 * dt); R.carry -= m; R.dist += m }
+      R.speed += clamp(target - R.speed, -(mode === 'cam' ? 7 : 4.5) * dt, (R.speed < 3 ? 10 : 6.5) * dt); // quick to start, and quick to stop when you stop
       R.dist += R.speed * dt;
       // nudges
       // time spent pressed against something (frame-rate independent)
+      const blk = R.isBlocked ? R.blocker : null;
       R.blockedT = R.isBlocked ? R.blockedT + dt : Math.max(0, R.blockedT - dt * 2); R.isBlocked = false;
+      // never stay stuck: in front of a hurdle, pipe or banner the runner walks back for a run-up;
+      // after two misses (or if anything holds you for 3 s) the runner gets past by itself
+      if (blk && R.crashT <= 0 && R.backT <= 0) {
+        const mustHop = blk.kind !== 'block' || blk.wide;
+        if (mustHop && R.blockedT > 0.7) {
+          blk.tries = (blk.tries || 0) + 1; R.blockedT = 0;
+          if (blk.tries >= 3) autoPass(blk);
+          else { R.backT = 0.75; R.hint = blk.kind === 'duck' ? 'duck' : 'jump'; toast('↩️', 'Run-up!', blk.kind === 'duck' ? (mode === 'keys' ? 'Back up a bit, then press ↓ to roll under.' : 'Back up a bit, then duck down to roll under.') : (mode === 'keys' ? 'Back up a bit, then press ↑ to jump over.' : 'Back up a bit, then hop to jump over.'), false, 2000) }
+        } else if (R.blockedT > 3) { R.blockedT = 0; autoPass(blk) }
+      }
       if (!auto && R.speed < 0.5 && R.crashT <= 0) R.stoodT += dt; else R.stoodT = 0;
       let nud = '';
-      if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Lean left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
+      if (R.backT > 0) nud = R.hint === 'duck' ? 'Now duck!<small>Duck down as you reach it to roll under.</small>' : 'Now hop!<small>Hop as you reach it to jump over.</small>';
+      else if (R.blockedT > 0.4 && R.crashT <= 0) nud = mode === 'keys' ? 'Blocked!<small>Press ← or → to go round it.</small>' : mode === 'cam' ? 'Blocked!<small>Lean left or right to go round it.</small>' : 'Blocked!<small>Lean left or right (or swipe) to get round it.</small>';
       // never stay stuck: after a moment the runner side-steps into the nearest clear lane
       if (R.blockedT > 0.8 && R.crashT <= 0 && !R.moving) sidestep();
       else if (R.breakT > 0 && !(mode === 'cam' && !cam.live())) nud = '';
-      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (!cam.st.legs ? (isMac && cam.st.view === 'head' ? 'Step back<small>Only your face is in view. On a Mac, turn off Center Stage: green camera icon in the menu bar.</small>' : 'Step back<small>I need to see your legs. Only your legs make the runner run.</small>') : 'Jog on the spot!<small>Lift your knees. The faster you step, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
+      else if (R.stoodT > 1.2 && mode === 'cam') nud = cam.live() ? (!cam.st.body ? (isMac && cam.st.view === 'head' ? 'Step back<small>Only your face is in view. On a Mac, turn off Center Stage: green camera icon in the menu bar.</small>' : 'Step back a little<small>I need to see you from the waist up. Only your legs make the runner run.</small>') : 'Jog on the spot!<small>' + (cam.st.legs ? 'Lift your knees.' : 'Bounce with each step.') + ' The faster you step, the faster the runner goes.</small>') : 'I can\'t see you<small>Face the camera so it sees your head and shoulders.</small>';
       else if (R.stoodT > 1.2) nud = sensorsLive() ? 'Jog on the spot!<small>Your legs are the bus. The faster you step, the faster you go.</small>' : (mode === 'screen' ? 'Waiting for your phone…<small>Hold it at your chest and jog on the spot.</small>' : 'Waiting for motion…<small>Allow motion access if asked. Swipes work too.</small>');
       if (nud && nudgeT <= 0) { h.nudge.innerHTML = nud; nudgeT = 0.5 }
       h.nudge.classList.toggle('show', !!nud); nudgeT -= dt;
@@ -786,7 +1020,12 @@ function startGame() {
     R.x += (LANES[R.lane] - R.x) * Math.min(1, dt * 13);
     if (Math.abs(LANES[R.lane] - R.x) < 0.12) R.moving = false;
     if (R.queued && R.crashT <= 0.35 && state === 'run') { const k = R.queued; R.queued = null; act(k) }
-    if (R.air) { R.vy -= (R.duckT > 0 ? 46 : R.vy > 0 ? 19 : 22) * dt; R.y += R.vy * dt; if (R.y <= 0) { R.y = 0; R.air = false; R.vy = 0 } }
+    if (R.air) { R.vy -= (R.duckT > 0 ? 46 : R.vy > 0 ? 19 : 22) * dt; R.y += R.vy * dt; if (R.y <= 0) {
+      // touchdown: the legs soak it up (knees dip, camera follows a little), a little dust where the feet hit
+      const imp = Math.min(1, -R.vy / 12); R.land = Math.max(R.land || 0, imp); if (!RM) camDip += imp * 0.16;
+      if (imp > 0.4) puff(R.x, 0.05, -R.dist + 0.1, Math.round(2 + imp * 3));
+      R.y = 0; R.air = false; R.vy = 0 } }
+    R.land = Math.max(0, (R.land || 0) - dt * 3.2);
     R.duckT = Math.max(0, R.duckT - dt);
     R.inv = Math.max(0, R.inv - dt);
     for (const k in R.pw) R.pw[k] = Math.max(0, R.pw[k] - (running ? dt : 0));
@@ -828,8 +1067,9 @@ function startGame() {
     runner.shield.material.opacity = 0.14 + Math.sin(t * 6) * 0.05;
     const running_ = state === 'run';
     const rc = mode === 'screen' && remoteCam && performance.now() - remoteCam.t < 800 ? remoteCam : null;
-    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: state === 'run' ? (mode === 'cam' ? cam.arms() : rc ? rc.arms : null) : null, tilt: state === 'run' ? Math.max(-0.5, Math.min(0.5, mode === 'cam' ? cam.tilt() : rc ? rc.tilt : 0)) : 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
+    runner.pose({ tired: running_ ? clamp((55 - R.energy) / 50, 0, 1) : 0, rest: running_ && R.restT > 0.5 && R.speed < 1.2 ? (R.breakT > 0 ? (R.energy < 35 && R.breakT < 2.5 ? 'knees' : 'drink') : 'breathe') : null, arms: state === 'run' ? (mode === 'cam' ? cam.arms() : rc ? rc.arms : null) : null, tilt: state === 'run' ? Math.max(-0.5, Math.min(0.5, mode === 'cam' ? cam.tilt() : rc ? rc.tilt : 0)) : 0, land: R.land || 0, roll: R.duckT > 0 && !R.air ? 1 - R.duckT / 0.95 : 0, speed: R.backT > 0 ? 2.2 : R.speed, y: R.y, air: R.air, duck: R.duckT > 0, dt, lean: (LANES[R.lane] - R.x) / 2.4, stumble: R.stumble, fall: R.crashT > 0.3 ? 1 : 0, fallDir: R.fallDir });
     runner.root.position.x = R.x; runner.root.position.z = -R.dist;
+    duoTick(dt);
     // pedestrians
     for (const p of peds) {
       if (!p.init || p.d < R.dist - 10 || p.d > R.dist + 170) placePed(p, !p.init);
@@ -841,6 +1081,7 @@ function startGame() {
     // camera
     const pt = portrait();
     R.shake = Math.max(0, R.shake - dt);
+    camDip *= Math.exp(-dt * 7);
     const sh = R.shake * 0.3;
     if (qs.has('look')) {
       camera.position.set(R.x + 1.7, 1.25, -R.dist - 2.2); camLook.set(R.x, 1.0, -R.dist);
@@ -849,19 +1090,20 @@ function startGame() {
       camera.position.set((pt ? 2.2 : 3.2) + Math.sin(a) * 0.6, pt ? 1.7 : 2.0, -R.dist + (pt ? 4.2 : 5.5));
       camLook.set(-0.3, pt ? 1.5 : 1.25, -R.dist - 4);
     } else {
-      camOff += ((R.crashT > 0 ? 1 : 0) - camOff) * Math.min(1, dt * 4); const cx = R.x * 0.6, cy = (pt ? 2.75 : 2.85) + R.y * 0.35 + camOff * 0.9, cz = -R.dist + (pt ? 4.9 : 6.0) + camOff * 1.3;
+      camOff += ((R.crashT > 0 ? 1 : 0) - camOff) * Math.min(1, dt * 4); const cx = R.x * 0.6, cy = (pt ? 2.75 : 2.85) + R.y * 0.35 + camOff * 0.9 - camDip, cz = -R.dist + (pt ? 4.9 : 6.0) + camOff * 1.3;
       camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 7); camera.position.y += (cy - camera.position.y) * Math.min(1, dt * 6); camera.position.z = cz;
       camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
       camLook.set(R.x * 0.7, (pt ? 1.25 : 1.15) + R.y * 0.3, -R.dist - (pt ? 8 : 10));
     }
     camera.lookAt(camLook);
     world.update(-R.dist, camera.position, dt);
-    renderer.render(scene, camera);
+    if (composer) composer.render(dt); else renderer.render(scene, camera);
 
     hudT -= dt; if (hudT <= 0 && (running || state === 'count')) { hudT = 0.12; hud() }
     fpsAcc += dt; fpsN++; prT += dt;
     if (prT > 2) {
       const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0; prT = 0; let npr = pr;
+      if (avg > 1 / 40 && composer && pr <= 1 && qs.get('fx') !== '1') { composer = null; bloom = null; stylize = null; if (TOON && !paperSheet) paperSheet = paperOverlay($('view')); console.info('[fx] glow off to keep the frame rate up') }
       if (avg > 1 / 45 && pr > 0.75) npr = Math.max(0.75, pr - 0.15); else if (avg < 1 / 58 && pr < Math.min(devicePixelRatio, maxPR)) npr = Math.min(devicePixelRatio, maxPR, pr + 0.1);
       if (npr !== pr) { pr = npr; renderer.setPixelRatio(pr); resize() }
     }
@@ -869,8 +1111,10 @@ function startGame() {
   obs.reset();
   world.prebuild(0);
   frame();
-  setTimeout(() => $('loading').classList.add('done'), 300);
+  // let the key art be seen for a moment, even on a fast load
+  const lb = $('ldBar'); if (lb) lb.style.width = '100%';
+  setTimeout(() => $('loading').classList.add('done'), Math.max(400, 1600 - performance.now()));
   if (location.hash === '#screen') openScreen(); else showMenu();
   if (isTouch && motionPossible()) $('sense').classList.remove('hide');
-  window.__b11 = { R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
+  window.__b11 = { peds, applySky, WX, R, obs, world, act, F, motion, cam, startRun, endRun, scene, camera, renderer, setMode: m => mode = m, state: () => state, runner, openChat, openChapters, setStory: i => { story = CHAPTERS[i]; storyIdx = i }, SP };
 }

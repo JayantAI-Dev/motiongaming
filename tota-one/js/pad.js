@@ -1,0 +1,16 @@
+// The phone as the stick of a helicopter on a bigger screen. The first phone flies; a second one is the crew chief, who works the water.
+import { join } from './net.js?v=2';
+import { askMotion, stickSensor, buzz } from './motion.js?v=2';
+const $ = id => document.getElementById(id);
+export async function startPad(code, name, onFail) {
+  const scr = $('pad'), S = t => { $('pdS').textContent = t }; scr.className = 'scr on wait'; $('pdN').textContent = 'Finding the helicopter'; S(''); let net; try { net = await join(code) } catch (e) { return onFail(e.code || 'could not connect') }
+  net.presence({ role: 'stick', name }); $('pdN').textContent = 'Your phone is the stick'; let st = null, drag = null, low = 0, drop = 0, role = 'pilot'; const btn = new Map();
+  const ready = ok => { scr.classList.remove('wait'); S(ok ? 'Hold it flat. Tip it forward to fly, lean it to turn.' : 'Motion is blocked here. Slide a thumb on the pad to fly.'); net.emit('ready', {}); buzz(30); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }) } catch (e) { } };
+  $('pdOn').onclick = async () => { const ok = await askMotion(); st = stickSensor(); await new Promise(r => setTimeout(r, 700)); if (!st.seen) { st.stop(); st = null } ready(!!st && ok !== null) }; S('Your phone needs permission to feel you tilt it.');
+  net.on('you', d => { role = d.r; scr.classList.toggle('crew', d.r === 'crew'); $('pdN').textContent = d.r === 'crew' ? 'You are the crew chief' : 'You are the pilot'; S(d.r === 'crew' ? 'Hold DROP to pour. Tilt to pull the bucket to a side.' : 'Tip forward to fly, lean to turn. Watch the big screen.') });
+  net.on('st', d => { $('pdW').style.height = d.w + '%'; scr.classList.toggle('dry', d.w < 3); scr.classList.toggle('go', !!d.a); scr.classList.toggle('dip', !!d.o) }); net.on('say', d => S(String(d.t))); net.on('bz', d => buzz(d.ms)); net.onLost = () => { scr.classList.add('wait'); $('pdN').textContent = 'Lost the helicopter'; S('Reload this page to join again.') };
+  setInterval(() => { let x = 0, y = 0; if (drag) { x = drag.vx; y = -drag.vy } else if (st) { x = st.x; y = -st.y } net.emit('c', { x: +x.toFixed(3), y: +y.toFixed(3), l: low, d: drop }) }, 33);
+  scr.addEventListener('pointerdown', e => { const b = e.target.closest('[data-p]'); if (b) { e.preventDefault(); btn.set(e.pointerId, b); b.classList.add('dn'); const k = b.dataset.p; if (k === 'low') low = 1; else if (k === 'drop') { drop = 1; buzz(25) } else { st && st.recenter(); buzz(20) } } else if (e.target.closest('#pdStick')) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: 0, vy: 0 } });
+  scr.addEventListener('pointermove', e => { if (drag && drag.id === e.pointerId) { const c = v => Math.max(-1, Math.min(1, v / 70)); drag.vx = c(e.clientX - drag.x); drag.vy = c(e.clientY - drag.y) } }); const up = e => { if (drag && drag.id === e.pointerId) drag = null; const b = btn.get(e.pointerId); if (b) { btn.delete(e.pointerId); b.classList.remove('dn'); if (b.dataset.p === 'low') low = 0; if (b.dataset.p === 'drop') drop = 0 } }; scr.addEventListener('pointerup', up); scr.addEventListener('pointercancel', up); scr.addEventListener('contextmenu', e => e.preventDefault());
+  return { net, ready, set drag(v) { drag = v }, set low(v) { low = v }, set drop(v) { drop = v } };
+}

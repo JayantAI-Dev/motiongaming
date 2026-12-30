@@ -1,0 +1,14 @@
+// Ten-pin scoring for a game of n frames. A strike scores the next two balls, a spare the next one; the last frame gets the extra balls.
+export const done = (f, last) => last ? f.length === 3 || (f.length === 2 && f[0] + f[1] < 10) : f[0] === 10 || f.length === 2;
+export function sums(frames) {
+  const r = []; let acc = 0, open = false; const flat = frames.flat(); let at = 0; return frames.map((f, i) => { const last = i === frames.length - 1, a = at; at += f.length; if (open || !done(f, last)) { open = true; return null } let s = f.reduce((x, y) => x + y, 0), need = 0; if (!last) { if (f[0] === 10) need = 2; else if (s === 10) need = 1; for (let k = 0; k < need; k++) { const v = flat[a + f.length + k]; if (v == null) { open = true; return null } s += v } } return acc += s });
+}
+// points so far, counting only pins that are down when a bonus is still open
+export function total(frames) { const flat = []; frames.forEach((f, i) => f.forEach((v, k) => flat.push([v, i, k]))); let s = 0, at = 0; frames.forEach((f, i) => { const a = at; at += f.length; f.forEach(v => { s += v }); if (i < frames.length - 1) { const n = f[0] === 10 ? 2 : f.length === 2 && f[0] + f[1] === 10 ? 1 : 0; for (let k = 0; k < n; k++) { const v = flat[a + f.length + k]; if (v) s += v[0] } } }); return s }
+// the best total still possible
+export function best(frames) { const c = frames.map(f => f.slice()), n = c.length; for (let i = 0; i < n; i++) { const l = i === n - 1; while (!done(c[i], l)) { const f = c[i], up = f.length === 0 || (l && ((f.length === 1 && f[0] === 10) || (f.length === 2 && (f[1] === 10 || f[0] + f[1] === 10)))) ? 10 : 10 - f[f.length - 1]; f.push(l && f.length === 2 && f[0] === 10 && f[1] < 10 ? 10 - f[1] : up) } } return total(c) }
+// which pins are fresh for the next ball of this frame: true = full rack
+export const fresh = f => f.length === 0 || f[f.length - 1] === 10 && (f.length === 1 || f[0] === 10) || (f.length === 2 && f[0] !== 10 && f[0] + f[1] === 10);
+// marks for the sheet: X, /, - and digits
+export function marks(f, last) { return f.map((v, i) => { if (v === 10 && (i === 0 || (last && (f[i - 1] === 10 || i === 2 && f[0] + f[1] === 10 && f[0] !== 10)))) return 'X'; if (i > 0 && f[i - 1] + v === 10 && !(last && i === 2 && f[0] !== 10) && !(f[i - 1] === 10) && !(last && i === 1 && f[0] === 10)) return '/'; return v === 0 ? '–' : String(v) }) }
+export function isSplit(left) { const id = left.map((p, i) => p ? i + 1 : 0).filter(Boolean); if (id.length < 2 || id.includes(1)) return false; const NB = { 2: [4, 5, 3, 8], 3: [5, 6, 2, 9], 4: [2, 7, 8, 5], 5: [2, 3, 8, 9, 4, 6], 6: [3, 9, 10, 5], 7: [4, 8], 8: [4, 5, 7, 9, 2], 9: [5, 6, 8, 10, 3], 10: [6, 9] }; const seen = new Set([id[0]]), q = [id[0]]; while (q.length) for (const n of NB[q.pop()]) if (id.includes(n) && !seen.has(n)) { seen.add(n); q.push(n) } return seen.size < id.length }

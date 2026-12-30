@@ -1,12 +1,14 @@
 // Things on the road: hurdles to jump, banners to duck, carts, cows, wrong-side autos and the No. 11 bus
 // to dodge; coins and power-ups to collect. Distances are "metres run" (world z = -distance).
 import * as THREE from 'three';
-import * as T from './tex.js?v=35';
-import { LANES } from './world.js?v=35';
-import { createRunner } from './runner.js?v=35';
+import * as T from './tex.js?v=49';
+import { LANES } from './world.js?v=49';
+import { createRunner } from './runner.js?v=49';
+import { toon } from './toon.js?v=49';
+import { propParts } from './figure.js?v=49';
 
-const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.75, metalness: 0 }, o));
-const lam = (o) => new THREE.MeshLambertMaterial(o);
+const std = (o) => toon(Object.assign({ roughness: 0.75, metalness: 0 }, o), THREE.MeshStandardMaterial);
+const lam = (o) => toon(o);
 
 // printed label for the snack packs
 function snackLabel(text, bg, fg, pack) {
@@ -25,12 +27,15 @@ function group(...meshes) { const g = new THREE.Group(); meshes.forEach(m => g.a
 function m(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; return o }
 
 // ---------- models (each returns a Group whose origin is on the road at the obstacle's near edge centre)
+const BANNER_MATS = [];
 function makeModels() {
   const stripeT = T.stripes(); stripeT.wrapS = THREE.RepeatWrapping; stripeT.repeat.set(2, 1);
   const stripe = lam({ map: stripeT }), metal = std({ color: '#7d848c', roughness: 0.5, metalness: 0.4 }), white = lam({ color: '#efefe9' });
   const bamboo = lam({ color: '#c9a66b' }), concrete = lam({ color: '#a9a49b' }), dark = lam({ color: '#222326' }), tyre = lam({ color: '#1a1a1a' });
   const wood = lam({ color: '#8a5a33' }), woodD = lam({ color: '#6a4325' });
-  const BANN = Array.from({ length: 6 }, (_, i) => lam({ map: T.banner(i), side: THREE.DoubleSide }));
+  // banners light up from their own print at night so the text stays readable (setNight)
+  const BANN = Array.from({ length: 6 }, (_, i) => { const t = T.banner(i); return lam({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.04, side: THREE.DoubleSide }) });
+  BANNER_MATS.push(...BANN);
   const blinkM = new THREE.MeshBasicMaterial({ color: '#ff3b30' });
   const M = {};
   M.barrier = () => {
@@ -88,6 +93,15 @@ function makeModels() {
   M.auto = () => {
     const g = new THREE.Group(); const green = std({ color: '#1f8f4e', roughness: 0.45 }), yellow = std({ color: '#f4c81e', roughness: 0.5 }), canopy = std({ color: '#1d1d1f', roughness: 0.8 });
     const glass = std({ color: '#9fc7d8', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.6 });
+    const cad = propParts('auto');
+    if (cad) {
+      // CAD model (tools/props): front at z = 0, facing the runner
+      const body = new THREE.Group(); body.rotation.y = Math.PI; g.add(body);
+      const mt = { green, yellow, canopy, glass, tyre, metal: std({ color: '#9aa0a6', roughness: 0.4, metalness: 0.5 }), dark: lam({ color: '#26262a' }), light: new THREE.MeshBasicMaterial({ color: '#fff6c8' }), tail: new THREE.MeshBasicMaterial({ color: '#ff8a2a' }) };
+      for (const k in cad) { const o = m(cad[k], mt[k] || green); if (k === 'glass' || k === 'light' || k === 'tail') o.castShadow = false; body.add(o) }
+      g.add(m(new THREE.SphereGeometry(0.13, 10, 8), lam({ color: '#6b4a35' }), 0, 1.35, -0.95));
+      return g;
+    }
     g.add(m(new THREE.BoxGeometry(1.4, 0.7, 2.2), green, 0, 0.6, -1.4));
     const nose = m(new THREE.CylinderGeometry(0.5, 0.65, 0.7, 12, 1, false, -Math.PI / 2, Math.PI), green, 0, 0.6, -0.3, 0, 0, 0); g.add(nose);
     g.add(m(new THREE.BoxGeometry(1.42, 0.62, 1.7), yellow, 0, 1.25, -1.6));
@@ -353,6 +367,7 @@ export function createObstacles(scene, Q) {
     live, coins, pows, items, MODELS, get, put, addObs, addItem,
     setAvoid(lanes) { avoid = new Set(lanes || []) },
     setHunger(h) { hunger = h },
+    setNight(k) { for (const m of BANNER_MATS) m.emissiveIntensity = 0.04 + k * 0.62 },
     reset(startD = 0) {
       while (live.length) put(live.pop().o);
       coins.length = 0; for (const p of pows) scene.remove(p.s); pows.length = 0;
