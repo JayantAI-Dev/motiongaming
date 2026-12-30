@@ -5,7 +5,7 @@
 <script src="../site.js" onerror="window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};if(/(^|\.)github\.io$/.test(location.hostname)){var s=document.createElement('script');s.async=1;s.src='https://www.googletagmanager.com/gtag/js?id=G-XNEN70D47B';document.head.appendChild(s);gtag('js',new Date());gtag('config','G-XNEN70D47B')}"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Saans</title>
-<meta name="description" content="A marksman's game. Hold your breath, wait for the train, take one shot. Twelve missions from a snow pass to a dam in the fog.">
+<meta name="description" content="A marksman's game. Hold your breath, wait for the train, take one shot. Walk, hide and hunt in one open mountain valley, eight missions and twelve long shots.">
 <meta property="og:title" content="Saans: one breath, one bullet">
 <meta property="og:description" content="Hold your breath, wait for the train, take one shot. Your phone is the scope.">
 <meta property="og:image" content="https://jayantai-dev.github.io/motiongaming/saans/og-cover.jpg">
@@ -23,19 +23,20 @@
   <div id="task"><small id="tkN"></small><b id="tkT"></b></div>
   <button class="ic" id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <div id="mag"><div id="mgB"></div><span id="mgR"></span></div>
-  <div id="hp" aria-label="Health"><i></i><i></i><i></i></div>
+  <div id="hp" aria-label="Health"><i></i><i></i><i></i></div><div id="hpb" class="wk" aria-label="Health"></div><div id="pose" class="wk"></div>
   <div id="warn">Duck</div><div id="hint"></div><div id="subs"></div><div id="big"><b></b><span></span></div>
-  <button class="tc rb" id="bScope">Look</button><button class="tc rb" id="bFire">Fire</button><button class="tc rb" id="bDuck">Duck</button><button class="tc rb" id="bRel">Reload</button><button class="tc" id="bTilt">Tilt is off</button>
+  <div id="stk"><i></i></div><button id="bUse"><kbd>E</kbd><span></span></button><button class="wk ic" id="bMap" aria-label="Map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button><button class="tc rb" id="bScope">Look</button><button class="tc rb" id="bFire">Fire</button><button class="tc rb" id="bDuck">Duck</button><button class="tc rb" id="bRel">Reload</button><button class="tc" id="bTilt">Tilt is off</button>
 </div>
-<section class="scr" id="home"><p class="deva">साँस</p><h1>Saans</h1><p class="lead">One breath. One bullet.</p><p class="more" id="hmN"></p><div class="row"><button class="btn" id="bPlay">Start</button><button class="btn line" id="bRoad">Missions</button><button class="btn line" id="bPhone"></button><button class="btn line" id="bOpts">Settings</button></div></section>
+<section class="scr" id="home"><p class="deva">साँस</p><h1>Saans</h1><p class="lead">One breath. One bullet.</p><p class="more" id="hmN"></p><div class="row"><button class="btn" id="bPlay">Start</button><button class="btn line" id="bRoad">Map of the valley</button><button class="btn line" id="bLong">Long shots</button><button class="btn line" id="bPhone"></button><button class="btn line" id="bOpts">Settings</button></div></section>
 <section class="scr" id="story"><p id="syT"></p><div class="row"><button class="btn" id="bSyN">Go on</button><button class="btn line" id="bSyX">Skip</button></div></section>
 <section class="scr" id="road"><header><button class="ic" id="bRdX" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>The road to the court</h2><p id="rdN"></p></header><div id="rdB"></div></section>
+<section class="scr" id="vmap"><header><button class="ic" id="bVmX" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="vmT"></h2><p id="vmN"></p></header><div id="vmS"><div id="vmB0"><canvas id="vmC"></canvas><div id="vmO"></div></div></div><footer id="vmF"></footer></section>
 <section class="scr" id="intro"><div class="sheet"><p class="where" id="inP"></p><h2 id="inT"></h2><p id="inB"></p><ul id="inS" class="stars"></ul><div class="seg" id="inD"></div><p class="note" id="inH"></p><div class="row"><button class="btn" id="bGo">Take position</button><button class="btn line" id="bInX">Back</button></div></div></section>
 <section class="scr" id="over"><div class="sheet"><h2 id="ovT"></h2><p id="ovS"></p><ul id="ovG" class="stars"></ul><div class="row"><button class="btn" id="bNext"></button><button class="btn line" id="bAgain">Whole mission again</button><button class="btn line" id="bOvM">Missions</button></div></div></section>
-<section class="scr mid" id="pause"><div class="sheet"><h2>Paused</h2><p id="pzT"></p><div class="col"><button class="btn" id="bRes">Go on</button><button class="btn line" id="bCk">Back to the last step</button><button class="btn line" id="bRe">Start the mission again</button><button class="btn line" id="bPzO">Settings</button><button class="btn line" id="bPzM">Leave</button></div></div></section>
+<section class="scr mid" id="pause"><div class="sheet"><h2>Paused</h2><p id="pzT"></p><div class="col"><button class="btn" id="bRes">Go on</button><button class="btn line" id="bPzA">Map</button><button class="btn line" id="bCk">Back to the last step</button><button class="btn line" id="bRe">Start the mission again</button><button class="btn line" id="bPzO">Settings</button><button class="btn line" id="bPzM">Leave</button></div></div></section>
 <section class="scr mid" id="opts"><div class="sheet"><h2>Settings</h2><div id="opB"></div><div class="row"><button class="btn" id="bOpX">Done</button></div></div></section>
 <section class="scr mid" id="join"><div class="sheet"><h2 id="jnT"></h2><div id="jnB"></div><p class="err" id="jnE"></p><div class="row" id="jnR"></div></div></section>
-<section class="scr" id="pad"><div id="pdZ"></div><div id="pdB"></div><div id="pdA"></div><div id="pdH"><h2 id="pdN"></h2><p id="pdS"></p></div><button class="pb" id="pdT">Tilt is on</button><button class="pb" id="pdR">Reload</button><button class="pb" id="pdD">Duck</button><button class="pb" id="pdL">Hold to look</button><button class="pb" id="pdF">Fire</button><button class="btn" id="pdOn" style="display:none">Switch it on</button></section>
+<section class="scr" id="pad"><div id="pdZ"></div><div id="pdJ"><i></i></div><div id="pdB"></div><div id="pdA"></div><div id="pdH"><h2 id="pdN"></h2><p id="pdS"></p></div><button class="pb" id="pdT">Tilt is on</button><button class="pb" id="pdR">Reload</button><button class="pb" id="pdD">Duck</button><button class="pb" id="pdU">Use</button><button class="pb" id="pdL">Hold to look</button><button class="pb" id="pdF">Fire</button><button class="btn" id="pdOn" style="display:none">Switch it on</button></section>
 <script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

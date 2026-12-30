@@ -1,0 +1,11 @@
+// The map of the valley, drawn from the land itself like a survey sheet: contour lines, woods, water, roads, houses. One metre is one point.
+import { waterAt } from './vale.js?v=2';
+const C = [[219, 206, 176], [196, 201, 160], [150, 178, 186], [160, 92, 62], [66, 58, 52], [170, 138, 104]];
+export function chart(V) {
+  const n = 840, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), I = x.createImageData(n, n), d = I.data, H = new Float32Array((n + 1) * (n + 1)); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = V.h(i - 420, j - 420);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i, q = j * (n + 1) + i, h = H[q], hx = H[q + 1] - h, hz = H[q + n + 1] - h, w = waterAt(i - 420, j - 420) - h, sh = 1 + Math.max(-.34, Math.min(.16, (hx * .55 + hz * .75) * .42)); let col = C[0].slice(); const wd = V.wood[k] / 255; for (let a = 0; a < 3; a++) col[a] += (C[1][a] - col[a]) * wd * .8; if (V.tallM[k] > 110) { const t = (i + j * 3) % 7 < 1 ? .5 : .12; for (let a = 0; a < 3; a++) col[a] += (C[1][a] * .8 - col[a]) * t } const f = Math.floor(h / 8), e = f !== Math.floor(H[q + 1] / 8) || f !== Math.floor(H[q + n + 1] / 8); if (e && w < 0) { const t = f % 5 ? .42 : .8; for (let a = 0; a < 3; a++) col[a] += (C[5][a] - col[a]) * t }
+    for (let a = 0; a < 3; a++) col[a] *= sh; if (w > 0) { const t = Math.min(1, .55 + w * .3); for (let a = 0; a < 3; a++) col[a] += (C[2][a] - col[a]) * t } else if (V.road[k] < .4) for (let a = 0; a < 3; a++) col[a] += (C[3][a] - col[a]) * .8; d[k * 4] = col[0]; d[k * 4 + 1] = col[1]; d[k * 4 + 2] = col[2]; d[k * 4 + 3] = 255
+  } x.putImageData(I, 0, 0);
+  x.fillStyle = '#3d3631'; for (const b of V.b) if (!/rock|dirt/.test(b.m) && Math.max(Math.abs(b.x), Math.abs(b.z)) < 380 && b.a * b.c > .5 && b.b > .5 && b.y0 < V.h(b.x, b.z) + 4) { x.save(); x.translate(b.x + 420, b.z + 420); x.rotate(-Math.atan2(b.s, b.k)); x.fillRect(-b.a, -b.c, b.a * 2, b.c * 2); x.restore() } x.strokeStyle = '#3d3631'; x.lineWidth = 1.2; const y = 180; x.beginPath(); x.moveTo(236, y); x.lineTo(486, y); x.stroke(); x.beginPath(); for (let i = 236; i < 486; i += 9) { x.moveTo(i, y - 2.5); x.lineTo(i, y + 2.5) } x.stroke(); return c
+}
