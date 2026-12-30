@@ -62,6 +62,9 @@ export async function car(p, c0) {
   add(S.body, m); const D = G.userData = { u, wheels: [], men: null }; if (S.glass) { const o = D.glass = add(S.glass, carMat('b', u, true)); o.renderOrder = 6 }
   const C0 = ['c0', 'c1', 'c2'].map(k => u[k].value.clone()), burnt = [.012, .011, .010]; D.burn = v => { if (D.burnt === v) return; D.burnt = v; ['c0', 'c1', 'c2'].forEach((k, i) => v ? u[k].value.setRGB(...burnt) : u[k].value.copy(C0[i])) };
   if (jeep) { const wm = carMat('b', { ...base, uJeep: { value: 2 } }); for (const k in S) if (k[0] === 'w') { const o = add(S[k], wm); o.position.set(...S[k].userData.at); D.wheels.push(o) } const K = inside(); add(K.in, m, false); D.men = add(K.men, m, false); D.men.visible = false }
+  for (const o of D.wheels) o.userData.y = o.position.y;
+  // the body moves on its springs, the wheels stay on the road. a: nose down, b: lean, y: up
+  D.sway = (a, b, y) => { for (const o of D.wheels) o.position.y = o.userData.y - y + o.position.z * a - o.position.x * b };
   // d: metres driven since the last picture, crew: somebody sits in it
   D.roll = (d, crew) => { for (const o of D.wheels) o.rotation.x = (o.rotation.x + d / W.r) % 6.28318; if (D.men) D.men.visible = !!crew }; return G;
 }

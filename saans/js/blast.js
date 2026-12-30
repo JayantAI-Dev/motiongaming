@@ -1,6 +1,6 @@
 // Throwing, explosions, smoke, the knife and burning cars: rules only. h is the running mission (roam.js)
 import { shock } from './breaks.js?v=2';
-import { THROWS, TOSS, FRAG, KNIFE, CARS } from './config/blast.js?v=2';
+import { THROWS, TOSS, FRAG, KNIFE, CARS, SPRING as Z } from './config/blast.js?v=2';
 const hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export function born(h, o) { h.kit = THROWS[o.toss] ? o.toss : 'frag'; h.left = o.save?.left ?? THROWS[h.kit].have; h.tossT = 0; h.stabT = 0; h.flying = []; h.clouds = [] }
 // is the line between two points free of smoke?
@@ -17,6 +17,8 @@ export function blast(h, p, E, by) {
 }
 // harm to the engine: smoke, then it stands, then fire, then it goes up
 export function wound(h, V, k) { if (V.wreck) return; if (V.hp > 0) { V.hp -= k; if (V.hp <= 0) { V.hot = Math.max(0, -V.hp); V.hp = 0; h.stop(V) } } else V.hot = (V.hot || 0) + k; if ((V.hot || 0) >= CARS.fire && V.fire == null) { V.fire = CARS.burn; h.say('fire', { V }) } }
+// the springs: braking dips the nose, a bend leans the body outwards, the road shakes it. V.q: [nose down, lean, up], V.qv: how fast that changes
+export function springs(V, dt) { const q = V.q = V.q || [0, 0, 0], w = V.qv = V.qv || [0, 0, 0]; if (!(dt > 1e-4)) return q; const acc = cl((V.v - (V.pv ?? V.v)) / dt, -9, 9), tn = Math.atan2(V.dx, V.dz), om = cl(Math.atan2(Math.sin(tn - (V.pn ?? tn)), Math.cos(tn - (V.pn ?? tn))) / dt, -2, 2); V.pv = V.v; V.pn = tn; const r = Math.min(1, V.v / 5), T = [-acc * Z.dip, om * V.v * Z.lean, 0].map(v => cl(v, -Z.most, Z.most)); T[0] += Math.sin(V.s * 2.1) * .3 * Z.bump * r; T[1] += Math.sin(V.s * 1.37 + 1) * .5 * Z.bump * r; T[2] += Math.sin(V.s * 2.9) * Math.sin(V.s * .7) * Z.bump * r; let left = Math.min(dt, .1); while (left > 1e-6) { const h = Math.min(left, 1 / 120); left -= h; for (let i = 0; i < 3; i++) { w[i] += ((T[i] - q[i]) * Z.k - w[i] * Z.c) * h; q[i] += w[i] * h } } return q }
 export function flat(h, V, i) { V.flats = V.flats || []; if (V.flats.includes(i)) return; V.flats.push(i); h.say('flat', { V, i, p: [V.x, V.y + .4, V.z] }); if (V.flats.length >= CARS.burst) h.stop(V); else V.v0 *= CARS.slow }
 export function burning(h, dt) { for (const V of h.vehs) if (V.fire != null && !V.wreck) { V.fire -= dt; if (V.fire <= 0) { V.wreck = 1; V.crew = []; blast(h, [V.x, V.y + .8, V.z], CARS.blast, V); h.say('wreck', { V }) } } }
 export function tossing(h, dt, i) {
