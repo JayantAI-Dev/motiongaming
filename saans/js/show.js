@@ -49,7 +49,7 @@ export class Show {
     if (h && this.hands.g.visible && !this.cam) { const rl = h.rel > 0 ? 1 - h.rel / (h.relT || 1.9) : 0, b = this.boltT > 0 ? 1 - this.boltT / 1.15 : 0; this.hands.set(h.arm); this.g.open1 = false; this.hands.frame(rdt, c, { ay, ap: ap - du * .16, yaw: ay, pitch: ap - du * .16, roll: 0, v: 0, duck: du, ads: sc > .12, kick: h.kick, rel: rl, bolt: b, fire: this.boltT > 1.0 }); if (this.casing > 0 && (this.casing -= rdt) <= 0) { const q = this.hands.port(_v); f.add({ p: [q.x, q.y, q.z], v: [1.6, 1.4, .2], life: .7, r0: .010, r1: .010, c: [1.2, .8, .3], a: 1, k: 1, g: 9 }) } }
     if (this.fl) { this.fl = 0; const d = h.dir(); f.muzzle([d[0] * 1.25, H - .06, d[2] * 1.25], d, h.scope > .5) }
     for (const b of h ? h.bul : []) if (!b.end && b.u) { const k = this.cam ? .02 : .10; f.add({ p: b.p.slice(), r0: this.cam ? .012 : .10, r1: this.cam ? .07 : .5, c: [.7, .72, .78], a: this.cam ? .20 : .05, life: this.cam ? .06 : .5, drag: 1 }) }
-    f.frame(dt); w.frame(dt); if (this.slug) this.slug.visible = !!(this.cam && this.cam.k === 'bullet'); const mirror = w.name === 'port' || w.name === 'city' ? 0 : null; g.render({ mirrorY: mirror, hide: [w.sea, f.o, this.hands.g, this.nest].filter(Boolean) })
+    f.frame(dt); w.frame(dt); if (this.slug) this.slug.visible = !!(this.cam && this.cam.k === 'bullet'); const mirror = w.name === 'port' || w.name === 'city' ? 0 : null; g.render({ mirrorY: mirror, hide: [w.sea, f.o, this.hands.g, this.nest].filter(Boolean), side: [f.o, this.hands.g] })
   }
   // the camera leaves the rifle and goes with the bullet
   film(dt) {
