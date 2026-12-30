@@ -1,5 +1,6 @@
 // Renderer: one low sun (or moon, or lightning) with shadows, up to a dozen lamps, sky light, then everything that makes distance:
 // contact shade in screen space, fog that drifts through the place and glows round lamps, rain and snow, bloom, film curve, and the glass of the scope.
+import { BREATH } from './config/breath.js?v=2';
 import { POST } from './config/post.js?v=2';
 import * as THREE from 'three';
 import { CONTACT, SHADE } from './config/light.js?v=2';
@@ -117,7 +118,7 @@ export class Gfx {
     this.cam.aspect = W / H; U.uRes.value.set(W1, H1); this.outM.uniforms.tz.value.set(W1, H1, POST.sharp, S1 < .995 ? 1 : 0); const u = this.outM.uniforms; u.asp.value = W / H; u.sr.value = W > H ? .465 : Math.min(.40, .485 * W / H); this.port = W < H;
   }
   // how much the scope magnifies: the circle always shows the same angle, whatever the shape of the window
-  setFov(k) { const s = this.outM.uniforms.sr.value, z = this.zoom * .5 / s, w = this.port ? this.wideP || 44 : this.wide, a = Math.tan(w * Math.PI / 360), b = Math.tan(z * Math.PI / 360), f = Math.atan(Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k)) * 360 / Math.PI; this.fov = f; const c = this.cam; c.fov = f; c.near = k > .5 && !this.open1 ? 1.5 : .1; c.updateProjectionMatrix() }
+  setFov(k) { const s = this.outM.uniforms.sr.value, z = this.zoom * (1 - BREATH.zoom * (this.calm || 0)) * .5 / s, w = this.port ? this.wideP || 44 : this.wide, a = Math.tan(w * Math.PI / 360), b = Math.tan(z * Math.PI / 360), f = Math.atan(Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k)) * 360 / Math.PI; this.fov = f; const c = this.cam; c.fov = f; c.near = k > .5 && !this.open1 ? 1.5 : .1; c.updateProjectionMatrix() }
   pace(ms) { if (this.fixed || ms > 200) return; this.ms += (ms - this.ms) * .05; this.pt = (this.pt || 0) + 1; if (this.pt < 80) return; if (this.ms > 22 && this.scale > .5) { this.scale = Math.max(.5, this.scale * .86); this.size(); this.pt = 0 } else if (this.ms < 17.8 && this.scale < 1 && this.pt > 500) { this.scale = Math.min(1, this.scale * 1.09); this.size(); this.pt = 0 } }
   // one light into another: numbers, lists and colours go over bit by bit
   between(a, b, k) { const o = { ...b }, A = new THREE.Color(), B = new THREE.Color(), m = (x, y) => { if (typeof y === 'number') return (typeof x === 'number' ? x : 0) * (1 - k) + y * k; if (Array.isArray(y) && Array.isArray(x)) return y.map((v, i) => m(x[i], v)); if (typeof y === 'string' && y[0] === '#' && x) return '#' + A.set(x).lerp(B.set(y), k).getHexString(); return y }; for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) if (n !== 'sky' && n !== 'turn') o[n] = m(a[n] ?? (typeof b[n] === 'number' ? 0 : b[n]), b[n] ?? (typeof a[n] === 'number' ? 0 : a[n])); return o }
