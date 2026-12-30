@@ -123,5 +123,8 @@ Menu for presets, workbench on phone and screen, sound mix, a long session on a 
 | 2026-12-31 | Step 5, water: ripples that follow current and wind, depth colour, thin foam at the shore and in the rapids, wet banks. The four spots show no water: at the lake 17.3, at the river 19.0 | 25.7 | 25.5 | 25.0 | 26.1 |
 | 2026-12-31 | Step 6, jeep: panels, dust, mud and scratches fixed to the body, clear glass with seats and crew inside, tyre tread, wheels that turn | 26.8 | 26.6 | 24.4 | 25.7 |
 | 2026-12-31 | Step 7, hands and rifle: fingers fitted to the stock, round walnut stock with cut grip, blued steel, skin and glove | 25.5 | 26.4 | 25.6 | 21.5 |
+| 2026-12-31 | Step 8, post: scene drawn at 77% on High and rebuilt to 1080p, scope draws only its circle, softer glow, light grading, far land and trees skipped when out of view. Steady load, a new way of measuring | 15.1 | 16.7 | 12.7 | 12.5 |
+
+The step 8 numbers are medians under steady load, settings measured in turns. The old way (16 frames after a pause) gives 21.1, 22.9, 19.0 and 18.6, because the chip is still slow after the pause. In the new way the picture before step 8 took 19.1, 20.9, 16.4 and 15.9.
 
 The other presets after step 0, each in its own size for a 1200 x 675 window at 2x: Low 1333 x 750, 12.8 to 16.4 ms. Medium 1620 x 911, 15.1 to 21.2 ms. Ultra 2400 x 1350, 33.6 to 36.7 ms. High still needs 5 to 8 ms less; next candidates are grass, trees in shadows, and the mirror when no water is in view.
