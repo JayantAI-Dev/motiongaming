@@ -1,4 +1,5 @@
 // Saans: the screens, the story, and the thread between the rules (hunt.js), the picture (show.js) and the sound (audio.js).
+import { Steps } from './step.js?v=2';
 import { Gfx, isTouch } from './gfx.js?v=2';
 import { Show } from './show.js?v=2';
 import { Hunt, MAG } from './hunt.js?v=2';
@@ -131,10 +132,10 @@ async function room(back) {
 async function joinPad(code) { G.state = 'pad'; only('pad'); $('load').classList.add('off'); const { startPad } = await import('./pad.js?v=2'); G.pad = await startPad(code.toUpperCase(), why => askCode(why === 'no screen with that code' ? 'No screen has that code. Check it and try again.' : 'Could not reach the big screen. Try again.')) }
 function askCode(err = '') { G.state = 'join'; only('join'); $('load').classList.add('off'); $('jnT').textContent = 'Use this phone as the scope'; $('jnB').innerHTML = '<p>Open Saans on a laptop or TV, choose <b>Use a phone as the scope</b>, and type the code it shows.</p><input class="code" id="cdI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">'; $('jnE').textContent = err; $('jnR').innerHTML = '<button class="btn" id="cdG">Connect</button><button class="btn line" id="cdX">Back</button>'; const go = () => { const c = $('cdI').value.trim(); if (!/^[a-z]{4}$/i.test(c)) { $('jnE').textContent = 'The code has four letters.'; return } joinPad(c) }; click('cdG', go); $('cdI').onkeydown = e => { if (e.key === 'Enter') go() }; click('cdX', () => home()) }
 // ------------------------------------------------ the clock
-const I = {}; let last = performance.now(); G.t = 0;
+const I = {}; G.st = new Steps(); let last = performance.now(); G.t = 0;
 function tick(rdt) {
   G.t += rdt; if (G.state === 'pad' || !S3.w) return; if (G.bench) { G.bench(rdt); return } if (tipT > 0 && (tipT -= rdt) <= 0) $('hint').classList.remove('on'); if (S3.w.name === 'vale') { VL.tick(rdt); return } if (G.state === 'play') {
-    const h = G.h; inp.s.pad = phone(); if (S3.cam && set.calm) S3.cam = null; const k = S3.speed(), dt = rdt * k; if (G.auto) Object.assign(I, G.bot(dt)); else inp.read(I, rdt, g.fov || 50); if (S3.cam) { I.dx = I.dy = 0; I.fire = false } h.frame(dt, I); events(); if (G.state !== 'play') return; hud(); talk(rdt); S3.frame(dt, rdt); over(rdt); sounds(rdt); if (h.over) { if (!S3.cam) G.endT -= rdt; if (G.endT <= 0) finish() }
+    const h = G.h; inp.s.pad = phone(); if (S3.cam && set.calm) S3.cam = null; const k = S3.speed(), dt = rdt * k; inp.read(I, rdt, g.fov || 50); if (S3.cam) { I.dx = I.dy = 0; I.fire = false } G.st.run(h, dt, I, G.auto && G.bot); events(); if (G.state !== 'play') return; G.st.show(); hud(); talk(rdt); S3.frame(dt, rdt); G.st.back(); over(rdt); sounds(rdt); if (h.over) { if (!S3.cam) G.endT -= rdt; if (G.endT <= 0) finish() }
   } else if (G.state === 'pause' || G.state === 'opts' && G.h && !G.view) { return } else { if (G.state === 'road') { sounds(rdt); return } const V = G.view || VIEW[S3.w.name], b = Math.sin(G.t * .5); S3.h = null; S3.frame(rdt, rdt, { eye: [V[0][0] + Math.sin(G.t * .07) * 3, V[0][1] + b * .10, V[0][2]], at: V[1], fov: innerWidth < innerHeight ? 50 : V[2] - b * .25, train: S3.w.train ? ((G.t * 26 + 40) % 420) - 80 : undefined }); g.outM.uniforms.breath.value = .16 + .12 * b; sounds(rdt) }
 }
 G.tick = tick; function loop() { requestAnimationFrame(loop); const n = performance.now(), d = Math.min(.05, (n - last) / 1000), ms = n - last; g.pace && G.state === 'play' && g.pace(n - last); last = n; if (G.dbg) G.dbg.before(); if (!G.stop) tick(d); if (G.dbg) G.dbg.after(ms) }
