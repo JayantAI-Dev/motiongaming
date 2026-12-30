@@ -1,4 +1,5 @@
 // Shows the open valley: land, people, wheels, train, weather, the rifle in the hands, all of it from the eye of somebody who walks. The rules are in roam.js; nothing here decides anything.
+import { AIR } from './config/air.js?v=2';
 import * as THREE from 'three';
 import { U } from './gfx.js?v=2';
 import { Land } from './land.js?v=2';
@@ -10,9 +11,9 @@ const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b -
 export class Walk {
   constructor(S) { this.S = S; this.g = S.g; this.L = null; this.cars = { jeep: [], lorry: [] }; this.of = new Map(); this.fires = []; this.bob = 0; this.pick = 0 }
   async enter(say) { if (this.L) return; const S = this.S, g = this.g; if (S.w) { S.w.free(); S.w = null } if (S.nest) { S.nest.removeFromParent(); S.nest = null } if (!S.hands) { S.hands = await new Hands().load(); g.scene.add(S.hands.g) } g.open(true); g.wide = 56; g.wideP = 70; this.L = S.w = await Land.load(g, say); this.lk = null }
-  leave() { if (!this.L) return; this.L.free(); this.L = this.S.w = null; this.lk = null; this.g.open(false); this.g.wide = 30; this.g.wideP = 44; this.g.zoom = 2.7; this.clear() }
+  leave() { if (!this.L) return; this.L.free(); this.L = this.S.w = null; this.lk = null; this.g.open(false); this.g.air(null); this.g.wide = 30; this.g.wideP = 44; this.g.zoom = 2.7; this.clear() }
   clear() { const S = this.S; for (const k in S.pool) for (const p of S.pool[k]) { p.hide(); p.use = null } S.on.clear(); for (const k in this.cars) for (const c of this.cars[k]) { c.visible = false; c.use = null } this.of.clear(); this.fires = []; if (S.slug) S.slug.visible = false }
-  async look(n) { if (this.lk === n) return; this.lk = n; const P = this.P = LOOKS[n]; await this.g.setLook(P); this.L.look(P); this.S.fx.lit = LIT[n] ?? 1; this.fog0 = P.fog[0]; this.g.wideAt = null }
+  async look(n) { if (this.lk === n) return; this.lk = n; const P = this.P = LOOKS[n]; await this.g.setLook(P); this.g.air(AIR[n]); this.L.look(P); this.S.fx.lit = LIT[n] ?? 1; this.fog0 = P.fog[0]; this.g.wideAt = null }
   async cast(M) {
     const S = this.S, cap = this.g.q ? 6 : 4, c = {}, add = (k, n = 1) => c[k] = (c[k] || 0) + n; for (const L of Object.values(M.camps || {})) L.forEach(d => add(d[0])); (M.folk || []).forEach(d => add(d[0])); const W = [...(M.veh || []), ...Object.values(M.help || {})]; W.forEach(v => v.crew.forEach(k => add(k))); for (const s of M.steps) { (s.men || []).forEach(d => add(d[0])); (s.waves || []).forEach(w => w[1].forEach(d => add(d[0]))); if (s.duel) add(s.duel.k) }
     for (const k in c) { const L = S.pool[k] = S.pool[k] || []; while (L.length < Math.min(cap, c[k])) L.push(await Person.make(k, this.g.scene)) } const v = {}; for (const q of W) v[q.k] = (v[q.k] || 0) + 1; for (const k in v) while (this.cars[k].length < v[k]) { const o = await car(k, k === 'lorry' ? '#4a5a4c' : '#3a4238'); o.rotation.order = 'YXZ'; o.visible = false; this.g.scene.add(o); this.cars[k].push(o) }
