@@ -1,7 +1,7 @@
 // The race: kart physics (arcade), drifting and mini-turbos, ramps, AI drivers, items, laps and places.
 import * as THREE from 'three';
-import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=7';
-import { makeKart } from './kart.js?v=7';
+import { clamp, lerp, wrapAng, canvasTex } from './util.js?v=8';
+import { makeKart } from './kart.js?v=8';
 
 export const ITEMS = {
   chilli: { name: 'Chilli Turbo', icon: '🌶️' },
