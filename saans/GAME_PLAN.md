@@ -124,6 +124,7 @@ Menu for presets, workbench on phone and screen, sound mix, a long session on a 
 | 2026-12-31 | Step 6, jeep: panels, dust, mud and scratches fixed to the body, clear glass with seats and crew inside, tyre tread, wheels that turn | 26.8 | 26.6 | 24.4 | 25.7 |
 | 2026-12-31 | Step 7, hands and rifle: fingers fitted to the stock, round walnut stock with cut grip, blued steel, skin and glove | 25.5 | 26.4 | 25.6 | 21.5 |
 | 2026-12-31 | Step 8, post: scene drawn at 77% on High and rebuilt to 1080p, scope draws only its circle, softer glow, light grading, far land and trees skipped when out of view. Steady load, a new way of measuring | 15.1 | 16.7 | 12.7 | 12.5 |
+| 2026-12-31 | Time of day and weather: five hours, clear, fog, rain, snow or changing, chosen in the free walk (numbers: rain) | 14.1 | 15.8 | | |
 
 The step 8 numbers are medians under steady load, settings measured in turns. The old way (16 frames after a pause) gives 21.1, 22.9, 19.0 and 18.6, because the chip is still slow after the pause. In the new way the picture before step 8 took 19.1, 20.9, 16.4 and 15.9.
 

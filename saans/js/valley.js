@@ -4,6 +4,8 @@ import { Roam } from './roam.js?v=2';
 import { MAG } from './hunt.js?v=2';
 import { chart } from './chart.js?v=2';
 import { riverX, level, LAKE } from './vale.js?v=2';
+import { HOURS, SKIES } from './config/weather.js?v=2';
+import { lookOf } from './walk.js?v=2';
 import { TREKS, TALK, TALE, LAST, S2, FREE, trek } from './trail.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot, PI2 = Math.PI * 2;
 // x: what main.js lends: { $, G, g, S3, W, au, inp, set, save, keep, only, click, say, big, now1, tip, rumble, tell, phone, isTouch, glass, arc, line, pts, fit, road, home, brief, tale }
@@ -11,11 +13,14 @@ export function valley(x) {
   const { $, G, g, S3, W, au, inp, set, save, au: { sfx, loop, quiet } } = x, K = new Walk(S3); save.trek = save.trek || {}; let V = null, sheet = null, seen = 0;
   const total = () => Object.values(save.trek).reduce((s, a) => s + a[0] + a[1] + a[2], 0), next = () => { let n = 1; while (save.trek[n] && n < TREKS.length) n++; return n }, vis = () => K.L;
   async function scene(look, say) { const was = K.L; await K.enter(say); await K.look(look); if (!was) V = K.L.V; if (!sheet) sheet = chart(V); if (!was || look !== G.vlook) { G.vlook = look; x.fit(); g.sun2.shadow.needsUpdate = true; K.frame(.016, .016, { eye: [-150, V.h(-150, 60) + 6, 60], at: [40, 40, 20] }); await g.r.compileAsync(g.scene, g.cam) } }
+  // walking free one picks the hour and the weather oneself
+  const free = () => { const h = HOURS.some(q => q[0] === set.hour) ? set.hour : 'day', s = SKIES.some(q => q[0] === set.sky) ? set.sky : 'clear', look = s === 'clear' || s === 'turning' ? h : h + '+' + s; return { ...FREE, look, hour: h, sky: s, night: h === 'night' ? 1 : 0, fogR: lookOf(look).see } };
+  function hours(M, again) { const o = $('inW'); o.style.display = M.free ? '' : 'none'; if (!M.free) return; o.innerHTML = [[HOURS, 'hour', M.hour], [SKIES, 'sky', M.sky]].map(([L, k, on]) => `<div class="seg">${L.map(([i, t]) => `<button class="${i === on ? 'on' : ''}" data-k="${k}" data-i="${i}">${t}</button>`).join('')}</div>`).join(''); o.querySelectorAll('button').forEach(b => b.onclick = () => { if (set[b.dataset.k] === b.dataset.i) return; set[b.dataset.k] = b.dataset.i; x.keepSet(); sfx('ui', { v: .4, dry: 1 }); again(free()) }) }
   // ------- the map as a road: one mission after the other, each where it happens
   let mode = 'road', back = null; const pc = v => ((v + 420) / 8.4).toFixed(2) + '%';
   function road() {
     mode = 'road'; G.state = 'road'; x.only('vmap'); $('vmT').textContent = 'The valley of Zorang'; $('vmN').innerHTML = `<i class="pt y"></i>${total()} of ${TREKS.length * 3}`; const n = next(), open = x.Q.has('all') ? 99 : n; put(); let d = ''; TREKS.forEach((t, i) => { const a = t.pin, p = TREKS[i - 1]; if (!p) { d = `M${a[0] + 420},${a[1] + 420}`; return } const b = p.pin, mx = (a[0] + b[0]) / 2 + 420 + (a[1] - b[1]) * .16, my = (a[1] + b[1]) / 2 + 420 - (a[0] - b[0]) * .16; d += `Q${mx},${my} ${a[0] + 420},${a[1] + 420}` }); $('vmO').innerHTML = `<svg viewBox="0 0 840 840"><path d="${d}"/></svg>` + TREKS.map(t => `<button class="stop${save.trek[t.id] ? ' done' : t.id === n ? ' now' : ''}" style="--l:${pc(t.pin[0])};--t:${pc(t.pin[1])};left:var(--l);top:var(--t)" data-m="${t.id}" ${t.id > open ? 'disabled' : ''}><u>${t.id}</u><b>${t.name}</b><span>${x.pts(save.trek[t.id])}</span></button>`).join('');
-    $('vmO').querySelectorAll('.stop').forEach(b => b.onclick = () => { au.init(); sfx('ui', { v: .5, dry: 1 }); x.brief(trek(+b.dataset.m)) }); $('vmF').innerHTML = '<button class="btn" id="vmA"></button><button class="btn line" id="vmB">Walk free in the whole valley</button>'; $('vmA').textContent = `Mission ${n}: ${TREKS[n - 1].name}`; x.click('vmA', () => x.brief(trek(n))); x.click('vmB', () => x.brief(FREE)); const w = $('vmO').querySelector('.now, .done:last-of-type'); if (w) w.scrollIntoView({ block: 'center', inline: 'center' })
+    $('vmO').querySelectorAll('.stop').forEach(b => b.onclick = () => { au.init(); sfx('ui', { v: .5, dry: 1 }); x.brief(trek(+b.dataset.m)) }); $('vmF').innerHTML = '<button class="btn" id="vmA"></button><button class="btn line" id="vmB">Walk free in the whole valley</button>'; $('vmA').textContent = `Mission ${n}: ${TREKS[n - 1].name}`; x.click('vmA', () => x.brief(trek(n))); x.click('vmB', () => x.brief(free())); const w = $('vmO').querySelector('.now, .done:last-of-type'); if (w) w.scrollIntoView({ block: 'center', inline: 'center' })
   }
   const put = () => { const c = $('vmC'); if (sheet && !c.dataset.on) { c.width = c.height = 840; c.getContext('2d').drawImage(sheet, 0, 0); c.dataset.on = 1 } };
   // the same map while playing: where you are, what is asked, whom you have seen
@@ -93,5 +98,5 @@ export function valley(x) {
     const s = o.stars || [0, 0, 0], was = save.trek[M.id], again = h.snap.si || h.snap.done.some(d => d >= 0); $('ovG').innerHTML = o.win ? [['Finish the mission', 0], [S2[M.s2], 1], [M.s3[1], 2]].map(([t, i]) => `<li class="${s[i] ? 'y' : ''}"><i class="pt"></i>${t}</li>`).join('') : ''; $('ovG').style.display = o.win ? '' : 'none'; if (o.win) { if (M.id) { save.trek[M.id] = [0, 1, 2].map(i => s[i] || was && was[i] ? 1 : 0); x.keep() } sfx('m-win', { v: 1, dry: 1, exact: 1 }) } G.view = view(M);
     $('bNext').textContent = o.win ? L ? 'The last page' : M.free ? 'The map' : 'Next mission' : again ? 'Again from this step' : 'Try again'; $('bAgain').style.display = !o.win && !again ? 'none' : ''; x.click('bNext', () => { if (!o.win) x.play(h.snap); else if (L) x.tale(LAST, road); else if (M.free) road(); else x.brief(trek(M.id + 1)) })
   }
-  return { K, scene, road, map, play, tick, view, next, total, quietAll, TREKS, TALK, TALE, S2, FREE, trek, get V() { return V } }
+  return { K, free, hours, scene, road, map, play, tick, view, next, total, quietAll, TREKS, TALK, TALE, S2, FREE, trek, get V() { return V } }
 }
