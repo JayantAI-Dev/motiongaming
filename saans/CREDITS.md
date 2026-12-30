@@ -15,3 +15,5 @@ Only original work or CC0 assets go into this game (code libraries and fonts und
 | Rifle, houses, trees, valley, story | `js/` | made for this game in code | original |
 
 New since the engine plan: nothing yet.
+
+Ferns, flowers, small stones and fallen logs (`js/under.js`) are original shapes made by code. The ferns use the leaf picture `img/plants.webp` that was in the game already.
