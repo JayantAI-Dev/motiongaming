@@ -128,6 +128,7 @@ Menu for presets, workbench on phone and screen, sound mix, a long session on a 
 | 2026-12-31 | Time of day and weather: five hours, clear, fog, rain, snow or changing, chosen in the free walk (numbers: rain) | 14.1 | 15.8 | | |
 | 2026-12-31 | Weapons: six guns and their pieces as data, recoil and lag on springs, breath and heart, workbench, open sights, heat glass, glint, laser, setting the distance | 14.9 | 16.6 | 12.8 | 12.6 |
 | 2026-12-31 | Knife, grenade, smoke, decoy, explosions with cover, cars that burst, burn and blow up | 14.3 | 16.8 | 12.7 | 11.8 |
+| 2026-12-31 | Rail fences, bottles and pots that break | 14.6 | 16.4 | 12.5 | 11.9 |
 
 The step 8 numbers are medians under steady load, settings measured in turns. The old way (16 frames after a pause) gives 21.1, 22.9, 19.0 and 18.6, because the chip is still slow after the pause. In the new way the picture before step 8 took 19.1, 20.9, 16.4 and 15.9.
 

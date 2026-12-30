@@ -1,4 +1,5 @@
 // Throwing, explosions, smoke, the knife and burning cars: rules only. h is the running mission (roam.js)
+import { shock } from './breaks.js?v=2';
 import { THROWS, TOSS, FRAG, KNIFE, CARS } from './config/blast.js?v=2';
 const hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export function born(h, o) { h.kit = THROWS[o.toss] ? o.toss : 'frag'; h.left = o.save?.left ?? THROWS[h.kit].have; h.tossT = 0; h.stabT = 0; h.flying = []; h.clouds = [] }
@@ -9,6 +10,7 @@ export function blast(h, p, E, by) {
   const at = [p[0], p[1] + .35, p[2]], open = (x, y, z) => { const d = [x - at[0], y - at[1], z - at[2]], l = hyp(...d); return l < .3 || !h.V.ray(at, d.map(v => v / l), l - .15, true) }, force = (x, y, z, tall) => { const l = hyp(x - at[0], y + tall * .6 - at[1], z - at[2]); if (l > E.r) return 0; const n = [.35, .65, .95].filter(k => open(x, y + tall * k, z)).length / 3; return n * (l < E.core ? 1 : (1 - (l - E.core) / (E.r - E.core)) ** 1.4) };
   h.say('bang', { p: p.slice(), r: E.r }); h.sound(p[0], p[2], E.loud * (h.M.rain ? .75 : 1), 'shot');
   for (const m of h.men.slice()) { if (m.st === 'down') continue; const k = force(m.x, m.y, m.z, m.low ? 1 : 1.7) * E.harm; if (k < .3) continue; const l = hyp(m.x - p[0], m.z - p[2]) || 1, u = [(m.x - p[0]) / l, .4, (m.z - p[2]) / l]; if (m.folk) { if (k < 1) continue; h.drop(m, u); h.say('innocent', { m, p: [m.x, m.y + 1, m.z] }); h.end(false, 'Someone who had done nothing was too near.'); return } m.hp -= k; if (m.hp <= 0) { h.st.kills++; h.drop(m, u); h.say('kill', { m, p: [m.x, m.y + 1, m.z], d: 0, blast: 1 }) } else { m.flinch = .8; h.tell(m, [p[0], p[2]], 6, 'search') } }
+  shock(h, at, E.r);
   for (const q of h.V.lamps) if (q.on && q.shoot && hyp(q.x - p[0], q.y - p[1], q.z - p[2]) < E.r * .8 && open(q.x, q.y, q.z)) { q.on = 0; h.say('lamp', { q, p: [q.x, q.y, q.z] }) }
   for (const V of h.vehs) { if (V === by) continue; const l = hyp(V.x - p[0], V.z - p[2]); if (l < E.r && Math.abs(V.y - p[1]) < 4) wound(h, V, E.car * (1 - l / E.r) * 1.4) }
   const k = force(h.p.x, h.p.y, h.p.z, h.eh + .1) * E.me; if (k > .08) h.damage(k, null, 'You were too near.'); h.shook = Math.max(0, 1 - hyp(h.p.x - p[0], h.p.z - p[2]) / (E.r * 4))

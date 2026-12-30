@@ -24,4 +24,4 @@ The rifle's stock, wood grain and metal (`js/rifle.js`, `js/config/hands.js`) ar
 
 The marks of bullets (`js/marks.js`), the sounds of bullets in earth, wood, rock, water and snow, and the steps on planks, metal and snow (`js/audio.js`) are original and made by code.
 
-The six guns, their attachments, the knife, what one throws and the cases in the valley (`js/guns.js`, `js/tosses.js`, `js/walk.js`) are original shapes made by code. Their names are invented. Their shots are layered from sounds the game already had.
+The six guns, their attachments, the knife, what one throws and the cases in the valley (`js/guns.js`, `js/tosses.js`, `js/walk.js`), and the rail fences, bottles and pots (`js/wood.js`) are original shapes made by code. Their names are invented. Their shots are layered from sounds the game already had.
