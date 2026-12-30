@@ -1,9 +1,9 @@
 // A motorbike and its rider: how they sit, lean, punch, kick, swing a weapon, fall, get up, run back and climb on again.
 // The paint is worked out from the shape, so any colours fit. The rider is moved by targets for hips, back, hands and feet.
 import * as THREE from 'three';
-import { mat, AIR } from './gfx.js?v=1';
-import { shape } from './geo.js?v=1';
-import { Person, loadModel, damp } from './person.js?v=1';
+import { mat, AIR } from './gfx.js?v=2';
+import { shape } from './geo.js?v=2';
+import { Person, loadModel, damp } from './person.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), cl = (v, a, b) => Math.max(a, Math.min(b, v)), E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), ss = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }, mix = (a, b, t) => a + (b - a) * t;
 const PARTS = `uniform vec3 c0, c1, c2; uniform float lit, tail; varying vec3 oP; varying vec4 vK;`;
 // ck.b holds the part: 0 paint, 1 rubber, 2 chrome, 3 cast metal, 4 black metal, 5 leather, 6 lamp, 7 tail lamp, 8 dark glass, 9 white, 10 trim

@@ -1,10 +1,10 @@
 // Everything people built along the road: tarmac, parapets, bridges, boards, poles and wires, villages, dhabas, and the waterfalls beside it.
 import * as THREE from 'three';
-import { mat, AIR } from './gfx.js?v=1';
-import { rng, merge, box, cyl, cone, ball, rod, paint, mtx, inst } from './geo.js?v=1';
-import { cl, ss, HALF, EDGE } from './line.js?v=1';
-import { textures, noise } from './land.js?v=1';
-import { makeCrowd } from './crowd.js?v=1';
+import { mat, AIR } from './gfx.js?v=2';
+import { rng, merge, box, cyl, cone, ball, rod, paint, mtx, inst } from './geo.js?v=2';
+import { cl, ss, HALF, EDGE } from './line.js?v=2';
+import { textures, noise } from './land.js?v=2';
+import { makeCrowd } from './crowd.js?v=2';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // painted things: colour per corner; .a over 1 glows
 export const propMat = (o = {}) => mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, ...o }), s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if (vColor.a > 1.01) outgoingLight = vColor.rgb * (vColor.a - 1.) * 3.;\n#include <opaque_fragment>').replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb;') }, 'prop' + (o.side || 0) + (o.map ? 'm' : ''));

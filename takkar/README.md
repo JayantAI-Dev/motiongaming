@@ -7,7 +7,7 @@ Bike races with fists on Indian roads. Zoya, a mechanic, rides her uncle's old B
 - Keys: arrows or WASD, Space hits, X kicks, Shift is turbo, C changes the camera, Esc pauses.
 - Touch: left thumb steers (or tilt, switched on and off during the race), right thumb has the buttons.
 - Camera: two fists as a handlebar, one hand up hits, both hands up kick, turbo fires when Josh is full.
-- Phones: up to 4 as handlebars on a split screen, plus a keyboard rider.
+- Phones: up to 4 as controllers on a split screen, plus a keyboard rider. Left thumb steers from anywhere on the left half, right thumb has the buttons; upright or sideways, tilt is a switch. Riders in a shared race get a helping hand (`help` in `js/race.js`): calmer steering, a nudge round traffic, no broken bikes.
 - Hit a rider as they swing and their weapon is yours. A kick into traffic does more than the kick. A stopped bike near the police is an arrested bike.
 - Fallen riders get up and run back to their bikes. Nobody is seriously hurt.
 

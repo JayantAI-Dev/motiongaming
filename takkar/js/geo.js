@@ -1,6 +1,6 @@
 // Loads the sculpted shapes (tools/shapes.py) and holds small helpers for building the rest of the world.
 import * as THREE from 'three';
-import { base, VER } from './gfx.js?v=1';
+import { base, VER } from './gfx.js?v=2';
 const cache = {};
 export const shape = n => cache[n] = cache[n] || (async () => {
   const b = await (await fetch(base + 'models/' + n + '.bin?v=' + VER)).arrayBuffer(), hl = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))); let o = 4 + hl; const N = h.v, g = new THREE.BufferGeometry();

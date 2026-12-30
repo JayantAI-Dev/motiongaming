@@ -1,9 +1,9 @@
 // The land: one height map drawn in tiles that get finer near you, a finer strip along the road, plants, the far range, the sea at Konkan and the mist in the ghats.
 // The engine comes from Badal Mail.
 import * as THREE from 'three';
-import { base, VER, AIR, mat, tex, FOG_FN, SKY_FN } from './gfx.js?v=1';
-import { rng, merge, rod, paint, cyl, shape } from './geo.js?v=1';
-import { cl, ss, HALF } from './line.js?v=1';
+import { base, VER, AIR, mat, tex, FOG_FN, SKY_FN } from './gfx.js?v=2';
+import { rng, merge, rod, paint, cyl, shape } from './geo.js?v=2';
+import { cl, ss, HALF } from './line.js?v=2';
 export const SIZE = 5120; const N = 1024, LO = -300, HI = 1300;
 let grain = null; export function noise() {   // tiling grain: r soft clumps, g grit, b billows, a small dents
   if (grain) return grain; const n = 256, D = new Uint8Array(n * n * 4), r = rng(11), H = [0, 1, 2, 3].map(() => new Float32Array(n * n)); const val = (p, a, out, bil) => { const g = Float32Array.from({ length: p * p }, r); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n * p, v = y / n * p, i = u | 0, j = v | 0, f = (u - i) ** 2 * (3 - 2 * (u - i)), h = (v - j) ** 2 * (3 - 2 * (v - j)), q = (a, b) => g[(b % p) * p + a % p], k = (q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - h) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * h - .5; out[y * n + x] += a * (bil ? .5 - Math.abs(k) * 2 : k) } };

@@ -1,7 +1,7 @@
 // Steam, sparks, snow, dust, confetti and fireworks: one pool of points thrown by the graphics card.
 // Two looks: drops and sparks (small, sharp) and mist (big, soft, torn by a noise picture).
 import * as THREE from 'three';
-import { AIR } from './gfx.js?v=1';
+import { AIR } from './gfx.js?v=2';
 const R = Math.random;
 export class Fx {
   constructor(g) {

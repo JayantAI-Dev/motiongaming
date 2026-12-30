@@ -1,11 +1,11 @@
 // What you see of the rules: riders, traffic, animals, things to pick up, dust, spray, sparks, rain, and the cameras.
 import * as THREE from 'three';
-import { mat, AIR } from './gfx.js?v=1';
-import { shape, merge, box, cyl, ball, paint, rng } from './geo.js?v=1';
-import { cl, damp, ss, HALF } from './line.js?v=1';
-import { board, propMat } from './world.js?v=1';
-import { Bike, Arms, metal, lookU } from './bikes.js?v=1';
-import { FOES, BIKES } from './race.js?v=1';
+import { mat, AIR } from './gfx.js?v=2';
+import { shape, merge, box, cyl, ball, paint, rng } from './geo.js?v=2';
+import { cl, damp, ss, HALF } from './line.js?v=2';
+import { board, propMat } from './world.js?v=2';
+import { Bike, Arms, metal, lookU } from './bikes.js?v=2';
+import { FOES, BIKES } from './race.js?v=2';
 const R = Math.random, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(1, 1, 1), _p = V(), _t = V(), _w = V();
 // an animal: legs swing with uniform walk, the head nods; colours by part
 const beast = (cols, amp, swing) => { const u = { walk: { value: 0 }, amt: { value: 0 } }, m = mat(new THREE.MeshStandardMaterial({ roughness: .9 }), s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 ck; attribute float ph; uniform float walk, amt; varying vec2 vK;').replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat lg = floor(ck.g * 255. / 60. + .5), pt = floor(ck.a * 2.55 + .5); vK = vec2(ck.r, pt); float w = walk + ph * 6.28; if (lg > .5) { float a = sin(w + (lg == 1. || lg == 4. ? 0. : 3.14159)) * ck.b; transformed.z += a * ${amp} * amt; transformed.y += max(0., cos(w + (lg == 1. || lg == 4. ? 0. : 3.14159))) * ck.b * ${amp * .35} * amt; } else { transformed.x += sin(w * .5) * ck.b * ${swing}; transformed.y += sin(w * 2.) * .012 * amt; }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vK; uniform sampler2D grain;').replace('#include <color_fragment>', `diffuseColor.rgb *= vK.y > .5 ? vec3(${cols[1]}) : vec3(${cols[0]}) ; diffuseColor.rgb *= .45 + .55 * vK.x;`).replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= .35 + .65 * vK.x;') }, 'beast' + cols[0]); m.userData.u = u; return m };

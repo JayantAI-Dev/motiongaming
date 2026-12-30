@@ -1,15 +1,15 @@
 // Takkar: screens, the story map, the races, split screen, the garage, and phones as handlebars.
-import { Gfx, AIR, isTouch, base } from './gfx.js?v=1';
-import { Line, cl } from './line.js?v=1';
-import { Land } from './land.js?v=1';
-import { World } from './world.js?v=1';
-import { Fx } from './fx.js?v=1';
-import { Race, BIKES, WEAPONS } from './race.js?v=1';
-import { Show } from './show.js?v=1';
-import { createInput } from './input.js?v=1';
-import { audio } from './audio.js?v=1';
-import { buzz } from './motion.js?v=1';
-import { PLACES, LEVELS, LONG, longHaul, FACES } from './levels.js?v=1';
+import { Gfx, AIR, isTouch, base } from './gfx.js?v=2';
+import { Line, cl } from './line.js?v=2';
+import { Land } from './land.js?v=2';
+import { World } from './world.js?v=2';
+import { Fx } from './fx.js?v=2';
+import { Race, BIKES, WEAPONS } from './race.js?v=2';
+import { Show } from './show.js?v=2';
+import { createInput } from './input.js?v=2';
+import { audio } from './audio.js?v=2';
+import { buzz } from './motion.js?v=2';
+import { PLACES, LEVELS, LONG, longHaul, FACES } from './levels.js?v=2';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e };
 const store = {
@@ -45,7 +45,7 @@ let busy = null;
 async function stage(pl) { if (busy) await busy; if (G.place === pl && G.world) return; loading(true); await new Promise(r => setTimeout(r, 40)); busy = build(pl).finally(() => { busy = null }); await busy }
 async function build(pl) {
   await Promise.all([document.fonts.load('40px Bungee'), document.fonts.load('40px Modak', 'टक्कर'), document.fonts.load('700 20px Mukta')]).catch(() => { });
-  drop(); if (G.world) { G.world.free(); G.land.free(); G.world = G.land = null } const P = PLACES[pl]; await g.setPlace(P); const line = G.line = new Line(await (await fetch(`${base}img/line-${P.land}.bin?v=1`)).arrayBuffer()); g.mistY = line.floor;
+  drop(); if (G.world) { G.world.free(); G.land.free(); G.world = G.land = null } const P = PLACES[pl]; await g.setPlace(P); const line = G.line = new Line(await (await fetch(`${base}img/line-${P.land}.bin?v=2`)).arrayBuffer()); g.mistY = line.floor;
   G.land = await new Land(g, P, line).build(); G.world = await new World(g, P, line, G.land).build(); fx.setPlace(P); G.place = pl;
 }
 function drop() { if (G.show) { G.show.free(); G.show = G.race = null } fx.clear() }
@@ -53,7 +53,7 @@ function drop() { if (G.show) { G.show.free(); G.show = G.race = null } fx.clear
 const TEAM = [{ look: 'zoya', c: ['#ffffff', '#f0c020', '#9a1f1a', '#f0d9a0', '#f0e6d0'], scarf: '#e8b020', col: '#f7c21a' }, { look: 'gunda', c: ['#2a7ad0', '#f0f0f0', '#2a7ad0', '#f0f0f0', '#2a7ad0'], col: '#4aa0f0' }, { look: 'chhori', c: ['#2a9a5a', '#f0e8c0', '#2a9a5a', '#f0e8c0', '#2a9a5a'], col: '#3ac070' }, { look: 'rudra', c: ['#ffffff', '#e0682a', '#e0682a', '#1a1a1e', '#e0682a'], col: '#ff8038' }], PAINT = [['#9a1f1a', '#f0d9a0'], ['#e0a010', '#1c1c20'], ['#1f5a9a', '#f0f0ea'], ['#17181c', '#f2b01e']];
 async function fresh(l, players, { demo = 0, ride = bike } = {}) {
   const tk = G.tk = {}, P = PLACES[l.place], W = players || [{ name: 'Zoya', bike: ride, up: upOf(ride), t: 0 }]; drop(); G.world.dropGates(); await G.world.gate(l.a + 4, 'TAKKAR  ·  ' + l.name, P.bg, demo ? 0 : undefined); await G.world.gate(l.b, 'FINISH', '#c4261a'); if (G.tk !== tk) return null;
-  const ease = { keys: .15, touch: .35, phone: .35, cam: .75 }[ctl] + (l.id === 1 ? .15 : 0), race = new Race(G.line, l, W.map(p => ({ name: p.name, bike: p.bike, up: p.up, ease: p.pad ? .35 : ease, col: TEAM[p.t].col })), P, { seed: demo ? 5 : Date.now() % 1e6, easy: players || demo ? 0 : Math.min(2, Math.max(0, lost[l.id] || 0)) });
+  const ease = { keys: .15, touch: .35, phone: .35, cam: .75 }[ctl] + (l.id === 1 ? .15 : 0), race = new Race(G.line, l, W.map(p => ({ name: p.name, bike: p.bike, up: p.up, ease: p.pad ? .35 : ease, help: players ? 1 : ctl === 'phone' ? .6 : 0, col: TEAM[p.t].col })), P, { seed: demo ? 5 : Date.now() % 1e6, easy: players ? 1 : demo ? 0 : Math.min(2, Math.max(0, lost[l.id] || 0)) });
   const s = await new Show(g, G.line, G.land, G.world, fx, race, P).build(W.map(p => { const T = TEAM[p.t], c = [...T.c]; if (!players) [c[2], c[3]] = PAINT[p.bike]; return { look: T.look, c, scarf: T.scarf } })); if (G.tk !== tk) { s.free(); return null }
   G.race = race; G.show = s; G.L = l; G.slow = G.stop = 0; G.coach = null; G.met = {}; s.look = demo ? 'film' : store.get('look', 'chase'); s.free_ = !!demo; race.on = (n, d) => { s.ev(n, d); if (on[n] && G.state === 'play') on[n](d) }; race.H().forEach((r, i) => { r.pad = W[i].pad; r.col = TEAM[W[i].t].col }); if (demo || Q.get('auto')) race.H().forEach(r => { r.auto = +Q.get('auto') || .93; r.punch = 2.5 }); s.update(1 / 60); return race;
 }
@@ -81,7 +81,7 @@ const on = {
 
 // first race, one lesson at a time: [what to do, when it is learnt]
 const LESSONS = () => [
-  [ctl === 'cam' ? 'Hold two fists out like a handlebar and turn them. The bike pulls by itself' : ctl === 'keys' ? 'Steer with the left and right arrows. The bike pulls by itself' : ctl === 'phone' || input.tilt ? 'Turn the phone like a handlebar. The bike pulls by itself' : 'Slide your left thumb to steer. The bike pulls by itself', (r, t) => t > 5],
+  [ctl === 'cam' ? 'Hold two fists out like a handlebar and turn them. The bike pulls by itself' : ctl === 'keys' ? 'Steer with the left and right arrows. The bike pulls by itself' : input.tilt && ctl === 'touch' ? 'Turn the phone like a handlebar. The bike pulls by itself' : 'Slide your left thumb to steer. The bike pulls by itself', (r, t) => t > 5],
   ['Traffic keeps left. What is on the right is coming at you', (r, t) => t > 4.5],
   [`Ride up beside a rider, then ${doit('hit')}`, r => r.hits > 0], [`Now ${doit('kick')} to shove them away. Into a car is best`, (r, t) => G.kicked || t > 14],
   [ctl === 'cam' ? 'Close passes and hits fill Josh. When it is full, turbo fires by itself' : `Hits and close passes fill Josh. Hold ${key('turbo')} on a straight`, (r, t) => r.turbo || t > 9],
@@ -162,7 +162,7 @@ function openMap(keep) {
   w.insertAdjacentHTML('beforeend', `<svg width="100%" height="100%"><path d="${path}" fill="none" stroke="#f6f3ea" stroke-width="30" stroke-linecap="round"/><path d="${path}" fill="none" stroke="#26282d" stroke-width="24" stroke-linecap="round"/><path d="${path}" fill="none" stroke="#f7c21a" stroke-width="3" stroke-dasharray="16 14"/></svg>`); if (!keep && cur) { S.scrollLeft = cur[0] - innerWidth / 2; S.scrollTop = cur[1] - innerHeight / 2 }
 }
 const CTL = () => isTouch ? [['touch', 'Fingers'], ['tilt', 'Tilt'], ['cam', 'Camera']] : [['keys', 'Keyboard'], ['phone', 'Phone'], ['cam', 'Camera']];
-const HELP = () => ({ touch: input.tilt ? 'Turn the phone like a handlebar. Right thumb: hit, kick, brake, turbo.' : 'Left thumb steers. Right thumb: hit, kick, brake, turbo.', keys: 'Left and right steer, down brakes. Space hits, X kicks, Shift is turbo, C changes the camera.', phone: 'Turn the phone like a handlebar. Hit and kick under your right thumb, brake and turbo under your left.', cam: 'Hold two fists like a handlebar and turn, or lean. One hand up hits. Both hands up is a kick.' }[ctl]);
+const HELP = () => ({ touch: input.tilt ? 'Turn the phone like a handlebar. Right thumb: hit, kick, brake, turbo.' : 'Left thumb steers. Right thumb: hit, kick, brake, turbo.', keys: 'Left and right steer, down brakes. Space hits, X kicks, Shift is turbo, C changes the camera.', phone: 'Your left thumb steers, your right thumb hits, kicks, brakes and fires turbo. Hold the phone upright or sideways. Tilt can be switched on there.', cam: 'Hold two fists like a handlebar and turn, or lean. One hand up hits. Both hands up is a kick.' }[ctl]);
 function ctlRow() { const box = $('inC'); box.innerHTML = ''; for (const [k, t] of CTL()) { const b = el('button', (k === 'tilt' ? input.tilt && ctl === 'touch' : k === 'touch' ? ctl === 'touch' && !input.tilt : ctl === k) ? 'on' : '', t); b.onclick = wrap(() => pick(k)); box.append(b) } $('inH').textContent = 'The bike pulls by itself. ' + HELP() }
 async function pick(k) {
   const back = () => { G.state = 'intro'; show('intro'); ctlRow() }; if (k === 'tilt') { if (!(await input.setTilt(true))) { $('inH').textContent = 'Motion is blocked for this site. Allow it in the browser settings, or steer with your thumb.'; return } ctl = 'touch' } else if (k === 'touch') { await input.setTilt(false); ctl = k } else if (k === 'phone') { if (!G.pads.size) return room(() => { ctl = 'phone'; stopCam(); back() }, back, true); ctl = k } else if (k === 'cam') return webcam(() => { ctl = 'cam'; back() }, back); else ctl = k;
@@ -175,14 +175,14 @@ async function intro(l) {
 }
 async function start(l, players = null) {
   if (G.starting) return; G.starting = 1; try {
-    if (players || G.place !== l.place) { if (G.place !== l.place) { G.state = 'load'; await stage(l.place) } } G.multi = players; setViews(players ? players.length : 1); const R = await fresh(l, players); if (!R) return; loading(false); audio.play(l.place); G.players = players; G.kind = 'race'; G.state = 'play'; G.paused = false; G.camH = G.camK = G.camT = 0; G.lp = 0; G.lw = 'x'; G.kicked = 0; copV = 0; input.clear(); hudT = 9; show(null); hudStart(); lookN(); pads('idle', { s: 'Get ready' }); if (l.id === 1 && solo() && !(stars[1] & 1)) G.coach = { i: 0, on: 0, t: 0, l: LESSONS() };
+    if (players || G.place !== l.place) { if (G.place !== l.place) { G.state = 'load'; await stage(l.place) } } G.multi = players; setViews(players ? players.length : 1); g.low = players ? .4 : .5; const R = await fresh(l, players); if (!R) return; loading(false); audio.play(l.place); G.players = players; G.kind = 'race'; G.state = 'play'; G.paused = false; G.camH = G.camK = G.camT = 0; G.lp = 0; G.lw = 'x'; G.kicked = 0; copV = 0; input.clear(); hudT = 9; show(null); hudStart(); lookN(); pads('idle', { s: 'Get ready' }); if (l.id === 1 && solo() && !(stars[1] & 1)) G.coach = { i: 0, on: 0, t: 0, l: LESSONS() };
   } finally { G.starting = 0 }
 }
 
 // ---------------------------------------------------------------- after the race
 const FAIL = (l, q) => q.busted ? ['damini', 'Racing, no papers, and a very bad excuse. ₹150 fine. Now go home before I remember your name.'] : q.wreck ? ['mamu', 'Beta, that is not a bike any more, that is spare parts. Chai first. Then we mend it.'] : l.mode === 'hunt' ? ['mamu', `${FACES[l.rivals.find(r => r.flee).id]} got away. Stay beside them and keep hitting. Kicks do little, weapons do a lot.`] : l.mode === 'boss' ? [l.rivals.find(r => r.boss).id, l.id === 12 ? 'Same road, same finish. Tell your uncle I said hello.' : 'Nice try, choti. Come back when it hurts less.'] : ['mamu', `${nth(q.place)}. Close passes give Josh, and Josh is turbo. Again, beta?`];
 function finish() {
-  const R = G.race, l = R.L, r = me(); G.coach = null; hint(''); document.body.classList.add('done'); audio.quiet(); $('cop').style.opacity = 0; const wait = f => setTimeout(() => { if (G.state === 'play' && G.race === R) f() }, 900); pads('idle', { t: 'Race over', s: 'Look at the big screen' });
+  const R = G.race, l = R.L, r = me(); G.coach = null; hint(''); document.body.classList.add('done'); audio.quiet(); $('cop').style.opacity = 0; const wait = f => setTimeout(() => { if (G.state === 'play' && G.race === R) f() }, 900); if (G.multi) R.H().forEach(q => q.pad && pads('idle', { t: q.state === 'gone' ? 'Out' : nth(q.place) + ' place', s: 'Race over', again: 1 }, q.pad.id)); else pads('idle', { t: 'Race over', s: 'Look at the big screen' });
   if (G.multi) { audio.win(true); G.panel = overMulti; wait(overMulti); return }
   const q = R.result(r), haul = l.id > 99, n0 = total(), got = q.stars; audio.win(q.win); purse += q.money; store.set('purse', purse); let rec = false; if (haul) { const n = l.id - 100 + (q.win ? 1 : 0); rec = n > store.get('haul', 0); if (rec) store.set('haul', n) } else { stars[l.id] = (stars[l.id] || 0) | got; store.set('stars', stars); lost[l.id] = q.win ? 0 : (lost[l.id] || 0) + 1; store.set('lost', lost) }
   const nw = BIKES.find(b => b.need > n0 && b.need <= total()), panel = G.panel = () => {
@@ -216,31 +216,32 @@ const LINK = c => location.origin + location.pathname + (Q.get('peer') ? '?peer=
 async function qr(url) { try { if (!window.qrcode) await new Promise((a, b) => { const s = document.createElement('script'); s.src = 'vendor/qrcode.js'; s.onload = a; s.onerror = b; document.head.append(s) }); const q = window.qrcode(0, 'M'); q.addData(url); q.make(); return `<div class="qr">${q.createSvgTag({ scalable: true, margin: 2 })}</div>` } catch (e) { return '' } }
 const card = (t, b, btns) => { $('jnT').textContent = t; $('jnB').innerHTML = b; $('jnE').textContent = ''; const r = $('jnR'); r.innerHTML = ''; for (const [x, f, c] of btns) { const q = el('button', 'btn ' + (c || ''), x); q.onclick = wrap(() => f(q)); r.append(q) } show('join') };
 async function room(ok, back, one) {
-  const { host, newCode } = await import('./net.js?v=1'), T = one ? 'Use your phone' : 'Race with friends'; G.state = 'join'; card(T, '<p class="say">Opening a room…</p>', [['Back', back, 'line']]); if (!G.big) { G.code = Q.get('code') || newCode(); try { G.big = await host(G.code) } catch (e) { $('jnE').textContent = 'Could not open a room. Check the internet and try again.'; return } wire() } if (G.state !== 'join') return;
+  const { host, newCode } = await import('./net.js?v=2'), T = one ? 'Use your phone' : 'Race with friends'; G.state = 'join'; card(T, '<p class="say">Opening a room…</p>', [['Back', back, 'line']]); if (!G.big) { G.code = Q.get('code') || newCode(); try { G.big = await host(G.code) } catch (e) { $('jnE').textContent = 'Could not open a room. Check the internet and try again.'; return } wire() } if (G.state !== 'join') return;
   const P = G.fp = G.fp || 'konkan', kbT = () => G.kb ? 'Keyboard rider: on' : 'Add a keyboard rider'; card(T, `<div class="jq">${await qr(LINK(G.code))}<p class="say">Point a phone’s camera at this square and open the link${one ? '' : '. Up to 4 riders on one screen'}.<br>Or open Takkar on the phone, tap <b>Race with friends</b> and type<b class="code4">${G.code}</b></p></div><div class="crewL" id="crewL"></div>${one ? '' : `<div class="seg" id="plS">${LONG.map(p => `<button data-p="${p}" class="${p === P ? 'on' : ''}">${PLACES[p].name}</button>`).join('')}</div>`}`, [[one ? 'Ride' : 'Start the race', () => { if (G.pads.size + (G.kb && !one ? 1 : 0) >= (one ? 1 : 2)) ok(); else $('jnE').textContent = one ? 'No phone has joined yet.' : 'Two riders are needed: phones, or one phone and the keyboard.' }], ...(one ? [] : [[kbT(), b => { G.kb = !G.kb; b.textContent = kbT(); G.onPads() }, 'line']]), ['Back', back, 'line']]);
   document.querySelectorAll('#plS button').forEach(b => { b.onclick = wrap(() => { G.fp = b.dataset.p; document.querySelectorAll('#plS button').forEach(x => x.classList.toggle('on', x === b)) }) }); G.onPads = () => { const c = $('crewL'); if (c) c.innerHTML = [...G.pads.values()].map(p => `<span style="--c:${p.c}">${p.name}</span>`).join('') + (G.kb && !one ? '<span style="--c:#8a7a6a">Keyboard</span>' : '') || 'Waiting for the first phone…' }; G.onPads();
 }
 function wire() {
   const n = G.big; n.on('ready', (d, id) => {
     if (!G.pads.has(id)) { if (G.pads.size >= 4) return n.emit('idle', { t: 'The road is full', s: 'Four riders are already in' }, id); const used = [...G.pads.values()].map(p => p.k0), k0 = [0, 1, 2, 3].find(k => !used.includes(k)), pr = n.peers().find(p => p.id === id); G.pads.set(id, { id, k0, c: TEAM[k0].col, name: esc(pr && pr.p.name) || 'Rider ' + (k0 + 1), s: 0, b: 0, t: 0, seen: 0 }); audio.star(1) }
-    const p = G.pads.get(id); p.seen = performance.now(); n.emit('you', { c: p.c, n: p.name }, id); if (G.state === 'play') n.emit('go', {}, id); else n.emit('idle', { s: 'Start the race on the big screen' }, id); G.onPads && G.onPads(); if (G.scr === 'intro') ctlRow();
+    const p = G.pads.get(id); p.seen = performance.now(); n.emit('you', { c: p.c, n: p.name }, id); if (G.state === 'play') n.emit('go', {}, id); else n.emit('idle', { s: 'The bike pulls by itself. Slide your left thumb to steer, hit and kick with your right. Now start the race on the big screen.' }, id); G.onPads && G.onPads(); if (G.scr === 'intro') ctlRow();
   });
   n.on('i', (d, id) => { const p = G.pads.get(id); if (!p) return; p.seen = performance.now(); p.s = cl(+d.s || 0, -1, 1); p.b = d.b ? 1 : 0; p.t = d.t ? 1 : 0 }); n.on('act', (d, id) => { const p = G.pads.get(id); if (p && live() && (d.k === 'hit' || d.k === 'kick')) p[d.k] = 1 });
+  n.on('next', () => { if (G.multi && G.state === 'over') start(G.L, G.players) });
   n.onPeers(ps => { let gone = false; for (const id of [...G.pads.keys()]) if (!ps.some(p => p.id === id)) { G.pads.delete(id); gone = true } if (gone) { G.onPads && G.onPads(); if (G.state === 'play') hint('A phone left. Open the link again to come back', 5000) } });
 }
-const party = pl => ({ ...LEVELS.find(l => l.place === pl), id: 50, name: 'Friends', mode: 'race', a: 200, b: 3700, need: 9, pace: 43, rivals: ['golu', 'pataka'], cops: [], mis: null, mis2: null });
+const party = pl => ({ ...LEVELS.find(l => l.place === pl), id: 50, name: 'Friends', mode: 'race', a: 200, b: 3700, need: 9, pace: 43, rivals: ['golu', 'pataka'], traffic: .55, cops: [], mis: null, mis2: null });
 async function crew() {
   if (isTouch) return join(); await room(async () => { const P = [...G.pads.values()].slice(0, G.kb ? 3 : 4).map(p => ({ name: p.name, t: p.k0, bike: 1, up: [1, 1, 1], pad: p })); if (G.kb) P.push({ name: 'Keyboard', t: [0, 1, 2, 3].find(k => !P.some(p => p.t === k)), bike: 1, up: [1, 1, 1] }); const pl = G.fp || 'konkan'; stopCam(); ctl = 'keys'; start(party(pl), P) }, home);
 }
 function join(msg) {
-  G.state = 'join'; card('Race with friends', `<p class="say">Open Takkar on a laptop or TV and tap <b>Race with friends</b>. Your phone becomes the handlebar. Type the code it shows.</p><p style="margin-bottom:10px"><input class="nm" id="nmI" maxlength="10" placeholder="Your name" value="${esc(store.get('name', ''))}"></p><p style="margin-bottom:12px"><input class="code" id="codeI" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"></p>`, [['Join', () => { const c = $('codeI').value.trim().toUpperCase(); store.set('name', esc($('nmI').value)); if (c.length === 4) bePad(c); else $('jnE').textContent = 'The code has 4 letters.' }], ['Back', () => G.world ? home() : location.replace(location.pathname + location.search), 'line']]); if (msg) $('jnE').textContent = msg;
+  G.state = 'join'; card('Race with friends', `<p class="say">Open Takkar on a laptop or TV and tap <b>Race with friends</b>. Your phone becomes the controller. Type the code it shows.</p><p style="margin-bottom:10px"><input class="nm" id="nmI" maxlength="10" placeholder="Your name" value="${esc(store.get('name', ''))}"></p><p style="margin-bottom:12px"><input class="code" id="codeI" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"></p>`, [['Join', () => { const c = $('codeI').value.trim().toUpperCase(); store.set('name', esc($('nmI').value)); if (c.length === 4) bePad(c); else $('jnE').textContent = 'The code has 4 letters.' }], ['Back', () => G.world ? home() : location.replace(location.pathname + location.search), 'line']]); if (msg) $('jnE').textContent = msg;
 }
-async function bePad(c) { G.state = 'pad'; show('pad'); audio.quiet(); audio.stopMusic(); const { startPad } = await import('./pad.js?v=1'); G.pad = await startPad(c, store.get('name', ''), w => { show(null); join(w === 'no screen with that code' ? 'No room with that code. Check the letters.' : 'Could not connect. Try again.') }) }
+async function bePad(c) { G.state = 'pad'; show('pad'); audio.quiet(); audio.stopMusic(); const { startPad } = await import('./pad.js?v=2'); G.pad = await startPad(c, store.get('name', ''), w => { show(null); join(w === 'no screen with that code' ? 'No room with that code. Check the letters.' : 'Could not connect. Try again.') }) }
 
 // ---------------------------------------------------------------- camera
 function stopCam() { if (G.camr) { G.camr.stop(); G.camr = null } $('camDock').style.display = 'none' }
 async function webcam(ok, back) {
-  show('camS'); const { makeWebcam } = await import('./webcam.js?v=1'), c = G.camr = G.camr || makeWebcam(), box = $('cmP'), s = t => { $('cmS').textContent = t }, B = $('bCamGo'); box.innerHTML = ''; c.preview.style.cssText = 'width:100%;max-width:320px;border-radius:6px;display:block'; box.append(c.preview); B.disabled = true; $('bCamX').onclick = () => { stopCam(); ctl = isTouch ? 'touch' : 'keys'; back() };
+  show('camS'); const { makeWebcam } = await import('./webcam.js?v=2'), c = G.camr = G.camr || makeWebcam(), box = $('cmP'), s = t => { $('cmS').textContent = t }, B = $('bCamGo'); box.innerHTML = ''; c.preview.style.cssText = 'width:100%;max-width:320px;border-radius:6px;display:block'; box.append(c.preview); B.disabled = true; $('bCamX').onclick = () => { stopCam(); ctl = isTouch ? 'touch' : 'keys'; back() };
   B.onclick = wrap(() => { $('camDock').innerHTML = ''; c.preview.style.cssText = ''; $('camDock').append(c.preview); $('camDock').style.display = 'block'; ok() }); c.hand.onGrab = () => { if (live()) G.camH = 1; else audio.whoosh() }; c.hand.onKick = () => { if (live()) G.camK = 1; else audio.whoosh() };
   try { await c.start(s) } catch (e) { s(e.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this site and try again.' : e.message === 'no camera' ? 'No camera found on this device.' : 'The camera did not start. Close other apps that use it and try again.'); return } s('Hold two fists in front of you like a handlebar and turn it, or just lean. The bike pulls by itself. One hand up is a hit, on whichever side they ride. Both hands up is a kick. Turbo fires when Josh is full.'); B.disabled = false;
 }

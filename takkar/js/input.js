@@ -1,5 +1,5 @@
 // Fingers, tilt and keys on the device that shows the road: steer, brake, turbo, hit, kick. The bike pulls by itself.
-import { askMotion, leanSensor } from './motion.js?v=1';
+import { askMotion, leanSensor } from './motion.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export function createInput(o) {   // o: { live(), stick, knob, hit, kick, brake, turbo }
   const s = { tilt: false, lean: 0, keys: {}, drag: null, stop: null, brake: false, turbo: false, hit: 0, kick: 0, v: 0 };
