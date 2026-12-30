@@ -1,12 +1,12 @@
 // The open valley: the light of each hour, the camps, the missions and what is said.
 export const LOOKS = {
-  day: { sky: 'deodar', gain: 1, skySat: .95, low: '#9fb0bd', sun: [119, 17], sunC: '#ffd9ae', sunI: 4.6, hemi: ['#a9c4e6', '#7d7656', 1.25], env: .9, fogC: '#a9bccb', fogG: .62, fogSun: .42, fog: [.0009, 34, 6, .75], far: .00026, halo: .8, wind: [.004, .002], grade: [1.0, 1.0, .99], sat: 1.02, ex: .78, con: .26, clouds: .55, lush: '#6f8a3a', dry: '#b39a56', dryK: .42, gust: 1 },
-  dawn: { sky: 'himadri', gain: 1, skySat: .95, low: '#b5a79a', sun: [39.6, 13], sunC: '#ffc08a', sunI: 4.2, hemi: ['#a9b8dc', '#786a54', 1.1], env: .85, fogC: '#b4b4c4', fogG: .60, fogSun: .75, fog: [.0022, 15, 6, .85], far: .0003, halo: .9, wind: [.004, .002], grade: [1.02, 1.0, .99], sat: 1.0, ex: .80, con: .28, clouds: .35, lush: '#6f8640', dry: '#b89a58', dryK: .5, gust: .6 },
+  day: { sky: 'deodar', gain: 1, skySat: .95, low: '#9fb0bd', sun: [119, 17], sunC: '#ffd9ae', sunI: 5.4, hemi: ['#a6c6f0', '#8a8060', 2.1], env: 1.35, fogC: '#a9bccb', fogG: .62, fogSun: .42, fog: [.0009, 34, 6, .75], far: .00026, halo: .8, wind: [.004, .002], grade: [1.0, 1.0, .99], sat: 1.02, ex: .74, con: .20, clouds: .55, lush: '#6f8a3a', dry: '#b39a56', dryK: .42, gust: 1 },
+  dawn: { sky: 'himadri', gain: 1, skySat: .95, low: '#b5a79a', sun: [39.6, 13], sunC: '#ffc08a', sunI: 5, hemi: ['#a9b8dc', '#86765c', 1.9], env: 1.3, fogC: '#b4b4c4', fogG: .60, fogSun: .75, fog: [.0022, 15, 6, .85], far: .0003, halo: .9, wind: [.004, .002], grade: [1.02, 1.0, .99], sat: 1.0, ex: .76, con: .22, clouds: .35, lush: '#6f8640', dry: '#b89a58', dryK: .5, gust: .6 },
 };
 Object.assign(LOOKS, {
-  noon: { ...LOOKS.day, sky: 'village', sun: [62, 38], sunC: '#fff0d8', sunI: 4.4, low: '#a9bccb', fog: [.0006, 34, 6, .7], clouds: .7, ex: .74 },
-  gold: { ...LOOKS.day, sky: 'himadri', sun: [-112, 11], sunC: '#ffb070', sunI: 5, hemi: ['#a4b0dc', '#8a6a4a', 1.1], fogC: '#c8a890', fogG: .55, fogSun: .8, fog: [.0014, 24, 6, .8], ex: .78, clouds: .4, dryK: .58 },
-  mist: { ...LOOKS.day, sky: 'deodar', sun: [70, 20], sunC: '#e8e4dc', sunI: 2.4, hemi: ['#b9c6d2', '#75755f', 1.4], fogC: '#b6c0c6', fog: [.0075, 14, 9, .9], far: .0009, ex: .82, sat: .9, clouds: .5, dryK: .25, gust: .6 },
+  noon: { ...LOOKS.day, sky: 'village', sun: [62, 38], sunC: '#fff0d8', sunI: 5.2, low: '#a9bccb', fog: [.0006, 34, 6, .7], clouds: .7, ex: .68 },
+  gold: { ...LOOKS.day, sky: 'himadri', sun: [-112, 11], sunC: '#ffb070', sunI: 5.8, hemi: ['#a4b0dc', '#94745a', 1.9], fogC: '#c8a890', fogG: .55, fogSun: .8, fog: [.0014, 24, 6, .8], ex: .74, clouds: .4, dryK: .58 },
+  mist: { ...LOOKS.day, sky: 'deodar', sun: [70, 20], sunC: '#e8e4dc', sunI: 2.4, hemi: ['#b9c6d2', '#7d7d68', 1.7], fogC: '#b6c0c6', fog: [.0075, 14, 9, .9], far: .0009, ex: .78, sat: .9, clouds: .5, dryK: .25, gust: .6 },
   storm: { ...LOOKS.day, sky: 'storm', sun: [80, 34], sunC: '#aebccc', sunI: 1.5, hemi: ['#a3b4c8', '#6a6d60', 1.75], env: .7, low: '#4d5660', fogC: '#77838e', fog: [.0032, 20, 9, .9], far: .0006, rain: .8, wet: 1, ex: 1.02, sat: .82, clouds: 0, gust: 2, dryK: .2 },
   night: { ...LOOKS.day, sky: 'night', sun: [-60, 40], sunC: '#9db8e8', sunI: 1.15, hemi: ['#6f88b8', '#3a403c', 1.05], env: .5, low: '#141c28', fogC: '#3a4a62', fog: [.0018, 18, 6, .9], far: .0004, ex: 1.15, sat: .8, clouds: .3, lampK: 1, gust: .7 },
 });
