@@ -1,4 +1,5 @@
 // Playing in the open valley: the thread between the rules (roam.js), the picture (walk.js), the map, the marks on the screen and the sounds.
+import { GLINT } from './config/optics.js?v=2';
 import { bench } from './bench.js?v=2';
 import { ATTACH } from './config/attachments.js?v=2';
 import { listen } from './breathe.js?v=2';
@@ -33,7 +34,7 @@ export function valley(x) {
   x.click('bVmX', () => { if (mode === 'look') x.resume(); else x.home() });
   // ------- a mission
   async function play(snap) {
-    const M = G.M; await K.cast(M); if (x.Q.has('auto')) G.auto = 1; const h = G.h = new Roam(M, V, { easy: !!set.easy, seed: x.Q.has('seed') ? +x.Q.get('seed') : 1 + Math.random() * 1e6 | 0, save: snap, load: B.load(), found: save.found }); K.begin(h); g.dirty = true; inp.clear(); inp.s.walk = true; inp.s.pp = null; if (inp.s.sens) inp.s.sens.centre(); if (G.auto) { const { walker } = await import('../tools/walker.mjs'); G.bot = walker(h, +(x.Q.get('auto') || .7), 3) } au.hushLine(); x.say.q = []; x.say.t = 0; G.state = 'play'; G.last = {}; G.endT = 0; G.pc = G.uk = G.hk = G.mk = null; seen = 0; document.body.classList.add('walk'); x.only(null); events(); hud(true); x.tell('go', { v: 1 }); document.body.classList.toggle('tilt', !!inp.s.tilt); if (!snap) x.tip(x.phone() ? 'walkP' : x.isTouch ? 'walkT' : 'walk')
+    const M = G.M; await K.cast(M); if (x.Q.has('auto')) G.auto = 1; const h = G.h = new Roam(M, V, { easy: !!set.easy, seed: x.Q.has('seed') ? +x.Q.get('seed') : 1 + Math.random() * 1e6 | 0, save: snap, load: B.load(), found: save.found, sun: M.night || !(K.P?.sunI > GLINT.light) ? null : g.sunD.toArray() }); K.begin(h); g.dirty = true; inp.clear(); inp.s.walk = true; inp.s.pp = null; if (inp.s.sens) inp.s.sens.centre(); if (G.auto) { const { walker } = await import('../tools/walker.mjs'); G.bot = walker(h, +(x.Q.get('auto') || .7), 3) } au.hushLine(); x.say.q = []; x.say.t = 0; G.state = 'play'; G.last = {}; G.endT = 0; G.pc = G.uk = G.hk = G.mk = null; seen = 0; document.body.classList.add('walk'); x.only(null); events(); hud(true); x.tell('go', { v: 1 }); document.body.classList.toggle('tilt', !!inp.s.tilt); if (!snap) x.tip(x.phone() ? 'walkP' : x.isTouch ? 'walkT' : 'walk')
   }
   const at = (m, y = 1.4) => [m.x, m.y + y, m.z];
   function events() {
@@ -47,6 +48,7 @@ export function valley(x) {
         case 'quiet': sfx('thud', { v: .8, dry: 1 }); sfx('fall', { v: .6, dry: 1, t: .3 }); G.flash = 1; x.rumble(60); break; case 'graze': sfx('thud', { p: P, ref: 24 }); G.flash = 1; if (e.m.duel) x.big('Hit', 'The marksman is moving'); break; case 'innocent': sfx('thud', { p: P, ref: 24 }); break;
         case 'lamp': sfx('glass', { p: P, ref: 26, t: far }); break; case 'wall': { const I = IMPACT[e.k || kin(e.m, e.n)]; sfx(I.snd, { p: P, ref: 18, v: I.v, t: far, r: .9 + Math.random() * .2 }); if (e.skip) sfx('ricochet', { p: P, ref: 22, v: .8, t: far }) } break; case 'engine': sfx('st_metal', { p: P, ref: 40, v: 1.6, t: far }); sfx('spark', { p: P, ref: 34, t: far }); x.big('Hit', e.V.hp > 0 ? 'Once more' : 'It will not drive again'); break;
         case 'swap': sfx('magout', { v: .5, dry: 1, r: .9 }); break; case 'gun': sfx('bolt', { v: .5, dry: 1, r: 1.2 }); x.big(h.arm.name, h.arm.kind); break;
+        case 'zero': sfx('tink', { v: .35, dry: 1, r: 1.6 }); break; case 'shine': x.tip('shine'); break;
         case 'hm': sfx('hm', { p: at(e.m), ref: 12, v: .8 }); break; case 'seen': if (x.now1('seen', 12)) { sfx('sting', { v: .8, dry: 1 }); x.big('They see you', 'Get behind something', 1); x.rumble([40, 40, 90]) } break; case 'body': x.say('body', 1); break;
         case 'alarm': loop('alarm', 'alarm', { p: [h.camps[e.c].x, V.h(h.camps[e.c].x, h.camps[e.c].z) + 8, h.camps[e.c].z], ref: 40, v: 1 }); G.alT = 14; if (x.now1('alm', 20)) x.say('alarm2', 1); break; case 'help': x.big('A lorry is coming', 'Hit the engine twice, or hide', 1); break; case 'lost': if (!h.hot && x.now1('lost', 25)) x.say('lost2'); break;
         case 'aimed': case 'glint': sfx('ping', { v: .3, dry: 1, p: at(e.m), ref: 60 }); if (e.e === 'aimed') x.tip(x.isTouch || x.phone() ? 'ringT' : 'ring'); break;
