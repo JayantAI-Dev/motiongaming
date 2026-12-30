@@ -21,3 +21,5 @@ Ferns, flowers, small stones and fallen logs (`js/under.js`) are original shapes
 The surface of the jeep and the lorry, the seats, the steering wheel and the people inside (`js/jeep.js`) are original and made by code.
 
 The rifle's stock, wood grain and metal (`js/rifle.js`, `js/config/hands.js`) are original and made by code. The arm model is still the CC0 one listed above.
+
+The marks of bullets (`js/marks.js`), the sounds of bullets in earth, wood, rock, water and snow, and the steps on planks, metal and snow (`js/audio.js`) are original and made by code.

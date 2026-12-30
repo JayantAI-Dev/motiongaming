@@ -21,6 +21,7 @@ Goal: a realistic, cinematic sniper game in an open Himalayan valley, at 60 FPS 
 ## Debug tools
 - **F3** shows FPS, frame time, script time, draw calls, triangles, textures and moving bodies.
 - **F4** goes through Road, Forest, Village and Scope, then back to the mission, which waits meanwhile. Set in `js/config/spots.js`. Code in `js/debug.js`, loaded on first use.
+- **F6** draws what the rules see (`js/lines.js`): bullet paths, solid shapes near you (green can be shot through), hit zones.
 - `G.dbg.time()` times a whole frame, `G.dbg.costs()` what each part costs.
 
 ## Baseline
@@ -89,7 +90,7 @@ To check before adding it: file size, load time on a phone, and time per step wi
 | 3 | Ragdolls | `people.js`, new `loose.js` | Yes | Bone limits, bodies on slopes |
 | 4 | Jeep: springs, glass, tyres, smoke, fire, explosion | `roam.js`, `geo.js`, `loose.js` | Partly | Missions that stop the jeep must still work |
 | 5 | Barrels, crates, fences, bottles, lamps, explosions | `vale.js`, `loose.js` | Partly | Moved cover must also change sight and paths |
-| 6 | Player: momentum, slopes, stamina, vaulting, steps, falls | `roam.js`, `config/player.js` | No | Phone sticks must stay easy |
+| 6 | Player: momentum, slopes, stamina, vaulting, steps, falls (done, test `tools/body.mjs`) | `roam.js`, `config/player.js` | No | Phone sticks must stay easy |
 
 Debug view for paths, colliders and hit zones. Tests for drop, wind and penetration in `tools/`.
 

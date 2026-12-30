@@ -37,7 +37,7 @@ After a change raise `?v=` on every import and `VER` in `js/gfx.js`.
 - Page: `?stop` (no loop, then `G.tick(dt)`), `?fixres`, `?q=0..2`, `?all` opens everything, `?auto=.8` robot player, `?seed=N`, `?tips`, `?code=ABCD`, `?peer=127.0.0.1:9000`. `G.go(5)` starts long shot 5, `G.roam(5)` valley mission 5.
 
 ## Plan and debug keys
-What comes next, the frame times and the rules are in [GAME_PLAN.md](GAME_PLAN.md). F3 shows the numbers, F4 goes through four fixed camera spots and back.
+What comes next, the frame times and the rules are in [GAME_PLAN.md](GAME_PLAN.md). F3 shows the numbers, F4 goes through four fixed camera spots and back, F6 shows bullet paths, solid shapes and hit zones. Tests: `node tools/shot.mjs` (bullets), `tools/step.mjs` (fixed step), `tools/body.mjs` (player).
 
 ## Credits
 Every source with its licence is in [CREDITS.md](CREDITS.md).

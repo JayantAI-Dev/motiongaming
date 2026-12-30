@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, VER } from './gfx.js?v=2';
 import { Roam, EYE } from './roam.js?v=2';
+import { Lines } from './lines.js?v=2';
 import { SPOTS, CAST, LOOK, TIME } from './config/spots.js?v=2';
 const D2 = Math.PI / 180;
 export function debug(G) {
@@ -14,7 +15,9 @@ export function debug(G) {
   D.toggle = () => { D.on = !D.on; box.style.display = D.on ? 'block' : 'none'; watch(); n = 0; tw = 0 };
   // called round every frame of the game
   D.before = () => { if (!info.autoReset) info.reset(); cpu = performance.now() };
+  D.show = () => { if (D.lines) { D.lines.free(); D.lines = null } else D.lines = new Lines(g.scene) };
   D.after = ms => {
+    if (D.lines) { const h = D.spot >= 0 ? bench : G.h; D.lines.o.visible = !!h; if (h) D.lines.frame(h) }
     if (info.autoReset) return; last = { ...info.render }; const c = performance.now() - cpu; D.cpu = (D.cpu || c) * .9 + c * .1; if (ms < 1000) { D.ms += (ms - D.ms) * .08; D.worst = Math.max(D.worst * .985, ms) } if (!D.on || (tw += ms) < 250) return; tw = 0; const d = D.read();
     box.textContent = `FPS        ${(1000 / D.ms).toFixed(0)}\nframe      ${D.ms.toFixed(1)} ms   worst ${D.worst.toFixed(0)}\nscript     ${D.cpu.toFixed(1)} ms\ndraw calls ${d.calls}\ntriangles  ${(d.tris / 1e6).toFixed(2)} M\ntextures   ${d.tex}\ngeometries ${d.geo}\nbodies     ${d.bodies}   (you, ${d.b.men} men, ${d.b.veh} wheels, ${d.b.bul} bullets)\npicture    ${g.W} x ${g.H}   ${g.Z.name}\nspot       ${D.spot < 0 ? 'none, F4 goes on' : SPOTS[D.spot].name + ', F4 goes on'}`
   };
