@@ -19,3 +19,5 @@ New since the engine plan: nothing yet.
 Ferns, flowers, small stones and fallen logs (`js/under.js`) are original shapes made by code. The ferns use the leaf picture `img/plants.webp` that was in the game already.
 
 The surface of the jeep and the lorry, the seats, the steering wheel and the people inside (`js/jeep.js`) are original and made by code.
+
+The rifle's stock, wood grain and metal (`js/rifle.js`, `js/config/hands.js`) are original and made by code. The arm model is still the CC0 one listed above.
