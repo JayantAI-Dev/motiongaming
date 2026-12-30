@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { U } from './gfx.js?v=2';
 import { Land } from './land.js?v=2';
 import { LOOKS } from './trail.js?v=2';
-import { WEATHER, TURN, OPEN } from './config/weather.js?v=2';
+import { WEATHER, TURN, OPEN, HARD } from './config/weather.js?v=2';
 import { car } from './jeep.js?v=2';
 import { Person } from './people.js?v=2';
 import { Hands } from './rifle.js?v=2';
@@ -12,8 +12,8 @@ const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b -
 // the light of an hour with a weather over it
 const BRIGHT = { dawn: .62, noon: 1, day: .9, gold: .55, night: .09 }, _p = new THREE.Color(), grey = (a, c, k, b) => '#' + _p.set(a).lerp(new THREE.Color(c).multiplyScalar(b), k).getHexString();
 export function lookOf(n) {
-  const [h, w] = n.split('+'), A = LOOKS[h], W = WEATHER[w]; if (!W) return { P: A, air: AIR[h], lit: LIT[h] ?? 1, see: 1 }; const b = BRIGHT[h] ?? 1, nk = h === 'night' ? .45 : 1, a = AIR[h];
-  const P = { ...A, sky: W.sky || A.sky, gain: W.sky ? b : A.gain, sunC: grey(A.sunC, W.c, W.grey * nk, 1.3), sunI: A.sunI * (h === 'night' ? .5 + W.sun * .5 : W.sun), hemi: [grey(A.hemi[0], W.c, W.grey * nk, 1), grey(A.hemi[1], W.c, W.grey * .4 * nk, 1), A.hemi[2] * W.hemi], env: A.env * W.env, low: grey(A.low, W.c, W.grey, .5 * b), fogC: grey(A.fogC, W.c, W.grey, Math.max(.10, b)), fogSun: A.fogSun * (1 - W.grey * .8), fog: [Math.max(W.min, A.fog[0] * W.fog), Math.max(W.h, A.fog[1]), A.fog[2], .9], far: Math.max(A.far, W.far), clouds: W.clouds, sat: A.sat * W.sat, ex: A.ex * (h === 'night' ? 1.1 : W.ex * (OPEN[h] ?? 1)), gust: W.gust, rain: W.rain || 0, wet: W.wet || 0, snow: W.snow || 0, cover: W.cover || 0, dryK: W.dryK ?? A.dryK, snowY: W.cover ? 60 : undefined };
+  const [h, w] = n.split('+'), A = LOOKS[h], W = WEATHER[w]; if (!W) return { P: A, air: AIR[h], lit: LIT[h] ?? 1, see: 1 }; const b = BRIGHT[h] ?? 1, nk = h === 'night' ? .45 : 1, a = AIR[h], hd = HARD[h] ?? 1;
+  const P = { ...A, sky: W.sky || A.sky, gain: W.sky ? b : A.gain, sunC: grey(A.sunC, W.c, W.grey * nk, 1.3), sunI: A.sunI * (h === 'night' ? .5 + W.sun * .5 : W.sun * hd), hemi: [grey(A.hemi[0], W.c, W.grey * nk, 1), grey(A.hemi[1], W.c, W.grey * .4 * nk, 1), A.hemi[2] * W.hemi * (1.35 - .35 * hd)], env: A.env * W.env, low: grey(A.low, W.c, W.grey, .5 * b), fogC: grey(A.fogC, W.c, W.grey, Math.max(.10, b)), fogSun: A.fogSun * (1 - W.grey * .8), fog: [Math.max(W.min, A.fog[0] * W.fog), Math.max(W.h, A.fog[1]), A.fog[2], .9], far: Math.max(A.far, W.far), clouds: W.clouds, sat: A.sat * W.sat, ex: A.ex * (h === 'night' ? 1.1 : W.ex * (OPEN[h] ?? 1)), gust: W.gust, rain: W.rain || 0, wet: W.wet || 0, snow: W.snow || 0, cover: W.cover || 0, dryK: W.dryK ?? A.dryK, snowY: W.cover ? 60 : undefined };
   return { P, air: [a[0] * .8, grey(a[1], W.c, W.grey, Math.max(.12, b)), a[2] * W.mist, a[3] * 1.2, W.sky ? 0 : a[4] * .4], lit: Math.min(LIT[h] ?? 1, w === 'rain' ? .5 : .8), see: W.see };
 }
 export class Walk {
@@ -44,7 +44,7 @@ export class Walk {
     const S = this.S, f = S.fx, h = this.h, n = 'vale'; switch (e.e) {
       case 'shot': S.muz = S.shake = S.fl = 1; S.boltT = 1.15; S.casing = .62; if (e.cam) S.cam = { k: 'bullet', b: e.cam, t: 0 }; break;
       case 'kill': f.body(e.p); if (S.cam) { const d = [e.p[0] - h.eye[0], e.p[2] - h.eye[2]], l = hyp(...d) || 1, a = d[0] / l, b = d[1] / l; S.cam = { k: 'after', t: 0, p: e.p.slice(), from: this.g.cam.position.clone(), off: [-a * 5 - b * 2.2, 1.1, -b * 5 + a * 2.2] } } break;
-      case 'graze': case 'innocent': f.body(e.p); break; case 'wall': f.hit(e.p, e.n, e.m, n); break; case 'lamp': f.glass(e.p); f.sparks(e.p, [0, 0, 1], 24); this.L.lampSet(e.q.id, 0); break;
+      case 'graze': case 'innocent': f.body(e.p); break; case 'wall': f.hit(e.p, e.n, e.m, n); if (e.skip) f.sparks(e.p, e.n, 14); break; case 'lamp': f.glass(e.p); f.sparks(e.p, [0, 0, 1], 24); this.L.lampSet(e.q.id, 0); break;
       case 'engine': f.sparks(e.p, [0, 0, 1], 40); for (let i = 0; i < 10; i++) f.steam(e.p, .5, [.5, .5, .5]); break; case 'hurt': S.shake = 2.4; break; case 'land': S.shake = e.hard ? 1.6 : .4; break; case 'flash': this.th = 0; break;
       case 'used': if (/fuse/.test(e.g.label)) this.fires.push([e.g.at[0], e.g.y + .3, e.g.at[1], 0]); break; case 'last': if (this.fires.length) this.boomT = .4; break;
       case 'foeshot': { const p = S.on.get(e.m), a = p && p.root.visible ? p.muzzle(_v) : _v.set(e.m.x, e.m.y + 1.4, e.m.z), q = [a.x, a.y, a.z]; f.add({ p: q, r0: 1.1, r1: 1.5, c: [16, 9, 3], a: 1, k: 3, life: .07 }); const E = h.eye, t = [E[0] + f.rnd(e.wide ? 1.4 : .3), E[1] - .1 + f.rnd(.4), E[2] + f.rnd(e.wide ? 1.4 : .3)], d = t.map((v, i) => v - q[i]), l = hyp(...d); for (let i = 0; i < 9; i++) { const u = (i + 1) / 11; f.add({ p: q.map((v, k) => v + d[k] * u), v: d.map(v => v / l * 60), life: .07, r0: .03, r1: .02, c: [6, 4, 2], a: .8, k: 1 }) } if (e.wide) { const F = h.dir(), y = h.V.h(E[0] + F[0] * 2.4, E[2] + F[2] * 2.4); f.hit([E[0] + F[0] * 2.4 + f.rnd(1), Math.max(y, E[1] - 1.5) + .05, E[2] + F[2] * 2.4 + f.rnd(1)], [0, 1, 0], 'dirt', n); S.shake = Math.max(S.shake, .7) } break }

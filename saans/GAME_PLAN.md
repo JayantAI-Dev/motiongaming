@@ -12,7 +12,7 @@ Goal: a realistic, cinematic sniper game in an open Himalayan valley, at 60 FPS 
 
 ## What is there now
 - **Engine:** three.js r170, WebGL2, plain ES modules, no build step.
-- **Physics:** no engine. Own rules: ground heights on a 2 m grid, turned boxes for walls and props, rays for bullets and sight (`vale.js`, `roam.js`, `hunt.js`). The step length follows the screen, at most 50 ms. A bullet flies at 420 m/s and only wind moves it: no drop, no drag, no penetration. Falling men are posed, vehicles follow a line.
+- **Physics:** no engine. Own rules: ground heights on a 2 m grid, turned boxes for walls and props, rays for bullets and sight (`vale.js`, `roam.js`, `hunt.js`). The step length follows the screen, at most 50 ms. Bullets (`shot.js`, numbers in `config/ballistics.js`) leave at 620 m/s and have drop, drag, wind, fixed small steps, penetration and ricochet. The scope is zeroed at 120 m. Tests: `tools/shot.mjs`. Falling men are posed, vehicles follow a line.
 - **Assets:** WebP textures, MP3 sound, GLB people, own `.bin` meshes, the rest made in code. 35 MB.
 - **Picture chain:** two sun shadow maps, water mirror (half size), scene in half float with 4x MSAA, ray marched fog (half size), ambient occlusion with blur (full size), bloom, then one last pass for exposure, film curve, colour, rain, scope and grain (`gfx.js`).
 - **Main loop:** `loop()` in `main.js`, `tick()`, then `valley.js`: rules, events, HUD, world, picture, sound. In play the resolution drops by itself when frames are slow (`g.pace`).
@@ -84,7 +84,7 @@ To check before adding it: file size, load time on a phone, and time per step wi
 
 | Step | Work | Files | Needs Rapier | Risk |
 |---|---|---|---|---|
-| 1 | Bullets: drop, drag, wind, swept hits, penetration, ricochet | new `ballistics.js`, `config/ballistics.js`, `roam.js`, `hunt.js` | No | Changes aiming: scope marks and range help must arrive together |
+| 1 | Bullets: drop, drag, wind, swept hits, penetration, ricochet | new `shot.js`, `config/ballistics.js` (done), `roam.js`, `hunt.js` | No | Changes aiming: scope marks and range help must arrive together |
 | 2 | Impacts for seven materials, pooled | `fx.js`, `show.js`, `audio.js` | No | Boxes need a material |
 | 3 | Ragdolls | `people.js`, new `loose.js` | Yes | Bone limits, bodies on slopes |
 | 4 | Jeep: springs, glass, tyres, smoke, fire, explosion | `roam.js`, `geo.js`, `loose.js` | Partly | Missions that stop the jeep must still work |

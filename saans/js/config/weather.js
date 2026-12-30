@@ -8,5 +8,7 @@ export const WEATHER = {
   snow: { sky: 'ice', sun: .34, hemi: .95, env: .80, grey: .80, c: '#a9b4be', fog: 2.4, min: .0036, h: 24, far: .0007, clouds: 0, sat: .80, gust: 1, mist: 1.2, snow: .8, cover: .85, dryK: .55, see: .8, ex: 1.0 },
 };
 // lower sun, darker clouds: how much the eye opens in bad weather at each hour
-export const OPEN = { dawn: 1.25, noon: 1, day: 1.05, gold: 1.4 };
+export const OPEN = { dawn: 1.6, noon: 1, day: 1.3, gold: 1.4 };
+// how much of the sun still comes through as hard light at each hour (no white glare on a wet road from a low sun). The sky gives back what it loses
+export const HARD = { dawn: .45, noon: 1, day: .75, gold: .18 };
 export const TURN = { stay: [110, 200], take: 28, wet: 14, dry: 70, cover: 60, melt: 80, order: ['clear', 'fog', 'clear', 'rain', 'clear', 'snow'] };   // seconds: how long a weather stays, how long it takes to come, to get wet, to dry, to turn white, to melt
