@@ -1,5 +1,5 @@
 // The rules, without a single picture: the breath, the bullet, who hears, who sees, who shoots back. main.js feeds it hands, show.js draws it, tools/sim.mjs plays it.
-import { PLACES, Solid } from './places.js?v=1';
+import { PLACES, Solid } from './places.js?v=2';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot; const solids = {};
 export const SPEED = 420, MAG = 5; const D2 = Math.PI / 180;
 export class Hunt {

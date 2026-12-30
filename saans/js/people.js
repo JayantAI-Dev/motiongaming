@@ -1,8 +1,8 @@
 // Everybody down there: the Broker's men, Parchhai and the people to protect. Bodies are baked (tools/people.py); how they stand, aim, run, duck, give up and fall is worked out here.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
-import { mat, base, VER } from './gfx.js?v=1';
-import { bin, merge, materials } from './world.js?v=1';
+import { mat, base, VER } from './gfx.js?v=2';
+import { bin, merge, materials } from './world.js?v=2';
 const V = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler, cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
 const gl = new GLTFLoader(), raw = {}; const fetchOne = n => raw[n] = raw[n] || gl.loadAsync(base + 'models/' + n + '.glb?v=' + VER);
 export const preload = L => L.forEach(n => fetchOne(n).catch(() => { delete raw[n] }));

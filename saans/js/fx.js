@@ -1,6 +1,6 @@
 // Smoke, sparks, snow thrown up, steam, fireworks, the small star of a glass in the sun. One cloud of soft points.
 import * as THREE from 'three';
-import { U } from './gfx.js?v=1';
+import { U } from './gfx.js?v=2';
 const N = 2600, V3 = THREE.Vector3;
 export class Fx {
   constructor(scene) {

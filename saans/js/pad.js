@@ -1,6 +1,6 @@
 // The phone as the scope for the big screen: point it, hold LOOK to breathe in, press FIRE, hold DUCK. The radio talks out of the big screen, the heart beats in the hand.
-import { join } from './net.js?v=1';
-import { askMotion, pointSensor, buzz } from './motion.js?v=1';
+import { join } from './net.js?v=2';
+import { askMotion, pointSensor, buzz } from './motion.js?v=2';
 const $ = id => document.getElementById(id), now = () => performance.now(), cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export async function startPad(code, onFail) {
   const scr = $('pad'), S = t => { $('pdS').textContent = t }, N = t => { $('pdN').textContent = t }; scr.className = 'scr on wait'; N('Finding the big screen'); S('Room ' + code); let net; try { net = await join(code) } catch (e) { return onFail(e.code || 'could not connect') } net.presence({ role: 'scope' });
