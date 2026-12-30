@@ -9,7 +9,7 @@ Arcade kart racing for a TV or laptop, with each phone as a steering wheel. Eigh
 
 ## How to play
 
-- The kart accelerates by itself. Tilt the phone to steer. BRAKE slows you down (and reverses).
+- The kart accelerates by itself. A phone joined to a big screen steers with big ◀ ▶ buttons (upright or sideways), or by tilt if you switch it on; tap DRIFT while turning and let go of the turn for the turbo. BRAKE slows you down (and reverses).
 - **Drift:** hold DRIFT while turning. Sparks turn teal, then pink; let go for a mini turbo.
 - **Rocket start:** hold the gas as the lights count down (keyboard).
 - **Boost pads** (teal chevrons) and **ramps** speed you up. Land a ramp jump for a small boost.

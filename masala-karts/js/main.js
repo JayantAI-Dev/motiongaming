@@ -5,15 +5,15 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { TRACKS, buildTrack } from './track.js?v=7';
-import { RACERS } from './kart.js?v=7';
-import { createRace, ITEMS } from './race.js?v=7';
-import { makeFx } from './fx.js?v=7';
-import { createAudio } from './audio.js?v=7';
-import { makeTilt } from './tilt.js?v=7';
-import { host, join, newCode } from './net.js?v=7';
-import { makeCamera, preloadTracker } from './camera.js?v=7';
-import { clamp, lerp, smooth, wrapAng } from './util.js?v=7';
+import { TRACKS, buildTrack } from './track.js?v=8';
+import { RACERS } from './kart.js?v=8';
+import { createRace, ITEMS } from './race.js?v=8';
+import { makeFx } from './fx.js?v=8';
+import { createAudio } from './audio.js?v=8';
+import { makeTilt } from './tilt.js?v=8';
+import { host, join, newCode } from './net.js?v=8';
+import { makeCamera, preloadTracker } from './camera.js?v=8';
+import { clamp, lerp, smooth, wrapAng } from './util.js?v=8';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && innerWidth < 1100);
@@ -51,56 +51,76 @@ function racerPicker({ title, sub, go, taken = {}, players = false, onGo }) {
 
 // ---------------------------------------------------------------- touch pad (phone solo + controller)
 function makePad(onItem) {
-  const st = { drift: 0, brake: 0, gas: 0, item: 0, touchSteer: 0, touchOn: false };
-  const hold = (el, key) => {
+  const st = { drift: 0, brake: 0, gas: 0, item: 0, touchSteer: 0, touchOn: false, L: 0, R: 0, btnSteer: 0, btnOn: false };
+  let driftBtn = 0;
+  const steerHeld = () => st.L || st.R;
+  const hold = (el, key, onUp) => {
     const dn = e => { e.preventDefault(); st[key] = 1; el.classList.add('down'); vib(12) };
-    const up = e => { st[key] = 0; el.classList.remove('down') };
+    const up = e => { st[key] = 0; el.classList.remove('down'); onUp && onUp() };
     el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
   };
-  hold($('bDrift'), 'drift'); hold($('bBrake'), 'brake'); hold($('bGas'), 'gas');
+  // steering buttons. DRIFT also stays on while you keep turning after you let go of it, so one thumb can steer
+  // and the other just taps DRIFT going into a bend: let go of the turn and the turbo fires
+  const steerUp = () => { if (!steerHeld() && !driftBtn) st.drift = 0 };
+  hold($('bLeft'), 'L', steerUp); hold($('bRight'), 'R', steerUp);
+  const dEl = $('bDrift');
+  const dDn = e => { e.preventDefault(); driftBtn = 1; st.drift = 1; dEl.classList.add('down'); vib(12) };
+  const dUp = () => { driftBtn = 0; dEl.classList.remove('down'); if (!steerHeld()) st.drift = 0 };
+  dEl.addEventListener('pointerdown', dDn); dEl.addEventListener('pointerup', dUp); dEl.addEventListener('pointercancel', dUp); dEl.addEventListener('pointerleave', dUp);
+  hold($('bBrake'), 'brake'); hold($('bGas'), 'gas');
   $('bItem').addEventListener('pointerdown', e => { e.preventDefault(); st.item = 1; $('bItem').classList.add('down'); onItem && onItem(); setTimeout(() => { st.item = 0; $('bItem').classList.remove('down') }, 140) });
-  // touch steering: drag sideways in the middle of the screen
+  // touch steering: drag sideways in the middle of the screen (phone-only mode without a tilt sensor)
   const z = $('steerZone'); let id = null, x0 = 0;
   z.addEventListener('pointerdown', e => { id = e.pointerId; x0 = e.clientX; z.setPointerCapture(id) });
   z.addEventListener('pointermove', e => { if (e.pointerId === id) st.touchSteer = clamp((e.clientX - x0) / (innerWidth * 0.14), -1, 1) });
   const end = e => { if (e.pointerId === id) { id = null; st.touchSteer = 0 } };
   z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end);
+  // smooth the buttons into a steering value: quick to turn, quicker to straighten
+  let lt = performance.now();
+  st.update = () => {
+    const t = performance.now(), dt = Math.min(0.1, (t - lt) / 1000); lt = t;
+    const want = st.R - st.L;
+    st.btnSteer += clamp(want - st.btnSteer, -dt * (want === 0 ? 9 : 5), dt * (want === 0 ? 9 : 5));
+    st.btnOn = want !== 0 || Math.abs(st.btnSteer) > 0.02;
+    return st.btnSteer;
+  };
   return st;
 }
-const dz = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
+
 function tiltSteer(tilt) { if (!tilt.live()) return null; return clamp(dz(tilt.st.roll / 30, 0.05), -1, 1) * (tilt.st.invert ? -1 : 1) }
 
 // ---------------------------------------------------------------- phone as controller
 async function startController(code) {
   $('loading').classList.add('done'); $('ctrl').classList.remove('hide');
-  const tilt = makeTilt(); let useTouch = localStorage.getItem('mk-touch') === '1';
+  const tilt = makeTilt(); let useTilt = localStorage.getItem('mk-tilt2') === '1';
   const pad = makePad(() => send(true));
   let me = { racer: null, name: '' }, room = null, state = 'lobby', hud = {}, taken = {}, picker = null;
   const setStatus = t => $('cStatus').innerHTML = t;
   const who = () => { const r = RACERS.find(x => x.id === me.racer); $('cWho').innerHTML = r ? `<i style="background:${r.paint}"></i>${r.name}` : '' };
-  const updTouch = () => { $('cTouch').textContent = useTouch ? 'Tilt steer' : 'Touch steer'; $('steerZone').classList.toggle('hide', !useTouch) };
-  $('cTouch').onclick = () => { useTouch = !useTouch; localStorage.setItem('mk-touch', useTouch ? '1' : '0'); updTouch(); if (!useTouch) tilt.start() };
+  // steering: the big arrow buttons always work; tilting the phone is an extra you can switch on
+  const updTouch = () => { $('cTouch').textContent = useTilt ? 'Tilt: on' : 'Tilt: off'; $('cTouch').classList.toggle('on', useTilt) };
+  $('cTouch').onclick = () => { useTilt = !useTilt; localStorage.setItem('mk-tilt2', useTilt ? '1' : '0'); updTouch(); if (useTilt) { tilt.start(); toast('Tilt the phone like a steering wheel. The arrows still work.', 3000) } };
   $('cFull').onclick = () => { try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}) } catch (e) {} };
   updTouch();
   let wake = null; const keepAwake = async () => { try { wake = await navigator.wakeLock.request('screen') } catch (e) {} };
   const pick = () => {
     picker = racerPicker({
       title: 'Pick your racer', sub: 'Racers other phones already took are greyed out.', go: 'Ready', taken,
-      onGo: r => { me.racer = r.id; room && room.presence(me); who(); tilt.start(); keepAwake(); A.init(); render() },
+      onGo: r => { me.racer = r.id; room && room.presence(me); who(); useTilt && tilt.start(); keepAwake(); A.init(); render() },
     });
   };
   $('cPick').onclick = pick;
-  $('cStart').onclick = () => { room && room.emit('start', {}); tilt.start() };
-  $('cAgain').onclick = () => { room && room.emit('again', {}); tilt.start() };
+  $('cStart').onclick = () => { room && room.emit('start', {}); useTilt && tilt.start() };
+  $('cAgain').onclick = () => { room && room.emit('again', {}); useTilt && tilt.start() };
   function render() {
     const inRace = state === 'race';
-    $('pad').classList.toggle('hide', !inRace);
+    $('pad').classList.toggle('hide', !inRace); document.body.classList.toggle('ctrlRace', inRace);
     $('cPick').classList.toggle('hide', inRace);
     $('cStart').classList.toggle('hide', state !== 'lobby' || !me.racer);
     $('cAgain').classList.toggle('hide', state !== 'results');
     if (!room) return;
     if (!me.racer) setStatus('Pick a racer to join the race.');
-    else if (state === 'lobby') setStatus(hud.full ? 'The race is full (4 players). You can watch.' : 'You\'re in! Hold the phone sideways like a steering wheel. Start the race here or on the big screen.');
+    else if (state === 'lobby') setStatus(hud.full ? 'The race is full (4 players). You can watch.' : 'You\'re in! Steer with the big arrow buttons (or switch on Tilt). Start the race here or on the big screen.');
     else if (state === 'results') setStatus(hud.place ? `You finished <b>${ord(hud.place)}</b>${hud.time ? ' in ' + fmt(hud.time) : ''}.` : 'Race over.');
   }
   try { setStatus('Connecting to ' + code + '…'); room = await join(code) }
@@ -121,12 +141,12 @@ async function startController(code) {
   room.presence(me);
   render();
   if (!me.racer) pick();
-  else setStatus('Connected! Tap <b>Ready</b> to allow tilt steering.'), pick();
+  else setStatus('Connected! Pick your racer and tap <b>Ready</b>.'), pick();
   // input loop
   let last = 0, lastSent = '';
   function send(force) {
-    let steer = useTouch ? pad.touchSteer : tiltSteer(tilt);
-    if (steer === null) { steer = pad.touchSteer }
+    const bs = pad.update();
+    let steer = pad.btnOn ? bs : useTilt ? (tiltSteer(tilt) ?? 0) : 0;
     const msg = { s: Math.round(steer * 100) / 100, b: pad.brake, d: pad.drift, i: pad.item, g: pad.brake ? 0 : 1 };
     const j = JSON.stringify(msg);
     const now = performance.now();
@@ -137,13 +157,13 @@ async function startController(code) {
   (function loop() {
     requestAnimationFrame(loop);
     if (!room) return;
-    const steer = state === 'race' ? send(false) : (useTouch ? 0 : (tiltSteer(tilt) || 0));
+    const steer = state === 'race' ? send(false) : (useTilt ? (tiltSteer(tilt) || 0) : 0);
     $('cWheel').style.transform = `rotate(${steer * 90}deg)`;
     $('tiltBar').firstElementChild.style.left = (50 + steer * 48) + '%';
     if (++ticks % 10 === 0) {
       $('cPlace').innerHTML = state === 'race' && hud.place ? ordHTML(hud.place) : '';
       if (hud.roll) $('bItem').textContent = '🎲'; else if (hud.item) $('bItem').textContent = ITEMS[hud.item].icon; else $('bItem').innerHTML = '<small>ITEM</small>';
-      if (state === 'race') setStatus(hud.lap ? `Lap ${Math.min(hud.lap, hud.laps)}/${hud.laps}${!useTouch && !tilt.live() ? ' · tilt not detected, try Touch steer' : ''}` : 'Get ready! The kart drives itself: tilt to steer, hold DRIFT in corners.');
+      if (state === 'race') setStatus(hud.lap ? `Lap ${Math.min(hud.lap, hud.laps)}/${hud.laps}${useTilt && !tilt.live() ? ' · tilt not detected: use the arrows' : ''}` : 'Get ready! The kart drives itself. Steer with the arrows, tap DRIFT going into a bend.');
     }
   })();
 }
@@ -361,7 +381,8 @@ function startGame(mode) {
       // drift button with no gas still means go
       if (inp.drift && !inp.brake) inp.gas = 1;
     } else if (src === 'touch') {
-      let s = pad.touchOn ? pad.touchSteer : tiltSteer(tilt); if (s === null) s = pad.touchSteer;
+      const bs = pad.update();
+      let s = pad.btnOn ? bs : pad.touchOn ? pad.touchSteer : tiltSteer(tilt); if (s === null) s = pad.touchSteer;
       inp.steer = s; inp.brake = pad.brake; inp.gas = pad.brake ? 0 : 1; inp.drift = pad.drift; inp.item = pad.item;
       $('tiltBar').firstElementChild.style.left = (50 + s * 48) + '%';
     } else if (src === 'cam' || src === 'cam2') {
@@ -414,7 +435,7 @@ function startGame(mode) {
     for (const v of views) if (v.k) v.c.h = v.k.h;
     if (room) { lobbyState = 'race'; pushLobby() }
   }
-  function endRace() { if (race) { race.dispose(); race = null } clearViews(); mapC.classList.add('hide'); $('topbar').classList.add('hide'); $('results').classList.add('hide'); A.engine(false); attractView(); T.setLamps(0); camTo('off'); if (!players.has('cam') && !players.has('cam2')) cam.stop(); $('pad').classList.add('hide'); document.body.classList.remove('padOn') }
+  function endRace() { if (race) { race.dispose(); race = null } clearViews(); mapC.classList.add('hide'); $('topbar').classList.add('hide'); $('results').classList.add('hide'); A.engine(false); attractView(); T.setLamps(0); camTo('off'); if (!players.has('cam') && !players.has('cam2')) cam.stop(); $('pad').classList.add('hide'); document.body.classList.remove('padOn', 'padArrows') }
 
   const hookSfx = { boost: () => A.sfx.boost(), pad: () => A.sfx.turbo(2), turbo1: () => A.sfx.turbo(1), turbo2: () => A.sfx.turbo(2), trick: () => A.sfx.turbo(1), gem: () => A.sfx.gem(), hop: () => A.sfx.hop(), jump: () => A.sfx.jump(), throw: () => A.sfx.throw(), drop: () => A.sfx.throw(), cracker: () => A.sfx.cracker(), pop: () => A.sfx.pop(), shield: () => A.sfx.shield(), shieldPop: () => A.sfx.pop() };
   const humanOf = k => humans.find(h => h.k === k);
@@ -553,7 +574,7 @@ function startGame(mode) {
       try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}) } catch (e) {}
       if (!pad) pad = makePad();
       $('pad').classList.remove('hide'); document.body.classList.add('padOn');
-      setTimeout(() => { if (!tilt.live()) { pad.touchOn = true; $('steerZone').classList.remove('hide'); toast('No tilt sensor found: drag left and right in the middle of the screen to steer', 4500) } }, 2500);
+      setTimeout(() => { if (!tilt.live()) { document.body.classList.add('padArrows'); toast('No tilt sensor found: steer with the arrow buttons', 4500) } }, 2500);
       startRace([{ R, src: 'touch' }]);
     },
   });
