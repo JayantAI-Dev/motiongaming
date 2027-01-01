@@ -1,13 +1,13 @@
 // What you see of yourself: Revati's forearms, half gloves, the old bolt rifle with her brother's cloth round it, and what the hands do with it.
 // The arm model is Pugmark's (MakeHuman, CC0). Hands are placed on the rifle; the elbows follow by themselves.
 import * as THREE from 'three';
-import { mat, tex, base, VER, U } from './gfx.js?v=4';
-import { LOOK, RUN, ELBOW } from './config/hands.js?v=4';
-import { buildGun } from './guns.js?v=4';
-import { buildToss } from './tosses.js?v=4';
-import { arm } from './arms.js?v=4';
-import { FIRST } from './config/weapons.js?v=4';
-import { bin, merge, packMats as viewMats } from './geo.js?v=4';
+import { mat, tex, base, VER, U } from './gfx.js?v=5';
+import { LOOK, RUN, ELBOW } from './config/hands.js?v=5';
+import { buildGun } from './guns.js?v=5';
+import { buildToss } from './tosses.js?v=5';
+import { arm } from './arms.js?v=5';
+import { FIRST } from './config/weapons.js?v=5';
+import { bin, merge, packMats as viewMats } from './geo.js?v=5';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), cl = (x, a, b) => x < a ? a : x > b ? b : x, mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
 const _a = V(), _b = V(), _c = V(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4();
 async function loadArm() { const b = await (await fetch(base + 'models/arm.bin?v=' + VER)).arrayBuffer(), hl = new Uint32Array(b, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))), o = 4 + hl; h.geo = h.lods.map(l => { const g = new THREE.BufferGeometry(), q = new Uint16Array(b, o + l.p, l.n * 4), p = new Float32Array(l.n * 3), nr = new Int8Array(b, o + l.nr, l.n * 4), nn = new Float32Array(l.n * 3); for (let i = 0; i < l.n; i++) for (let k = 0; k < 3; k++) { p[i * 3 + k] = q[i * 4 + k] * l.sc + l.lo[k]; nn[i * 3 + k] = nr[i * 4 + k] / 127 } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(l.uv != null ? new Uint16Array(b, o + l.uv, l.n * 2) : new Uint16Array(l.n * 2), 2, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(b, o + l.j, l.n * 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(b, o + l.w, l.n * 4), 4, true)); g.setIndex(new THREE.BufferAttribute(l.big ? new Uint32Array(b, o + l.i, l.ni) : new Uint16Array(b, o + l.i, l.ni), 1)); return g }); return h }

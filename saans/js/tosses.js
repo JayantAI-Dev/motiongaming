@@ -1,6 +1,6 @@
 // What one throws and the knife, made here in code. Sizes in metres; the blade looks along -z
 import * as THREE from 'three';
-import { slices } from './guns.js?v=4';
+import { slices } from './guns.js?v=5';
 const C = THREE.CylinderGeometry, X = THREE.BoxGeometry, W = [255, 255, 255];
 export function buildToss(k, M) {
   const g = new THREE.Group(), put = (q, m, x = 0, y = 0, z = 0, c = W) => { const n = q.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a.set([...c, 255], i * 4); q.setAttribute('color', new THREE.BufferAttribute(a, 4, true)); const o = new THREE.Mesh(q, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o };

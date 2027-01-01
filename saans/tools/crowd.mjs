@@ -1,5 +1,5 @@
 // Nobody may stand inside a car, another man or the player, and the world must go on when a mission is over. Run: node tools/crowd.mjs
-import { Roam } from '../js/roam.js?v=4'; import { Vale } from '../js/vale.js?v=4'; import { TREKS } from '../js/trail.js?v=4'; import { HULL, ROOM } from '../js/config/crowd.js?v=4'; import { outOf } from '../js/apart.js?v=4'; import { walker } from './walker.mjs';
+import { Roam } from '../js/roam.js?v=5'; import { Vale } from '../js/vale.js?v=5'; import { TREKS } from '../js/trail.js?v=5'; import { HULL, ROOM } from '../js/config/crowd.js?v=5'; import { outOf } from '../js/apart.js?v=5'; import { walker } from './walker.mjs';
 let bad = 0; const ok = (n, c, t = '') => { console.log(c ? 'ok  ' : 'BAD ', n, t); if (!c) bad++ }, V = new Vale(), hyp = Math.hypot;
 const inside = (C, x, z, y) => { const H = HULL[C.k], X = x - C.x - C.dx * H[3], Z = z - C.z - C.dz * H[3], f = Math.abs(X * C.dx + Z * C.dz), s = Math.abs(X * C.dz - Z * C.dx); return Math.abs(y - C.y) > 2 ? 0 : Math.max(0, Math.min(H[1] - f, H[0] - s)) };
 for (const id of [2, 4, 5]) {

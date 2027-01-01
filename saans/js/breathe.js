@@ -1,5 +1,5 @@
 // Breath and heart, the same for the valley and the long shots. The rules part has no pictures and no sounds.
-import { BREATH as B, HEART as H, HEAR } from './config/breath.js?v=4';
+import { BREATH as B, HEART as H, HEAR } from './config/breath.js?v=5';
 const mix = (a, b, k) => a + (b - a) * k, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export const born = h => { h.hush = 0; h.bpm = H.rest; h.ph = 0; h.beats = 0; h.push = 0; h.tremble = 0 };
 // hold: the breath is held now. effort 0..1: how tired the body is, fear 0..1: how close the danger

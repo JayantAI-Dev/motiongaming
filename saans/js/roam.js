@@ -1,19 +1,19 @@
 // The rules of the open valley, without a single picture: how one walks, climbs and hides, what the guards see and hear, how they search and shoot, and what a mission asks for.
-import { arm } from './arms.js?v=4';
-import { between, apart, ahead as inWay, door, stepBack } from './apart.js?v=4';
-import { ROOM } from './config/crowd.js?v=4';
-import { mendLoose, pushLoose, floorLoose } from './loose.js?v=4';
-import { born, heart } from './breathe.js?v=4';
-import { BREATH } from './config/breath.js?v=4';
-import { ZERO, GLINT, FLASH } from './config/optics.js?v=4';
-import { mend, meet as rails } from './breaks.js?v=4';
-import * as X from './blast.js?v=4';
-import { CARS } from './config/blast.js?v=4';
-import { FINDS, LOOT, LEAVE } from './config/finds.js?v=4';
-import { FIRST, SWAP, RECOIL, WEAPONS } from './config/weapons.js?v=4';
-import { fire, fly, spot } from './shot.js?v=4';
-import { waterAt, EDGE } from './vale.js?v=4';
-import { PLAYER as B, STEPS } from './config/player.js?v=4';
+import { arm } from './arms.js?v=5';
+import { between, apart, ahead as inWay, door, stepBack } from './apart.js?v=5';
+import { ROOM, FEET, GAIT } from './config/crowd.js?v=5';
+import { mendLoose, pushLoose, floorLoose } from './loose.js?v=5';
+import { born, heart } from './breathe.js?v=5';
+import { BREATH } from './config/breath.js?v=5';
+import { ZERO, GLINT, FLASH } from './config/optics.js?v=5';
+import { mend, meet as rails } from './breaks.js?v=5';
+import * as X from './blast.js?v=5';
+import { CARS } from './config/blast.js?v=5';
+import { FINDS, LOOT, LEAVE } from './config/finds.js?v=5';
+import { FIRST, SWAP, RECOIL, WEAPONS } from './config/weapons.js?v=5';
+import { fire, fly, spot } from './shot.js?v=5';
+import { waterAt, EDGE } from './vale.js?v=5';
+import { PLAYER as B, STEPS } from './config/player.js?v=5';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot, D2 = Math.PI / 180;
 export const EYE = [1.62, 1.02, .42], R = .34;
 export class Roam {
@@ -163,11 +163,17 @@ export class Roam {
     }
     this.hot = this.men.some(m => this.foe(m) && m.mode === 'fight' && this.t - m.kT < 9); this.wary = this.hot || this.men.some(m => this.foe(m) && m.mode === 'search')
   }
-  face(m, x, z, dt, r = 6) { m.yaw += wrap(Math.atan2(x - m.x, z - m.z) - Math.PI - m.yaw) * Math.min(1, dt * r) }
+  face(m, x, z, dt, r = 6) { m.yaw += cl(wrap(Math.atan2(x - m.x, z - m.z) - Math.PI - m.yaw) * Math.min(1, dt * r), -GAIT.look * dt, GAIT.look * dt) }
   // walk to a place, round whatever is in the way. True when there
   to(m, x, z, v, dt, near = .6) {
-    if (m.still) return true; if (hyp(x - m.x, z - m.z) < near) { m.path = null; return true } if (!m.path || m.px !== x || m.pz !== z) { if (!this.paths) return false; this.paths = 0; m.px = x; m.pz = z; m.path = this.V.path(m.x, m.z, x, z, 16000); m.pi = 0; if (!m.path) { m.path = null; m.px = null; return true } }
-    const q = m.path[m.pi]; if (!q) { m.path = null; return true } const dx = q[0] - m.x, dz = q[1] - m.z, d = hyp(dx, dz); if (d < Math.max(.35, v * dt)) { m.pi++; return m.pi >= m.path.length ? (m.path = null, true) : false } m.mdx = dx / d; m.mdz = dz / d; m.x += m.mdx * v * dt; m.z += m.mdz * v * dt; const h = this.V.nav[Math.floor(m.z + 420) * 840 + Math.floor(m.x + 420)], f = h > -50 ? Math.max(this.V.floor(m.x, m.z, h + .3, .6), h - .6) : this.V.floor(m.x, m.z, m.y, .6); m.y += (f - m.y) * Math.min(1, dt * 12); m.v = v; m.yaw += wrap(Math.atan2(m.mdx, m.mdz) - Math.PI - m.yaw) * Math.min(1, dt * 7); return false
+    if (m.still) return true; if (hyp(x - m.x, z - m.z) < near) { m.path = null; return true } if (!m.path || m.px !== x || m.pz !== z) { if (!this.paths) return false; this.paths = 0; m.px = x; m.pz = z; m.path = this.V.path(m.x, m.z, x, z, 16000); m.pi = 0; if (!m.path) { m.path = null; m.px = null; return true }
+      // caught at a corner: first back to the middle of a free square
+      if (m.hN || !this.V.ok(m.x, m.z)) { const e = Math.max(0, (m.hN || 0) - 1) * 1.3, c = this.V.near(m.x + (this.rnd() - .5) * 2 * e, m.z + (this.rnd() - .5) * 2 * e, 2); if (c) m.path.unshift([Math.floor(c[0]) + .5, Math.floor(c[1]) + .5]) } }
+    const q = m.path[m.pi]; if (!q) { m.path = null; return true }
+    // no headway? another way, and after a few tries he lets it be
+    { const g = hyp(q[0] - m.x, q[1] - m.z); if (m.hq !== q) { m.hq = q; m.hd = g; m.hT = 0 } else if ((m.hT += dt) > FEET.stuck) { if (m.hd - g < v * FEET.stuck * .25) { m.hq = null; m.path = null; m.px = null; if ((m.hN = (m.hN || 0) + 1) > FEET.tries) { m.hN = 0; return true } return false } m.hd = g; m.hT = 0; m.hN = 0 } } const dx = q[0] - m.x, dz = q[1] - m.z, d = hyp(dx, dz); if (d < Math.max(.35, v * dt)) { m.pi++; return m.pi >= m.path.length ? (m.path = null, true) : false } const keep = cl(((m.mdx || 0) * dx + (m.mdz || 0) * dz) / d, 0, 1); if (keep < .9) m.sp = (m.sp || 0) * keep; m.mdx = dx / d; m.mdz = dz / d;
+    // he turns first and then goes, and gets up to his pace by and by, as people do
+    const run = v > GAIT.runs, w = wrap(Math.atan2(dx, dz) - Math.PI - m.yaw), rate = run ? GAIT.turnRun : GAIT.turn; if (!(this.t - m.spT < .1)) m.sp = 0; m.spT = this.t; m.yaw += Math.sign(w) * Math.min(Math.abs(w), rate * dt, Math.max(Math.abs(w) * 9 * dt, .002)); const want = v * cl(1.15 - Math.abs(w) / GAIT.side, GAIT.slow, 1); m.sp += cl(want - m.sp, -GAIT.stop * dt, (run ? GAIT.upRun : GAIT.up) * dt); m.x += m.mdx * m.sp * dt; m.z += m.mdz * m.sp * dt; m.v = Math.max(m.sp, .05); return false
   }
   calm(m, dt) { m.st = 'idle'; m.low = 0; const C = this.camps[m.camp]; if (m.stop > 0) { m.stop -= dt; m.yaw += Math.sin(m.T * .9) * dt * .5; return } if (m.walk && !m.still) { const w = m.walk[m.wi]; if (this.to(m, w[0], w[1], C?.alert ? 1.7 : 1.15, dt)) { m.wi = (m.wi + 1) % m.walk.length; m.stop = 2 + this.rnd() * 4 } } else if (hyp(m.x - m.home[0], m.z - m.home[1]) > 1.2 && !m.still) { if (this.to(m, ...m.home, 1.2, dt, .8)) m.home = [m.x, m.z] } else m.yaw += wrap(m.yaw0 + Math.sin(m.T * .38) * .8 - m.yaw) * Math.min(1, dt * 1.6) }
   look(m, dt) { m.st = 'alert'; m.low = 0; if (this.t < m.goT || m.still) { this.face(m, ...m.know, dt, 4); if (m.still && this.t - m.kT > 9) this.rest(m); return } if (m.lk) { m.yaw += Math.sin(m.T * 1.4) * dt * 1.3; if (this.t > m.lk) { m.lk = 0; this.rest(m) } return } const d = hyp(m.know[0] - m.x, m.know[1] - m.z); if (d > 55 ? this.t - m.goT > 14 : this.to(m, ...m.know, 1.9, dt, 2.2)) m.lk = this.t + 5 }

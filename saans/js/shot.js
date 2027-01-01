@@ -1,5 +1,5 @@
 // The flight of a bullet: gravity, air, wind, going through thin things and glancing off hard ones. No picture in here, so that it can be tested.
-import { BULLET as B, STUFF, BOUNCES } from './config/ballistics.js?v=4';
+import { BULLET as B, STUFF, BOUNCES } from './config/ballistics.js?v=5';
 const hyp = Math.hypot, D2 = Math.PI / 180;
 // one piece of flight, with the pull of the middle of the piece, so that the size of the pieces hardly matters. Gives [way, new speed]
 export function move(V, w, h, c = B) {

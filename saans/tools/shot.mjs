@@ -1,5 +1,5 @@
 // Tests of the bullet: drop, wind, frame rate, going through, glancing off. Run: node tools/shot.mjs
-import { move, fire, fly, off, lead, spot, rise } from '../js/shot.js?v=4'; import { BULLET as B, STUFF } from '../js/config/ballistics.js?v=4';
+import { move, fire, fly, off, lead, spot, rise } from '../js/shot.js?v=5'; import { BULLET as B, STUFF } from '../js/config/ballistics.js?v=5';
 let bad = 0; const ok = (n, c, t = '') => { console.log(c ? 'ok  ' : 'BAD ', n, t); if (!c) bad++ }, N = [0, 0, -1], none = { see: () => null, ray: () => null, meet: () => { }, max: 1e4 };
 { const c = { ...B, drag: 0, wind: 0 }; let V = [0, 0, -c.v0], y = 0; for (let i = 0; i < 240; i++) { const [s, n] = move(V, 0, 1 / 240, c); y += s[1]; V = n } ok('falls half g t squared without air', Math.abs(y + 4.905) < 1e-6, y.toFixed(4)) }
 ok('hits the middle at the zero', Math.abs(off(N, B.zero, 0)[1]) < .002, off(N, B.zero, 0)[1].toFixed(4));

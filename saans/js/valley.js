@@ -1,21 +1,21 @@
 // Playing in the open valley: the thread between the rules (roam.js), the picture (walk.js), the map, the marks on the screen and the sounds.
-import { THROWS } from './config/blast.js?v=4';
-import { GLINT } from './config/optics.js?v=4';
-import { bench } from './bench.js?v=4';
-import { ATTACH } from './config/attachments.js?v=4';
-import { listen } from './breathe.js?v=4';
-import { SOUND, ECHO } from './config/shots.js?v=4';
-import { STEPS } from './config/player.js?v=4';
-import { IMPACT, kin } from './config/impacts.js?v=4';
-import { Walk } from './walk.js?v=4';
-import { Roam } from './roam.js?v=4';
-import { chart } from './chart.js?v=4';
-import { riverX, level, LAKE } from './vale.js?v=4';
-import { HOURS, SKIES } from './config/weather.js?v=4';
-import { lookOf } from './walk.js?v=4';
-import { WEAPONS } from './config/weapons.js?v=4';
-import { ENDING } from './config/ending.js?v=4';
-import { TREKS, TALK, TALE, LAST, S2, FREE, trek } from './trail.js?v=4';
+import { THROWS } from './config/blast.js?v=5';
+import { GLINT } from './config/optics.js?v=5';
+import { bench } from './bench.js?v=5';
+import { ATTACH } from './config/attachments.js?v=5';
+import { listen } from './breathe.js?v=5';
+import { SOUND, ECHO } from './config/shots.js?v=5';
+import { STEPS } from './config/player.js?v=5';
+import { IMPACT, kin } from './config/impacts.js?v=5';
+import { Walk } from './walk.js?v=5';
+import { Roam } from './roam.js?v=5';
+import { chart } from './chart.js?v=5';
+import { riverX, level, LAKE } from './vale.js?v=5';
+import { HOURS, SKIES } from './config/weather.js?v=5';
+import { lookOf } from './walk.js?v=5';
+import { WEAPONS } from './config/weapons.js?v=5';
+import { ENDING } from './config/ending.js?v=5';
+import { TREKS, TALK, TALE, LAST, S2, FREE, trek } from './trail.js?v=5';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot, PI2 = Math.PI * 2;
 // x: what main.js lends: { $, G, g, S3, W, au, inp, set, save, keep, only, click, say, big, now1, tip, rumble, tell, phone, isTouch, glass, arc, line, pts, fit, road, home, brief, tale }
 export function valley(x) {
