@@ -1,7 +1,7 @@
 // The picture of the loose crates and barrels. Where they are is worked out in js/bodies.js
 import * as THREE from 'three';
-import { bin, merge, materials } from './world.js?v=4';
-import { ITEMS } from './config/loose.js?v=4';
+import { bin, merge, materials } from './world.js?v=5';
+import { ITEMS } from './config/loose.js?v=5';
 const M4 = THREE.Matrix4, V3 = THREE.Vector3, Q4 = THREE.Quaternion, _m = new M4(), _p = new V3(), _q = new Q4(), _s = new V3(1, 1, 1);
 export class Things {
   static async make(V, root) {

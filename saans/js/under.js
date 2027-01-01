@@ -1,9 +1,9 @@
 // What lies and grows between the trees: ferns, flowers, small stones and fallen logs. Only to look at: nothing here hides anybody or stops a bullet.
 import * as THREE from 'three';
-import { mat } from './gfx.js?v=4';
-import { Shape, rnd, cell, rock } from './tree.js?v=4';
-import { UNDER } from './config/plants.js?v=4';
-import { HALF, MN, waterAt, vn } from './vale.js?v=4';
+import { mat } from './gfx.js?v=5';
+import { Shape, rnd, cell, rock } from './tree.js?v=5';
+import { UNDER } from './config/plants.js?v=5';
+import { HALF, MN, waterAt, vn } from './vale.js?v=5';
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, hyp = Math.hypot;
 const geo = (P, N, T, C, F) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); g.setIndex(F); return g };
 // a fern: the picture from above laid over two arched dishes

@@ -1,5 +1,5 @@
 // Looks for places near the houses where loose crates and barrels can stand, and prints them for js/config/loose.js. Empty PUT there first. Run: node tools/loose.mjs
-import { Vale, PADS } from '../js/vale.js?v=4'; import { TREKS, FREE } from '../js/trail.js?v=4'; import { GROUPS } from '../js/config/loose.js?v=4';
+import { Vale, PADS } from '../js/vale.js?v=5'; import { TREKS, FREE } from '../js/trail.js?v=5'; import { GROUPS } from '../js/config/loose.js?v=5';
 const V = new Vale(), hyp = Math.hypot, K = Object.keys(GROUPS), busy = [], out = [];
 // wherever a mission puts or sends somebody or something
 const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) { const n = o.filter(v => typeof v === 'number'); if (o.length >= 2) for (let i = 0; i < 2; i++) if (typeof o[i] === 'number' && typeof o[i + 1] === 'number') { busy.push([o[i], o[i + 1]]); break } } for (const v of Object.values(o)) walk(v) }; walk([...TREKS, FREE]);

@@ -1,12 +1,12 @@
 // Shows what the rules say: the place, the people, the glass, the rifle, the bullet on its way. Nothing here decides anything.
-import { kin } from './config/impacts.js?v=4';
+import { kin } from './config/impacts.js?v=5';
 import * as THREE from 'three';
-import { U, NL, mat } from './gfx.js?v=4';
-import { World, WX } from './world.js?v=4';
-import { Kit, car } from './geo.js?v=4';
-import { Person } from './people.js?v=4';
-import { Hands } from './rifle.js?v=4';
-import { Fx } from './fx.js?v=4';
+import { U, NL, mat } from './gfx.js?v=5';
+import { World, WX } from './world.js?v=5';
+import { Kit, car } from './geo.js?v=5';
+import { Person } from './people.js?v=5';
+import { Hands } from './rifle.js?v=5';
+import { Fx } from './fx.js?v=5';
 const V3 = THREE.Vector3, cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, _v = new V3(), _w = new V3(), FW = [[4, .7, .5], [4, 2.4, .7], [.9, 3.2, 1.2], [1, 1.8, 4.4], [3.6, .9, 3.4]];
 async function boat() { const K = new Kit(), G = new THREE.Group(); K.hull(0, -.5, 0, 9.5, 1.7, 2.9, '#14181c', '#3a1a16'); K.box('enamel', -.4, 1.1, 0, 2.6, 1.3, 1.9, { c: '#23282c' }); K.box('glass', -.4, 1.7, 0, 2.7, .5, 2.0, { c: '#0c1216', ghost: 1 }); K.box('enamel', 3.4, 1.1, 0, 1.7, .9, 1.8, { c: '#8a2a1c' }); K.rod('metal', [.4, 2.3, 0], [.4, 4, 0], .04, { c: '#3a4046' }); K.prop('props-fort', 'barrel', 1.9, 1.15, .4); K.prop('props-fort', 'barrel', 1.9, 1.15, -.4); await K.build(G); G.traverse(o => { o.matrixAutoUpdate && 0 }); const I = new THREE.Group(); I.add(G); G.rotation.y = Math.PI / 2; I.userData.u = {}; return I }
 export class Show {

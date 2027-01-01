@@ -1,5 +1,5 @@
 // Tests of breath and heart. Run: node tools/breath.mjs
-import { Roam } from '../js/roam.js?v=4'; import { Vale } from '../js/vale.js?v=4'; import { TREKS } from '../js/trail.js?v=4'; import { BREATH as B, HEART as H } from '../js/config/breath.js?v=4';
+import { Roam } from '../js/roam.js?v=5'; import { Vale } from '../js/vale.js?v=5'; import { TREKS } from '../js/trail.js?v=5'; import { BREATH as B, HEART as H } from '../js/config/breath.js?v=5';
 let bad = 0; const ok = (n, c, t = '') => { console.log(c ? 'ok  ' : 'BAD ', n, t); if (!c) bad++ }, V = new Vale(), D = 1 / 60;
 const mk = () => { const h = new Roam(TREKS[0], V, { easy: false, seed: 4 }); h.men = []; h.god = 1; return h }, run = (h, s, i, f) => { for (let k = 0; k < Math.round(s * 60); k++) { h.frame(D, i); f && f() } }, wide = (h, s, i) => { let a = [9, -9], b = [9, -9]; run(h, s, i, () => { a = [Math.min(a[0], h.sway[0]), Math.max(a[1], h.sway[0])]; b = [Math.min(b[0], h.sway[1]), Math.max(b[1], h.sway[1])] }); return Math.hypot(a[1] - a[0], b[1] - b[0]) };
 const look = { scope: true }, hold = { scope: true, hold: true };

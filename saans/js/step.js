@@ -1,5 +1,5 @@
 // Fixed steps for the rules, and a picture drawn in between two of them. The aim is never held back: what the hand moved is added at once.
-import { STEP, MOST, JUMP } from './config/step.js?v=4';
+import { STEP, MOST, JUMP } from './config/step.js?v=5';
 const PI2 = Math.PI * 2, MAN = ['x', 'y', 'z', 'yaw', 'lean', 'ring'], CAR = ['x', 'y', 'z', 'dx', 'dz', 'yaw', 'pitch'], SELF = ['scope', 'kick', 'duck', 'trainX', 'train', 'eh', 'breath', 'v'], ONCE = ['fire', 'scope', 'low', 'prone', 'jump', 'use', 'reload', 'duck', 'swap', 'zero', 'toss', 'knife'];
 const put = (o, F) => { const a = o._a || (o._a = {}); for (const k of F) a[k] = o[k] }, arr = (o, k) => { const a = o._a || (o._a = {}), v = o[k]; if (!v) { a[k] = null; return } const b = a[k] || (a[k] = []); b.length = v.length; for (let i = 0; i < v.length; i++) b[i] = v[i] };
 export class Steps {

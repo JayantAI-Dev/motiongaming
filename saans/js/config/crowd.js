@@ -6,6 +6,10 @@ export const ROOM = {
   out: .55,                            // seconds between two men climbing out of a car
   stop: 2.6, brake: 7,                 // a car stops this far before somebody, and how hard it brakes
 };
+// how people set their feet: the highest step, half the room a body needs beside a wall, the steepest slope, how soon the height follows, and how long one tries before taking another way
+export const FEET = { step: .46, wall: .27, slope: .95, ease: 11, stuck: .7, tries: 3 };
+// how people walk: from which pace on it is a run, turning (rad/s; look: when he turns to see something), getting faster and slower (m/s per s), and how slow and how far turned away one still goes forward
+export const GAIT = { runs: 2.4, turn: 3.6, turnRun: 7, look: 6.5, up: 2.6, upRun: 7, stop: 9, slow: .08, side: 1.5 };
 // what of a car one cannot look or shoot through: from, to (along the car), how high, half width
 export const BLOCK = { jeep: [[-1.95, 2.0, 1.12, .92], [-1.7, .55, 1.72, .85]], lorry: [[-4.05, 3.6, 1.5, 1.35], [-4.05, 3.0, 3.0, 1.35]] };
 // half width, half length, height, and how far the middle lies before the axle point

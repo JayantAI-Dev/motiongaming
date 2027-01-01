@@ -1,5 +1,5 @@
 // How a mission ends: a title while the valley goes on, a slow fade, then the page with what was done, one thing after the other.
-import { ENDING as N } from './config/ending.js?v=4';
+import { ENDING as N } from './config/ending.js?v=5';
 // x: { $, G, au, rumble, big }
 export function ending(x) {
   const { $, G, au } = x, D = document.body.classList; let run = 0;

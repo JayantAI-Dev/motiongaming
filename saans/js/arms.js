@@ -1,7 +1,7 @@
 // From a gun and its pieces to the numbers the rules use. Nothing else knows about single guns.
-import { WEAPONS, FIRST } from './config/weapons.js?v=4';
-import { ATTACH, SLOTS, FITS } from './config/attachments.js?v=4';
-import { BULLET } from './config/ballistics.js?v=4';
+import { WEAPONS, FIRST } from './config/weapons.js?v=5';
+import { ATTACH, SLOTS, FITS } from './config/attachments.js?v=5';
+import { BULLET } from './config/ballistics.js?v=5';
 const LONG = Object.keys(WEAPONS).filter(k => WEAPONS[k].slot === 1), PLAIN = { ammo: 'std', skin: 'plain' };
 export const fits = (id, a) => (FITS[a] || LONG).includes(id);
 export const options = (id, slot) => Object.keys(ATTACH).filter(a => ATTACH[a].slot === slot && fits(id, a));

@@ -35,6 +35,7 @@ After a change raise `?v=` on every import and `VER` in `js/gfx.js`.
 ## Tests
 - `node tools/sim.mjs .5 6` lets a robot of middling skill play every mission six times without pictures (`HARD=1` for Marksman, a third number for one mission).
 - `node tools/crowd.mjs` checks that people, cars and the player stay out of each other, `node tools/take.mjs` that every gun in the valley can be reached and taken.
+- `node tools/steps.mjs 60` watches every step people take: nobody stands on walls, goes through them, floats, slides sideways or spins (a second number for one mission).
 - `node tools/roam.mjs .7 2` does the same for the valley (a third number for one mission, 0 is the free walk).
 - Page: `?stop` (no loop, then `G.tick(dt)`), `?fixres`, `?q=0..2`, `?all` opens everything, `?auto=.8` robot player, `?seed=N`, `?tips`, `?code=ABCD`, `?peer=127.0.0.1:9000`. `G.go(5)` starts long shot 5, `G.roam(5)` valley mission 5.
 

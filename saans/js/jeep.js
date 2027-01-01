@@ -1,8 +1,8 @@
 // The jeep and the lorry: the painted body with its panels, dust, mud and scratches, the glass, what is inside, and wheels that turn. Everything on the surface is worked out in the space of the car, so it stays where it is when the car drives.
 import * as THREE from 'three';
-import { mat } from './gfx.js?v=4';
-import { shape } from './geo.js?v=4';
-import { CAR as C } from './config/jeep.js?v=4';
+import { mat } from './gfx.js?v=5';
+import { shape } from './geo.js?v=5';
+import { CAR as C } from './config/jeep.js?v=5';
 const v3 = a => `vec3(${a.map(v => v.toFixed(3)).join()})`, f = v => v.toFixed(4), W = C.wheel, V3 = THREE.Vector3, M4 = THREE.Matrix4;
 // parts: 0 paint, 1 rubber, 2 rim, 3 steel, 4 dark metal, 5 canvas, 6 lamp, 7 tail lamp, 8 glass, 9 plate, 10 seats
 const PARS = `varying vec4 vK; varying vec3 vL, vLN; uniform vec3 c0, c1, c2; uniform float lit, uJeep;

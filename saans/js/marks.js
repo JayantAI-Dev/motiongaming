@@ -1,6 +1,6 @@
 // The marks that bullets leave. One sheet of drawn marks, one pool of small squares.
 import * as THREE from 'three';
-import { MARKS } from './config/impacts.js?v=4';
+import { MARKS } from './config/impacts.js?v=5';
 const PI2 = Math.PI * 2;
 function sheet() {
   const c = document.createElement('canvas'), S = 128; c.width = S * 4; c.height = S * 2; const x = c.getContext('2d'); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;

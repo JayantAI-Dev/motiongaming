@@ -1,11 +1,12 @@
 // The rules, without a single picture: the breath, the bullet, who hears, who sees, who shoots back. main.js feeds it hands, show.js draws it, tools/sim.mjs plays it.
-import { PLACES, Solid } from './places.js?v=4';
+import { PLACES, Solid } from './places.js?v=5';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot; const solids = {};
-import { fire, fly, spot } from './shot.js?v=4';
-import { arm } from './arms.js?v=4';
-import { born, heart } from './breathe.js?v=4';
-import { BREATH } from './config/breath.js?v=4';
-import { FIRST } from './config/weapons.js?v=4'; const D2 = Math.PI / 180;
+import { fire, fly, spot } from './shot.js?v=5';
+import { arm } from './arms.js?v=5';
+import { born, heart } from './breathe.js?v=5';
+import { GAIT } from './config/crowd.js?v=5';
+import { BREATH } from './config/breath.js?v=5';
+import { FIRST } from './config/weapons.js?v=5'; const D2 = Math.PI / 180;
 export class Hunt {
   constructor(M, o = {}) {
     this.M = M; this.P = PLACES[M.place]; this.S = solids[M.place] = solids[M.place] || new Solid(M.place); this.S.lamps.forEach(l => l.on = 1); this.easy = o.easy !== false; let s = (o.seed || 7) * 7919 + M.id * 104729; this.rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; this.t = 0; this.ev = []; this.eye = [0, this.P.H, 0]; const f = this.P.aim; this.ay = -.0; this.ap = Math.atan2(f[1] - this.P.H, -f[2]);
@@ -28,8 +29,10 @@ export class Hunt {
   mirror(n) { const p = this.pt(n); this.mir.push({ n, x: p[0], y: p[1] + 1.45, z: p[2] + .1, on: 1 }) }
   add(d, o) { const p = this.pt(d.from || d.at), m = { id: this.id++, k: d.k, d, x: p[0] + (d.dx || 0), y: p[1], z: p[2], yaw: Math.PI + (d.face || 0) * D2, v: 0, st: 'idle', low: 0, act: 0, hp: 1, T: this.rnd() * 4, wi: 0, folk: d.folk, target: d.target, goal: 0, ring: 0, flinch: 0, ...o }; m.yaw0 = m.yaw; if (d.from) m.to = this.pt(d.at); if (d.mark) m.scan = 3 + this.rnd() * 3; this.men.push(m); return m }
   live() { return this.men.filter(m => m.st !== 'down') } foe(m) { return !m.folk && m.st !== 'down' } left() { return this.men.filter(m => m.goal && m.st !== 'down').length }
-  walk(m, p, v, dt) { const dx = p[0] - m.x, dz = p[2] - m.z, d = hyp(dx, dz); if (d < v * dt + .05) { m.x = p[0]; m.z = p[2]; m.v = 0; return true } m.mdx = dx / d; m.mdz = dz / d; m.x += m.mdx * v * dt; m.z += m.mdz * v * dt; m.v = v; const y = Math.atan2(m.mdx, m.mdz) - Math.PI; m.yaw += wrap(y - m.yaw) * Math.min(1, dt * 7); return false }
-  face(m, x, z, dt, r = 6) { m.yaw += wrap(Math.atan2(x - m.x, z - m.z) - Math.PI - m.yaw) * Math.min(1, dt * r) }
+  walk(m, p, v, dt) { const dx = p[0] - m.x, dz = p[2] - m.z, d = hyp(dx, dz); if (d < v * dt + .05) { m.x = p[0]; m.z = p[2]; m.y = p[1]; m.v = 0; return true } m.mdx = dx / d; m.mdz = dz / d;
+    // turn first, then go, and up to pace by and by (as in the valley, roam.js)
+    const run = v > GAIT.runs, w = wrap(Math.atan2(dx, dz) - Math.PI - m.yaw); if (!(this.t - m.spT < .1)) m.sp = 0; m.spT = this.t; m.yaw += Math.sign(w) * Math.min(Math.abs(w), (run ? GAIT.turnRun : GAIT.turn) * dt, Math.max(Math.abs(w) * 9 * dt, .002)); m.sp += cl(v * cl(1.15 - Math.abs(w) / GAIT.side, GAIT.slow, 1) - m.sp, -GAIT.stop * dt, (run ? GAIT.upRun : GAIT.up) * dt); const k = m.sp * dt; m.x += m.mdx * k; m.z += m.mdz * k; m.y += (p[1] - m.y) * Math.min(1, k / d); m.v = Math.max(m.sp, .05); return false }
+  face(m, x, z, dt, r = 6) { m.yaw += cl(wrap(Math.atan2(x - m.x, z - m.z) - Math.PI - m.yaw) * Math.min(1, dt * r), -GAIT.look * dt, GAIT.look * dt) }
   along(V) { let s = V.s, L = V.L, j = 1; for (; j < L.length; j++) { const l = hyp(L[j][0] - L[j - 1][0], L[j][2] - L[j - 1][2]); if (s <= l || j === L.length - 1) { const u = cl(s / l, 0, 1); V.x = mix(L[j - 1][0], L[j][0], u); V.z = mix(L[j - 1][2], L[j][2], u); V.y = mix(L[j - 1][1], L[j][1], u); V.dx = (L[j][0] - L[j - 1][0]) / l; V.dz = (L[j][2] - L[j - 1][2]) / l; const a = Math.atan2(V.dx, V.dz); V.ry = V.ry == null ? a : V.ry + wrap(a - V.ry) * .08; break } s -= l } }
   dir(ay = this.ay, ap = this.ap) { return [-Math.sin(ay) * Math.cos(ap), Math.sin(ap), -Math.cos(ay) * Math.cos(ap)] }
   look(p) { const x = p[0] - this.eye[0], y = p[1] - this.eye[1], z = p[2] - this.eye[2]; return [Math.atan2(-x, -z), Math.atan2(y, hyp(x, z))] }
@@ -113,7 +116,7 @@ export class Hunt {
   scan(m, dt) { if (m.ring > 0) { this.face(m, 0, 0, dt, 9); m.st = 'aim'; if (this.duck > .6) { m.lost = (m.lost || 0) + dt; if (m.lost > .8) { m.ring = 0; m.scan = 7 + this.rnd() * 5; m.lost = 0; m.st = 'idle' } return } m.lost = 0; m.ring += dt / (this.easy ? 5.4 : 4); if (m.ring >= 1) { m.ring = 0; m.scan = 8; m.act = .3; m.st = 'idle'; this.say('foeshot', { m }); this.hurt(m) } return } m.scan -= dt; if (m.scan <= 0) { m.ring = .001; this.say('glint', { m }) } }
   fight(m, dt, busy) { m.cool = m.cool ?? 1 + this.rnd() * 2; if (m.run) { m.low = 0; if (this.walk(m, m.run, 3.6, dt)) { m.run = null; m.low = 1 } return } this.face(m, 0, 0, dt, 8); m.st = m.ring > 0 ? 'aim' : 'fight';
     if (m.ring > 0) { m.low = 0; if (this.duck > .6) { m.lost = (m.lost || 0) + dt; if (m.lost > 1.1) { m.ring = 0; m.low = 1; m.lost = 0; m.cool = 1.5 + this.rnd() * 2.5; m.act = .4; this.say('foeshot', { m, wide: 1 }) } return } m.lost = 0; m.ring += dt / ((this.easy ? 4.6 : 3.4) + (m.k === 'sannata' ? -.4 : .4)); if (m.ring >= 1) { m.ring = 0; m.act = .4; m.low = 1; m.cool = 2.5 + this.rnd() * 3; this.say('foeshot', { m }); this.hurt(m) } return }
-    m.low = 1; m.cool -= dt; if (m.cool <= 0) { if (busy < (this.M.id > 7 ? 2 : 1)) { m.ring = .001; m.low = 0; this.say('aimed', { m }) } else m.cool = .7; if (this.rnd() < .45 && m.y - this.P.gy(m.x, m.z) < .4 && Math.abs(m.y - this.P.gy(m.x, m.z)) < .4) { const x = m.x + (this.rnd() - .5) * 12, z = m.z + (this.rnd() - .5) * 2, y = this.P.gy(x, z); if (Math.abs(y - m.y) < .3 && this.S.sees([m.x, y + .5, m.z], [x, y + .5, z]) && this.S.sees([m.x, y + 1.3, m.z], [x, y + 1.3, z]) && !this.S.ray(this.eye, this.unit([x, y + 1.2, z]), hyp(x, y + 1.2 - this.eye[1], z) - .3)) { m.run = [x, y, z]; m.ring = 0; m.cool = .8 } } } }
+    m.low = 1; m.cool -= dt; if (m.cool <= 0) { if (busy < (this.M.id > 7 ? 2 : 1)) { m.ring = .001; m.low = 0; this.say('aimed', { m }) } else m.cool = .7; if (this.rnd() < .45 && m.y - this.P.gy(m.x, m.z) < .4 && Math.abs(m.y - this.P.gy(m.x, m.z)) < .4) { const x = m.x + (this.rnd() - .5) * 12, z = m.z + (this.rnd() - .5) * 2, y = this.P.gy(x, z); if (Math.abs(y - m.y) < .3 && this.S.sees([m.x, y + .5, m.z], [x, y + .5, z]) && [-.3, 0, .3].every(e => this.S.sees([m.x, y + 1.1, m.z + e], [x, y + 1.1, z + e])) && !this.S.ray(this.eye, this.unit([x, y + 1.2, z]), hyp(x, y + 1.2 - this.eye[1], z) - .3)) { m.run = [x, y, z]; m.ring = 0; m.cool = .8 } } } }
   unit(p) { const d = p.map((v, k) => v - this.eye[k]), l = hyp(...d); return d.map(v => v / l) }
   // the duel: he hides, comes up somewhere else, his glass shines, the ring closes, he fires
   duelist(m, dt) { const D = m.duel; m.dt -= dt; this.face(m, 0, 0, dt, 9); if (m.ds === 'hide') { m.low = 1; m.st = 'fight'; if (m.dt <= 0) { if (m.moved) { const p = this.pt(D.spots[m.sp]); m.x = p[0]; m.y = p[1]; m.z = p[2]; m.moved = 0 } m.ds = 'aim'; m.low = 0; m.st = 'aim'; m.ring = .001; m.dt = 99; this.say('glint', { m, duel: 1 }) } return }
