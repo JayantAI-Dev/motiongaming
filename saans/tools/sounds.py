@@ -11,7 +11,7 @@ def room(a, sec=2.6, k=.35, dark=2600, loop=True):
     n = int(sec * SR); ir = np.stack([lp(R.normal(size=n), dark) for _ in range(2)], 1) * (np.exp(-np.linspace(0, 6.5, n)) * np.minimum(1, np.arange(n) / 600))[:, None]; ir /= np.sqrt((ir ** 2).sum(0)); a = a if a.ndim == 2 else np.stack([a, a], 1); w = S.fftconvolve(a, ir, axes=0)
     if loop: w[:n] += w[len(a):len(a) + n][:n] if len(w) >= len(a) + n else np.pad(w[len(a):], ((0, n - (len(w) - len(a))), (0, 0))); return a + w[:len(a)] * k
     return np.pad(a, ((0, n - 1), (0, 0))) + w * k
-def put(T, t, a, v=1, pan=0): i = (int(t * SR) + np.arange(len(a))) % len(T); np.add.at(T[:, 0], i, a * v * np.cos((pan + 1) * np.pi / 4)); np.add.at(T[:, 1], i, a * v * np.sin((pan + 1) * np.pi / 4))
+def put(T, t, a, v=2, pan=0): i = (int(t * SR) + np.arange(len(a))) % len(T); np.add.at(T[:, 0], i, a * v * np.cos((pan + 1) * np.pi / 4)); np.add.at(T[:, 1], i, a * v * np.sin((pan + 1) * np.pi / 4))
 def pluck(f, sec=2.6, br=.5):   # a struck string
     n = int(sec * SR); t = np.arange(n) / SR; return sum(np.sin(2 * np.pi * f * k * np.sqrt(1 + .0004 * k * k) * t + k) * br ** (k - 1) * np.exp(-t * (1.3 + k * .9)) for k in range(1, 9) if f * k < 14000) * np.minimum(1, t * 500)
 def drum(f=52, sec=.9, dr=60, d=5.5, sk=.12): n = int(sec * SR); t = np.arange(n) / SR; return np.sin(2 * np.pi * np.cumsum(f + dr * np.exp(-t * 34)) / SR) * np.exp(-t * d) + lp(R.normal(size=n), 900) * np.exp(-t * 60) * sk * 6
