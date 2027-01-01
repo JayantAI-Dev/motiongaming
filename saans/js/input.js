@@ -1,5 +1,5 @@
 // Mouse and keys, a thumb on the glass, tilt, and a phone used as the scope: all of them end as "turn by so much, look, fire, duck".
-import { askMotion, pointSensor } from './motion.js?v=2';
+import { askMotion, pointSensor } from './motion.js?v=3';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export function createInput(o) {   // o: { live(), gl, zone, b: { scope, fire, duck, reload } }
   const s = { x: 0, y: 0, keys: {}, scope: false, rmb: 0, tog: 0, fire: 0, one: 0, duck: 0, rel: 0, sens: null, tilt: false, sensK: 1, fov: 30, hold: true, pad: null, pp: null, walk: false, mx: 0, mz: 0, p1: {}, useB: 0, wheel: 0 }, turn = (dx, dy, k) => { const f = Math.pow(s.fov / 30, .92) * s.sensK; s.x -= dx * k * f; s.y -= dy * k * f };

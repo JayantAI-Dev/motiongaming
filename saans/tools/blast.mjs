@@ -1,5 +1,5 @@
 // Tests of what one throws, explosions and cover, smoke, the decoy, the knife, and cars that break. Run: node tools/blast.mjs
-import { Roam } from '../js/roam.js?v=2'; import { Vale } from '../js/vale.js?v=2'; import { TREKS } from '../js/trail.js?v=2'; import * as X from '../js/blast.js?v=2'; import { FRAG, THROWS, CARS, KNIFE } from '../js/config/blast.js?v=2'; import { arm } from '../js/arms.js?v=2'; import { fire } from '../js/shot.js?v=2';
+import { Roam } from '../js/roam.js?v=3'; import { Vale } from '../js/vale.js?v=3'; import { TREKS } from '../js/trail.js?v=3'; import * as X from '../js/blast.js?v=3'; import { FRAG, THROWS, CARS, KNIFE } from '../js/config/blast.js?v=3'; import { arm } from '../js/arms.js?v=3'; import { fire } from '../js/shot.js?v=3';
 let bad = 0; const ok = (n, c, t = '') => { console.log(c ? 'ok  ' : 'BAD ', n, t); if (!c) bad++ }, V = new Vale(), D = 1 / 60, ev = (h, k) => h.ev.filter(e => e.e === k).length;
 // a new walk with nobody in it, standing on open flat ground, or beside a wall
 const open = (a, b, y, r) => { for (let i = 0; i < 12; i++) { const q = i / 12 * 6.283, x = a + Math.cos(q) * r, z = b + Math.sin(q) * r; if (Math.abs(V.h(x, z) - y) > r * .1 || !V.sees([a, y + .5, b], [x, V.h(x, z) + .5, z])) return false } return true };

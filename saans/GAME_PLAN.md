@@ -68,7 +68,7 @@ Presets in `js/config/quality.js`: Low (phones), Medium (60 FPS on a MacBook), H
 ## Physics
 **First (done, `step.js`, test `tools/step.mjs`):** a fixed step of 1/60 s with drawing in between (`main.js`, `valley.js`, `roam.js`). Phones, slow motion and the test robot use the same step.
 
-**Rapier or our own rules?** Nothing is added before Jayant says yes.
+**Rapier or our own rules?** Jayant said yes on 2027-01-02. Rapier 0.21 moves falling bodies, crates and barrels (`js/bodies.js`); everything else stays with our rules. 1.7 MB to load, about 0.1 s to start during loading, about 1 ms a step with eight bodies falling at once. Without it the game still works: people fall by the old animation and crates stand still.
 
 | | Own rules | Rapier |
 |---|---|---|
@@ -130,6 +130,7 @@ Menu for presets, workbench on phone and screen, sound mix, a long session on a 
 | 2026-12-31 | Knife, grenade, smoke, decoy, explosions with cover, cars that burst, burn and blow up | 14.3 | 16.8 | 12.7 | 11.8 |
 | 2026-12-31 | Rail fences, bottles and pots that break | 14.6 | 16.4 | 12.5 | 11.9 |
 | 2026-12-31 | The country beside the glass, blurred (High and Ultra) | 14.6 | 16.4 | 12.5 | 12.8 |
+| 2027-01-02 | Falling bodies, 55 loose crates and barrels (Rapier) | 14.7 | 16.5 | 12.7 | 13.5 |
 
 The step 8 numbers are medians under steady load, settings measured in turns. The old way (16 frames after a pause) gives 21.1, 22.9, 19.0 and 18.6, because the chip is still slow after the pause. In the new way the picture before step 8 took 19.1, 20.9, 16.4 and 15.9.
 

@@ -1,15 +1,15 @@
 // F3: numbers on the screen. F4: the four fixed camera spots, then back to where you were. Loaded only when one of the keys is pressed.
 import * as THREE from 'three';
-import { U, VER } from './gfx.js?v=2';
-import { Roam, EYE } from './roam.js?v=2';
-import { Lines } from './lines.js?v=2';
-import { SPOTS, CAST, LOOK, TIME } from './config/spots.js?v=2';
+import { U, VER } from './gfx.js?v=3';
+import { Roam, EYE } from './roam.js?v=3';
+import { Lines } from './lines.js?v=3';
+import { SPOTS, CAST, LOOK, TIME } from './config/spots.js?v=3';
 const D2 = Math.PI / 180;
 export function debug(G) {
   const g = G.g, r = g.r, info = r.info, K = () => G.vl.K, box = document.createElement('pre'), D = { on: false, spot: -1, ms: 16, worst: 0 }; let n = 0, tw = 0, cpu = 0, last = null, keep = null, bench = null;
   box.id = 'dbg'; box.style.cssText = 'position:fixed;z-index:99;left:10px;top:50%;transform:translateY(-50%);margin:0;padding:10px 14px;background:#0b0e12d8;color:#e8e3d6;font:13px/1.5 ui-monospace,Menlo,monospace;pointer-events:none;display:none;white-space:pre'; document.body.append(box);
-  // what moves by the rules at this moment. There is no physics engine: these are the bodies the rules work out every frame
-  const bodies = () => { const h = D.spot >= 0 ? bench : G.h; if (!h || G.state !== 'play' && D.spot < 0) return { men: 0, veh: 0, bul: 0, all: 0 }; const men = h.men.filter(m => m.st !== 'down').length, veh = (h.vehs || []).filter(v => v.v > 0 && !v.done).length, bul = h.bul.filter(b => !b.end).length; return { men, veh, bul, all: men + veh + bul + 1 } };
+  // what moves at this moment: by the rules, and the bodies of Rapier that are awake
+  const bodies = () => { const h = D.spot >= 0 ? bench : G.h; if (!h || G.state !== 'play' && D.spot < 0) return { men: 0, veh: 0, bul: 0, all: 0 }; const men = h.men.filter(m => m.st !== 'down').length, veh = (h.vehs || []).filter(v => v.v > 0 && !v.done).length, bul = h.bul.filter(b => !b.end).length; const W = K().W, w = W ? W.count().awake : 0; return { men, veh, bul, w, ms: W ? W.ms : 0, all: men + veh + bul + 1 + w } };
   D.read = () => { const b = bodies(); return { calls: last?.calls || 0, tris: last?.triangles || 0, tex: info.memory.textures, geo: info.memory.geometries, prog: info.programs?.length || 0, bodies: b.all, b, size: [g.W, g.H], q: g.Z.name, scale: g.scale } };
   const watch = () => { const w = D.on || D.spot >= 0; info.autoReset = !w; if (!w) info.reset() };
   D.toggle = () => { D.on = !D.on; box.style.display = D.on ? 'block' : 'none'; watch(); n = 0; tw = 0 };
@@ -17,9 +17,9 @@ export function debug(G) {
   D.before = () => { if (!info.autoReset) info.reset(); cpu = performance.now() };
   D.show = () => { if (D.lines) { D.lines.free(); D.lines = null } else D.lines = new Lines(g.scene) };
   D.after = ms => {
-    if (D.lines) { const h = D.spot >= 0 ? bench : G.h; D.lines.o.visible = !!h; if (h) D.lines.frame(h) }
+    if (D.lines) { const h = D.spot >= 0 ? bench : G.h; D.lines.o.visible = !!h; if (h) D.lines.frame(h, K().W) }
     if (info.autoReset) return; last = { ...info.render }; const c = performance.now() - cpu; D.cpu = (D.cpu || c) * .9 + c * .1; if (ms < 1000) { D.ms += (ms - D.ms) * .08; D.worst = Math.max(D.worst * .985, ms) } if (!D.on || (tw += ms) < 250) return; tw = 0; const d = D.read();
-    box.textContent = `FPS        ${(1000 / D.ms).toFixed(0)}\nframe      ${D.ms.toFixed(1)} ms   worst ${D.worst.toFixed(0)}\nscript     ${D.cpu.toFixed(1)} ms\ndraw calls ${d.calls}\ntriangles  ${(d.tris / 1e6).toFixed(2)} M\ntextures   ${d.tex}\ngeometries ${d.geo}\nbodies     ${d.bodies}   (you, ${d.b.men} men, ${d.b.veh} wheels, ${d.b.bul} bullets)\npicture    ${g.W} x ${g.H}   ${g.Z.name}\nspot       ${D.spot < 0 ? 'none, F4 goes on' : SPOTS[D.spot].name + ', F4 goes on'}`
+    box.textContent = `FPS        ${(1000 / D.ms).toFixed(0)}\nframe      ${D.ms.toFixed(1)} ms   worst ${D.worst.toFixed(0)}\nscript     ${D.cpu.toFixed(1)} ms\ndraw calls ${d.calls}\ntriangles  ${(d.tris / 1e6).toFixed(2)} M\ntextures   ${d.tex}\ngeometries ${d.geo}\nbodies     ${d.bodies}   (you, ${d.b.men} men, ${d.b.veh} wheels, ${d.b.bul} bullets, ${d.b.w || 0} falling, ${(d.b.ms || 0).toFixed(1)} ms)\npicture    ${g.W} x ${g.H}   ${g.Z.name}\nspot       ${D.spot < 0 ? 'none, F4 goes on' : SPOTS[D.spot].name + ', F4 goes on'}`
   };
   function place(s) { const h = bench, V = K().L.V, y = V.h(...s.at); h.p = { x: s.at[0], z: s.at[1], y }; h.stance = s.stance || 0; h.eh = EYE[h.stance]; h.eye = [h.p.x, y + h.eh, h.p.z]; h.ay = s.yaw * D2; h.ap = (s.pitch || 0) * D2; h.scope = s.scope || 0; h.sway = [0, 0]; h.v = 0; if (s.look) { const m = h.men.find(m => m.k === s.look), a = h.lookAt([m.x, m.y + 1.2, m.z]); h.ay = a[0]; h.ap = a[1] } g.zoom = s.zoom || 6 }
   // -1 leaves. The mission goes on where it stood

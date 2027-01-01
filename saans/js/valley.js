@@ -1,19 +1,19 @@
 // Playing in the open valley: the thread between the rules (roam.js), the picture (walk.js), the map, the marks on the screen and the sounds.
-import { THROWS } from './config/blast.js?v=2';
-import { GLINT } from './config/optics.js?v=2';
-import { bench } from './bench.js?v=2';
-import { ATTACH } from './config/attachments.js?v=2';
-import { listen } from './breathe.js?v=2';
-import { SOUND, ECHO } from './config/shots.js?v=2';
-import { STEPS } from './config/player.js?v=2';
-import { IMPACT, kin } from './config/impacts.js?v=2';
-import { Walk } from './walk.js?v=2';
-import { Roam } from './roam.js?v=2';
-import { chart } from './chart.js?v=2';
-import { riverX, level, LAKE } from './vale.js?v=2';
-import { HOURS, SKIES } from './config/weather.js?v=2';
-import { lookOf } from './walk.js?v=2';
-import { TREKS, TALK, TALE, LAST, S2, FREE, trek } from './trail.js?v=2';
+import { THROWS } from './config/blast.js?v=3';
+import { GLINT } from './config/optics.js?v=3';
+import { bench } from './bench.js?v=3';
+import { ATTACH } from './config/attachments.js?v=3';
+import { listen } from './breathe.js?v=3';
+import { SOUND, ECHO } from './config/shots.js?v=3';
+import { STEPS } from './config/player.js?v=3';
+import { IMPACT, kin } from './config/impacts.js?v=3';
+import { Walk } from './walk.js?v=3';
+import { Roam } from './roam.js?v=3';
+import { chart } from './chart.js?v=3';
+import { riverX, level, LAKE } from './vale.js?v=3';
+import { HOURS, SKIES } from './config/weather.js?v=3';
+import { lookOf } from './walk.js?v=3';
+import { TREKS, TALK, TALE, LAST, S2, FREE, trek } from './trail.js?v=3';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot, PI2 = Math.PI * 2;
 // x: what main.js lends: { $, G, g, S3, W, au, inp, set, save, keep, only, click, say, big, now1, tip, rumble, tell, phone, isTouch, glass, arc, line, pts, fit, road, home, brief, tale }
 export function valley(x) {
@@ -50,7 +50,7 @@ export function valley(x) {
         case 'lamp': sfx('glass', { p: P, ref: 26, t: far }); break; case 'wall': { const I = IMPACT[e.k || kin(e.m, e.n)]; sfx(I.snd, { p: P, ref: 18, v: I.v, t: far, r: .9 + Math.random() * .2 }); if (e.skip) sfx('ricochet', { p: P, ref: 22, v: .8, t: far }) } break; case 'engine': sfx('st_metal', { p: P, ref: 40, v: 1.6, t: far }); sfx('spark', { p: P, ref: 34, t: far }); x.big('Hit', e.left > 0 ? 'Once more' : !e.V.done ? 'It will not drive again' : 'It is leaking'); break;
         case 'bang': sfx('boom', { p: P, ref: 70, v: 1.5, t: D(P) / 340 }); if (D(P) < 26) au.deaf(.8 * (1 - D(P) / 26)); x.rumble(D(P) < 40 ? [200, 60, 120] : 60); break; case 'pin': sfx('tink', { v: .5, dry: 1, r: 1.3 }); sfx('stepG', { v: .3, dry: 1, r: 1.5, t: .3 }); break; case 'none': if (x.now1('none', 2)) x.big('None left', THROWS[h.kit].name); break;
         case 'clink': sfx(e.m === 'metal' || e.m === 'rock' ? 'tink' : 'stepG', { p: P, ref: 8, v: .7, r: .8 }); break; case 'plop': sfx(e.big ? 'boom' : 'waves', { p: P, ref: 14, v: .7, r: e.big ? .6 : 1.8 }); break; case 'puff': sfx('spark', { p: P, ref: 14, v: .8, r: .5 }); break; case 'pop': sfx('shotS', { p: P, ref: 26, v: 1, r: .9 + Math.random() * .25, t: D(P) / 340 }); break; case 'swing': sfx('whizz', { v: .35, dry: 1, r: 1.5 }); break;
-        case 'rail': sfx('door', { p: P, ref: 14, v: .9, r: 1.5, t: far }); break; case 'pot': sfx('glass', { p: P, ref: 18, v: .8, r: e.o.k === 'pot' ? .7 : 1.25, t: far }); break; case 'pane': sfx('glass', { p: P, ref: 30, t: far }); break; case 'flat': sfx('burst', { p: P, ref: 34, v: .9, t: far }); x.big('Tyre burst', e.V.flats.length > 1 ? 'It stands' : 'One more stops it'); break; case 'fire': x.big('It is burning', 'Keep away from it', 1); break;
+        case 'bump': sfx(e.k === 'body' ? 'thud' : e.k === 'crate' ? 'door' : 'tink', { p: P, ref: 9, v: Math.min(1, .2 + e.v * .11), r: e.k === 'body' ? .8 : e.k === 'crate' ? .8 : .42, t: far }); break; case 'rail': sfx('door', { p: P, ref: 14, v: .9, r: 1.5, t: far }); break; case 'pot': sfx('glass', { p: P, ref: 18, v: .8, r: e.o.k === 'pot' ? .7 : 1.25, t: far }); break; case 'pane': sfx('glass', { p: P, ref: 30, t: far }); break; case 'flat': sfx('burst', { p: P, ref: 34, v: .9, t: far }); x.big('Tyre burst', e.V.flats.length > 1 ? 'It stands' : 'One more stops it'); break; case 'fire': x.big('It is burning', 'Keep away from it', 1); break;
         case 'swap': sfx('magout', { v: .5, dry: 1, r: .9 }); break; case 'gun': sfx('bolt', { v: .5, dry: 1, r: 1.2 }); x.big(h.arm.name, h.arm.kind); break;
         case 'zero': sfx('tink', { v: .35, dry: 1, r: 1.6 }); break; case 'shine': x.tip('shine'); break;
         case 'hm': sfx('hm', { p: at(e.m), ref: 12, v: .8 }); break; case 'seen': if (x.now1('seen', 12)) { sfx('sting', { v: .8, dry: 1 }); x.big('They see you', 'Get behind something', 1); x.rumble([40, 40, 90]) } break; case 'body': x.say('body', 1); break;

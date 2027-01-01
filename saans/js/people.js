@@ -1,8 +1,8 @@
 // Everybody down there: the Broker's men, Parchhai and the people to protect. Bodies are baked (tools/people.py); how they stand, aim, run, duck, give up and fall is worked out here.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
-import { mat, base, VER } from './gfx.js?v=2';
-import { bin, merge, materials } from './world.js?v=2';
+import { mat, base, VER } from './gfx.js?v=3';
+import { bin, merge, materials } from './world.js?v=3';
 const V = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler, cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
 const gl = new GLTFLoader(), raw = {}; const fetchOne = n => raw[n] = raw[n] || gl.loadAsync(base + 'models/' + n + '.glb?v=' + VER);
 export const preload = L => L.forEach(n => fetchOne(n).catch(() => { delete raw[n] }));
@@ -44,6 +44,7 @@ const HOLD = { low: { p: [-.10, 1.12, .24], r: [.62, .55, .1] }, aim: { p: [-.11
 let padG = null, padM = null; function pads(g) { if (!padG) { const sp = new THREE.SphereGeometry(1, 16, 10).scale(.058, .078, .036), bx = (w, h, d) => new THREE.BoxGeometry(w, h, d, 3, 3, 2), rnd = (G, r) => { const p = G.attributes.position; G.computeBoundingBox(); const b = G.boundingBox.max, v = new V(), q = new V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); q.set(cl(v.x, -b.x + r, b.x - r), cl(v.y, -b.y + r, b.y - r), cl(v.z, -b.z + r, b.z - r)); v.sub(q); if (v.lengthSq() > 0) v.setLength(r); v.add(q); p.setXYZ(i, v.x, v.y, v.z) } G.computeVertexNormals(); return G }; padG = { knee: sp, pouch: rnd(bx(.085, .13, .045), .014), hol: rnd(bx(.045, .17, .085), .014), strap: new THREE.CylinderGeometry(.080, .076, .026, 20, 1, true) }; padM = mat({ skin: 1, warm: 1, color: '#1b1c1b', rough: .8, key: 'pad' }) } const add = (b, n, x, y, z, ry = 0) => { const m = new THREE.Mesh(padG[n], padM); m.position.set(x, y, z).multiplyScalar(1 / g.s); m.rotation.y = ry; m.scale.setScalar(1 / g.s); m.castShadow = true; g.B[b].add(m) }; const T = g.rest.shinL, F = g.rest.footL; for (const [S, m] of [['L', 1], ['R', -1]]) { add('shin' + S, 'knee', 0, -.012, .056); add('thigh' + S, S === 'R' ? 'hol' : 'pouch', T.x * m * g.s * .35 + m * .088, -.17, .01, S === 'R' ? 0 : 1.5) } }
 const FIGHTER = k => !!KITC[k];
 const _v = new V(), _w = new V(), _x = new V(1, 0, 0), _q = new Q(), _e = new E(0, 0, 0, 'YXZ'), _q2 = new Q(), _s = new V(), _t = new V(), _k = new V();
+const _qa = {}, _w4 = new Q();
 export class Person {
   static async make(k, scene) {
     const src = await fetchOne(k), g = new Person(), W = WEAR[k] || {}; g.k = k; g.root = new THREE.Group(); g.root.rotation.order = 'YXZ'; g.tilt = new THREE.Group(); g.in = cloneSkin(src.scene); g.root.add(g.tilt); g.tilt.add(g.in); g.B = {}; g.morph = []; let top = 0; g.rest = {}; g.in.traverse(o => { if (o.isBone) g.rest[o.name] = o.position.clone() });
@@ -84,6 +85,18 @@ export class Person {
     if (m.st === 'shield') { this.tilt.position.x = -(m.lean || 0) * .20; this.set('shield', dt, { look: 0, pitch: pit, lean: (m.lean || 0), kick, snap, rate: 14 }); this.mood({ frown: 1, cheer: .2 }, dt); return }
     if (o.folk) { if (m.st === 'tied') { this.set('kneel', dt, { look: look * .8, nod: -.25, zip: 1, snap, shake: Math.sin(this.t * 7) * .015 }); this.mood({ frown: .9 }, dt) } else if (m.st === 'held') { this.set('held', dt, { snap, shake: Math.sin(this.t * 11) * .02 }); this.mood({ frown: 1, cheer: .25 }, dt) } else if (m.st === 'safe') { this.set(o.happy ? 'happy' : 'stand', dt, { look: look * .7, snap }); this.mood({ smile: 1, cheer: .1 }, dt) } else if (m.low) { this.set('duck', dt, { v: this.v, snap, rate: 11 }); this.mood({ blink: .7, frown: 1 }, dt) } else { this.set(this.v > 1.2 ? 'follow' : this.v > .15 ? 'follow' : 'scared', dt, { v: this.v, look: look * .5, snap }); this.mood({ frown: .5 }, dt) } return }
     const jolt = (m.flinch || 0) / .28 * ((m.id || 0) % 2 ? 1 : -1) * .9, aim = m.st === 'aim' || m.st === 'burst' || o.aim; this.pitch = mix(this.pitch, aim ? o.aim ? o.pitch || 0 : pit : 0, 1 - Math.exp(-dt * 9)); this.set(m.blind ? 'blind' : aim ? 'aim' : m.mag ? 'mag' : this.v > 2.2 ? 'runG' : /fight|alert|hunt/.test(m.st) && !m.low ? 'aim' : o.guard ? 'guard' : 'ready', dt, { v: this.v, mv, pitch: m.blind ? -.15 : this.pitch, kick, low: m.low, look: aim ? 0 : m.st === 'idle' ? Math.sin(this.t * .7 + (m.id || 0)) * .5 : look * .6, snap, jolt, rate: aim ? 13 : 8 }); this.mood({ frown: aim ? 1 : .4 }, dt)
+  }
+  // where every bone is, for the moment he falls, and which way each part points in its own frame
+  bones() { this.root.updateMatrixWorld(true); const S = {}; for (const n in this.B) { const b = this.B[n]; S[n] = { p: b.getWorldPosition(_v).toArray(), q: b.getWorldQuaternion(_q2).toArray() } } return S }
+  ends() { const r = this.rest, E = { spine: [r.chest.x + r.neck.x, r.chest.y + r.neck.y, r.chest.z + r.neck.z], neck: r.head.toArray() }; for (const s of ['L', 'R']) { E['arm' + s] = r['fore' + s].toArray(); E['fore' + s] = r['hand' + s].toArray(); E['thigh' + s] = r['shin' + s].toArray(); E['shin' + s] = r['foot' + s].toArray() } return E }
+  rifle() { return this.gun.visible ? { p: this.gun.getWorldPosition(_v).toArray(), q: this.gun.getWorldQuaternion(_q2).toArray() } : null }
+  // he falls by his own weight: the bones follow the bodies. g: what Bodies.rag gave, W: the bodies
+  flop(g, W, dt) {
+    const B = this.B, R = this.root, H = this.rest.hips, s = this.s, P = g.P, in1 = (b, up, n) => { _q.set(...W.bone(P[n])[1]); _q2.copy(_qa[up]).invert().multiply(_q); B[b].quaternion.copy(_q2); this.q[b].copy(_q2); (_qa[b] = _qa[b] || new Q()).copy(_q) }; const [p, q] = W.bone(P.hips); R.visible = true; R.position.set(p[0] - H.x * s, p[1] - H.y * s, p[2] - H.z * s); R.rotation.set(0, 0, 0); this.ry = 0; this.tilt.rotation.set(0, 0, 0); this.tilt.position.set(0, 0, 0); B.hips.position.copy(H); B.hips.quaternion.set(...q); this.q.hips.copy(B.hips.quaternion); (_qa.hips = _qa.hips || new Q()).copy(B.hips.quaternion);
+    // the trunk is one piece: the bend between its two bones stays as it was
+    _q.set(...W.bone(P.spine)[1]); (_qa.chest = _qa.chest || new Q()).copy(_q); _q2.copy(_qa.hips).invert().multiply(_q).multiply(_w4.copy(B.chest.quaternion).invert()); B.spine.quaternion.copy(_q2); this.q.spine.copy(_q2); in1('neck', 'chest', 'neck');
+    for (const S of ['L', 'R']) { (_qa['cla' + S] = _qa['cla' + S] || new Q()).copy(_qa.chest).multiply(B['cla' + S].quaternion); in1('arm' + S, 'cla' + S, 'arm' + S); in1('fore' + S, 'arm' + S, 'fore' + S); in1('thigh' + S, 'hips', 'thigh' + S); in1('shin' + S, 'thigh' + S, 'shin' + S); const k = 1 - Math.exp(-dt * 5); B['hand' + S].quaternion.slerp(_q.setFromEuler(_e.set(.15, 0, 0)), k); B['foot' + S].quaternion.slerp(_q.setFromEuler(_e.set(.45, (S === 'L' ? 1 : -1) * .2, 0)), k) }
+    if (g.gun) { const [a, b] = W.at(g.gun); this.gun.visible = true; this.gun.position.set(a[0] - R.position.x, a[1] - R.position.y, a[2] - R.position.z); this.gun.quaternion.set(...b) } else this.gun.visible = false; this.zip.visible = false; this.mood({ blink: 1 }, dt, 6)
   }
   // balls that stand for the body in the light: feet, hips, chest, head
   balls(put) { const B = this.B; for (const [n, r, y] of BL) { B[n].getWorldPosition(_v); put(_v.x, _v.y + y, _v.z, r * this.s) } }

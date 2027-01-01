@@ -1,5 +1,5 @@
 // Looks for places beside the roads where a rail fence can stand, and prints them for js/config/breaks.js. Run: node tools/fences.mjs
-import { Vale } from '../js/vale.js?v=2'; import { TREKS, FREE } from '../js/trail.js?v=2';
+import { Vale } from '../js/vale.js?v=3'; import { TREKS, FREE } from '../js/trail.js?v=3';
 const V = new Vale(), hyp = Math.hypot, out = [], P = 2.4, starts = [...TREKS, FREE].map(t => [t.start[0], t.start[1]]);
 const road = (x, z) => V.road[Math.floor(z + 420) * 840 + Math.floor(x + 420)] ?? 60;
 for (const { L } of V.tracks) for (let i = 3; i < L.length - 14; i += 3) for (const s of [1, -1]) {

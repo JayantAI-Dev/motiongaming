@@ -14,7 +14,7 @@ Only original work or CC0 assets go into this game (code libraries and fonts und
 | Voices | `snd/` | computer voice (Qwen3-TTS), imitates no real person | Apache 2.0 |
 | Rifle, houses, trees, valley, story | `js/` | made for this game in code | original |
 
-New since the engine plan: nothing yet.
+New since the engine plan: Rapier 0.21 (`vendor/rapier.mjs`, package `@dimforge/rapier3d-compat`), the physics library by Dimforge, Apache License 2.0, text in `vendor/RAPIER-LICENSE`. The loose crates and barrels use the models that were in the game already.
 
 Ferns, flowers, small stones and fallen logs (`js/under.js`) are original shapes made by code. The ferns use the leaf picture `img/plants.webp` that was in the game already.
 

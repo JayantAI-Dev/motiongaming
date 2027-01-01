@@ -1,7 +1,8 @@
 // The valley of Zorang, as plain numbers: how the land lies, where the river runs, what stands where. land.js draws it, roam.js walks on it, tools/roam.mjs tests it. No pictures here.
 // Metres. North is -z, east is +x. The part one can walk in is 800 m wide.
-import { lay as fences } from './breaks.js?v=2';
-import { PLACES, wall, win } from './places.js?v=2';
+import { lay as fences } from './breaks.js?v=3';
+import { lay as loose, block, hitLoose } from './loose.js?v=3';
+import { PLACES, wall, win } from './places.js?v=3';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, hyp = Math.hypot;
 const hs = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296 };
 export const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return mix(mix(hs(i, j), hs(i + 1, j), a), mix(hs(i, j + 1), hs(i + 1, j + 1), a), b) }, fbm = (x, y) => vn(x, y) * .5 + vn(x * 2.03 + 5, y * 2.03) * .27 + vn(x * 4.1, y * 4.1 + 9) * .15 + vn(x * 8.3 + 2, y * 8.3) * .08;
@@ -93,7 +94,7 @@ const sxr = x => x;
 
 // ---------------------------------------------------------------- the valley itself, as numbers one can ask
 export class Vale {
-  constructor() { this.b = []; this.lamps = []; this.ladders = []; this.lay(); this.stand(); fences(this); this.grow(); this.hash(); this.ways() }
+  constructor() { this.b = []; this.lamps = []; this.ladders = []; this.lay(); this.stand(); fences(this); this.grow(); this.hash(); this.ways(); loose(this); block(this) }
   lay() { // heights on a grid of 2 m, roads and masks on a grid of 1 m
     const H = this.H = new Float32Array((N + 1) ** 2), P = Object.values(PADS); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = i * STEP - HALF, z = j * STEP - HALF; let h = raw(x, z); for (const p of P) { const d = boxd(x, z, p); if (d < p[5]) h = mix(p[4], h, ss(0, p[5], d)) } H[j * (N + 1) + i] = h }
     const n = MN, D = this.road = new Float32Array(n * n).fill(60); this.tracks = TRACKS.map(([w, ...q]) => { const C = curve(q), Y = C.map(p => this.h(p[0], p[1])); for (let k = 0; k < 60; k++) for (let i = 1; i < Y.length - 1; i++) Y[i] = (Y[i - 1] + Y[i] * 2 + Y[i + 1]) / 4; return { w, L: C.map((p, i) => [p[0], Y[i], p[1]]) } });
@@ -133,7 +134,7 @@ export class Vale {
         if (soft) for (const q of g.u) { if (q.st === st) continue; q.st = st; const x = o[0] - q.x, y = o[1] - q.y - q.s * .4, z = o[2] - q.z, b = x * d[0] + y * d[1] + z * d[2], R = q.s * .62, D = b * b - (x * x + y * y + z * z - R * R); if (D < 0) continue; const s = -b - Math.sqrt(D); if (s > 0 && s < best) { best = s; N0 = [0, 1, 0]; M = 'leaf' } } }
       if (tx < tz) { t = tx; tx += tdx; i += si } else { t = tz; tz += tdz; j += sj }
     }
-    if (ground) { let t = 0, p = 0; while (t < best) { const x = o[0] + d[0] * t, z = o[2] + d[2] * t, g = o[1] + d[1] * t - this.h(x, z); if (g < 0 && t > 0) { let a = p, b = t; for (let i = 0; i < 9; i++) { const m = (a + b) / 2; if (o[1] + d[1] * m < this.h(o[0] + d[0] * m, o[2] + d[2] * m)) b = m; else a = m } if (b < best) { best = b; const x = o[0] + d[0] * b, z = o[2] + d[2] * b, nx = this.h(x - 1, z) - this.h(x + 1, z), nz = this.h(x, z - 1) - this.h(x, z + 1), l = hyp(nx, 2, nz); N0 = [nx / l, 2 / l, nz / l]; const w = waterAt(x, z); M = o[1] + d[1] * b < w - .05 ? 'water' : 'dirt' } break } p = t; t += cl(g * .5, .5, 6) } } return N0 ? [best, N0, M] : null
+    if (ground) { let t = 0, p = 0; while (t < best) { const x = o[0] + d[0] * t, z = o[2] + d[2] * t, g = o[1] + d[1] * t - this.h(x, z); if (g < 0 && t > 0) { let a = p, b = t; for (let i = 0; i < 9; i++) { const m = (a + b) / 2; if (o[1] + d[1] * m < this.h(o[0] + d[0] * m, o[2] + d[2] * m)) b = m; else a = m } if (b < best) { best = b; const x = o[0] + d[0] * b, z = o[2] + d[2] * b, nx = this.h(x - 1, z) - this.h(x + 1, z), nz = this.h(x, z - 1) - this.h(x, z + 1), l = hyp(nx, 2, nz); N0 = [nx / l, 2 / l, nz / l]; const w = waterAt(x, z); M = o[1] + d[1] * b < w - .05 ? 'water' : 'dirt' } break } p = t; t += cl(g * .5, .5, 6) } } return hitLoose(this, o, d, best) || (N0 ? [best, N0, M] : null)
   }
   sees(a, b, soft = true) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = hyp(...d); if (l < .05) return true; return !this.ray(a, d.map(v => v / l), l - .1, true, soft) }
   // the surface under somebody whose feet are at y: the highest one that a step can reach

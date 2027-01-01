@@ -1,17 +1,17 @@
 // Saans: the screens, the story, and the thread between the rules (hunt.js), the picture (show.js) and the sound (audio.js).
-import { listen } from './breathe.js?v=2';
-import { IMPACT, kin } from './config/impacts.js?v=2';
-import { Steps } from './step.js?v=2';
-import { Gfx, isTouch } from './gfx.js?v=2';
-import { Show } from './show.js?v=2';
-import { Hunt } from './hunt.js?v=2';
-import { PLACES } from './places.js?v=2';
-import { MISSIONS, PARTS, STORY, END, LINES, CAST, STARS, mission } from './levels.js?v=2';
-import { createInput } from './input.js?v=2';
-import { buzz } from './motion.js?v=2';
-import * as au from './audio.js?v=2';
-import { valley } from './valley.js?v=2';
-import { QUALITY, LEVELS } from './config/quality.js?v=2';
+import { listen } from './breathe.js?v=3';
+import { IMPACT, kin } from './config/impacts.js?v=3';
+import { Steps } from './step.js?v=3';
+import { Gfx, isTouch } from './gfx.js?v=3';
+import { Show } from './show.js?v=3';
+import { Hunt } from './hunt.js?v=3';
+import { PLACES } from './places.js?v=3';
+import { MISSIONS, PARTS, STORY, END, LINES, CAST, STARS, mission } from './levels.js?v=3';
+import { createInput } from './input.js?v=3';
+import { buzz } from './motion.js?v=3';
+import * as au from './audio.js?v=3';
+import { valley } from './valley.js?v=3';
+import { QUALITY, LEVELS } from './config/quality.js?v=3';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), cl = (v, a, b) => Math.max(a, Math.min(b, v)), LS = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k))) } catch (e) { return d } };
 const save = LS('sa-save', { got: {}, story: 0, tips: {} }), keep = () => { try { localStorage.setItem('sa-save', JSON.stringify(save)) } catch (e) { } }, set = LS('sa-set', { easy: 1, sens: 1, hold: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, tilt: 0 }), keepSet = () => { try { localStorage.setItem('sa-set', JSON.stringify(set)) } catch (e) { } };
 const G = window.G = { state: 'load', pads: new Map(), save, errs: [], keyed: !isTouch }; addEventListener('error', e => G.errs.push(e.message)); addEventListener('unhandledrejection', e => G.errs.push(String(e.reason && e.reason.stack || e.reason)));
@@ -132,10 +132,10 @@ function opts(back) {
 const LINK = c => location.origin + location.pathname + (Q.get('peer') ? '?peer=' + Q.get('peer') : '') + '#join-' + c; let qrP = null; const qr = async t => { if (!window.qrcode) { qrP = qrP || new Promise((r, j) => { const s = document.createElement('script'); s.src = 'vendor/qrcode.js'; s.onload = r; s.onerror = j; document.head.append(s) }); try { await qrP } catch (e) { return '' } } const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>` };
 async function room(back) {
   G.state = 'join'; only('join'); $('jnT').textContent = 'Your phone is the scope'; $('jnE').textContent = ''; $('jnB').innerHTML = '<p>Opening the link</p>'; $('jnR').innerHTML = '<button class="btn line" id="jnX">Back</button>'; click('jnX', back);
-  try { if (!G.big) { const { host, newCode } = await import('./net.js?v=2'); for (let i = 0; ; i++) { G.code = (Q.get('code') || newCode()).toUpperCase(); try { G.big = await host(G.code); break } catch (e) { if (e.code !== 'code in use' || i > 3) throw e } } const b = G.big, mk = id => { let p = G.pads.get(id); if (!p) { p = { id, x: 0, y: 0 }; G.pads.set(id, p); inp.s.pp = null; if (G.state === 'play') tell('go', { v: G.M.place ? 0 : 1 }) } p.seen = performance.now(); return p }; b.on('i', (d, id) => { const p = mk(id); p.x = cl(+d.x || 0, -40, 40); p.y = cl(+d.y || 0, -40, 40); for (const k of 'sfduw') p[k] = d[k] ? 1 : 0; for (const k of 'XZq') p[k] = cl(+d[k] || 0, -2, 2) }); b.on('t', (d, id) => { const p = mk(id); if (d.k === 'fire') p.f1 = 1; if (d.k === 'reload') p.r1 = 1; if (d.k === 'low') p.l1 = 1 }); b.on('ready', (d, id) => { mk(id); if (G.state === 'join') { au.sfx('good', { v: .6, dry: 1 }); $('jnB').innerHTML = '<p>The phone is linked. Point its top edge at this screen to look round. The stick walks, Look brings up the glass, Fire fires.</p>'; $('jnE').textContent = ''; $('jnR').innerHTML = '<button class="btn" id="jnG">Good</button>'; click('jnG', back) } }); b.onPeers(L => { const ids = new Set(L.map(p => p.id)); for (const id of [...G.pads.keys()]) if (!ids.has(id)) G.pads.delete(id); if (G.state === 'join' && L.length && !$('jnG')) $('jnE').textContent = 'Phone found. Tap the button on it.' }) } } catch (e) { $('jnB').innerHTML = '<p>The phone link did not open. Check the internet connection and try again, or play with the mouse.</p>'; return }
+  try { if (!G.big) { const { host, newCode } = await import('./net.js?v=3'); for (let i = 0; ; i++) { G.code = (Q.get('code') || newCode()).toUpperCase(); try { G.big = await host(G.code); break } catch (e) { if (e.code !== 'code in use' || i > 3) throw e } } const b = G.big, mk = id => { let p = G.pads.get(id); if (!p) { p = { id, x: 0, y: 0 }; G.pads.set(id, p); inp.s.pp = null; if (G.state === 'play') tell('go', { v: G.M.place ? 0 : 1 }) } p.seen = performance.now(); return p }; b.on('i', (d, id) => { const p = mk(id); p.x = cl(+d.x || 0, -40, 40); p.y = cl(+d.y || 0, -40, 40); for (const k of 'sfduw') p[k] = d[k] ? 1 : 0; for (const k of 'XZq') p[k] = cl(+d[k] || 0, -2, 2) }); b.on('t', (d, id) => { const p = mk(id); if (d.k === 'fire') p.f1 = 1; if (d.k === 'reload') p.r1 = 1; if (d.k === 'low') p.l1 = 1 }); b.on('ready', (d, id) => { mk(id); if (G.state === 'join') { au.sfx('good', { v: .6, dry: 1 }); $('jnB').innerHTML = '<p>The phone is linked. Point its top edge at this screen to look round. The stick walks, Look brings up the glass, Fire fires.</p>'; $('jnE').textContent = ''; $('jnR').innerHTML = '<button class="btn" id="jnG">Good</button>'; click('jnG', back) } }); b.onPeers(L => { const ids = new Set(L.map(p => p.id)); for (const id of [...G.pads.keys()]) if (!ids.has(id)) G.pads.delete(id); if (G.state === 'join' && L.length && !$('jnG')) $('jnE').textContent = 'Phone found. Tap the button on it.' }) } } catch (e) { $('jnB').innerHTML = '<p>The phone link did not open. Check the internet connection and try again, or play with the mouse.</p>'; return }
   if (G.state === 'join') $('jnB').innerHTML = `<div class="jq">${await qr(LINK(G.code))}<p>Point your phone’s camera at this square and open the link. Or open Saans on the phone, tap <b>Use this phone as the scope</b> and type<b class="code4">${G.code}</b></p></div>`
 }
-async function joinPad(code) { G.state = 'pad'; only('pad'); $('load').classList.add('off'); const { startPad } = await import('./pad.js?v=2'); G.pad = await startPad(code.toUpperCase(), why => askCode(why === 'no screen with that code' ? 'No screen has that code. Check it and try again.' : 'Could not reach the big screen. Try again.')) }
+async function joinPad(code) { G.state = 'pad'; only('pad'); $('load').classList.add('off'); const { startPad } = await import('./pad.js?v=3'); G.pad = await startPad(code.toUpperCase(), why => askCode(why === 'no screen with that code' ? 'No screen has that code. Check it and try again.' : 'Could not reach the big screen. Try again.')) }
 function askCode(err = '') { G.state = 'join'; only('join'); $('load').classList.add('off'); $('jnT').textContent = 'Use this phone as the scope'; $('jnB').innerHTML = '<p>Open Saans on a laptop or TV, choose <b>Use a phone as the scope</b>, and type the code it shows.</p><input class="code" id="cdI" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">'; $('jnE').textContent = err; $('jnR').innerHTML = '<button class="btn" id="cdG">Connect</button><button class="btn line" id="cdX">Back</button>'; const go = () => { const c = $('cdI').value.trim(); if (!/^[a-z]{4}$/i.test(c)) { $('jnE').textContent = 'The code has four letters.'; return } joinPad(c) }; click('cdG', go); $('cdI').onkeydown = e => { if (e.key === 'Enter') go() }; click('cdX', () => home()) }
 // ------------------------------------------------ the clock
 const I = {}; G.st = new Steps(); let last = performance.now(); G.t = 0;
@@ -146,7 +146,7 @@ function tick(rdt) {
 }
 G.tick = tick; function loop() { requestAnimationFrame(loop); const n = performance.now(), d = Math.min(.05, (n - last) / 1000), ms = n - last; g.pace && G.state === 'play' && g.pace(n - last); last = n; if (G.dbg) G.dbg.before(); if (!G.stop) tick(d); if (G.dbg) G.dbg.after(ms) }
 // F3 numbers, F4 the four camera spots, F6 what the rules see (js/debug.js)
-G.debug = () => G.dbgP = G.dbgP || import('./debug.js?v=2').then(m => G.dbg = m.debug(G)); addEventListener('keydown', async e => { if (!['F3', 'F4', 'F6'].includes(e.code) || G.state === 'pad') return; e.preventDefault(); const D = await G.debug(); if (e.code === 'F6') D.show(); else if (e.code === 'F3') D.toggle(); else D.next() });
+G.debug = () => G.dbgP = G.dbgP || import('./debug.js?v=3').then(m => G.dbg = m.debug(G)); addEventListener('keydown', async e => { if (!['F3', 'F4', 'F6'].includes(e.code) || G.state === 'pad') return; e.preventDefault(); const D = await G.debug(); if (e.code === 'F6') D.show(); else if (e.code === 'F3') D.toggle(); else D.next() });
 const VL = G.vl = valley({ keepSet, $, G, g, S3, W, Q, au, inp, set, save, keep, only, click, say, talk, big, now1, tip, rumble, tell, phone, isTouch, glass, arc, line, pts, fit, home, brief, tale, play, resume });
 G.roam = async (id, snap) => { G.state = 'load'; G.M = id ? VL.trek(id) : VL.free(); G.view = null; await vale(G.M.look); await play(snap); $('load').classList.add('off') }; G.go = async (id, snap) => { G.state = 'load'; G.M = mission(id); G.view = null; await scene(G.M.place); await play(snap); $('load').classList.add('off') };
 (async () => { G.stop = Q.has('stop'); fit(); const j = location.hash.match(/^#join-([a-z]{4})$/i); if (j) { loop(); return joinPad(j[1]) } try { await document.fonts.load('20px Rozha'); if (set.tilt && isTouch) $('bTilt').textContent = 'Tilt is off'; await home() } catch (e) { G.errs.push(e.stack); $('loadT').textContent = 'Something did not load. Reload the page to try again.'; console.error(e); return } G.ready = 1; loop() })();

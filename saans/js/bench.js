@@ -1,11 +1,11 @@
 // The workbench: the gun turns in the light, one changes its pieces and sees at once what that gives and what it takes.
 import * as THREE from 'three';
-import { WEAPONS, FIRST } from './config/weapons.js?v=2';
-import { ATTACH, SLOTS } from './config/attachments.js?v=2';
-import { THROWS } from './config/blast.js?v=2';
-import { FINDS } from './config/finds.js?v=2';
-import { arm, bars, options, worn, locked } from './arms.js?v=2';
-import { buildGun } from './guns.js?v=2';
+import { WEAPONS, FIRST } from './config/weapons.js?v=3';
+import { ATTACH, SLOTS } from './config/attachments.js?v=3';
+import { THROWS } from './config/blast.js?v=3';
+import { FINDS } from './config/finds.js?v=3';
+import { arm, bars, options, worn, locked } from './arms.js?v=3';
+import { buildGun } from './guns.js?v=3';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), copy = o => JSON.parse(JSON.stringify(o));
 // x: { $, G, g, save, keep, only, click, sfx, all (everything open), missions, hands () }
 export function bench(x) {

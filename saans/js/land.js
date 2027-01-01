@@ -1,16 +1,16 @@
 // Draws the valley of vale.js: ground, grass that bends in the wind, forests, rocks, the river and the lake, the mountains all round, and every building.
-import { Wood } from './wood.js?v=2';
+import { Wood } from './wood.js?v=3';
 import * as THREE from 'three';
-import { U, NL, mat, tex, isTouch } from './gfx.js?v=2';
-import { Kit } from './geo.js?v=2';
-import { World, conifer } from './world.js?v=2';
-import { grow, bushGeo, rock, cell, rnd } from './tree.js?v=2';
-import { WATER } from './config/water.js?v=2';
-import { GROUND } from './config/ground.js?v=2';
-import { WIND, FADE, GRASS } from './config/plants.js?v=2';
-import { Under } from './under.js?v=2';
-import { Feet } from './feet.js?v=2';
-import { Vale, SITES, PADS, HALF, STEP, N, MN, raw, riverX, level, LAKE, waterAt, vn, fbm } from './vale.js?v=2';
+import { U, NL, mat, tex, isTouch } from './gfx.js?v=3';
+import { Kit } from './geo.js?v=3';
+import { World, conifer } from './world.js?v=3';
+import { grow, bushGeo, rock, cell, rnd } from './tree.js?v=3';
+import { WATER } from './config/water.js?v=3';
+import { GROUND } from './config/ground.js?v=3';
+import { WIND, FADE, GRASS } from './config/plants.js?v=3';
+import { Under } from './under.js?v=3';
+import { Feet } from './feet.js?v=3';
+import { Vale, SITES, PADS, HALF, STEP, N, MN, raw, riverX, level, LAKE, waterAt, vn, fbm } from './vale.js?v=3';
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, cl = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, mix = (a, b, k) => a + (b - a) * k, hyp = Math.hypot, idle = () => new Promise(r => setTimeout(r));
 const plain = async (n, srgb = true) => { const t = await tex(n, srgb); return t };
 // colours of the land, the same for the ground and for every blade that grows on it

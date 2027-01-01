@@ -1,0 +1,9 @@
+// Looks for places near the houses where loose crates and barrels can stand, and prints them for js/config/loose.js. Empty PUT there first. Run: node tools/loose.mjs
+import { Vale, PADS } from '../js/vale.js?v=3'; import { TREKS, FREE } from '../js/trail.js?v=3'; import { GROUPS } from '../js/config/loose.js?v=3';
+const V = new Vale(), hyp = Math.hypot, K = Object.keys(GROUPS), busy = [], out = [];
+// wherever a mission puts or sends somebody or something
+const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) { const n = o.filter(v => typeof v === 'number'); if (o.length >= 2) for (let i = 0; i < 2; i++) if (typeof o[i] === 'number' && typeof o[i + 1] === 'number') { busy.push([o[i], o[i + 1]]); break } } for (const v of Object.values(o)) walk(v) }; walk([...TREKS, FREE]);
+for (const [n, many] of [['village', 5], ['station', 4], ['yard', 4], ['fort', 3], ['boat', 2], ['bw', 1], ['be', 1], ['eb', 1]]) { const P = PADS[n]; let k = 0; for (let t = 0; t < 900 && k < many; t++) { const u = (t * .618034) % 1, v = (t * .754878) % 1, x = P[0] + (u * 2 - 1) * (P[2] + 3), z = P[1] + (v * 2 - 1) * (P[3] + 3), y = V.h(x, z); let ok = V.road[Math.floor(z + 420) * 840 + Math.floor(x + 420)] > .6;
+  for (let i = 0; i < 12 && ok; i++) for (const r of [.9, 1.7, 2.3]) { const a = i / 12 * 6.283, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!V.ok(X, Z) || Math.abs(V.h(X, Z) - y) > .05 * r + .02 || Math.abs(V.floor(X, Z, y, .6) - V.h(X, Z)) > .05) { ok = false; break } }
+  if (!ok || Math.abs(z + 240) < 13 && x < 110 || V.tall(x, z) > .2 || busy.some(q => hyp(q[0] - x, q[1] - z) < 3) || V.trees.some(q => hyp(q.x - x, q.z - z) < 2.4) || out.some(o => hyp(o[1] - x, o[2] - z) < 12)) continue; out.push([K[out.length % K.length], +x.toFixed(1), +z.toFixed(1), +((t * 1.7) % 6.28).toFixed(2)]); k++ } console.log(n, k) }
+console.log(JSON.stringify(out));

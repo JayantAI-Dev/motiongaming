@@ -1,6 +1,6 @@
 // Throwing, explosions, smoke, the knife and burning cars: rules only. h is the running mission (roam.js)
-import { shock } from './breaks.js?v=2';
-import { THROWS, TOSS, FRAG, KNIFE, CARS, SPRING as Z } from './config/blast.js?v=2';
+import { shock } from './breaks.js?v=3';
+import { THROWS, TOSS, FRAG, KNIFE, CARS, SPRING as Z } from './config/blast.js?v=3';
 const hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export function born(h, o) { h.kit = THROWS[o.toss] ? o.toss : 'frag'; h.left = o.save?.left ?? THROWS[h.kit].have; h.tossT = 0; h.stabT = 0; h.flying = []; h.clouds = [] }
 // is the line between two points free of smoke?

@@ -1,5 +1,5 @@
 // Tests of the player's body: speed, slopes, breath, falls. Run: node tools/body.mjs
-import { Roam } from '../js/roam.js?v=2'; import { Vale } from '../js/vale.js?v=2'; import { TREKS } from '../js/trail.js?v=2'; import { PLAYER as B } from '../js/config/player.js?v=2';
+import { Roam } from '../js/roam.js?v=3'; import { Vale } from '../js/vale.js?v=3'; import { TREKS } from '../js/trail.js?v=3'; import { PLAYER as B } from '../js/config/player.js?v=3';
 let bad = 0; const ok = (n, c, t = '') => { console.log(c ? 'ok  ' : 'BAD ', n, t); if (!c) bad++ }, V = new Vale(), D = 1 / 60, H = (x, z) => V.h(x, z);
 const at = (x, z, yaw, y) => { const h = new Roam(TREKS[0], V, { easy: true, seed: 5 }); h.men = []; h.p.x = x; h.p.z = z; h.p.y = y ?? H(x, z); h.ay = yaw; h.ground = y == null; h.M = { ...h.M, tick: null }; return h }, go = (h, s, i, each) => { for (let k = 0; k < s * 60; k++) { h.move(D, i); each && each(k) } return h };
 // look for a flat place, an even slope and a steep one, free of things
