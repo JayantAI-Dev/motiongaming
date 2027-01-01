@@ -1,11 +1,11 @@
 // The rules, without a single picture: the breath, the bullet, who hears, who sees, who shoots back. main.js feeds it hands, show.js draws it, tools/sim.mjs plays it.
-import { PLACES, Solid } from './places.js?v=2';
+import { PLACES, Solid } from './places.js?v=3';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot; const solids = {};
-import { fire, fly, spot } from './shot.js?v=2';
-import { arm } from './arms.js?v=2';
-import { born, heart } from './breathe.js?v=2';
-import { BREATH } from './config/breath.js?v=2';
-import { FIRST } from './config/weapons.js?v=2'; const D2 = Math.PI / 180;
+import { fire, fly, spot } from './shot.js?v=3';
+import { arm } from './arms.js?v=3';
+import { born, heart } from './breathe.js?v=3';
+import { BREATH } from './config/breath.js?v=3';
+import { FIRST } from './config/weapons.js?v=3'; const D2 = Math.PI / 180;
 export class Hunt {
   constructor(M, o = {}) {
     this.M = M; this.P = PLACES[M.place]; this.S = solids[M.place] = solids[M.place] || new Solid(M.place); this.S.lamps.forEach(l => l.on = 1); this.easy = o.easy !== false; let s = (o.seed || 7) * 7919 + M.id * 104729; this.rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; this.t = 0; this.ev = []; this.eye = [0, this.P.H, 0]; const f = this.P.aim; this.ay = -.0; this.ap = Math.atan2(f[1] - this.P.H, -f[2]);

@@ -8,6 +8,7 @@ export const TOSS = { up: .20, wind: .32, time: .85, skip: .42, roll: .55, clink
 export const FRAG = { r: 9, core: 2.2, harm: 5, me: 1.5, car: 2.6, loud: 240 };
 export const KNIFE = { reach: 2, cone: .55, time: .62, at: .16, loud: 7 };
 // springs of a car: how stiff, how damped, how far the body dips when it brakes, leans in a bend, and shakes on the road
+export const BURNT = [7, .62];   // the mark an explosion leaves: cell in the sheet of marks, size as a share of its reach
 export const SPRING = { k: 70, c: 7.5, dip: .011, lean: .012, most: .085, bump: .022, drop: .05 };
 export const CARS = {
   tyre: .55, slow: .5, burst: 2,                 // size of a wheel for a bullet, speed left with one flat, flats that stop it

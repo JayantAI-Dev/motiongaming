@@ -1,6 +1,6 @@
 // The marks that bullets leave. One sheet of drawn marks, one pool of small squares.
 import * as THREE from 'three';
-import { MARKS } from './config/impacts.js?v=2';
+import { MARKS } from './config/impacts.js?v=3';
 const PI2 = Math.PI * 2;
 function sheet() {
   const c = document.createElement('canvas'), S = 128; c.width = S * 4; c.height = S * 2; const x = c.getContext('2d'); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -12,6 +12,8 @@ function sheet() {
   at(4, () => { x.strokeStyle = '#f0f6fa'; for (let i = 0; i < 17; i++) { let w = i / 17 * PI2 + r() * .3, d = 7; x.globalAlpha = .5 + r() * .5; x.lineWidth = .8 + r(); x.beginPath(); x.moveTo(Math.cos(w) * d, Math.sin(w) * d); const e = 24 + r() * 38; while (d < e) { d += 8; w += (r() - .5) * .16; x.lineTo(Math.cos(w) * d, Math.sin(w) * d) } x.stroke() } for (const R of [16, 29]) { x.globalAlpha = .45; x.beginPath(); for (let i = 0; i <= 14; i++) { const w = i / 14 * PI2, q = R * (.85 + r() * .3); x.lineTo(Math.cos(w) * q, Math.sin(w) * q) } x.stroke() } x.globalAlpha = 1; blot(8, '#0a0d10', 1) });
   at(5, () => { soft(60, '#ffffff', .8); blot(28, '#9fb0c6', .7); blot(16, '#5f7088', .8); bits(40, 24, 58, '#ffffff', 4) });
   at(6, () => { soft(40, '#1a1510', .5); blot(13, '#0b0806', 1) });
+  // burnt ground: soot that gets thinner outwards, and dark rays
+  at(7, () => { soft(62, '#0b0908', .85); soft(40, '#060505', .8); for (let i = 0; i < 34; i++) { const w = r() * PI2, b = 34 + r() * 27; x.globalAlpha = .10 + r() * .22; x.fillStyle = '#0a0807'; x.beginPath(); x.moveTo(Math.cos(w - .09) * 14, Math.sin(w - .09) * 14); x.lineTo(Math.cos(w) * b, Math.sin(w) * b); x.lineTo(Math.cos(w + .09) * 14, Math.sin(w + .09) * 14); x.fill() } x.globalAlpha = 1; bits(50, 14, 52, '#3a342d', 2) });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _s = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);

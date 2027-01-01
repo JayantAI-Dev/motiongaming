@@ -1,6 +1,6 @@
 // A player without eyes on the screen: walks to the goal, lies down in sight of the guards, shoots them one by one, takes what must be taken.
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
-import { lead } from '../js/shot.js?v=2';
+import { lead } from '../js/shot.js?v=3';
 export function walker(h, sk = .7, seed = 3) {
   let s = seed * 48271 + 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const I = { mx: 0, mz: 0, dx: 0, dy: 0 }; let path = null, pk = '', pi = 0, tg = null, tT = 0, think = 0, stuck = 0, lp = [0, 0], useT = 0, hideT = 0, spot = null; const V = h.V;
   const sees = m => V.sees(h.eye, [m.x, m.y + (m.low ? .85 : 1.4), m.z], false);
