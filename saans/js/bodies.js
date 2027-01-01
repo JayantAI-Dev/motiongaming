@@ -1,8 +1,8 @@
 // What falls, rolls and tumbles: Rapier moves it, this file builds it. Only numbers go in and out, so that tools/bodies.mjs can test it without a picture.
 // Rapier is loaded when somebody enters the valley. Until it is there the game works without it.
-import { WORLD, BODY, ITEMS } from './config/loose.js?v=3';
-import { pose, turn } from './loose.js?v=3';
-import { waterAt, HALF, N } from './vale.js?v=3';
+import { WORLD, BODY, ITEMS } from './config/loose.js?v=4';
+import { pose, turn } from './loose.js?v=4';
+import { waterAt, HALF, N } from './vale.js?v=4';
 const hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v)), D = 1 / 60, xyz = v => ({ x: v[0], y: v[1], z: v[2] }), arr = o => [o.x, o.y, o.z], rot = o => [o.x, o.y, o.z, o.w], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hyp(...v) || 1; return v.map(k => k / l) };
 export const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]], inv = q => [-q[0], -q[1], -q[2], q[3]];
 const nlerp = (a, b, k) => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1, q = a.map((v, i) => v + (b[i] * s - v) * k), l = hyp(...q) || 1; return q.map(v => v / l) };

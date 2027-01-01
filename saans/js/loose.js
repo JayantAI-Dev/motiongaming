@@ -1,5 +1,5 @@
 // Loose crates and barrels, as the rules see them: what they stop, hide and hold up. Where they are is told by js/bodies.js; without it they stand still. No pictures here.
-import { ITEMS, GROUPS, PUT } from './config/loose.js?v=3';
+import { ITEMS, GROUPS, PUT } from './config/loose.js?v=4';
 const hyp = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export const turn = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a] };
 // an upright box round the thing as it lies now: for feet and shoulders. The bullet and the eye use the true one

@@ -1,9 +1,9 @@
 // One place, built and alive: ground, buildings, trees, water, mountains far away, lamps that can be shot out, the train, the sluices.
 import * as THREE from 'three';
-import { U, NL, mat, tex, base, VER, isTouch } from './gfx.js?v=3';
-import { Kit, parts, paintMat, wagon, car, surf, lin, glowLevel } from './geo.js?v=3';
-import { PLACES } from './places.js?v=3';
-export { bin, merge, packMats as materials } from './geo.js?v=3';
+import { U, NL, mat, tex, base, VER, isTouch } from './gfx.js?v=4';
+import { Kit, parts, paintMat, wagon, car, surf, lin, glowLevel } from './geo.js?v=4';
+import { PLACES } from './places.js?v=4';
+export { bin, merge, packMats as materials } from './geo.js?v=4';
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, cl = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, mix = (a, b, k) => a + (b - a) * k, rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 export const WX = { rise: { value: 0 }, flow: { value: .12 } };
 async function ground([f, X, Z, kind]) {

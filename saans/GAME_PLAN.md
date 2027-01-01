@@ -131,6 +131,7 @@ Menu for presets, workbench on phone and screen, sound mix, a long session on a 
 | 2026-12-31 | Rail fences, bottles and pots that break | 14.6 | 16.4 | 12.5 | 11.9 |
 | 2026-12-31 | The country beside the glass, blurred (High and Ultra) | 14.6 | 16.4 | 12.5 | 12.8 |
 | 2027-01-02 | Falling bodies, 55 loose crates and barrels (Rapier) | 14.7 | 16.5 | 12.7 | 13.5 |
+| 2027-01-02 | After a recording from play: people, cars and the player keep out of each other (`apart.js`, `config/crowd.js`), no shots through cars, calmer run, guns to collect (`config/finds.js`), gun bar, endings (`ending.js`) | 14.8 | 16.5 | 12.7 | 13.1 |
 
 The step 8 numbers are medians under steady load, settings measured in turns. The old way (16 frames after a pause) gives 21.1, 22.9, 19.0 and 18.6, because the chip is still slow after the pause. In the new way the picture before step 8 took 19.1, 20.9, 16.4 and 15.9.
 

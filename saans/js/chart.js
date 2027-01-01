@@ -1,5 +1,5 @@
 // The map of the valley, drawn from the land itself like a survey sheet: contour lines, woods, water, roads, houses. One metre is one point.
-import { waterAt } from './vale.js?v=3';
+import { waterAt } from './vale.js?v=4';
 const C = [[219, 206, 176], [196, 201, 160], [150, 178, 186], [160, 92, 62], [66, 58, 52], [170, 138, 104]];
 export function chart(V) {
   const n = 840, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), I = x.createImageData(n, n), d = I.data, H = new Float32Array((n + 1) * (n + 1)); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = V.h(i - 420, j - 420);

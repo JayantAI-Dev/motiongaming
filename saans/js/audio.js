@@ -1,5 +1,5 @@
 // Everything one hears. Recordings (tools/sounds.py, tools/voice.py) are placed around the head; the music is two loops mixed by how dangerous it is.
-import { base, VER } from './gfx.js?v=3';
+import { base, VER } from './gfx.js?v=4';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 export const A = { on: localStorage.getItem('sa-snd') !== '0', music: localStorage.getItem('sa-mus') !== '0', ctx: null, buf: {}, loops: {}, hear: { x: 0, z: 0, yaw: 0 }, muf: null };
 const FIRST = 'sniper bolt casing magin magout ricochet thud fall hurt breath ui radio m-low m-hot train horn thunder1 shotE'.split(' ');

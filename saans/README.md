@@ -5,7 +5,7 @@ One breath. One bullet. Revati Negi, the best shot the mountain regiment ever ha
 Home again, Revati has a whole valley to win back: Zorang, 800 metres of village, forest, river, lake, station, mast and fort, open from the first step. 8 missions with a story and stars, and a free walk with seven camps. The 12 earlier missions, each fought from one spot, are under **Long shots**.
 
 ## Play in the valley
-- **Mouse and keys**: WASD walks, Shift runs (and holds the breath in the glass), Space jumps and vaults, C low, Z flat, E uses, right button or Q for the glass, wheel zooms in the glass and changes guns outside it, 1, 2 or T change guns, G throws, V uses the knife, left button fires, R reloads, M opens the map. In the glass, [ and ] set the distance the sight is made for.
+- **Mouse and keys**: WASD walks, Shift runs (and holds the breath in the glass), Space jumps and vaults, C low, Z flat, E uses, right button or Q for the glass, wheel zooms in the glass and changes guns outside it, 1 to 6 or T change guns (the bar at the lower right shows them), G throws, V uses the knife, left button fires, R reloads, M opens the map. In the glass, [ and ] set the distance the sight is made for.
 - **Weapons** opens the workbench: six guns, their pieces, what you throw (grenade, smoke or decoy), and three sets to save. Pieces come from missions, stars and six cases hidden in the valley.
 - **Touch**: left thumb walks (push far to run), right thumb looks round, buttons for Look, Fire, Low, Reload and Use. Tilt aiming can be switched on and off during play.
 - **Phone as the controller**: a stick to walk, point the phone to look round (point far to one side to keep turning), the same tilt switch.
@@ -34,6 +34,7 @@ After a change raise `?v=` on every import and `VER` in `js/gfx.js`.
 
 ## Tests
 - `node tools/sim.mjs .5 6` lets a robot of middling skill play every mission six times without pictures (`HARD=1` for Marksman, a third number for one mission).
+- `node tools/crowd.mjs` checks that people, cars and the player stay out of each other, `node tools/take.mjs` that every gun in the valley can be reached and taken.
 - `node tools/roam.mjs .7 2` does the same for the valley (a third number for one mission, 0 is the free walk).
 - Page: `?stop` (no loop, then `G.tick(dt)`), `?fixres`, `?q=0..2`, `?all` opens everything, `?auto=.8` robot player, `?seed=N`, `?tips`, `?code=ABCD`, `?peer=127.0.0.1:9000`. `G.go(5)` starts long shot 5, `G.roam(5)` valley mission 5.
 

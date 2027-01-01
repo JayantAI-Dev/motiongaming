@@ -1,8 +1,8 @@
 // The valley of Zorang, as plain numbers: how the land lies, where the river runs, what stands where. land.js draws it, roam.js walks on it, tools/roam.mjs tests it. No pictures here.
 // Metres. North is -z, east is +x. The part one can walk in is 800 m wide.
-import { lay as fences } from './breaks.js?v=3';
-import { lay as loose, block, hitLoose } from './loose.js?v=3';
-import { PLACES, wall, win } from './places.js?v=3';
+import { lay as fences } from './breaks.js?v=4';
+import { lay as loose, block, hitLoose } from './loose.js?v=4';
+import { PLACES, wall, win } from './places.js?v=4';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) }, hyp = Math.hypot;
 const hs = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296 };
 export const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return mix(mix(hs(i, j), hs(i + 1, j), a), mix(hs(i, j + 1), hs(i + 1, j + 1), a), b) }, fbm = (x, y) => vn(x, y) * .5 + vn(x * 2.03 + 5, y * 2.03) * .27 + vn(x * 4.1, y * 4.1 + 9) * .15 + vn(x * 8.3 + 2, y * 8.3) * .08;

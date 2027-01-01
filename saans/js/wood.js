@@ -1,7 +1,7 @@
 // The picture of the fences, bottles and pots, and the pieces that fly
 import * as THREE from 'three';
-import { mat } from './gfx.js?v=3';
-import { RAIL as R, POTS } from './config/breaks.js?v=3';
+import { mat } from './gfx.js?v=4';
+import { RAIL as R, POTS } from './config/breaks.js?v=4';
 const M4 = THREE.Matrix4, V3 = THREE.Vector3, _m = new M4(), _q = new THREE.Quaternion(), _s = new V3(), _p = new V3(), _e = new THREE.Euler(), X = new V3(1, 0, 0), NO = new M4().makeScale(0, 0, 0), BITS = 48;
 export class Wood {
   constructor(V, root) {
