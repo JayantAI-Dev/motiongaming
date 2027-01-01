@@ -1,9 +1,9 @@
 // F3: numbers on the screen. F4: the four fixed camera spots, then back to where you were. Loaded only when one of the keys is pressed.
 import * as THREE from 'three';
-import { U, VER } from './gfx.js?v=3';
-import { Roam, EYE } from './roam.js?v=3';
-import { Lines } from './lines.js?v=3';
-import { SPOTS, CAST, LOOK, TIME } from './config/spots.js?v=3';
+import { U, VER } from './gfx.js?v=4';
+import { Roam, EYE } from './roam.js?v=4';
+import { Lines } from './lines.js?v=4';
+import { SPOTS, CAST, LOOK, TIME } from './config/spots.js?v=4';
 const D2 = Math.PI / 180;
 export function debug(G) {
   const g = G.g, r = g.r, info = r.info, K = () => G.vl.K, box = document.createElement('pre'), D = { on: false, spot: -1, ms: 16, worst: 0 }; let n = 0, tw = 0, cpu = 0, last = null, keep = null, bench = null;

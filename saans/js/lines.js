@@ -1,6 +1,6 @@
 // F6: what the rules see. Yellow: ways of bullets. Green: solid boxes that a bullet can pass, blue: those it cannot, and tree trunks. Red: where a person or a vehicle can be hit.
 import * as THREE from 'three';
-import { STUFF } from './config/ballistics.js?v=3';
+import { STUFF } from './config/ballistics.js?v=4';
 const MAX = 60000, NEAR = 45, RED = [3, .25, .15], GRN = [.3, 2.2, .5], BLU = [.35, .9, 3], YEL = [4, 3, .4], ORG = [4, 1.2, .2];
 export class Lines {
   constructor(scene) { const g = this.g = new THREE.BufferGeometry(); this.P = new Float32Array(MAX * 3); this.C = new Float32Array(MAX * 3); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.C, 3).setUsage(THREE.DynamicDrawUsage)); this.o = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, transparent: true })); this.o.frustumCulled = false; this.o.renderOrder = 99; scene.add(this.o); this.ways = new Map(); this.n = 0 }

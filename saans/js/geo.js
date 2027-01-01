@@ -1,7 +1,7 @@
 // Shapes: the loaders for the baked models, and the kit that turns the building instructions of places.js into a few big meshes, one for each material.
 import * as THREE from 'three';
-import { mat, tex, base, VER, U } from './gfx.js?v=3';
-import { car } from './jeep.js?v=3';
+import { mat, tex, base, VER, U } from './gfx.js?v=4';
+import { car } from './jeep.js?v=4';
 export { car };
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, cache = {}, att = (a, n, norm) => new THREE.BufferAttribute(a, n, norm), get = async n => (await fetch(base + 'models/' + n + '.bin?v=' + VER)).arrayBuffer(), head = b => { const l = new DataView(b).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), 4 + l] };
 export const bin = n => cache[n] = cache[n] || (async () => {

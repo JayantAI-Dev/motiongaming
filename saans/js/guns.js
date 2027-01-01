@@ -1,8 +1,8 @@
 // The guns and what goes on them, all made here in code. The muzzle looks along -z, the axis of the barrel is y = 0, lengths in metres.
 // Every long gun has the same neck and the same place for the left hand (config/hands.js), so the hands fit them all.
 import * as THREE from 'three';
-import { STOCK, LOOK } from './config/hands.js?v=3';
-import { gunMats, SKINS } from './rifle.js?v=3';
+import { STOCK, LOOK } from './config/hands.js?v=4';
+import { gunMats, SKINS } from './rifle.js?v=4';
 const mix = (a, b, k) => a + (b - a) * k, cl = (x, a, b) => x < a ? a : x > b ? b : x, C = THREE.CylinderGeometry, X = THREE.BoxGeometry;
 // round slices, one behind the other, smooth between the numbers of a profile: z, top, bottom, half width
 export function slices(L, pow = .78) {

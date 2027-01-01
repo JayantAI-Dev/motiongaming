@@ -1,5 +1,5 @@
 // A player of a given skill: waits for the noise, looks for whoever matters most, needs time to turn, trembles, breathes.
-import { lead } from '../js/shot.js?v=3';
+import { lead } from '../js/shot.js?v=4';
 export function bot(h, sk, seed = 1) {
   let pg = null, pt = null, s = seed * 48271, tx = 0, ty = 0, err = [0, 0], et = 0, hold = 0, duckT = 0, rest = 0, fire = false, think = 0, tg = null; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, N = () => rnd() + rnd() + rnd() - 1.5, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   return dt => {

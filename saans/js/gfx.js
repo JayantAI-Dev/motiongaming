@@ -1,12 +1,12 @@
 // Renderer: one low sun (or moon, or lightning) with shadows, up to a dozen lamps, sky light, then everything that makes distance:
 // contact shade in screen space, fog that drifts through the place and glows round lamps, rain and snow, bloom, film curve, and the glass of the scope.
-import { BREATH } from './config/breath.js?v=3';
-import { ROUND } from './config/optics.js?v=3';
-import { POST } from './config/post.js?v=3';
+import { BREATH } from './config/breath.js?v=4';
+import { ROUND } from './config/optics.js?v=4';
+import { POST } from './config/post.js?v=4';
 import * as THREE from 'three';
-import { CONTACT, SHADE } from './config/light.js?v=3';
-import { HAZE, SHAFTS, CLOUDS } from './config/air.js?v=3';
-export const VER = '3', base = new URL('../', import.meta.url).href;
+import { CONTACT, SHADE } from './config/light.js?v=4';
+import { HAZE, SHAFTS, CLOUDS } from './config/air.js?v=4';
+export const VER = '4', base = new URL('../', import.meta.url).href;
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && innerWidth < 1100;
 const V3 = THREE.Vector3, V4 = THREE.Vector4, col = c => new THREE.Color(c); export const NL = 14;
 // shared by every surface. A lamp is a place (w = how much it shines only downwards) and a colour times its strength

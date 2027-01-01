@@ -1,5 +1,5 @@
 // Things that break: rail fences, bottles, pots. The first half is rules only, the second half the picture.
-import { RAIL as R, POTS, FENCES } from './config/breaks.js?v=3';
+import { RAIL as R, POTS, FENCES } from './config/breaks.js?v=4';
 const hyp = Math.hypot, hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v) };
 // panels stand from one post to the next; they are given to the valley once, and mended at the start of every mission
 export function lay(V) {

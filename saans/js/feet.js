@@ -1,6 +1,6 @@
 // The soft dark place under whatever stands on the ground: jeeps and their wheels, people, crates, bags, houses. Flat pieces that follow the ground and darken what is drawn on it.
 import * as THREE from 'three';
-import { FEET as F } from './config/light.js?v=3';
+import { FEET as F } from './config/light.js?v=4';
 const hyp = Math.hypot;
 export class Feet {
   constructor(scene, V, HT, u) {

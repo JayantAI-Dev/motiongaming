@@ -1,20 +1,25 @@
 // The workbench: the gun turns in the light, one changes its pieces and sees at once what that gives and what it takes.
 import * as THREE from 'three';
-import { WEAPONS, FIRST } from './config/weapons.js?v=3';
-import { ATTACH, SLOTS } from './config/attachments.js?v=3';
-import { THROWS } from './config/blast.js?v=3';
-import { FINDS } from './config/finds.js?v=3';
-import { arm, bars, options, worn, locked } from './arms.js?v=3';
-import { buildGun } from './guns.js?v=3';
+import { WEAPONS, FIRST } from './config/weapons.js?v=4';
+import { ATTACH, SLOTS } from './config/attachments.js?v=4';
+import { THROWS } from './config/blast.js?v=4';
+import { FINDS } from './config/finds.js?v=4';
+import { arm, bars, options, worn, locked } from './arms.js?v=4';
+import { buildGun } from './guns.js?v=4';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), copy = o => JSON.parse(JSON.stringify(o));
 // x: { $, G, g, save, keep, only, click, sfx, all (everything open), missions, hands () }
 export function bench(x) {
   const { $, G, g, save } = x, st = { id: null, slot: 'optic', try: null, was: null, back: null, yaw: .5, pit: .16, turn: 1, z: 0 }; let sc = null, cam, piv, gun = null, key = '';
   const own = () => { const L = save.load = save.load || { long: FIRST.long, side: FIRST.side, att: {} }; L.att = L.att || {}; save.sets = save.sets || [null, null, null]; return L };
-  const lock = p => x.all ? null : locked(p, save.trek || {}, save.found || []), why = n => n.trek ? `After mission ${n.trek}, ${x.missions[n.trek - 1].name}` : n.stars ? `${n.stars} more star${n.stars > 1 ? 's' : ''}` : `In a case ${FINDS.find(f => f.id === n.find).where}`;
+  const lock = p => x.all ? null : locked(p, save.trek || {}, save.found || [], save.guns || []), why = n => n.trek ? `Find it in the valley, or finish mission ${n.trek}` : n.stars ? `${n.stars} more star${n.stars > 1 ? 's' : ''}` : `In a case ${FINDS.find(f => f.id === n.find).where}`;
   // only what is unlocked goes into a mission
   const clean = id => { const a = { ...(own().att[id] || {}) }; for (const s in a) if (!ATTACH[a[s]] || lock(ATTACH[a[s]])) delete a[s]; return a };
   const load = () => { const L = own(); return [['long', 1], ['side', 2]].map(([k, s]) => { const id = WEAPONS[L[k]]?.slot === s && !lock(WEAPONS[L[k]]) ? L[k] : FIRST[k]; return { id, att: clean(id) } }) };
+  // the third gun: another long one, slung on the back
+  const back3 = () => { const L = own(), id = L.more; return id && id !== L.long && WEAPONS[id]?.slot === 1 && !lock(WEAPONS[id]) ? id : null }, all3 = () => { const L = load(), b = back3(); return b && !L.some(g => g.id === b) ? [...L, { id: b, att: clean(b) }] : L };
+  // a gun found in the valley, or given for a mission: open at the workbench from now on, and carried along. True when it is new
+  const got = id => { const L = own(), G1 = save.guns = save.guns || []; if (!WEAPONS[id] || WEAPONS[id].start || G1.includes(id)) return false; const was = !locked(WEAPONS[id], save.trek || {}, save.found || []); G1.push(id); if (WEAPONS[id].slot === 1 && L.long !== id) L.more = id; x.keep(); return !was };
+  const count = () => Object.values(WEAPONS).filter(w => !locked(w, save.trek || {}, save.found || [], save.guns || [])).length;
   const toss = () => { const k = own().toss; return THROWS[k] && !lock(THROWS[k]) ? k : 'frag' };
   const A = (t = st.try) => arm(st.id, t && st.slot !== 'toss' ? { ...clean(st.id), [st.slot]: t } : clean(st.id));
   function stage() {
@@ -29,7 +34,7 @@ export function bench(x) {
   // the words and the numbers
   function show() {
     const L = own(), W = WEAPONS[st.id], on = worn(st.id, clean(st.id)); $('bnT').textContent = W.name; $('bnK').textContent = `${W.kind}. ${W.text}`;
-    $('bnG').innerHTML = Object.entries(WEAPONS).map(([id, w]) => { const n = lock(w); return `<button data-g="${id}" class="${id === st.id ? 'on' : ''}${n ? ' lk' : ''}"><b>${w.name}</b><small>${n ? why(n) : L[w.slot === 1 ? 'long' : 'side'] === id ? 'You carry this' : w.kind}</small></button>` }).join(''); $('bnG').querySelectorAll('button').forEach(b => b.onclick = () => pick(b.dataset.g));
+    $('bnG').innerHTML = Object.entries(WEAPONS).map(([id, w]) => { const n = lock(w); return `<button data-g="${id}" class="${id === st.id ? 'on' : ''}${n ? ' lk' : ''}"><b>${w.name}</b><small>${n ? why(n) : L[w.slot === 1 ? 'long' : 'side'] === id || back3() === id ? 'You carry this' : w.kind}</small></button>` }).join(''); $('bnG').querySelectorAll('button').forEach(b => b.onclick = () => pick(b.dataset.g));
     const S = SLOTS.filter(([s]) => options(st.id, s).length > 1 || (s !== 'optic' && s !== 'ammo' && s !== 'skin' && options(st.id, s).length)); S.push(['toss', 'Thrown']); if (!S.some(s => s[0] === st.slot)) st.slot = S[0][0]; $('bnS').innerHTML = S.map(([s, t]) => `<button data-s="${s}" class="${s === st.slot ? 'on' : ''}">${t}</button>`).join(''); $('bnS').querySelectorAll('button').forEach(b => b.onclick = () => { st.slot = b.dataset.s; st.try = st.was = null; x.sfx('ui', { v: .4, dry: 1 }); show(); $('bnO').scrollTop = 0 });
     if (st.slot === 'toss') on.toss = toss(); const none = !['optic', 'ammo', 'skin', 'toss'].includes(st.slot), O = st.slot === 'toss' ? Object.keys(THROWS) : [...(none ? [''] : []), ...options(st.id, st.slot)]; $('bnO').innerHTML = O.map(a => { const p = st.slot === 'toss' ? THROWS[a] : ATTACH[a], n = p && lock(p), sel = (on[st.slot] || '') === a; return `<button data-a="${a}" class="${sel ? 'on' : ''}${n ? ' lk' : ''}"><b>${p ? p.name : 'As it was made'}</b>${n ? `<small>${why(n)}</small>` : p && p.good ? `<small><i class="up">${p.good}</i><i class="dn">${p.bad}</i></small>` : p && p.have ? `<small>${p.have} of them. ${p.text}</small>` : ''}</button>` }).join('');
     $('bnO').querySelectorAll('button').forEach(b => { const a = b.dataset.a; b.onpointerenter = e => { if (e.pointerType === 'mouse' && !b.classList.contains('on')) { st.try = a || 'none'; st.was = null; stats() } }; b.onpointerleave = () => { if (st.try) { st.try = null; stats() } }; b.onclick = () => { if (b.classList.contains('lk') || b.classList.contains('on')) return x.sfx('bolt', { v: .3, dry: 1, r: 1.5 }); st.was = arm(st.id, clean(st.id)); st.try = null; if (st.slot === 'toss') own().toss = a; else own().att[st.id] = { ...clean(st.id), [st.slot]: a || null }; x.keep(); x.sfx('magin', { v: .7, dry: 1, r: 1.15 }); show() } });
@@ -40,9 +45,15 @@ export function bench(x) {
     const now = A(null), to = st.try ? A(st.try) : now, from = st.try ? now : st.was && st.was.id === st.id ? st.was : now, a = bars(from), b = bars(to), num = { Rounds: q => q.mag, Reach: q => Math.round(q.v0) + ' m/s', 'Speed to aim': q => (2.3 / q.ads).toFixed(2) + ' s', Quiet: q => Math.round(q.loud) + ' m' };
     $('bnB').innerHTML = Object.keys(b).map(k => { const u = Math.min(a[k], b[k]) * 100, d = (b[k] - a[k]) * 100; return `<li><span>${k}</span><em><i style="width:${u.toFixed(1)}%"></i>${Math.abs(d) > .4 ? `<i class="${d > 0 ? 'up' : 'dn'}" style="width:${Math.abs(d).toFixed(1)}%"></i>` : ''}</em><b class="${d > .4 ? 'up' : d < -.4 ? 'dn' : ''}">${num[k] ? num[k](to) : Math.round(b[k] * 100)}</b></li>` }).join('')
   }
-  function pick(id) { const w = WEAPONS[id]; if (lock(w)) return x.sfx('bolt', { v: .3, dry: 1, r: 1.5 }); st.id = id; st.try = st.was = null; own()[w.slot === 1 ? 'long' : 'side'] = id; x.keep(); x.sfx('bolt', { v: .6, dry: 1, r: w.slot === 2 ? 1.4 : 1 }); show() }
+  function pick(id) { const w = WEAPONS[id]; if (lock(w)) return x.sfx('bolt', { v: .3, dry: 1, r: 1.5 }); st.id = id; st.try = st.was = null; { const L = own(), k = w.slot === 1 ? 'long' : 'side'; if (k === 'long' && L.long !== id) L.more = L.long; L[k] = id } x.keep(); x.sfx('bolt', { v: .6, dry: 1, r: w.slot === 2 ? 1.4 : 1 }); show() }
+  // the outline of a gun, drawn once from its model
+  const pics = {}; function icon(id) {
+    if (pics[id]) return pics[id]; const r = g.r, W = 320, H = 104, rt = new THREE.WebGLRenderTarget(W, H), s = new THREE.Scene(), q = buildGun(arm(id, {}), x.hands().M), M = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide }); q.traverse(o => { if (o.isMesh) o.material = M }); q.rotation.y = -Math.PI / 2; s.add(q); q.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(q), c = b.getCenter(new THREE.Vector3()), w = Math.max(b.max.x - b.min.x, (b.max.y - b.min.y) * W / H) * 1.04 / 2, k = new THREE.OrthographicCamera(-w, w, w * H / W, -w * H / W, .01, 10); k.position.set(c.x, c.y, 4); k.lookAt(c.x, c.y, 0);
+    const o = [r.getRenderTarget(), r.autoClear, r.getClearAlpha(), r.toneMapping, r.getClearColor(new THREE.Color())]; r.setRenderTarget(rt); r.autoClear = true; r.toneMapping = THREE.NoToneMapping; r.setClearColor(0, 0); r.clear(); r.render(s, k); const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); r.setRenderTarget(o[0]); r.autoClear = o[1]; r.toneMapping = o[3]; r.setClearColor(o[4], o[2]); rt.dispose(); M.dispose(); q.traverse(o => o.geometry?.dispose());
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const t = cv.getContext('2d'), I = t.createImageData(W, H); for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) { const a = ((H - 1 - y) * W + X) * 4, e = (y * W + X) * 4; I.data[e] = 236; I.data[e + 1] = 231; I.data[e + 2] = 220; I.data[e + 3] = px[a + 3] ? 255 : 0 } t.putImageData(I, 0, 0); return pics[id] = cv.toDataURL()
+  }
   function open(back) { st.back = back; if (!sc) stage(); st.id = load()[0].id; st.try = st.was = null; key = ''; G.state = 'bench'; x.only('bench'); show() }
   { const z = $('bench'); z.addEventListener('pointerdown', e => { if (e.target.closest('button,#bnL,#bnR')) return; st.grab = [e.pointerId, e.clientX, e.clientY]; z.setPointerCapture(e.pointerId) }); z.addEventListener('pointermove', e => { const q = st.grab; if (!q || q[0] !== e.pointerId) return; st.yaw += (e.clientX - q[1]) * .009; st.pit = cl(st.pit + (e.clientY - q[2]) * .006, -.9, 1.2); q[1] = e.clientX; q[2] = e.clientY; st.turn = 0 }); for (const n of ['pointerup', 'pointercancel']) z.addEventListener(n, () => { st.grab = null }) }
   x.click('bBnX', () => { const b = st.back; g.dirty = true; b && b() });
-  return { open, draw, load, toss, st, show }
+  return { open, draw, load: all3, pieces: clean, got, count, icon, toss, st, show }
 }
