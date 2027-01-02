@@ -1,6 +1,7 @@
 // The match on the desk. Players are erasers in paper sleeves with matchstick arms and legs, the pitch is a ruler, the bat is an
 // ice-cream stick. Every ball of hand cricket is acted out here. Units are metres on a real desk; the field's middle is the origin.
 import * as THREE from 'three';
+import { CFG } from './config.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const RX = .333, RZ = .245, END = .098, G = 2.1;                 // rope, wickets, how heavy things look at this size
@@ -102,12 +103,12 @@ export class Toys {
   play(r, on = () => { }) {
     const a = this.act = { r, on, t: 0, ph: 0, T: 1.05, hit: .74 }; this.bowl.set('idle'); a.how = r.out ? (Math.random() < .55 ? 'bowled' : 'caught') : r.runs === 0 ? 'block' : 'hit'; const n = clamp(r.runs, 1, 6), L = DIRS[n]; a.n = r.runs; a.big = r.runs >= 6; a.four = r.runs === 4 || r.runs === 5; let ang = L[Math.floor(Math.random() * L.length)] + (Math.random() - .5) * .14; if (r.guarded && this.gf) ang = this.ga; a.ang = ang; this.last = null;
     a.dist = a.how === 'block' ? .03 : a.how === 'caught' ? 0 : a.big ? .62 : a.four ? .47 : r.guarded ? this.gd : .15 + .04 * r.runs; if (a.how === 'caught') { const f = a.f = this.fld[[0, 1, 2, 3, 6][Math.floor(Math.random() * 5)]], dx = f.p.x * this.end, dz = f.p.z * this.end - END; a.ang = Math.atan2(dx, -dz); a.dist = Math.hypot(dx, dz) }
-    a.len = a.how === 'bowled' ? 2.1 : a.how === 'caught' ? 2.5 : a.how === 'block' ? 1.6 : a.big ? 2.75 : a.four ? 2.5 : 1.75 + Math.min(3, r.runs) * .42; a.done = a.T + a.len - .6; return a.done;
+    a.len = a.how === 'bowled' ? 2.1 : a.how === 'caught' ? 2.5 : a.how === 'block' ? 1.6 : a.big ? 2.75 : a.four ? 2.5 : 1.75 + Math.min(3, r.runs) * .42; a.done = a.T + a.len - .6; return a.done / CFG.deskRate;
   }
   burst(p, col = '#fff4cf', v = .35) { const a = this.dust.geometry.attributes.position; for (let i = 0; i < 80; i++) { a.setXYZ(i, p.x, p.y, p.z); const q = Math.random() * TAU, e = Math.random(); this.dv[i].set(Math.cos(q) * v * e, Math.random() * v * 1.1, Math.sin(q) * v * e) } this.dust.material.color.set(col); this.dust.material.opacity = 1 }
   world(ang, d, out = V()) { const [x, z] = this.flip(Math.sin(ang) * d, END - .012 - Math.cos(ang) * d); return out.set(x, 0, z) }
   update(dt) {
-    this.t += dt; const a = this.act, e = this.end, B = this.bats, b = this.bp;
+    dt *= CFG.deskRate; this.t += dt; const a = this.act, e = this.end, B = this.bats, b = this.bp;
     if (a) {
       const t0 = a.t; a.t += dt; const t = a.t, T = a.T, rel = .62, at = (k, f) => { if (t0 < k && t >= k) f() };
       if (t < rel + .5) { const u = clamp(t / rel, 0, 1), z = lerp(-END - .075, -END - .006, u); const [x, zz] = this.flip(.012, z); this.bowl.p.set(x, 0, zz); this.bowl.sp = t < rel ? .2 : .05; this.bowl.pose = { aR: t < .35 ? -.5 : lerp(-.5, -6.6, ss((t - .35) / .40)), lean: .15 + .3 * ss((t - .5) / .2), y: t < rel ? Math.abs(Math.sin(t * 16)) * .004 : 0 }; this.bowl.face = e > 0 ? 0 : Math.PI; this.bowl.lL.rotation.x = Math.sin(t * 16) }

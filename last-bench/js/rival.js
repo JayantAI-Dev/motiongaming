@@ -1,8 +1,8 @@
 // The person across the desk: sits, leans on the desk, looks at you, pumps a fist and shows a number.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
-import { Fingers, SIGN, REST, copyPose, mixPose, handQuat } from './hand.js';
-import { clamp, lerp, damp, ss } from './toys.js';
+import { Fingers, SIGN, REST, copyPose, mixPose, handQuat } from './hand.js?v=2';
+import { clamp, lerp, damp, ss } from './toys.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const loader = new GLTFLoader(), cache = {}; export const base = new URL('../', import.meta.url).href;
 export const loadModel = n => cache[n] = cache[n] || loader.loadAsync(base + 'models/' + n + '.glb?v=1').catch(e => { delete cache[n]; throw e });

@@ -1,10 +1,10 @@
 // Everything you see: the room behind the desk, the desk, both hands, the rival or a friend's slate, and where the camera looks.
 import * as THREE from 'three';
 import { clone as skClone } from '../vendor/jsm/utils/SkeletonUtils.js';
-import { CFG } from './config.js';
-import { Toys, clamp, lerp, damp, ss } from './toys.js';
-import { Rival, loadModel, base, skinShade } from './rival.js';
-import { Fingers, SIGN, REST, copyPose, mixPose, handQuat } from './hand.js';
+import { CFG } from './config.js?v=2';
+import { Toys, clamp, lerp, damp, ss } from './toys.js?v=2';
+import { Rival, loadModel, base, skinShade } from './rival.js?v=2';
+import { Fingers, SIGN, REST, copyPose, mixPose, handQuat } from './hand.js?v=2';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), rad = d => d * Math.PI / 180;
 const EYE = V(0, .50, .74), LON = 105, LAT = 62;            // must match tools/places.py
 const LIGHT = {                                            // from, colour, strength of the light that moves shadows; fill = room light on people
