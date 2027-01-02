@@ -2,7 +2,7 @@
 
 A goalkeeper game. Lia Fernandes (15) of Mango Lane XI in Goa is the last one to say "not me", so she goes in goal. Her grandfather, Avô Tino, dived too early on the last kick of the 1988 final. It rains all through the Monsoon Cup, so every match is settled by penalties. 12 shootouts on 4 grounds, up to the same last kick.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/safe-hands/
+**Play:** https://www.codewish.in/safe-hands/
 
 ## Ways to play
 - **Touch**: swipe towards the ball to dive. A long swipe is a full stretch, a short one is a step. Too early and you are on the ground when a chip floats past, too late and it is in the net.

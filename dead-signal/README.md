@@ -31,7 +31,7 @@ No controller? Choose **Screen → Play solo** and use touch or a mouse (keys: 1
 
 ## Play on a smart TV (console mode)
 
-1. Open **https://jayantai-dev.github.io/dead-signal/#tv** in the TV's web browser (Samsung Internet, LG web browser, or a browser app on Android/Google TV). Smart TV browsers usually open the console automatically.
+1. Open **https://www.codewish.in/dead-signal/#tv** in the TV's web browser (Samsung Internet, LG web browser, or a browser app on Android/Google TV). Smart TV browsers usually open the console automatically.
 2. Use the remote: ◀ ▶ to choose a game, **OK** to start, **Back** to go back.
 3. Scan the QR code on the TV with each phone's camera. The phone opens the controller and joins straight away; the first phone is Player 1, the second Player 2.
 4. Press **Start game** on the remote or on a phone.

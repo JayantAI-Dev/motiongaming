@@ -48,4 +48,8 @@ Browser games you play with your phone as a motion controller. One device is the
 
 ## Adding a game
 
-Put each game in its own folder at the top level, with its own `index.html`, and add a row to the table above and a card to the home page (`index.html`).
+Put each game in its own folder at the top level, with its own `index.html`, and add a row to the table above and a card to the home page (`index.html`). Put `<script src="../site.js"></script>` first in its `<head>`: it handles visitor counts and moves players from the old github.io address to the new one.
+
+## Hosting
+
+The live site is https://www.codewish.in, served from this repo's `main` branch. `.htaccess` holds its server settings. The old GitHub Pages address sends players to the new site, with their saved progress, whenever the new site is up.

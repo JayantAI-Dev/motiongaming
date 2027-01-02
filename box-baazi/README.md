@@ -2,7 +2,7 @@
 
 Box cricket at 2 am. Night Shift, a team of office workers, plays on the roof of their building after work. The boss wants a car park there. If they win the 2 AM Cup, the turf stays. 12 matches on 4 floodlit turfs: Office Roof, Under the Metro, Society Turf in the rain, and Purana Shahar for the final.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/box-baazi/
+**Play:** https://www.codewish.in/box-baazi/
 
 ## The rules of the box
 - The turf is wrapped in nets. The ball stays live off a net, but a catch off the net is not out.

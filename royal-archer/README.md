@@ -2,7 +2,7 @@
 
 Kesar is a potter's daughter from Mitti Dhani, the village under the fort of Amargarh. Bhairon Baba, her blind teacher, lit the Great Lamp with a burning arrow for thirty Diwalis. It has been dark for three years, and the Queen is choosing a new Royal Archer. 12 contests in 4 places: the potters' village, Suraj Mahal court, the lake at sunset, and the fort on Diwali night.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/royal-archer/
+**Play:** https://www.codewish.in/royal-archer/
 
 ## Ways to play
 - **Touch**: hold to pull the string, slide to aim, let go to shoot.

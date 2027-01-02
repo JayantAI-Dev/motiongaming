@@ -2,7 +2,7 @@
 
 Jet dogfights where your phone is the flight stick. Somebody stole the monsoon. Tara (19) takes an old jet out of a hangar that has been closed for ten years, with Jojo on her wing and Wing Commander Rao on the radio, and goes to get it back from the Sarpa Company. Twelve missions in four skies: the Himadri Range at first light, the Neel Islands at noon, the Lal Canyons before dark, and midnight above the Monsoon Wall.
 
-**Play:** https://jayantai-dev.github.io/motiongaming/garuda-squadron/
+**Play:** https://www.codewish.in/garuda-squadron/
 
 ## How a fight works
 - The jet banks first and turns after, and pulls tighter when you pull up in a bank.

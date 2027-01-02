@@ -1,6 +1,6 @@
 # Gully Cricket
 
-Street cricket where your phone is the bat. Live: https://jayantai-dev.github.io/motiongaming/gully-cricket/
+Street cricket where your phone is the bat. Live: https://www.codewish.in/gully-cricket/
 
 - **Story**: Golu (No. 11, Nanaji's taped bat) is new in Shanti Nagar. 12 matches in 4 places (Colony Gully, Terrace, Maidan, Sea-face Beach) on the road to the Sea-face Cup against Bunty's Lal Bagh Lions. Each match has a mission; stars = win / mission / timing 80%+ (bowling: bowl them out or give away half). Saved in `localStorage` `gc-stars`.
 - **Controls** (picked before each match):

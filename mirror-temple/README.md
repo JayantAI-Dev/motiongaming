@@ -2,7 +2,7 @@
 
 Light puzzles in a sleeping temple. Turn the mirrors, bend the beam and open every lotus. When the last one opens, the chamber wakes: lamps light, colour runs out from the sun disc over the door, and the door slides open.
 
-Play: https://jayantai-dev.github.io/motiongaming/mirror-temple/
+Play: https://www.codewish.in/mirror-temple/
 
 ## Story
 
