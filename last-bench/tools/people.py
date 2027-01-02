@@ -126,6 +126,8 @@ def fit(o, v, scale=1.0):
         if k.sum() > 300 and x[k, 1].min() < hip[1] - 1.5 and x[k, 1].max() < hip[1] + 1.6: low |= k
     o.low = low
     if not low.any(): return x
+    hem = x[~low, 1].min()
+    if hem > hip[1] - .3: x[~low, 1] -= 1.5 * np.clip(1 - (x[~low, 1] - hem) / 1.6, 0, 1)      # a short blouse reaches below the desk too
     if not hasattr(o, 'cut'): o.cut = 1; k = ~(low & (x[:, 1] > hip[1] - 2.2))[o.q].any(1); o.q, o.uq = o.q[k], o.uq[k]      # under the shirt and under the desk: never seen
     top = x[low, 1].max(); d = x - hip; d[:, 1] = 0; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6); w = np.clip(1 - (top - x[:, 1]) / 2.6, 0, 1) * (x[:, 1] <= top + .01)
     return x + d * np.where(low, -.10, .05)[:, None] * np.where(np.abs(x[:, 0]) < 1.9, w, 0)[:, None]

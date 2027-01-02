@@ -21,11 +21,11 @@ for l in LV:
     L[f"d/{l['id']}_w"], L[f"d/{l['id']}_l"] = (l['id'], l['win']), (l['id'], l['lose'])
 for i, w in enumerate(['One', 'Two', 'Three', 'Four', 'Five', 'Six']): L[f'd/rinku_{i + 1}'] = ('rinku', f'{w}. I will show {w.lower()}.')
 fix = lambda t: t.replace('’', "'").replace('“', '').replace('”', '').replace('8-B', 'eight B').replace('V. Bakshi', 'V Bakshi').replace('1994', 'nineteen ninety four').replace('D\'Souza', 'D Souza').replace('scores 1.', 'scores one.').replace('Shh.', 'Shhh.')
-def koko(text, v, st, sp, f):
+KP = {}
+def koko(text, v, st, sp, f, lang='h'):
     from kokoro import KPipeline
-    global KP
-    if 'KP' not in globals(): KP = KPipeline(lang_code='h', repo_id='hexgrad/Kokoro-82M')
-    a = torch.cat([torch.as_tensor(x.audio) for x in KP(text, voice=v, speed=sp)]); sf.write(f'{tmp}/r.wav', a.numpy(), 24000); k = 2 ** (st / 12)
+    if lang not in KP: KP[lang] = KPipeline(lang_code=lang, repo_id='hexgrad/Kokoro-82M')
+    a = torch.cat([torch.as_tensor(x.audio) for x in KP[lang](text, voice=v, speed=sp)]); sf.write(f'{tmp}/r.wav', a.numpy(), 24000); k = 2 ** (st / 12)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{tmp}/r.wav', '-af', f'asetrate={int(24000 * k)},aresample=24000,atempo={1 / k},silenceremove=start_periods=1:start_threshold=-40dB', f], check=True); return f
 def ref(p):
     f = f'{tmp}/{p}.wav'; v, st, sp, _ = VOICE[p]
@@ -39,6 +39,7 @@ M = None
 for k in ids:
     p, t = L[k]; torch.manual_seed(int(os.environ.get('SEED', 1)))
     if k[0] == 'v': w, sr = chant(t), 24000
+    elif os.environ.get('FAST'): v, st, sp, _ = VOICE[p]; w, sr = sf.read(koko(fix(t), v, st, sp, f'{tmp}/c.wav', 'b'))      # the same voices straight from Kokoro: a few seconds a line, a little flatter
     else:
         M = M or ChatterboxMultilingualTTS.from_pretrained(device='cpu'); w, sr = M.generate(fix(t), language_id='en', audio_prompt_path=ref(p), exaggeration=VOICE[p][3], cfg_weight=.35, temperature=.7).squeeze().numpy(), M.sr
     sf.write(f'{tmp}/s.wav', w, sr); out = f'{here}/snd/{k}.mp3'; os.makedirs(os.path.dirname(out), exist_ok=True)
