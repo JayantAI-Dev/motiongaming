@@ -9,17 +9,17 @@ from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); tmp = os.environ.get('TMPDIR', '/tmp') + '/lbsay'; os.makedirs(tmp, exist_ok=True)
 LV = json.loads(subprocess.run(['node', '--input-type=module', '-e', f"import {{ LEVELS }} from '{here}/js/story.js'; console.log(JSON.stringify(LEVELS))"], capture_output=True, text=True, check=True).stdout)
 #        voice, semitones, speed, exaggeration
-VOICE = {'jugnu': ('hm_omega', 4, 1.05, .7), 'lattu': ('hm_psi', 5, .98, .6), 'tuktuk': ('hf_alpha', 2.5, 1.05, .7), 'sethi': ('hm_psi', 2, .95, .75), 'kaki': ('hf_beta', -2, .95, .7), 'rinku': ('hf_beta', 2.5, 1.1, .8),
-         'patel': ('hm_omega', 5.5, 1.05, .4), 'dsouza': ('hf_alpha', -1, .92, .4), 'rathore': ('hm_psi', -2.5, 1.02, .95), 'zara': ('hf_beta', .8, 1, .5), 'bakshi': ('hm_omega', -2.5, .9, .5)}
+VOICE = {'jugnu': ('hm_omega', 2.5, 1.0, .65), 'lattu': ('hm_psi', 2, .95, .6), 'tuktuk': ('hf_alpha', 1.5, 1.0, .65), 'sethi': ('hm_psi', .8, .95, .65), 'kaki': ('hf_beta', -1.5, .95, .6), 'rinku': ('hf_beta', 1.5, 1.05, .7),
+         'patel': ('hm_omega', 3, 1.0, .45), 'dsouza': ('hf_alpha', -.8, .92, .45), 'rathore': ('hm_psi', -1.8, 1.0, .8), 'zara': ('hf_beta', .3, 1, .5), 'bakshi': ('hm_omega', -1.5, .92, .5)}
 HI = 'अरे सुनो, आज स्कूल के मैदान में बहुत मज़ा आया। हम सब मिलकर क्रिकेट खेल रहे थे, और आख़िरी गेंद पर छक्का लग गया। सब बच्चे ज़ोर से चिल्लाए, वाह, क्या शॉट है!'
 SAY = {'hand': 'हैंड!', 'cricket': 'क्रिकेट!', 'show': 'शो!', 'out': 'आउट!', 'six': 'सिक्स!', 'four': 'फ़ोर!', 'stolen': 'चुरा लिया!', 'howzat': 'हाउज़ दैट!', 'double': 'दोनों हाथ!', **{f'n{i}': w + '!' for i, w in enumerate(['ज़ीरो', 'वन', 'टू', 'थ्री', 'फ़ोर', 'फ़ाइव', 'सिक्स'])}}
-CHANT = [('hm_omega', 4, 0), ('hm_psi', 5, .012), ('hf_alpha', 3, .02)]       # the short calls: three of the class together, straight from Kokoro
+CALL = ('hf_alpha', 0, .92)       # the short calls: one clear voice at its own pitch (three pitched voices on top of each other sounded strange)
 L = {f'v/{k}': ('jugnu', t) for k, t in SAY.items()}
 for l in LV:
     if l['id'] not in VOICE: continue                      # Noor never speaks
     for i, t in enumerate(l['say']): L[f"d/{l['id']}_{i}"] = (l['id'], t)
     L[f"d/{l['id']}_w"], L[f"d/{l['id']}_l"] = (l['id'], l['win']), (l['id'], l['lose'])
-for i, w in enumerate(['One', 'Two', 'Three', 'Four', 'Five', 'Six']): L[f'd/rinku_{i + 1}'] = ('rinku', f'{w}. I will show {w.lower()}.')
+for i, w in enumerate(['One', 'Two', 'Three', 'Four', 'Five', 'Six']): L[f'd/rinku_n{i + 1}'] = ('rinku', f'{w}. I will show {w.lower()}.' if i != 3 else 'Number four. I will show number four.')
 fix = lambda t: t.replace('’', "'").replace('“', '').replace('”', '').replace('8-B', 'eight B').replace('V. Bakshi', 'V Bakshi').replace('1994', 'nineteen ninety four').replace('D\'Souza', 'D Souza').replace('scores 1.', 'scores one.').replace('Shh.', 'Shhh.')
 KP = {}
 def koko(text, v, st, sp, f, lang='h'):
@@ -30,8 +30,7 @@ def koko(text, v, st, sp, f, lang='h'):
 def ref(p):
     f = f'{tmp}/{p}.wav'; v, st, sp, _ = VOICE[p]
     return f if os.path.exists(f) else koko(HI, v, st, sp, f)
-def chant(t):
-    w = [np.pad(sf.read(koko(t, v, st, 1.1, f'{tmp}/c.wav'))[0], (int(d * 24000), 0)) for v, st, d in CHANT]; n = max(map(len, w)); return sum(np.pad(x, (0, n - len(x))) for x in w) / 3
+def chant(t): return sf.read(koko(t, *CALL, f'{tmp}/c.wav'))[0]
 TRIM = 'silenceremove=start_periods=1:start_threshold=-42dB,areverse'
 ids = sys.argv[1:] or [k for k in L if not os.path.exists(f'{here}/snd/{k}.mp3')]; [ref(p) for p in dict.fromkeys(L[k][0] for k in ids if k[0] == 'd')]
 torch.set_num_threads(int(os.environ.get('THREADS', 3)))

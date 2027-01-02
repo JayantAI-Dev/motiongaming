@@ -2,7 +2,7 @@
 //   Same number = out. Otherwise the batter scores the number shown.
 //   Batter shows a fist = steals the bowler's number. The guarded number scores only 1.
 //   Once an innings each side may use both hands: two numbers, two chances to score, or two chances to match.
-import { CFG } from './config.js';
+import { CFG } from './config.js?v=2';
 
 export const rnd = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } };
 export const SIGNS = [0, 1, 2, 3, 4, 5, 6];

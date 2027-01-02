@@ -1,12 +1,18 @@
 // Every number worth tuning is here.
 export const CFG = {
-  beat: .56,              // seconds between "hand", "cricket" and "show"
-  readFrom: .10,          // after "show": start trusting what the camera sees (s)
-  readTo: .52,            // ... and decide here if the hand is steady
-  readMax: 1.25,          // ... or wait this long for a hand that came late
+  beat: .68,              // seconds between "hand", "cricket" and "show"
+  steady: .36,            // open fingers must show the same number this long to be taken (s)
+  thumb: .62,             // the same for 6: a closing or opening fist can look like a lone thumb for a moment
+  early: .30,             // a number opened this long before "show" still counts
+  fistHold: 1.7,          // everybody starts from a fist, so a fist is only a 0 after it stayed shut this long after "show"
+  readMax: 3.6,           // give up this long after "show" and play the ball again
+  showFor: 1.15,          // both numbers stay up this long before the desk plays the ball
+  deskRate: .93,          // speed of the little match on the desk (1 = as built)
+  rest: .3,               // a breath between two balls
   readySeen: .45,         // the hand must be in view this long before a count starts
   holdPick: .85,          // hold a number this long to choose with the camera
   twoHold: .5,            // both hands must be up this long before "show" to count as a two-hand ball
+  music: { full: [.42, .40], play: [.27, 0], net: [.16, 0], duck: .5 },   // [guitar, flute] in menus, in a match, online (friends are talking)
   ballMs: 6,              // balls in an over
   partyWicket: 5,         // points a bowler gets for a wicket when 3 or 4 friends play
   guardPays: 1,           // what a guarded number still scores
